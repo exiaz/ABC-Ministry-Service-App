@@ -25,7 +25,14 @@ export async function serviceSignature(env=process.env,root=ROOT){
     else if(item.isFile()&&/\.(m?js|html|css|ps1)$/.test(item.name))files.push(target);
   }}
   await scan(root);files.sort();
-  const source=createHash('sha256');for(const file of files){source.update(path.relative(root,file));source.update(await readFile(file));}
+  const source=createHash('sha256');
+  for(let offset=0;offset<files.length;offset+=16){
+    const batch=files.slice(offset,offset+16);
+    const contents=await Promise.all(batch.map(file=>readFile(file)));
+    for(const [index,file] of batch.entries()){
+      source.update(path.relative(root,file));source.update(contents[index]);
+    }
+  }
   return digest(JSON.stringify({config,source:source.digest('hex')}));
 }
 export function serviceRequest(address,message){
