@@ -11,7 +11,6 @@ test('MSA identity preserves app installation ID, program labels and original lo
   assert.match(msaBrand(),/assets\/abc-movement-logo.png/);assert.match(msaBrand(),/MINISTRY<br>SERVICE APP/);
   for(const file of ['admin.html','mentor.html','index.html','a1.html'])assert.match(readFileSync(file,'utf8'),/<title>ABC \| Ministry Service App/);
   for(const programFile of ['reports.js','app.js'])assert.match(readFileSync(programFile,'utf8'),/GOES TO SCHOOL|Goes to School/);
-  assert.match(readFileSync('sw.js','utf8'),/msa-brand.js/);
 });
 test('Reusable username fields and Admin pilot use username broker, opaque admission and server policy',async()=>{
   assert.match(usernameFields(),/autocomplete="username"/);assert.doesNotMatch(usernameFields(),/type="email"/);assert.throws(()=>usernameFields({nameId:'bad"id'}));

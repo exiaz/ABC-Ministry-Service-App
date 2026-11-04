@@ -367,7 +367,6 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{if(pairedMode){if(e.target.id==='secure-student-search')secureMentor?.input(e.target);return;}if(e.target.id==='student-search'){query=e.target.value;document.querySelector('#roster-rows').innerHTML=rosterRows(getSession(db,groupId,serviceId));}if(e.target.id==='admin-search'){studentQuery=e.target.value;const rows=db.students.filter(s=>s.active&&s.name.toLowerCase().includes(studentQuery.toLowerCase())&&(!adminSchool||db.groups.find(g=>g.id===s.groupId)?.schoolId===adminSchool));document.querySelector('tbody').innerHTML=studentTableRows(rows);}});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});
 window.addEventListener('offline',()=>toast(pairedMode?'Koneksi API terputus. Daftar ditutup sampai izin dapat diperiksa kembali.':'Sedang offline. Perubahan tetap di browser ini, tanpa sinkronisasi.'));
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('Cache offline belum tersedia. Prototipe tetap dapat dicoba selama terhubung.'));
 render();
 if(pairedMode){
   const root=document.querySelector('#pairing-root');

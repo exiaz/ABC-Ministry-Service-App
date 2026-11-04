@@ -102,12 +102,5 @@ try{
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`Overflow at ${width}`);
   }
-  await page.evaluate(async()=>{
-    await navigator.serviceWorker.ready;
-    if(!await caches.match(new URL('./dates.js',location.href).href))throw Error('Date module missing from offline cache');
-  });
-  await context.setOffline(true);await page.reload();await page.locator('#service-date-trigger').waitFor();
-  assert.equal(await page.locator('#service-date-trigger').count(),1);await action('calendar-toggle').click();
-  assert.equal(await page.locator('#service-calendar').count(),1);await context.setOffline(false);
-  assert.deepEqual(errors,[]);console.log('Browser QA passed: calendar/navigation, all weekdays, missing-session refusal, 16 groups, roster isolation, submit/correct/reload, future guard, admin overrides/rescheduling, offline reload/calendar, 360/390/1365px.');
+  assert.deepEqual(errors,[]);console.log('Browser QA passed: calendar/navigation, all weekdays, missing-session refusal, 16 groups, roster isolation, submit/correct/reload, future guard, admin overrides/rescheduling, 360/390/1365px.');
 }finally{await browser?.close();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});}
