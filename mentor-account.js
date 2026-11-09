@@ -29,7 +29,9 @@ function showAssignmentWeek(groups){
 }
 function markNavigation(){const links=[...$('account-navigation').querySelectorAll('a:not([hidden])')],active=links.find(a=>a.hash===location.hash)||links[0];for(const link of links){if(link===active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');}}
 $('account-navigation').addEventListener('click',e=>{const link=e.target.closest('a');if(link){for(const other of $('account-navigation').querySelectorAll('a'))other.removeAttribute('aria-current');link.setAttribute('aria-current','location');}});
-window.addEventListener('hashchange',markNavigation);
+// Satu layar per hash. Absensi hanya tampil bila aturan izin di render() membukanya (#account-attendance tidak hidden); selain itu kembali ke Beranda.
+function applyScreen(){const hash=location.hash;document.body.dataset.screen=hash==='#account-device'?'device':hash==='#account-attendance'&&!$('account-attendance').hidden?'attendance':'home';}
+window.addEventListener('hashchange',()=>{markNavigation();if(devicesOpen&&location.hash!=='#account-device'){devicesOpen=false;render();}else applyScreen();});
 const icon=name=>{const paths={check:'m5 12 4 4L19 6',back:'m14 6-6 6 6 6M8 12h13',arrow:'m10 6 6 6-6 6M3 12h13',more:'M5 12h1m5 0h1m5 0h1',search:'m16 16 5 5M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14',edit:'m4 16 12-12 4 4-12 12H4z',calendar:'M4 5h16v15H4zM4 10h16M8 2v6m8-6v6',users:'M6 21v-4h12v4M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0',pin:'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',phone:'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2',off:'m2 2 20 20M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5-2.7M12 20h.01',wait:'M12 6v6l4 2M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0'};return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]??paths.arrow}"/></svg>`;};
 const client=createPairingClient(api,state=>{
   if(!token)return;
@@ -85,14 +87,14 @@ async function request(path,body){
 }
 function validProfile(p){return p&&typeof p.fullName==='string'&&typeof p.mentorId==='string'&&Array.isArray(p.groups)&&p.groups.every(g=>['schoolId','groupId','serviceSessionId','groupName','schoolName','mentorName','serviceDate'].every(k=>typeof g[k]==='string'));}
 const dayParts=iso=>{const d=new Date(iso+'T12:00:00+07:00'),f=o=>d.toLocaleDateString('id-ID',{...o,timeZone:'Asia/Jakarta'});return {weekday:f({weekday:'short'}),day:f({day:'numeric'}),month:f({month:'short'}),long:f({dateStyle:'long'})};};
-function groupCard(g,{backup=false,cta=''}={}){
+function groupCard(g,{backup=false,focus=false,cta=''}={}){
   const part=dayParts(g.serviceDate),today=g.serviceDate===jakartaToday(),tag=backup?'h3':'h2';
-  return `<article class="account-group ui-service-card${backup?' mentor-backup-card':''}"><div class="ui-service-card__stub"><span>${esc(part.weekday)}</span><strong>${esc(part.day)}</strong><span>${esc(part.month)}</span></div><div class="ui-service-card__body"><div class="ui-service-card__top"><p class="eyebrow ui-service-card__org">${backup?'KELOMPOK BACKUP':'KELOMPOK UTAMA'}</p>${today?'<span class="ui-badge ui-badge--draft">Hari ini</span>':''}</div><${tag} class="ui-service-card__title">${esc(g.groupName)}</${tag}><p class="mentor-subtitle ui-service-card__meta">${esc(g.mentorName)}</p><p class="ui-service-card__meta">${icon('pin')}${esc(g.schoolName)} · ${esc(part.long)}</p>${cta}</div></article>`;
+  return `<article class="account-group ui-service-card${backup?' mentor-backup-card':''}${focus?' mentor-focus-card':''}"><div class="ui-service-card__stub"><span>${esc(part.weekday)}</span><strong>${esc(part.day)}</strong><span>${esc(part.month)}</span></div><div class="ui-service-card__body"><div class="ui-service-card__top"><p class="eyebrow ui-service-card__org">${backup?'KELOMPOK BACKUP':'KELOMPOK UTAMA'}</p>${today?'<span class="ui-badge ui-badge--draft">Hari ini</span>':''}</div><${tag} class="ui-service-card__title">${esc(g.groupName)}</${tag}><p class="mentor-subtitle ui-service-card__meta">${esc(g.mentorName)}</p><p class="ui-service-card__meta">${icon('pin')}${esc(g.schoolName)} · ${esc(part.long)}</p>${cta}</div></article>`;
 }
 function startCta(state,offline,g){
   const {other,canOpen,locked}=secure.selection(g);
-  const link=`<a class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" href="#account-attendance"${other?` data-action="select-group" data-id="${esc(g.groupId)}" data-visit="${esc(g.serviceSessionId)}"`:''}>Mulai absensi</a>`;
-  const off=reason=>`<button class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" type="button" disabled>Mulai absensi</button><p class="ui-btn__reason">${esc(reason)}</p>`;
+  const go='<span class="mentor-go" aria-hidden="true">'+icon('arrow')+'</span>',link=`<a class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" href="#account-attendance"${other?` data-action="select-group" data-id="${esc(g.groupId)}" data-visit="${esc(g.serviceSessionId)}"`:''}>Mulai absensi${go}</a>`;
+  const off=reason=>`<button class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" type="button" disabled>Mulai absensi${go}</button><p class="ui-btn__reason">${esc(reason)}</p>`;
   if(offline)return off('Hubungkan internet dulu. Absensi tidak tersedia saat offline.');
   if(state.phase!=='active')return off('Aktifkan perangkat di bagian Perangkat dulu.');
   if(devicesOpen)return off('Tutup halaman Perangkat saya untuk membuka absensi.');
@@ -104,12 +106,14 @@ function renderHome(state,offline){
   const chip=$('account-device-chip'),active=state.phase==='active',checking=['checking','pairing','associating'].includes(state.phase);
   const [name,text]=offline?['off','Offline · absensi tidak tersedia']:active?['phone','Perangkat terverifikasi']:checking?['wait','Memeriksa perangkat…']:state.phase==='association-required'?['phone','Perangkat perlu dikonfirmasi']:['phone','Perangkat belum aktif'];
   chip.innerHTML=icon(name)+'<span>'+esc(text)+'</span>';chip.dataset.state=offline?'offline':state.phase;chip.hidden=false;
-  $('account-groups').innerHTML=profile.groups.map(g=>groupCard(g,{cta:startCta(state,offline,g)})).join('')||'<p>Belum ada penugasan yang sesuai. Hubungi Admin sebelum mengaktifkan perangkat.</p>';
+  const focusGroup=profile.groups.find(g=>g.serviceDate===jakartaToday());
+  $('account-groups').innerHTML=profile.groups.map(g=>groupCard(g,{focus:g===focusGroup,cta:startCta(state,offline,g)})).join('')||'<p>Belum ada penugasan yang sesuai. Hubungi Admin sebelum mengaktifkan perangkat.</p>';
   const backups=active&&!offline?secure.backupGroups():[];
   $('account-backup').hidden=!backups.length;
   $('account-backup').innerHTML=backups.map(g=>groupCard(g,{backup:true,cta:'<p class="ui-service-card__meta">Pilih di bagian Absensi.</p>'})).join('');
 }
-function render(){
+function render(){paint();applyScreen();}
+function paint(){
   if(!token)devicesOpen=false;
   $('account-device-management').hidden=!token||!profile?.deviceManagement||!devicesOpen;
   $('account-manage-devices').hidden=!token||!profile?.deviceManagement;
