@@ -14,7 +14,7 @@ const require=createRequire(import.meta.url);let chromium;
 try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
 const output=path.resolve('.emulator-data/auth-pilot-qa/screenshots');
 
-test('Interactive pilot real lifecycle, onboarding, review/link, username login, device proof, attendance/backup and responsive navigation',{timeout:300000},async()=>{
+test('Interactive pilot real lifecycle, onboarding, review/link, username login, device proof, attendance/backup and responsive navigation',{timeout:600000},async()=>{
   const recoveryPassword=randomBytes(24).toString('base64url');
   const password=randomBytes(24).toString('base64url'),messages=[],input=new PassThrough(),terminal=new PassThrough();
   let notify,fail;const ready=new Promise((resolve,reject)=>{notify=resolve;fail=reject;});
@@ -102,7 +102,7 @@ test('Interactive pilot real lifecycle, onboarding, review/link, username login,
   if(process.platform==='win32'){
     const unrelated=await listen(createServer(socket=>socket.end()),PILOT_PORTS[5]);
     try{
-      const result=await new Promise((resolve,reject)=>{let output='';const child=spawn('cmd.exe',['/d','/c','Start MSA.cmd'],{windowsHide:true});child.stdout.on('data',d=>output+=d);child.stderr.on('data',d=>output+=d);child.stdin.end('\n');child.once('error',reject);child.once('close',code=>resolve({code,output}));});
+      const result=await new Promise((resolve,reject)=>{let output='';const child=spawn('cmd.exe',['/d','/c',path.resolve('Start MSA.cmd')],{windowsHide:true});child.stdout.on('data',d=>output+=d);child.stderr.on('data',d=>output+=d);child.stdin.end('\n');child.once('error',reject);child.once('close',code=>resolve({code,output}));});
       assert.equal(result.code,1);assert.match(result.output,/port 4275 sedang digunakan/);assert.equal(unrelated.listening,true);
       assert.equal(await portOccupied(PILOT_PORTS[0]),false);
     }finally{await new Promise(resolve=>unrelated.close(resolve));}

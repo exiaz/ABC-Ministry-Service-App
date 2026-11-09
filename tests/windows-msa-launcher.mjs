@@ -10,7 +10,7 @@ import {getAuth} from 'firebase-admin/auth';
 
 const root=path.resolve(import.meta.dirname,'..');
 const cmd=file=>{
-  const child=spawn('cmd.exe',['/d','/c',file],{cwd:root,windowsHide:true,stdio:['pipe','pipe','pipe']});let output='';
+  const child=spawn('cmd.exe',['/d','/c',path.resolve(root,file)],{cwd:root,windowsHide:true,stdio:['pipe','pipe','pipe']});let output='';
   child.stdout.on('data',chunk=>output+=chunk);child.stderr.on('data',chunk=>output+=chunk);
   const exited=new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',code=>resolve(code));});
   return {child,exited,output:()=>output};
