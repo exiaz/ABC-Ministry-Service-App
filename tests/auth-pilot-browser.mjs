@@ -80,7 +80,7 @@ test('Interactive pilot real lifecycle, onboarding, review/link, username login,
   }finally{
     await browser?.close();
     if(process.platform==='win32'&&await controlRequest(PILOT_ADDRESS,'status')){
-      const result=await new Promise((resolve,reject)=>{let data='';const child=spawn('cmd.exe',['/d','/c','Stop MSA.cmd'],{windowsHide:true});child.stdout.on('data',d=>data+=d);child.once('error',reject);child.once('exit',code=>resolve({code,data}));});
+      const result=await new Promise((resolve,reject)=>{let data='';const child=spawn('cmd.exe',['/d','/c',path.resolve('Stop MSA.cmd')],{windowsHide:true});child.stdout.on('data',d=>data+=d);child.once('error',reject);child.once('exit',code=>resolve({code,data}));});
       assert.equal(result.code,0);assert.match(result.data,/Pilot berhenti/);
     }else await stopPilot({log:()=>{}});
     await running;await waitFor(async()=>!(await Promise.all(PILOT_PORTS.map(portOccupied))).some(Boolean),{timeout:10000});

@@ -24,6 +24,9 @@ Agen: Claude · Branch: development · Basis: b5dee3e (+ perubahan P2b belum di-
 ## 3b. Hasil diagnosis (diperbarui)
 - Galat badan tes ada di baris 48 (halaman Admin events), bukan di jalur Mentor: tanggal tetap `2026-11-08` sudah lampau, backend menolak dengan 409 ([backend/msa-scheduling.mjs:39](../../backend/msa-scheduling.mjs)). Sudah ada di b5dee3e. Diperbaiki dengan `scheduleDate()`; setelah itu badan tes mencetak PASS.
 - Sisa: pembersihan `Stop MSA.cmd` di blok `finally` (tes baris ~82) keluar dengan kode 1 saat pilot di-host dalam proses tes. Dengan pilot tidak berjalan, `node local-msa.mjs stop` keluar 0. Belum ditentukan apakah ada sebelum P2b. **Diserahkan ke Codex** (pemilik launcher): tentukan mengapa kode 1 dan apakah assertion pembersihan perlu disesuaikan.
+- **Akar masalah pembersihan (ditemukan 2026-11-09):** shell agen memiliki `NoDefaultCurrentDirectoryInExePath=1`, jadi `cmd.exe /d /c "Stop MSA.cmd"` tidak menemukan berkas di direktori kerja (`'Stop' is not recognized`). Dengan jalur absolut (`path.resolve('Stop MSA.cmd')`) keluar 0. Diperbaiki di `tests/auth-pilot-browser.mjs`; setelah itu kedua baris `PASS pilot browser` dan `PASS pilot fresh restart and Enter/Windows Stop launcher` tercetak. `tests/windows-msa-launcher.mjs` memanggil `cmd.exe` dengan nama relatif yang sama dan rentan di lingkungan ini; belum diubah dan belum dijalankan (milik Codex).
+- **Sisa:** tes berjalan 300.013 ms melawan `timeout:300000` miliknya, jadi gagal tipis di mesin ini (banyak proses node sisa terlihat memperlambat). Timeout tidak diubah; perlu keputusan Codex/pengguna setelah proses sisa dibersihkan.
+- Delegasi Codex untuk diagnosis ini mencapai batas 180 detik `delegate.mjs` tanpa laporan akhir (bukti ada di log transkrip); beri `--timeout` lebih panjang atau minta laporan akhir lebih awal.
 - Pelajaran tooling: tes dengan tanggal tetap membusuk; gunakan helper tanggal relatif.
 
 ## 4. Catatan lain
