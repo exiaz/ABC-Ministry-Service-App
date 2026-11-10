@@ -191,3 +191,5 @@ body[data-msa-portal] .msa-hero{background:var(--primary);color:var(--on-primary
   #msa-navigation #msa-create{order:3;margin:0;font-size:0;line-height:0;gap:0;background:none}
   #msa-navigation #msa-create .ui-nav__icon{width:var(--fab-size);height:var(--fab-size);border-radius:var(--radius-round);background:var(--ink);color:var(--surface-100);box-shadow:var(--shadow-float)}
 }
+/* Avatar akun melayang di kanan atas di bawah 1101 px: judul halaman portal tidak boleh tertindih. */
+@media(max-width:1100px){body[data-msa-portal].msa-shell-active main h1:not(#portal-title){padding-right:56px;overflow-wrap:anywhere}}
