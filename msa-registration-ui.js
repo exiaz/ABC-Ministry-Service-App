@@ -12,13 +12,13 @@ if($('registration'))void mountVisuals();
 let token='',busy=false,selected,pending,requestId=crypto.randomUUID(),inputKey='';
 const deviceRoot=$('review-devices'),devicesUI=deviceRoot?createAccountDevicesUI({root:deviceRoot,request:(path,body)=>request(path,body),base:()=>'/api/a2-4/accounts/'+selected.uid+'/devices'}):null;
 let deviceManagement=false;
-const feedback=text=>{$('feedback').textContent=text;};
+const feedback=(text,tone)=>{const el=$('feedback');el.textContent=text;if(tone)el.dataset.tone=tone;else delete el.dataset.tone;};
 const labels={pending:'Menunggu',active:'Disetujui',rejected:'Ditolak',suspended:'Ditangguhkan',disabled:'Nonaktif'};
 async function request(path,body){
   const response=await msaFetch(path,{method:body===undefined?'GET':'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const value=await response.json();if(!response.ok){if([401,403].includes(response.status)&&token){token='';devicesUI?.reset();if(deviceRoot)deviceRoot.hidden=true;$('review-workspace').hidden=true;$('review-login').hidden=false;$('queue').replaceChildren();$('detail').hidden=true;$('account-info').textContent='';$('history').replaceChildren();selected=undefined;pending=undefined;$('confirmation').close();}throw Error(value.error??'Permintaan belum dapat diproses.');}return value;
 }
-async function action(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){feedback(e.name==='TimeoutError'?'Koneksi terputus. Coba lagi dengan pengajuan yang sama.':e.message);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
+async function action(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){feedback(e.name==='TimeoutError'?'Koneksi terputus. Coba lagi dengan pengajuan yang sama.':e.message,'error');}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
 if($('registration')){
   $('registration').onsubmit=e=>{e.preventDefault();void action(async()=>{
     const value={fullName:$('full-name').value,phone:$('phone').value,username:$('username').value,password:$('password').value},key=JSON.stringify([value.fullName,value.phone,value.username]);

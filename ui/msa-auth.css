@@ -7,7 +7,6 @@
 :root{--auth-photo:max(240px,55vh)}
 body.ui-auth-page[data-auth-screen=login],body.ui-auth-page.msa-registration{--auth-photo:max(200px,30vh)}
 body.mentor-account:has(#account-login:not([hidden])){--auth-photo:max(200px,34vh);background:transparent}
-html:has(body.mentor-account #account-login:not([hidden])){background:#fff8d6}
 body.ui-auth-page{background:var(--surface-200)}
 
 /* ---------- Sheet (main) ---------- */
@@ -15,7 +14,7 @@ body.ui-auth-page[data-auth-screen] main,
 body.ui-auth-page.msa-registration main,
 body.mentor-account main:has(#account-login:not([hidden])){
   max-width:none;margin:calc(var(--auth-photo) - 36px) 0 0;padding:32px 20px calc(32px + env(safe-area-inset-bottom));
-  min-height:calc(100vh - var(--auth-photo) + 36px);background:#fff;color:#231f20;border-radius:36px 36px 0 0;
+  min-height:calc(100vh - var(--auth-photo) + 36px);background:var(--surface-200);color:var(--ink);border-radius:36px 36px 0 0;
   box-shadow:0 -8px 24px rgba(35,31,32,.12)}
 body.mentor-account:has(#account-login:not([hidden])) main>header{margin:0}
 
@@ -23,7 +22,7 @@ body.mentor-account:has(#account-login:not([hidden])) main>header{margin:0}
 body.ui-auth-page #portal-welcome .msa-visual,
 body.ui-auth-page.msa-registration .msa-visual,
 body.mentor-account #account-login .msa-visual{
-  position:fixed;top:0;left:0;right:0;z-index:-1;width:auto;height:var(--auth-photo);max-width:none;margin:0;border-radius:0;background:#64a4d9}
+  position:fixed;top:0;left:0;right:0;z-index:-1;width:auto;height:var(--auth-photo);max-width:none;margin:0;border-radius:0;background:var(--accent-3)}
 /* Layar masuk memakai foto slot welcome yang sama: bagian welcome tetap dirender tanpa teks. */
 body.ui-auth-page[data-auth-screen=login] #portal-welcome[hidden]{display:block!important;height:0;margin:0;overflow:visible}
 body.ui-auth-page[data-auth-screen=login] #portal-welcome>.ui-auth__body{display:none}
@@ -34,11 +33,11 @@ body.ui-auth-page[data-auth-screen] #portal-brand,
 body.ui-auth-page.msa-registration #brand,
 body.mentor-account:has(#account-login:not([hidden])) #account-brand{
   position:absolute;top:16px;left:16px;z-index:2;display:flex;align-items:center;gap:12px;padding:6px 16px;margin:0;background:rgba(255,255,255,.94);border-radius:999px;box-shadow:0 2px 10px rgba(35,31,32,.15)}
-body.mentor-account:has(#account-login:not([hidden])) #account-brand .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 4px;border:0;background:none;color:#c81e1e;font:800 15px/20px "Nunito Sans",system-ui,sans-serif;text-decoration:underline}
+body.mentor-account:has(#account-login:not([hidden])) #account-brand .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 4px;border:0;background:none;color:var(--primary);font:800 15px/20px "Nunito Sans",system-ui,sans-serif;text-decoration:underline}
 
 /* ---------- Pembungkus konten ---------- */
 .ui-auth__body,.ui-auth__main{display:flex;flex-direction:column;gap:16px}
-.ui-auth .ui-h-greeting{color:#231f20}
+.ui-auth .ui-h-greeting{color:var(--ink)}
 .ui-auth__actions{display:flex;flex-direction:column;gap:12px;margin-top:8px}
 .ui-auth__mentor{margin:0;text-align:center}
 .ui-auth.ui-auth .ui-auth__mentor a,.ui-auth.ui-auth .auth-switch a,.ui-auth.ui-auth .portal-recovery,.ui-auth.ui-auth.ui-auth-login form+p a{
@@ -59,11 +58,17 @@ body.ui-auth-page[data-auth-screen] #portal-login,body.ui-auth-page #registratio
   max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 
 /* ---------- Pesan, galat dan memuat ---------- */
-.ui-auth-page #portal-feedback:not(:empty),.ui-auth-page #feedback:not(:empty),body.mentor-account:has(#account-login:not([hidden])) #account-feedback:not(:empty){
-  margin:0 0 16px;padding:12px 16px;background:#fff8d6;border:1.5px solid var(--primary,#c81e1e);border-left-width:6px;border-radius:28px;color:#231f20;font:var(--type-body)}
+:root{--auth-i-info:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%2710%27/%3E%3Cpath d=%27M12 16v-4M12 8h.01%27/%3E%3C/svg%3E");--auth-i-alert:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%2710%27/%3E%3Cpath d=%27M12 8v4M12 16h.01%27/%3E%3C/svg%3E")}
+/* Info/status: latar biru pucat, tepi tipis, ikon + teks. Galat (D7b): tepi merah 2px penuh, ikon + teks. Tanpa garis kiri tebal. */
+.ui-auth-page #portal-feedback:not(:empty),.ui-auth-page #feedback:not(:empty),body.mentor-account:has(#account-login:not([hidden])) #account-feedback:not(:empty),body.account-recovery.ui-root #feedback:not(:empty){
+  display:flex;align-items:flex-start;gap:12px;margin:0 0 16px;padding:12px 16px;background:var(--blue-pale);border:1.5px solid var(--accent-3-text);border-radius:var(--radius-lg);color:var(--ink);font:var(--type-body);overflow-wrap:anywhere}
+.ui-auth-page #portal-feedback:not(:empty)::before,.ui-auth-page #feedback:not(:empty)::before,body.mentor-account:has(#account-login:not([hidden])) #account-feedback:not(:empty)::before,body.account-recovery.ui-root #feedback:not(:empty)::before{
+  content:"";flex:none;width:24px;height:24px;background:var(--accent-3-text);-webkit-mask:var(--auth-i-info) center/contain no-repeat;mask:var(--auth-i-info) center/contain no-repeat}
+.ui-auth-page #portal-feedback:not(:empty),body.mentor-account:has(#account-login:not([hidden])) #account-feedback:not(:empty),.ui-auth-page #feedback[data-tone=error]:not(:empty),body.account-recovery.ui-root #feedback[data-tone=error]:not(:empty){background:var(--surface-100);border:2px solid var(--primary)}
+.ui-auth-page #portal-feedback:not(:empty)::before,body.mentor-account:has(#account-login:not([hidden])) #account-feedback:not(:empty)::before,.ui-auth-page #feedback[data-tone=error]:not(:empty)::before,body.account-recovery.ui-root #feedback[data-tone=error]:not(:empty)::before{background:var(--primary);-webkit-mask-image:var(--auth-i-alert);mask-image:var(--auth-i-alert)}
 .ui-auth-page #portal-feedback:empty,.ui-auth-page #feedback:empty{display:none}
 .ui-auth [aria-busy=true] .ui-btn--primary[disabled]{background:var(--primary);color:var(--on-primary);opacity:.9;cursor:progress}
-.ui-auth [aria-busy=true] .ui-btn--primary[disabled]::before{content:"";width:18px;height:18px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:ui-spin .9s linear infinite}
+.ui-auth [aria-busy=true] .ui-btn--primary[disabled]::before{content:"";width:18px;height:18px;border:3px solid rgba(255,255,255,.4);border-top-color:var(--surface-200);border-radius:50%;animation:ui-spin .9s linear infinite}
 .ui-auth .ui-btn[disabled]{opacity:1}
 
 /* ---------- Formulir ---------- */
@@ -73,10 +78,12 @@ body.ui-auth-page[data-auth-screen] #portal-login,body.ui-auth-page #registratio
 .ui-auth :is(#phone-help,#username-help,#password-help){margin:-8px 0 0}
 .ui-auth .registration-intro,.ui-auth .registration-pilot{margin:0;color:var(--ink-muted);font:var(--type-body)}
 .ui-auth .registration-pilot{font:var(--type-caption)}
+.ui-auth .ui-auth__pilot{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control);margin:0 0 4px;padding:var(--space-2) var(--space-4);background:var(--accent-3);color:var(--on-accent);border-radius:var(--radius-lg);font:var(--type-caption);font-weight:800}
+.ui-auth .ui-auth__pilot .ui-icon{flex:none}
 .ui-auth #registration h1{font:var(--type-greeting);margin:0;letter-spacing:0;text-align:left}
 .ui-auth #registration{display:flex;flex-direction:column;gap:16px}
 .ui-auth .account-remember{display:flex;align-items:center;gap:12px;min-height:48px;margin:0}
-.ui-auth .account-remember input{width:24px;height:24px;min-height:24px;margin:0;flex:none;accent-color:var(--primary)}
+.ui-auth .account-remember input{width:24px;height:24px;min-height:24px;margin:0;flex:none;accent-color:var(--primary);font-size:16px}
 .ui-auth #account-remember-help{margin:-8px 0 0;font:var(--type-caption);color:var(--ink-muted);border:0;padding:0}
 .ui-auth .muted{margin:0;font:var(--type-caption);color:var(--ink-muted);border:0;padding:0}
 .ui-auth-login form+p{margin:0}
@@ -101,42 +108,49 @@ body.account-recovery.ui-root{min-height:100vh}
 body.account-recovery.ui-root main{max-width:640px;padding:24px 20px 48px}
 body.account-recovery.ui-root #recovery-brand{margin-bottom:16px}
 body.account-recovery.ui-root main>h1{font:var(--type-greeting);margin:8px 0 12px;letter-spacing:0}
-body.account-recovery.ui-root main>p:not([id]){margin:0;font:var(--type-label);letter-spacing:var(--label-tracking);color:var(--accent-3-text)}
-body.account-recovery.ui-root #request-screen{max-width:none;background:#fff;border-radius:var(--radius-xl);padding:24px;box-shadow:var(--shadow-card)}
+body.account-recovery.ui-root #request-screen{max-width:none;background:var(--surface-200);border-radius:var(--radius-xl);padding:24px;box-shadow:var(--shadow-card)}
 body.account-recovery.ui-root #request-screen>p{margin:0 0 16px;font:var(--type-body)}
 body.account-recovery.ui-root #recovery-request{display:flex;flex-direction:column;gap:16px;margin:0;padding:0;border:0;background:transparent}
 body.account-recovery.ui-root #request-pending{margin:16px 0 0;padding:20px;border:0;background:var(--blue-pale);border-radius:var(--radius-lg)}
 body.account-recovery.ui-root #request-pending h2{font:var(--type-title);margin:0 0 8px}
 body.account-recovery.ui-root #request-pending p{margin:0 0 12px;font:var(--type-body)}
-body.account-recovery.ui-root #feedback:not(:empty){margin:0 0 16px}
 
 /* ---------- Pemulihan (ruang peninjau) ---------- */
 body.account-recovery.ui-root main:has(#review-workspace:not([hidden])){max-width:960px}
-body.account-recovery.ui-root #reviewer-entry{margin:16px 0 0;padding:8px 20px;background:#fff;border-radius:var(--radius-xl);box-shadow:var(--shadow-card)}
+body.account-recovery.ui-root #reviewer-entry{margin:16px 0 0;padding:8px 20px;background:var(--surface-200);border-radius:var(--radius-xl);box-shadow:var(--shadow-card)}
 body.account-recovery.ui-root #reviewer-entry summary{min-height:48px;font:var(--type-button);color:var(--accent-3-text);cursor:pointer}
 body.account-recovery.ui-root #reviewer-entry[open] summary{margin-bottom:8px}
 body.account-recovery.ui-root #recovery-login{margin:0 0 16px;padding:0;border:0;background:transparent}
 body.account-recovery.ui-root #review-workspace .review-toolbar{margin:24px 0 16px}
 body.account-recovery.ui-root #recovery-queue{display:flex;flex-direction:column;gap:12px;margin:0}
-body.account-recovery.ui-root #recovery-queue article{margin:0;padding:20px;border:0;border-radius:var(--radius-xl);background:#fff}
+body.account-recovery.ui-root #recovery-queue article{margin:0;padding:20px;border:0;border-radius:var(--radius-xl);background:var(--surface-soft);box-shadow:none;overflow-wrap:anywhere}
+body.account-recovery.ui-root .review-state .ui-icon{flex:none;margin-top:3px}
+body.account-recovery.ui-root #recovery-queue[aria-busy=true]{opacity:.6}
+body.account-recovery.ui-root #recovery-queue .ui-state{background:var(--surface-soft)}
 body.account-recovery.ui-root #recovery-queue article h3{margin:0 0 8px}
 body.account-recovery.ui-root #recovery-queue article p{margin:0 0 12px}
-body.account-recovery.ui-root .review-state.ui-badge{max-width:100%;white-space:normal;padding:4px 12px;border-radius:var(--radius-pill);background:var(--blue-pale);color:var(--accent-3-text);font:var(--type-caption);font-weight:800;overflow-wrap:anywhere}
-body.account-recovery.ui-root #feedback:not(:empty){padding:12px 20px;border:1.5px solid var(--accent-3-text);border-left-width:6px;border-radius:var(--radius-lg);background:var(--blue-pale);color:var(--ink)}
-body.account-recovery.ui-root #recovery-review{margin:16px 0 0;padding:24px;border:0;border-top:0;border-radius:var(--radius-xl);background:#fff;box-shadow:var(--shadow-card)}
+body.account-recovery.ui-root .review-state.ui-badge{display:inline-flex;align-items:flex-start;gap:6px;max-width:100%;white-space:normal;padding:4px 12px;border-radius:var(--radius-pill);background:var(--blue-pale);color:var(--accent-3-text);font:var(--type-caption);font-weight:800;overflow-wrap:anywhere}
+body.account-recovery.ui-root #recovery-review{margin:16px 0 0;padding:24px;border:1.5px solid var(--line);border-radius:var(--radius-xl);background:var(--surface-100);box-shadow:none}
 body.account-recovery.ui-root #recovery-review[hidden]{display:none}
 body.account-recovery.ui-root #recovery-review>p{margin:0}
-body.account-recovery.ui-root #recovery-review fieldset{margin:0;padding:20px;border:1.5px solid var(--line);border-radius:var(--radius-lg);min-width:0}
-body.account-recovery.ui-root #recovery-review legend{padding:0 8px;font:var(--type-button)}
+body.account-recovery.ui-root #recovery-review fieldset{margin:0;padding:20px;border:0;border-radius:var(--radius-lg);background:var(--surface-soft);min-width:0}
+body.account-recovery.ui-root #recovery-review legend{float:left;width:100%;padding:0 0 8px;font:var(--type-title)}
+body.account-recovery.ui-root #recovery-review legend+*{clear:both}
+body.account-recovery.ui-root #recovery-back{min-height:var(--control)}
 body.account-recovery.ui-root #recovery-review select.ui-select{min-height:var(--control);border-radius:var(--radius-pill)}
 body.account-recovery.ui-root #recovery-review .check{margin:0}
-body.account-recovery.ui-root dialog.ui-auth__dialog{width:min(92vw,520px);padding:24px;border:0;border-radius:var(--radius-xl);background:#fff;color:var(--ink);box-shadow:0 12px 40px rgba(35,31,32,.35)}
-body.account-recovery.ui-root dialog.ui-auth__dialog::backdrop{background:rgba(35,31,32,.45)}
+body.account-recovery.ui-root dialog.ui-auth__dialog{width:100%;max-width:560px;max-height:90vh;overflow:auto;margin:auto auto 0;padding:var(--space-5) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));border:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;background:var(--surface-100);color:var(--ink);box-shadow:none}
+body.account-recovery.ui-root dialog.ui-auth__dialog::before{content:"";display:block;width:40px;height:4px;margin:0 auto var(--space-4);border-radius:var(--radius-pill);background:var(--control-border)}
+body.account-recovery.ui-root dialog.ui-auth__dialog::backdrop{background:rgba(35,31,32,.55)}
 body.account-recovery.ui-root dialog.ui-auth__dialog h2{margin:0 0 12px}
 body.account-recovery.ui-root dialog.ui-auth__dialog p{margin:0 0 12px;font:var(--type-body)}
 body.account-recovery.ui-root #review-workspace .ui-btn-group{flex-direction:row;flex-wrap:wrap;gap:8px}
-body.account-recovery.ui-root dialog.ui-auth__dialog .ui-btn-group>.ui-btn{flex:1 1 140px}
+body.account-recovery.ui-root dialog.ui-auth__dialog .ui-btn-group{display:flex;flex-direction:row;gap:var(--space-2);margin-top:var(--space-5)}
+body.account-recovery.ui-root dialog.ui-auth__dialog .ui-btn-group>.ui-btn{flex:1 1 0;min-width:0}
+body.account-recovery.ui-root dialog.ui-auth__dialog .ui-btn-group>.ui-btn--primary{flex:1.4 1 0}
 @media (min-width:900px){
+  body.account-recovery.ui-root dialog.ui-auth__dialog{margin:auto;border-radius:var(--radius-xl)}
+  body.account-recovery.ui-root dialog.ui-auth__dialog::before{display:none}
   body.account-recovery.ui-root .recovery-layout{grid-template-columns:minmax(260px,1fr) minmax(0,1.6fr);gap:24px}
   body.account-recovery.ui-root #recovery-review{margin-top:0}
 }
@@ -162,7 +176,7 @@ body.account-recovery.ui-root dialog.ui-auth__dialog .ui-btn-group>.ui-btn{flex:
 
 /* Gaya Pil terbaru: media kiri dan form kanan pada desktop, sheet putih di ponsel.
    Hanya lapisan tampilan; slot terpublikasi dan seluruh hook autentikasi dipertahankan. */
-html:has(body.mentor-account #account-login:not([hidden])){background:var(--surface-100)}
+html:has(body.mentor-account #account-login:not([hidden])){background:var(--surface-100,Canvas)}
 body.ui-auth-page[data-auth-screen],body.mentor-account:has(#account-login:not([hidden])){background:var(--surface-100)}
 body.ui-auth-page[data-auth-screen] main,body.mentor-account main:has(#account-login:not([hidden])){background:var(--surface-100);color:var(--ink);box-shadow:none;border-radius:var(--radius-xl) var(--radius-xl) 0 0}
 body.ui-auth-page[data-auth-screen] #portal-brand,body.mentor-account:has(#account-login:not([hidden])) #account-brand{background:var(--surface-100);box-shadow:none;border:1px solid var(--line);border-radius:var(--radius-pill)}
@@ -170,10 +184,11 @@ body.ui-auth-page[data-auth-screen] #portal-brand,body.mentor-account:has(#accou
 .ui-auth .ui-auth__form,.ui-auth-login #account-login{display:block}
 .ui-auth .ui-h-screen,.ui-auth .ui-h-greeting,.ui-auth-page #portal-heading h1{font:var(--type-greeting)}
 .ui-auth :is(.ui-input,.ui-select){min-height:var(--field-height);background:var(--surface-soft)}
-.ui-auth .ui-password{background:var(--surface-soft)}
+.ui-auth .ui-password{background:transparent;border-radius:var(--radius-pill)}
+.ui-auth .ui-password .ui-input{padding-right:104px}
+.ui-auth .ui-password .ui-btn{right:var(--space-2)}
 .ui-auth .ui-btn--secondary{background:var(--surface-soft);border-color:var(--surface-soft);color:var(--ink)}
 .ui-auth :is(.ui-btn,input,select){box-shadow:none;transition-duration:var(--motion-duration);transition-timing-function:var(--motion-ease)}
-body.ui-auth-page #portal-feedback:not(:empty),body.mentor-account:has(#account-login:not([hidden])) #account-feedback:not(:empty){background:var(--surface-100);border:2px solid var(--primary);border-radius:var(--radius-lg);color:var(--ink)}
 .ui-auth-page .msa-visual:has(>img[src$="msa-auth-documentation.png"])::after,body.mentor-account #account-login .msa-visual:has(>img[src$="msa-auth-documentation.png"])::after{content:'Ilustrasi kegiatan belajar';position:absolute;right:16px;bottom:48px;padding:4px 12px;background:var(--surface-100);color:var(--ink-muted);font:var(--type-label);border-radius:var(--radius-pill)}
 @media(min-width:900px){
  body.ui-auth-page[data-auth-screen] main,body.mentor-account main:has(#account-login:not([hidden])){max-width:none;width:auto;margin:0;min-height:100svh;padding:80px max(40px,calc((50vw - 440px)/2)) 40px calc(50vw + 60px);border-radius:var(--radius-flat);display:flex;flex-direction:column;justify-content:center}
