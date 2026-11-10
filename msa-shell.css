@@ -1,13 +1,13 @@
 /* Shared visual tokens, scoped to the opt-in MSA portal. No legacy layout reset. */
 body[data-msa-portal],body.mentor-account{
-  --msa-ink:#20314d;--msa-muted:#526177;--msa-blue:#1455bd;--msa-line:#dce3ec;
-  --msa-paper:#fff;--msa-canvas:#f6f7fa;--msa-radius:12px;
+  --msa-ink:var(--ink);--msa-muted:var(--ink-muted);--msa-blue:var(--accent-3-text);--msa-line:var(--line);
+  --msa-paper:var(--surface-200);--msa-canvas:var(--surface-soft);--msa-radius:12px;
 }
 body[data-msa-portal]{background:var(--msa-canvas);color:var(--msa-ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
 body[data-msa-portal] h1{font-size:clamp(26px,3vw,34px);line-height:1.2;letter-spacing:-.7px}
 body[data-msa-portal] h2{font-size:22px;line-height:1.3}
 body[data-msa-portal] h3{font-size:17px}
-body[data-msa-portal] :is(input,select,textarea):not(.ui-input){font-size:16px;min-height:44px;border-color:#8290a4}
+body[data-msa-portal] :is(input,select,textarea):not(.ui-input){font-size:16px;min-height:44px;border-color:var(--control-border)}
 body[data-msa-portal] :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){min-height:44px;font-size:16px;box-shadow:none}
 body[data-msa-portal] button:not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){background:var(--msa-blue);color:white;border:1px solid var(--msa-blue);border-radius:8px}
 body[data-msa-portal] button.btn:not(.primary):not(.danger){background:white;color:var(--msa-blue);border-color:var(--msa-line)}
@@ -17,7 +17,7 @@ body[data-msa-portal] button.secondary{color:var(--msa-blue);background:white;bo
 body[data-msa-portal] :is(form,article,dialog){border-color:var(--msa-line);border-radius:var(--msa-radius);box-shadow:none}
 body[data-msa-portal] :is(a:not(.ui-btn),summary){color:var(--msa-blue)}
 body[data-msa-portal] main a:not(.ui-btn){display:inline-flex;align-items:center;min-height:44px;padding:8px 4px}
-body[data-msa-portal] :focus-visible{outline:3px solid #1455bd;outline-offset:3px}
+body[data-msa-portal] :focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
 body[data-msa-portal] :is(main,section,nav,article,header,footer){min-width:0}
 body[data-msa-portal] button:disabled:not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){opacity:.6;cursor:wait}
 body[data-msa-portal] .msa-eyebrow{font-size:12px;letter-spacing:1px;font-weight:750;color:var(--msa-muted);margin:0 0 8px}
@@ -55,7 +55,7 @@ body[data-msa-portal] #admin-root .admin-tabs button.active{color:var(--msa-blue
 
 
 /* Workspace presentation: tokens and portal-only dashboard. */
-body[data-msa-portal]{--msa-canvas:#f7f6f1;--msa-ink:#172b46;--msa-muted:#4d5c6d;--msa-blue:#174f91;--msa-line:#d9ddd9;--msa-paper:#fffefa;--msa-red:#a62e36;--msa-yellow:#f2ca63;--msa-space:16px;--msa-radius:12px}
+body[data-msa-portal]{--msa-canvas:var(--surface-soft);--msa-ink:var(--ink);--msa-muted:var(--ink-muted);--msa-blue:var(--accent-3-text);--msa-line:var(--line);--msa-paper:var(--surface-200);--msa-red:var(--primary);--msa-yellow:var(--accent-yellow);--msa-space:16px;--msa-radius:12px}
 body[data-msa-portal].msa-shell-active.msa-portal main.intake{max-width:1200px}
 .msa-shell-active.msa-portal .portal-heading{border-bottom:1px solid var(--msa-line);padding-bottom:18px}
 .msa-shell-active.msa-portal .portal-heading h1{font-size:clamp(32px,4vw,44px);letter-spacing:-1.3px}
@@ -76,8 +76,8 @@ body[data-msa-portal].msa-shell-active.msa-portal main.intake{max-width:1200px}
 
 /* ---------- U4: kerangka bersama portal (sidebar terang desktop, nav bawah + FAB ponsel) ----------
    Token memakai .ui-tokens pada #msa-navigation (ui/msa-tokens.css, dimuat shell bila belum ada). */
-body[data-msa-portal].msa-shell-active{background:#fff8d6;padding-top:calc(64px + env(safe-area-inset-top,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
-#msa-skip{position:fixed;top:-100px;left:16px;background:#fff;color:#1d5f99;z-index:100;padding:12px 20px;min-height:48px;border-radius:999px;font-weight:800;box-shadow:0 8px 24px rgba(35,31,32,.18)}
+body[data-msa-portal].msa-shell-active{background:var(--surface-200);padding-top:calc(64px + env(safe-area-inset-top,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+#msa-skip{position:fixed;top:-100px;left:16px;background:var(--surface-200);color:var(--accent-3-text);z-index:100;padding:12px 20px;min-height:48px;border-radius:999px;font-weight:800;box-shadow:0 8px 24px rgba(35,31,32,.18)}
 #msa-skip:focus{top:12px}
 #msa-navigation.ui-nav{z-index:20}
 #msa-navigation :focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}

@@ -52,7 +52,7 @@
 @media(min-width:600px){.mentor-account .account-access-groups{grid-template-columns:1fr 1fr}.mentor-account .pairing-actions>.btn{flex:0 1 auto}}
 
 /* U5: beranda dan absensi Mentor. Token C10 datang dari .ui-tokens (ui/msa-tokens.css); dicakup ke body.mentor-account agar halaman legacy tidak berubah. */
-.mentor-account.account-signed-in{background:var(--surface-200,#fff);color:#231f20;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.mentor-account.account-signed-in{background:var(--surface-200);color:var(--ink);padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .mentor-account svg.icon{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mentor-account .btn:not(.ui-btn){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);padding:0 var(--space-5);border:2px solid var(--primary);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--primary);font:var(--type-button);text-decoration:none}
 .mentor-account .btn.primary:not(.ui-btn){background:var(--primary);color:var(--on-primary)}
@@ -118,7 +118,7 @@
 .mentor-account .ui-mentor .status-select>svg.icon{position:static;pointer-events:none}
 .mentor-account .ui-mentor .status-select select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
 .mentor-account .ui-mentor .status-select:focus-within{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:var(--radius-round)}
-.mentor-account .ui-mentor .mentor-cta{position:sticky;bottom:calc(var(--nav-height) + var(--safe-bottom) + var(--space-2));z-index:10;display:grid;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-lg);background:var(--surface-200);box-shadow:0 -6px 16px rgba(255,248,214,.95)}
+.mentor-account .ui-mentor .mentor-cta{position:sticky;bottom:calc(var(--nav-height) + var(--safe-bottom) + var(--space-2));z-index:10;display:grid;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-lg);background:var(--surface-200);box-shadow:0 -6px 16px rgba(255,255,255,.95)}
 .mentor-account dialog{border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink)}
 .mentor-account .ui-mentor .backup-groups{border-radius:var(--radius-xl);border-top:0}
 .mentor-account .ui-mentor .account-group-choice{border-radius:var(--radius-lg)}
@@ -150,7 +150,7 @@
 
 .mentor-account .ui-mentor{display:flex;flex-direction:column}
 .mentor-account .ui-mentor>#account-device:has(.mentor-offline){order:-1}
-.mentor-account #account-feedback:not(:empty){border-left:0;border-radius:var(--radius-lg,28px);background:#dae9f6;color:#231f20;font-weight:700}
+.mentor-account #account-feedback:not(:empty){border-left:0;border-radius:var(--radius-lg,28px);background:var(--blue-pale);color:var(--ink);font-weight:700}
 
 .mentor-account .btn.danger:not(.ui-btn){background:var(--primary);color:var(--on-primary)}
 .mentor-account .ui-mentor .panel{margin:var(--space-4) 0}
@@ -161,14 +161,14 @@ body[data-screen=device] :is(#account-profile,#account-attendance),
 body[data-screen=attendance] :is(#account-profile,#account-device,#account-manage-devices,#account-device-management){display:none!important}
 
 /* D1: kartu fokus merah, cadangan gelap, lainnya abu. */
-.mentor-account .ui-mentor .mentor-focus-card{background:var(--primary);color:#fff}
-.mentor-account .ui-mentor .mentor-backup-card{background:var(--ink);color:#fff}
-.mentor-account .ui-mentor :is(.mentor-focus-card,.mentor-backup-card) :is(.ui-service-card__org,.ui-service-card__title,.ui-service-card__meta,.ui-btn__reason){color:#fff}
-.mentor-account .ui-mentor :is(.mentor-focus-card,.mentor-backup-card) .ui-service-card__stub{background:rgba(255,255,255,.18);color:#fff}
+.mentor-account .ui-mentor .mentor-focus-card{background:var(--primary);color:var(--surface-200)}
+.mentor-account .ui-mentor .mentor-backup-card{background:var(--ink);color:var(--surface-200)}
+.mentor-account .ui-mentor :is(.mentor-focus-card,.mentor-backup-card) :is(.ui-service-card__org,.ui-service-card__title,.ui-service-card__meta,.ui-btn__reason){color:var(--surface-200)}
+.mentor-account .ui-mentor :is(.mentor-focus-card,.mentor-backup-card) .ui-service-card__stub{background:rgba(255,255,255,.18);color:var(--surface-200)}
 .mentor-account .ui-mentor .ui-service-card .ui-btn--block{justify-content:space-between;padding-right:var(--space-2)}
-.mentor-account .ui-mentor .mentor-go{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:var(--radius-round);background:var(--ink);color:#fff}
+.mentor-account .ui-mentor .mentor-go{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:var(--radius-round);background:var(--ink);color:var(--surface-200)}
 .mentor-account .ui-mentor .ui-btn:disabled .mentor-go{background:var(--disabled-ink);color:var(--disabled-bg)}
-.mentor-account .ui-mentor .mentor-focus-card .ui-btn--primary:not(:disabled){background:#fff;color:var(--ink)}
+.mentor-account .ui-mentor .mentor-focus-card .ui-btn--primary:not(:disabled){background:var(--surface-200);color:var(--ink)}
 
 /* D2: kepala layar Absensi dan ringkasan gelap dengan cincin. */
 .mentor-account .ui-mentor .mentor-attend-head{align-items:center;gap:var(--space-3)}
@@ -176,7 +176,7 @@ body[data-screen=attendance] :is(#account-profile,#account-device,#account-manag
 .mentor-account .ui-mentor .mentor-attend-head h1{margin:0}
 .mentor-account .ui-mentor .mentor-attend-head p{margin:var(--space-1) 0 0;color:var(--ink-muted);font:var(--type-caption)}
 .mentor-account .ui-mentor .mentor-back{flex:none;border-color:transparent;background:var(--surface-soft)}
-.mentor-account .ui-mentor .mentor-progress{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4);border-radius:var(--radius-xl);background:var(--ink);color:#fff}
+.mentor-account .ui-mentor .mentor-progress{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4);border-radius:var(--radius-xl);background:var(--ink);color:var(--surface-200)}
 .mentor-account .ui-mentor .mentor-ring{position:relative;flex:none;display:grid;place-items:center;width:112px;height:112px;border-radius:var(--radius-round);background:conic-gradient(var(--accent-yellow) calc(var(--pct)*1%),rgba(255,255,255,.22) 0)}
 .mentor-account .ui-mentor .mentor-ring::before{content:"";position:absolute;inset:12px;border-radius:var(--radius-round);background:var(--ink)}
 .mentor-account .ui-mentor .mentor-ring__label{position:relative;text-align:center;font:var(--type-caption)}
@@ -186,7 +186,7 @@ body[data-screen=attendance] :is(#account-profile,#account-device,#account-manag
 .mentor-account .ui-mentor .mentor-progress__count strong{font:var(--type-stat);font-size:32px}
 .mentor-account .ui-mentor .mentor-progress .mentor-progress__note{color:rgba(255,255,255,.85)}
 .mentor-account .ui-mentor .mentor-progress__chips{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0}
-.mentor-account .ui-mentor .mentor-stat-chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:rgba(255,255,255,.16);color:#fff;font:var(--type-caption)}
+.mentor-account .ui-mentor .mentor-stat-chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:rgba(255,255,255,.16);color:var(--surface-200);font:var(--type-caption)}
 
 /* Ponsel: saat Absensi aktif, bilah aksi bawah menggantikan navigasi. */
 @media(max-width:899px){
