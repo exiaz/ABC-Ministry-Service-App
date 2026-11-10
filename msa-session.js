@@ -82,7 +82,7 @@ function renderCreate(){
   const current=document.getElementById('msa-create');
   if(!createAllowed){current?.remove();return;}
   if(current)return;
-  const fab=navItem('/msa-events.html#baru','Buat','plus','ui-nav__item--fab');fab.id='msa-create';nav.append(fab);
+  const fab=navItem('/msa-events.html#baru','Buat pelayanan','plus','ui-nav__item--fab');fab.id='msa-create';nav.append(fab);
 }
 function accountActions(options){
   if(options.accountActions)return options.accountActions;
@@ -100,7 +100,7 @@ function accountMenu(profile,options){
   const menu=document.createElement('details'),summary=document.createElement('summary'),avatar=document.createElement('span'),who=document.createElement('span'),role=document.createElement('strong'),name=document.createElement('span'),panel=document.createElement('div'),line=document.createElement('p');
   menu.id='msa-account';menu.className='msa-account-menu';summary.setAttribute('aria-label','Menu akun '+profile.username);
   avatar.className='msa-avatar';avatar.setAttribute('aria-hidden','true');avatar.textContent=String(profile.username??'?').replace(/^@/,'').charAt(0).toUpperCase()||'?';
-  who.className='msa-account-who';role.textContent=msaRoleLabel(profile.role);name.textContent='@'+profile.username;who.append(role,name);
+  who.className='msa-account-who';role.textContent='@'+profile.username;name.textContent=msaRoleLabel(profile.role);who.append(role,name);
   const chevron=icon('chevron-down',true);chevron.classList.add('msa-account-chevron');summary.append(avatar,who,chevron);
   panel.className='msa-account-panel';line.className='msa-account-line';line.textContent=msaRoleLabel(profile.role)+' · @'+profile.username;panel.append(line);
   const actions=accountActions(options);
@@ -134,12 +134,24 @@ export async function mountMsaShell(profile,options={}){
   const remaining=profile.modules.filter(m=>m.href!=='/msa-events.html');menu.hidden=remaining.length===0;
   for(const [title,paths] of groups){const items=remaining.filter(m=>paths.includes(m.href));if(!items.length)continue;const group=document.createElement('div'),heading=document.createElement('p');group.className='msa-nav-group';heading.textContent=title;group.append(heading);items.forEach(item=>add(group,item));panel.append(group);}
   const other=remaining.filter(m=>!groups.some(([,paths])=>paths.includes(m.href)));if(other.length){const group=document.createElement('div');group.className='msa-nav-group';other.forEach(item=>add(group,item));panel.append(group);}
-  nav.append(menu);menu.open=matchMedia('(min-width: 900px)').matches||location.hash==='#modul';
-  navigationMedia=matchMedia('(min-width: 900px)');navigationMediaChange=()=>{menu.open=navigationMedia.matches;};navigationMedia.addEventListener('change',navigationMediaChange);
+  nav.append(menu);navigationMedia=matchMedia('(min-width: 1101px)');menu.open=navigationMedia.matches||location.hash==='#modul';
+  navigationMediaChange=()=>{menu.open=navigationMedia.matches;};navigationMedia.addEventListener('change',navigationMediaChange);
+  // Di bawah 1101 px menu Modul berperan sebagai lembar menu: Escape menutup, Tab terkurung, gulir halaman dikunci, fokus kembali ke tombol.
+  const sheet=()=>menu.open&&!navigationMedia.matches;
+  const sheetKey=e=>{
+    if(!sheet())return;
+    if(e.key==='Escape'){menu.open=false;summary.focus();return;}
+    if(e.key!=='Tab')return;
+    const items=[summary,...panel.querySelectorAll('a')],at=items.indexOf(document.activeElement);
+    if(at<0||(e.shiftKey&&at===0)||(!e.shiftKey&&at===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0].focus();}
+  };
+  const sheetOutside=e=>{if(sheet()&&!menu.contains(e.target))menu.open=false;};
+  menu.addEventListener('toggle',()=>{document.body.style.overflow=sheet()?'hidden':'';if(sheet())panel.querySelector('a')?.focus();});
+  document.addEventListener('keydown',sheetKey);document.addEventListener('click',sheetOutside);
   const actions=options.accountActions,home=actions?.parentNode,after=actions?.nextSibling,account=accountMenu(profile,options);
   const close=e=>{if(!account.open)return;if(e.type==='keydown'){if(e.key==='Escape'){account.open=false;account.querySelector('summary').focus();}return;}if(!account.contains(e.target))account.open=false;};
   document.addEventListener('click',close);document.addEventListener('keydown',close);
-  shellCleanup=()=>{document.removeEventListener('click',close);document.removeEventListener('keydown',close);if(actions&&home)home.insertBefore(actions,after?.parentNode===home?after:null);};
+  shellCleanup=()=>{document.removeEventListener('click',close);document.removeEventListener('keydown',close);document.removeEventListener('keydown',sheetKey);document.removeEventListener('click',sheetOutside);document.body.style.overflow='';if(actions&&home)home.insertBefore(actions,after?.parentNode===home?after:null);};
   const banner=pilotBanner();shell.append(logo,nav,account);
   document.body.prepend(...[skip,shell,banner].filter(Boolean));document.body.classList.add('msa-shell-active');
   createAllowed=stored(createKey);renderCreate();updateMsaNavigation();

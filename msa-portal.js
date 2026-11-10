@@ -1,5 +1,5 @@
 import {msaBrand} from './msa-brand.js';
-import {msaFetch,mountMsaShell,clearMsaShell,setMsaCreate,msaRoleLabel,serviceCardHtml,uiEsc} from './msa-session.js';
+import {msaFetch,mountMsaShell,clearMsaShell,setMsaCreate,msaRoleLabel,serviceCardHtml,uiEsc,uiIcon} from './msa-session.js';
 import {mountVisuals} from './msa-visual.js';
 const $=id=>document.getElementById(id);
 $('portal-brand').innerHTML=msaBrand();
@@ -16,7 +16,7 @@ function clear(){
   if(!$('portal-workspace').hidden)history.replaceState(null,'',location.pathname+'#masuk');
   generation++;clearTimeout(expiry);clearMsaShell();
   $('portal-workspace').hidden=true;$('portal-account').textContent='';$('portal-personal').hidden=true;
-  $('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();$('portal-services').hidden=true;$('portal-new').hidden=true;
+  $('portal-schedule').replaceChildren();$('portal-schedule').className='';$('portal-stats').replaceChildren();$('portal-services').hidden=true;$('portal-new').hidden=true;
   $('portal-title').textContent='Selamat datang kembali';$('portal-eyebrow').textContent='SELAMAT DATANG';$('portal-back').hidden=false;
   $('portal-intro').textContent='Masuk untuk melihat jadwal dan ruang pelayanan Anda.';
   $('portal-local').hidden=false;$('portal-password').value='';route();
@@ -25,8 +25,8 @@ function clear(){
 async function show(profile){
   const current=++generation;clearTimeout(expiry);
   $('portal-login').hidden=true;$('portal-welcome').hidden=true;$('portal-heading').hidden=false;$('portal-back').hidden=true;$('portal-workspace').hidden=false;$('portal-local').hidden=true;delete document.body.dataset.authScreen;
-  $('portal-title').textContent='Beranda';$('portal-eyebrow').textContent=msaRoleLabel(profile.role);
-  $('portal-intro').textContent='Selamat melayani. Mulai dari jadwal atau ruang pelayanan Anda.';$('portal-account').textContent='@'+profile.username;
+  $('portal-title').textContent='Hai, '+profile.username;$('portal-eyebrow').textContent=msaRoleLabel(profile.role);
+  $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;
   document.title='ABC Ministry Service App | Beranda';void mountMsaShell(profile,{accountActions:$('portal-actions')});
   const modules=profile.modules;
   note(modules.length?'':'Belum ada modul pengelolaan yang diizinkan. Hubungi Admin.');
@@ -38,10 +38,11 @@ async function show(profile){
     const r=await request('dispatch/api/stage9b2/dashboard');if(current!==generation)return;
     const canCreate=r.organizations.some(o=>o.canCreate);$('portal-new').hidden=!canCreate;setMsaCreate(canCreate);
     $('portal-service-state').textContent='Jadwal mendatang dalam '+r.horizonDays+' hari.';
-    const groups=[['Mendatang',r.upcoming,'Belum ada pelayanan terbit mendatang.',''],['Tanggung jawab Anda',r.assigned,'Belum ada pelayanan yang menugaskan Anda.','yellow'],['Draf perlu ditinjau',r.drafts,'Tidak ada draf yang perlu Anda tindak lanjuti.','blue']];
+    const groups=[['Mendatang',r.upcoming,'Belum ada pelayanan terbit mendatang.',''],['Tanggung jawab Anda',r.assigned,'Belum ada pelayanan yang menugaskan Anda.','yellow'],['Draf perlu ditinjau',r.drafts,'Tidak ada draf yang perlu Anda tindak lanjuti.','dark']];
     // Ubin hanya menghitung baris yang sudah dikirim API beranda; tidak ada angka lain.
     $('portal-stats').innerHTML=groups.map(([title,rows,,tone])=>'<div class="ui-stat'+(tone?' ui-stat--'+tone:'')+'"><p class="ui-stat__value">'+rows.length+'</p><p class="ui-stat__label">'+uiEsc(title)+'</p></div>').join('');
-    $('portal-schedule').replaceChildren(...groups.map(([title,rows,empty])=>{
+    const none=groups.every(([,rows])=>!rows.length);$('portal-schedule').classList.toggle('portal-schedule--empty',none);
+    $('portal-schedule').replaceChildren(...(none?[(()=>{const state=document.createElement('div');state.className='ui-state portal-empty';state.innerHTML='<span class="ui-state__icon">'+uiIcon('calendar-days')+'</span><h3 class="ui-state__title">Belum ada pelayanan</h3><p class="ui-state__text">Pelayanan terbit, tugas Anda, dan draf yang perlu ditinjau akan tampil di sini.</p><a class="ui-btn ui-btn--secondary" href="/msa-events.html#kalender">Buka kalender</a>';return state;})()]:[]),...groups.map(([title,rows,empty])=>{
       const section=document.createElement('section'),heading=document.createElement('h3');heading.textContent=title;section.append(heading);
       if(!rows.length){const p=document.createElement('p');p.className='msa-empty';p.textContent=empty;section.append(p);}
       section.insertAdjacentHTML('beforeend',rows.slice(0,2).map(row=>serviceCardHtml(row,{className:'portal-event',action:'<a class="ui-btn ui-btn--tertiary" href="/msa-events.html#'+uiEsc(new URLSearchParams({organization:row.organizationId,event:row.id}))+'">Lihat pelayanan<span class="ui-sr-only"> '+uiEsc(row.name)+'</span></a>'})).join(''));
