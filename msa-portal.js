@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 $('portal-brand').innerHTML=msaBrand();
 void mountVisuals();
 let busy=false,expiry,generation=0;
-const note=text=>{$('portal-feedback').textContent=text;};
+const note=(text,tone)=>{const el=$('portal-feedback');el.textContent=text;if(text&&tone)el.setAttribute('data-tone',tone);else el.removeAttribute?.('data-tone');};
 function route(){
   if(!$('portal-workspace').hidden)return;
   const login=location.hash==='#masuk'||location.hash==='#portal-login';
@@ -58,7 +58,7 @@ async function request(path,body){
 async function action(fn){
   if(busy)return;busy=true;$('portal-login').setAttribute('aria-busy','true');$('portal-workspace').setAttribute('aria-busy','true');
   document.querySelectorAll('main button,#msa-account button').forEach(n=>n.disabled=true);$('portal-submit').textContent='Memeriksa…';
-  try{await fn();}catch(e){note(e.name==='TimeoutError'||e instanceof TypeError?'Koneksi belum tersedia. Coba lagi.':e.message);$('portal-feedback').focus();}
+  try{await fn();}catch(e){note(e.name==='TimeoutError'||e instanceof TypeError?'Koneksi belum tersedia. Coba lagi.':e.message,'error');$('portal-feedback').focus();}
   finally{busy=false;document.querySelectorAll('main button,#msa-account button').forEach(n=>n.disabled=false);$('portal-submit').textContent='Masuk';$('portal-login').setAttribute('aria-busy','false');$('portal-workspace').setAttribute('aria-busy','false');}
 }
 $('portal-show').onclick=()=>{const show=$('portal-password').type==='password';$('portal-password').type=show?'text':'password';$('portal-show').textContent=show?'Sembunyikan':'Tampilkan';$('portal-show').setAttribute('aria-label',show?'Sembunyikan kata sandi':'Tampilkan kata sandi');$('portal-show').setAttribute('aria-pressed',String(show));};
