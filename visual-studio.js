@@ -5,7 +5,7 @@ import {applyVisualMetadata,applyVisualCopy} from './msa-visual.js';
 const $=id=>document.getElementById(id),base=()=>'/api/visual/'+$('slot').value;
 let status=null,draftUrl='',fileUrl='',pending=null,busy=false,epoch=0,previewSlot='',previewDoc=null,config=null;
 let selected={file:null,blob:null,url:''},cropSnapshot=null,dirty=false,drag=null;
-const sources=new Map(),files=new Set(['msa-visual-default.jpg','msa-visual-welcome.jpg','msa-visual-auth.jpg','msa-visual-dashboard.jpg','msa-visual-program.jpg','msa-visual-campaign.jpg']);
+const sources=new Map(),files=new Set(['msa-auth-documentation.png','msa-visual-default.jpg','msa-visual-welcome.jpg','msa-visual-auth.jpg','msa-visual-dashboard.jpg','msa-visual-program.jpg','msa-visual-campaign.jpg']);
 const say=message=>{$('feedback').textContent=message;};
 function saved(message){say(message);$('save-message').textContent=message;$('save-result').showModal();}
 $('save-result-close').onclick=()=>$('save-result').close();

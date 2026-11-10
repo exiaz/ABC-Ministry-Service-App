@@ -215,7 +215,7 @@ test('Visual lifecycle isolates drafts and revisions, checks authorization, rest
     for(const base of [f.base,mentorBase]){const info=await publicRead(base,slot);assert.equal(info.status,200);assert.equal(info.headers.get('cache-control'),'no-store');const value=await info.json();assert.equal(value.revision,2);const image=await publicRead(base,slot,2);assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/png');}
     const missing='**/visual/published/'+slot+'/2';await lifecyclePage.route(missing,route=>route.fulfill({status:404}));
     await selectSlot(lifecyclePage,slot);await lifecyclePage.getByText('Tidak ada draf; menampilkan publikasi saat ini.').waitFor();
-    await lifecyclePage.waitForFunction(s=>{const img=document.querySelector('#layout-preview').contentDocument?.querySelector(`[data-visual-slot="${s}"] img`);return img?.getAttribute('src')==='/assets/msa-visual-default.jpg'&&img.complete&&img.naturalWidth>0;},slot);
+    await lifecyclePage.waitForFunction(s=>{const img=document.querySelector('#layout-preview').contentDocument?.querySelector(`[data-visual-slot="${s}"] img`);return img?.getAttribute('src')===(s==='login'?'/assets/msa-auth-documentation.png':'/assets/msa-visual-default.jpg')&&img.complete&&img.naturalWidth>0;},slot);
     await lifecyclePage.unroute(missing);await lifecyclePage.locator('#reload').click();
     await lifecyclePage.waitForFunction(s=>{const img=document.querySelector('#layout-preview').contentDocument?.querySelector(`[data-visual-slot="${s}"] img`);return img?.getAttribute('src')==='/visual/published/'+s+'/2'&&img.complete&&img.naturalWidth>0;},slot);
   }
@@ -230,7 +230,7 @@ test('Visual lifecycle isolates drafts and revisions, checks authorization, rest
     }
     await page.route('**/visual/published/login/2',route=>route.fulfill({status:404}));
     await page.goto(mentorBase+'/mentor-account.html');
-    await page.waitForFunction(()=>{const img=document.querySelector('[data-visual-slot="login"] img');return img?.complete&&img.naturalWidth>0&&img.getAttribute('src')==='/assets/msa-visual-default.jpg';});
+    await page.waitForFunction(()=>{const img=document.querySelector('[data-visual-slot="login"] img');return img?.complete&&img.naturalWidth>0&&img.getAttribute('src')==='/assets/msa-auth-documentation.png';});
   }finally{await browser.close();}
   const oldImage=Buffer.from(await (await publicRead(f.base,'login',2)).arrayBuffer());
   assert.equal((await f.request(path('login','draft'),upload(2,99))).status,200);
