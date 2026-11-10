@@ -1,5 +1,9 @@
 # ABC Attendance — status revisi
 
+## 10 November 2026 — UI/UX Pil P0–P3 dan grand plan P3c–P7
+
+**IMPLEMENTED (lapisan tampilan) untuk P0–P2b; P3 PARTIAL; P4–P7 PLANNED / NOT IMPLEMENTED.** Pil menjadi satu-satunya arah visual (C10 historis). P0: `BRIEF.md` diselaraskan. P1: komponen bersama `ui/msa-*` dan galeri mengikuti Pil. P2/P2b: halaman Mentor lepas dari `styles.css`; Beranda, Absensi dan Perangkat menjadi layar terpisah dengan kartu fokus dan cincin. P3: layar masuk, daftar dan pemulihan tanpa krem, galat/info berikon; sisa (nada umpan balik di `msa-portal.js`/`mentor-account.js`, alasan tombol nonaktif) masuk P3c. Rincian dan hasil tes per fase: [P0–P1](docs/status/2026-11-06-claude-p1-orkestrasi.md), [P2](docs/status/2026-11-08-claude-p2-orkestrasi.md), [P2b](docs/status/2026-11-08-claude-sonnet-p2b-layar-mentor.md), [P3](docs/status/2026-11-09-claude-p3-orkestrasi.md). Rencana lanjutan dan prompt worker: [grand plan](docs/status/2026-11-10-claude-grand-plan-ui.md); baseline S0: [laporan S0](docs/status/2026-11-10-claude-s0-baseline.md). Belum diuji: perangkat fisik, Safari/iOS, screen reader. Produksi: NO-GO.
+
 ## 5 November 2026 — Lock otomatis dan koordinasi sesi agent
 
 **IMPLEMENTED / TESTED pada hook lokal dan fixture Windows.** Lock workspace per sesi, penolakan stale edit, lifecycle pelepasan setelah tool selesai, dan pemulihan operator bertoken ditambahkan. Skill koordinasi dibagi oleh Claude/Codex; state runtime diabaikan Git. Unit 249/249, native tambahan 3/3 dan pemeriksaan sintaks/import 249 berkas lulus. Aktivasi/trust pada dua sesi AI interaktif baru belum diuji; tinjau `/hooks` sebelum pemakaian. Batas dan bukti: [laporan workspace lock](docs/status/2026-11-05-codex-workspace-lock.md). Produksi aplikasi: NO-GO.
