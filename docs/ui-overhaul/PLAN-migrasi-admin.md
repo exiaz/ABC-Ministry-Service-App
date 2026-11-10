@@ -34,7 +34,7 @@ Menghapus `admin.html`, `a1.html`, `styles.css`, dan modul `admin-*.js`/`secure-
 `npm.cmd run check`, `npm.cmd test`, `node tests/stage3.mjs --a2-3` (+ `--visual` bila menyentuh Visual Studio), tangkapan Chrome 360/390/768/1365, laporan di `docs/status/`.
 
 ## Keputusan terbuka untuk pengguna
-1. Fase D: bangun ulang atau pensiunkan enam tab dasbor data lama? (Perlu pembuktian dulu apakah masih memakai data seed lokal.)
+1. Fase D: **DIPUTUSKAN pengguna 10 November 2026: pensiunkan** lima tab placeholder (Ringkasan, Riwayat absensi, Data siswa, Kelompok & mentor, Ulang tahun); tab Jadwal dipertahankan lewat Fase C. Dasar: [investigasi P5-0](../status/2026-11-10-codex-p5-0-investigasi-admin-legacy.md) (lima tab tanpa data, hanya Jadwal memakai API). Laporan/data siswa tetap belum tersedia dan memerlukan API berizin baru (P6), bukan migrasi tampilan. Catatan: `a1.html` di dokumen ini sudah menjadi `msa-users.html` (Fase A selesai).
 2. Boleh Fase E diserahkan ke Codex (server/auth) setelah A–C selesai?
 3. Urutan: mulai dari Fase A (usulan, risiko terendah)?
 
