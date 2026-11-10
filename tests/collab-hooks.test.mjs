@@ -115,6 +115,30 @@ test('10. crash pekerja tidak memblokir selamanya (lease habis + pid mati)', () 
   stop('N1');
 });
 
+test('operator recovery refuses live/mismatched owners and children, recovers dead owner before lease expiry', () => {
+  const coord = createCoord(repo), worktree = canonical(repo), pid = 2 ** 22 - 1;
+  const cli = (...args) => spawnSync(process.execPath, [file('.agents/hooks/coord.mjs'), ...args], {cwd: repo, encoding: 'utf8'});
+  coord.open({id: 'recover-live', agent: 'test', worktree, scopes: ['a.txt']});
+  assert.throws(() => coord.recover('recover-live', process.pid), {code: 'OWNER_ALIVE'});
+  coord.release('recover-live');
+  coord.open({id: 'recover-dead', agent: 'test', worktree, scopes: ['a.txt'], pid});
+  assert.throws(() => coord.recover('recover-dead', process.pid), {code: 'PID_MISMATCH'});
+  const stateFile = path.join(repo, '.git', 'msa-coord', 'state.json');
+  const state = JSON.parse(readFileSync(stateFile, 'utf8'));
+  state.tasks['recover-child'] = {...state.tasks['recover-dead'], id: 'recover-child', parent: 'recover-dead', pid: process.pid, scopes: []};
+  writeFileSync(stateFile, JSON.stringify(state));
+  assert.throws(() => coord.recover('recover-dead', pid), {code: 'ACTIVE_CHILDREN'});
+  coord.release('recover-child');
+  assert.equal(cli('recover', 'recover-dead', String(pid)).status, 1);
+  assert.ok(coord.get('recover-dead'));
+  const recovered = cli('recover', 'recover-dead', String(pid), '--confirm-no-writers');
+  assert.equal(recovered.status, 0, recovered.stderr);
+  assert.equal(JSON.parse(recovered.stdout).released, true);
+  assert.equal(coord.get('recover-dead'), null);
+  assert.equal(pre('recover-next', 'Write', {file_path: file('a.txt')}).denied, false);
+  stop('recover-next');
+});
+
 test('11. delegasi bersarang dan pekerja read-only ditolak', () => {
   const env = {MSA_DELEGATED: '1', MSA_TASK_ID: 'child-r', MSA_MODE: 'read'};
   assert.equal(sh('C1', 'codex exec "x"', {env}).denied, true);

@@ -28,6 +28,8 @@ Keluaran `mode: "task-scoped"` menunjukkan `statePath`, tugas dan lingkupnya (`s
 - Jika tool berhenti atau izin ditolak, biarkan callback selesai; jangan melepas klaim yang masih dipakai tool lain.
 - Jika konflik aktif tetap ada, laporkan task ID, scope, PID dan lease dari status. Minta pemilik menyelesaikan/menghentikan sesi dan tool anaknya dengan normal. Bila kematian proses tidak dapat dipastikan atau state rusak, perlu diagnosis operator; jangan menghapus direktori koordinasi atau memakai force release.
 
+Pemulihan operator dari terminal native pengguna (bukan shell agen yang sedang diblokir) tersedia: `node .agents/hooks/coord.mjs recover TASK_ID PID --confirm-no-writers`. Baca `status` terbaru, pastikan seluruh tool dan proses turunan (termasuk pilot) telah berhenti, lalu gunakan task ID dan PID dari snapshot. Perintah mengambil mutex, menolak PID hidup/tidak cocok/tidak dapat diverifikasi dan tugas dengan anak, serta mencatat audit. Jalur ini dapat melepas pemilik mati sebelum lease habis; bukan force release atau pengganti pemeriksaan proses turunan. Jangan menghapus atau menyunting state langsung.
+
 ## State lama dan Taste Code Desktop
 
 - `.agents/.runtime/` dan `workspace-lock.mjs status/read/recover` adalah mekanisme lama; hook aktif tidak membacanya. Status CLI lama diberi `mode: "legacy"` dan petunjuk ke status aktif. Sisa `owner` lama bukan bukti workspace sedang sibuk dan bukan alasan menolak build/desain.

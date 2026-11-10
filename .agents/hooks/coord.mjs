@@ -91,6 +91,19 @@ export function createCoord(cwd) {
     },
     endSession(agent, session) { return tx(state => { delete state.sessions[sessionTaskId(agent, session)]; }); },
     parent(identity) { return tx(state => authorizeParent(state, identity)); },
+    // Operator memeriksa tool/proses turunan dahulu; PID induk mati tidak membuktikan anak OS sudah selesai.
+    recover(id, expectedPid) {
+      return tx(state => {
+        const t = state.tasks[id];
+        if (!t) throw new CoordError('TASK_MISSING', `Tugas ${id} tidak ada; baca status terbaru.`);
+        if (!Number.isSafeInteger(expectedPid) || expectedPid <= 0 || t.pid !== expectedPid) throw new CoordError('PID_MISMATCH', 'PID tidak cocok dengan snapshot operator.');
+        try { process.kill(t.pid, 0); throw new CoordError('OWNER_ALIVE', 'Proses pemilik masih hidup; pemulihan ditolak.'); }
+        catch (error) { if (error.code !== 'ESRCH') throw error; }
+        if (children(state, id).length) throw new CoordError('ACTIVE_CHILDREN', 'Tugas masih memiliki anak; pemulihan ditolak.');
+        delete state.tasks[id]; audit('operator-recover', {task: id, pid: expectedPid});
+        return {released: true, task: id};
+      });
+    },
     // Buka tugas eksplisit (dipakai wrapper delegasi). fixed=true: penulisan dibatasi pada scopes.
     open({id, parent = null, parentIdentity, agent, role = 'worker', mode = 'write', worktree, scopes = [], pid = process.pid, baseline = null, fixed = false}) {
       return tx(state => {
@@ -138,11 +151,16 @@ export {canonical, within};
 
 if(process.argv[1]&&canonical(process.argv[1])===canonical(fileURLToPath(import.meta.url))){
   try{
-    if(process.argv.length!==3||process.argv[2]!=='status')throw Error('Gunakan: node .agents/hooks/coord.mjs status');
-    const dir=path.join(commonDir(fileURLToPath(new URL('../../',import.meta.url))),'msa-coord'),statePath=path.join(dir,'state.json');
-    // Status membaca snapshot terakhir tanpa mengambil mutex, memperbarui lease, atau membersihkan tugas.
-    const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{version:2,tasks:{}};
-    if(state.version!==2||!state.tasks||typeof state.tasks!=='object'||Array.isArray(state.tasks))throw Error('State koordinasi tidak kompatibel.');
-    process.stdout.write(JSON.stringify({mode:'task-scoped',statePath,leaseMs:LEASE_MS,tasks:Object.values(state.tasks),mutex:existsSync(path.join(dir,'mutex'))},null,2)+'\n');
+    const cwd=fileURLToPath(new URL('../../',import.meta.url));
+    if(process.argv.length===6&&process.argv[2]==='recover'&&process.argv[5]==='--confirm-no-writers'){
+      process.stdout.write(JSON.stringify(createCoord(cwd).recover(process.argv[3],Number(process.argv[4])))+'\n');
+    }else{
+      if(process.argv.length!==3||process.argv[2]!=='status')throw Error('Gunakan: node .agents/hooks/coord.mjs status | recover TASK_ID PID --confirm-no-writers (pastikan semua tool/proses turunan berhenti)');
+      const dir=path.join(commonDir(fileURLToPath(new URL('../../',import.meta.url))),'msa-coord'),statePath=path.join(dir,'state.json');
+      // Status membaca snapshot terakhir tanpa mengambil mutex, memperbarui lease, atau membersihkan tugas.
+      const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{version:2,tasks:{}};
+      if(state.version!==2||!state.tasks||typeof state.tasks!=='object'||Array.isArray(state.tasks))throw Error('State koordinasi tidak kompatibel.');
+      process.stdout.write(JSON.stringify({mode:'task-scoped',statePath,leaseMs:LEASE_MS,tasks:Object.values(state.tasks),mutex:existsSync(path.join(dir,'mutex'))},null,2)+'\n');
+    }
   }catch(error){process.stderr.write(error.message+'\n');process.exitCode=1;}
 }
