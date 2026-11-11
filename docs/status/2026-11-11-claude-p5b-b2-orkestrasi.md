@@ -47,3 +47,6 @@ Claude selesai untuk P5-B. Baseline 6f4df11. Path: enam berkas di atas dan lapor
 ## Usulan commit
 Summary: `feat(portal): sajikan halaman Perangkat & kode untuk akun berwenang`
 Description: admin-server menyajikan msa-devices, modul portal Perangkat & kode hanya untuk akun dengan admission legacy yang sama dengan modul lama, entri navigasi, tes kontrak baru dan tes browser penerbitan kode, pencabutan, serta penolakan akun tanpa izin. Tombol nonaktif di kartu abu kini terlihat. Jalur lama tetap hidup sampai cutover.
+
+## Lanjutan 2026-11-11: pengaman tombol Salin kode
+Keputusan pengguna: pertahankan dengan pengaman. `msa-devices.js` kini hanya menambahkan tombol "Salin kode" bila `navigator.clipboard?.writeText` tersedia (konteks aman, browser mendukung); penolakan `writeText` tetap ditangani dengan pesan "Kode belum dapat disalin…". Verifikasi: `node tests/check.mjs` lulus; `node tests/msa-portal-browser.mjs` PASS (tes tidak mengeklik tombol salin; perilaku tombol belum dicoba di browser).

@@ -15,7 +15,7 @@ function render(state){
   }
   const key=root.contains(document.activeElement)?focusKey(document.activeElement):'';
   root.innerHTML=devicePanel.view()+backupPanel.view();
-  root.querySelectorAll('#pairing-code-once,[data-activation-code]').forEach(code=>{const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
+  if(navigator.clipboard?.writeText)root.querySelectorAll('#pairing-code-once,[data-activation-code]').forEach(code=>{const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
   if(key)root.querySelector(key)?.focus();
 }
 const client=createAdminClient(state=>{
