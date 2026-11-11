@@ -2,9 +2,10 @@ import {resumeMsaSession} from './msa-session.js';
 import {createAdminClient} from './admin-client.js';
 import {createAdminDevices} from './admin-devices.js';
 import {createBackupPanel} from './admin-backup.js';
+import {createAdminCalendar} from './admin-calendar.js';
 const $=id=>document.getElementById(id),root=$('devices-root'),dialog=$('admin-device-dialog'),note=$('devices-status');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let devicePanel,backupPanel,trigger='';
+let devicePanel,backupPanel,calendarPanel,trigger='';
 // Fokus kembali ke kontrol yang sama setelah panel menggambar ulang.
 const focusKey=el=>el?.id?'#'+el.id:(el?.dataset?.deviceField||el?.dataset?.backupField)?`[data-${el.dataset.deviceField?'device':'backup'}-field="${el.dataset.deviceField||el.dataset.backupField}"][value="${el.value}"]`:'';
 function render(state){
@@ -14,16 +15,17 @@ function render(state){
     root.innerHTML=`<article class="ui-card" role="${['invalid','error','expired','logout-error'].includes(state.phase)?'alert':'status'}"><p>${esc(wait?'Memeriksa sesi MSA…':state.message)}</p>${state.canVerify?'<button class="btn" data-admin="verify">Periksa kembali sesi</button>':''}${wait?'':'<a class="btn" href="/">Beranda MSA / Masuk</a>'}</article>`;return;
   }
   const key=root.contains(document.activeElement)?focusKey(document.activeElement):'';
-  root.innerHTML=devicePanel.view()+backupPanel.view();
+  // Jadwal pelayanan di antara perangkat dan cadangan: jadwal menentukan cakupan kode aktivasi.
+  root.innerHTML=devicePanel.view()+'<h2>Jadwal pelayanan</h2>'+calendarPanel.view()+backupPanel.view();
   if(navigator.clipboard?.writeText)root.querySelectorAll('#pairing-code-once,[data-activation-code]').forEach(code=>{const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
   if(key)root.querySelector(key)?.focus();
 }
 const client=createAdminClient(state=>{
-  if(state.phase!=='active'){devicePanel?.reset({preserveIntent:state.phase==='checking'});backupPanel?.reset({preserveIntent:state.phase==='checking'});if(dialog.open)dialog.close();}
+  if(state.phase!=='active'){devicePanel?.reset({preserveIntent:state.phase==='checking'});backupPanel?.reset({preserveIntent:state.phase==='checking'});calendarPanel?.reset({preserveIntent:state.phase==='checking'});if(dialog.open)dialog.close();}
   render(state);
-  if(state.phase==='active'){if(devicePanel.state.phase==='idle')void devicePanel.load();if(backupPanel.phase==='idle')void backupPanel.load();}
+  if(state.phase==='active'){if(devicePanel.state.phase==='idle')void devicePanel.load();if(backupPanel.phase==='idle')void backupPanel.load();if(calendarPanel.phase==='idle')void calendarPanel.load();}
 });
-devicePanel=createAdminDevices(client,()=>render(client.state));backupPanel=createBackupPanel(client,()=>render(client.state));render(client.state);
+calendarPanel=createAdminCalendar(client,()=>render(client.state));devicePanel=createAdminDevices(client,()=>render(client.state));backupPanel=createBackupPanel(client,()=>render(client.state));render(client.state);
 // Lembar konfirmasi bawah; teks dan urutan tindakan sama dengan alur lama (pencabutan perangkat tanpa alasan).
 function ask(title,copy,yes,from,run){
   trigger=from;
@@ -45,6 +47,7 @@ function confirmActivation(pairingId){
 }
 root.addEventListener('submit',e=>{
   if(e.target.id==='backup-form'){e.preventDefault();backupPanel.submit(e.target);}
+  if(e.target.id==='admin-service-form'){e.preventDefault();void calendarPanel.save();}
   if(e.target.id==='device-issue-form'){e.preventDefault();void(['superadmin','pic'].includes(client.state.role)?devicePanel.issueActivation():devicePanel.issue());}
 });
 root.addEventListener('click',e=>{
@@ -53,6 +56,8 @@ root.addEventListener('click',e=>{
   if(e.target.closest('[data-admin="verify"]')){void client.verify();return;}
   if(client.state.phase!=='active')return;
   const backup=e.target.closest('[data-backup]');if(backup){void backupPanel.click(backup);return;}
+  const cal=e.target.closest('[data-calendar]')?.dataset.calendar;
+  if(cal){const id=e.target.closest('[data-calendar]').dataset.serviceId;if(cal==='reload')void calendarPanel.load();if(cal==='retry')void calendarPanel.retry();if(cal==='edit')calendarPanel.edit(id);if(cal==='cancel')calendarPanel.cancel();return;}
   const act=e.target.closest('[data-activation]')?.dataset;
   if(act){if(act.activation==='issue')void devicePanel.issueActivation();if(act.activation==='retry')void devicePanel.activation.retry();if(act.activation==='hide')devicePanel.activation.hide();if(act.activation==='revoke')confirmActivation(act.pairingId);return;}
   const dev=e.target.closest('[data-device]')?.dataset;
@@ -61,6 +66,7 @@ root.addEventListener('click',e=>{
 root.addEventListener('change',e=>{
   if(client.state.phase!=='active')return;
   if(e.target.dataset.backupField)backupPanel.choose(e.target.dataset.backupField,e.target.value,e.target.checked);
+  else if(e.target.dataset.calendarField)calendarPanel.choose(e.target.dataset.calendarField,e.target.value,e.target.checked);
   else if(e.target.dataset.deviceField)devicePanel.choose(e.target.dataset.deviceField,e.target.value,e.target.checked);
 });
 setInterval(()=>devicePanel.expireCode(),1000);

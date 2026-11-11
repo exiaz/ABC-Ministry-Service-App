@@ -134,16 +134,16 @@ body.msa-migration :is(#migration-blockers,#migration-checklist,#migration-recor
 body.msa-migration #migration-verdict{font:var(--type-greeting);margin:0 0 var(--space-2)}
 
 /* Perangkat dan kode aktivasi (P5-B1): gaya markup panel admin-devices/activation/backup */
-body.msa-devices #msa-devices{max-width:760px}
-body.msa-devices #msa-devices>header p{color:var(--ink-muted)}
+:is(body.msa-devices,body.msa-accounts) #msa-devices{max-width:760px}
+:is(body.msa-devices,body.msa-accounts) #msa-devices>header p{color:var(--ink-muted)}
 body.msa-devices #devices-status:empty{display:none}
 body.msa-devices #devices-status{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption);font-weight:700}
-body.msa-devices section.panel{margin:var(--space-6) 0;padding:0;background:none}
-body.msa-devices .info-box{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption)}
-body.msa-devices .warning-box{background:var(--surface-100);box-shadow:inset 0 0 0 2px var(--primary)}
-body.msa-devices .warning-box::before{content:"! ";font-weight:800;color:var(--primary)}
-body.msa-devices .student-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
-body.msa-devices :is(.calendar-hint,.mentor-subtitle){color:var(--ink-muted);font:var(--type-caption)}
+:is(body.msa-devices,body.msa-accounts) section.panel{margin:var(--space-6) 0;padding:0;background:none}
+:is(body.msa-devices,body.msa-accounts) .info-box{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption)}
+:is(body.msa-devices,body.msa-accounts) .warning-box{background:var(--surface-100);box-shadow:inset 0 0 0 2px var(--primary)}
+:is(body.msa-devices,body.msa-accounts) .warning-box::before{content:"! ";font-weight:800;color:var(--primary)}
+:is(body.msa-devices,body.msa-accounts) .student-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+:is(body.msa-devices,body.msa-accounts) :is(.calendar-hint,.mentor-subtitle){color:var(--ink-muted);font:var(--type-caption)}
 body.msa-devices .mentor-subtitle{display:block}
 body.msa-devices .schedule-groups label{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control);margin:var(--space-2) 0;padding-left:0}
 body.msa-devices .device-card ul{margin:var(--space-2) 0;padding-left:var(--space-5)}
@@ -155,7 +155,7 @@ body.msa-devices .badge.absent{background:var(--surface-100);color:var(--primary
 body.msa-devices .badge.absent::before{content:"\2715";font-weight:800}
 body.msa-devices .badge.excused{background:var(--surface-100);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--control-border)}
 body.msa-devices .badge.excused::before{content:"\2022"}
-body.msa-devices .empty{padding:var(--space-5);border:1.5px dashed var(--control-border);border-radius:var(--radius-lg);color:var(--ink-muted);text-align:center}
+:is(body.msa-devices,body.msa-accounts) .empty{padding:var(--space-5);border:1.5px dashed var(--control-border);border-radius:var(--radius-lg);color:var(--ink-muted);text-align:center}
 body.msa-devices output{display:block;margin:var(--space-2) 0;font:800 28px/1.3 var(--font-body);font-variant-numeric:tabular-nums;letter-spacing:.04em;overflow-wrap:anywhere;user-select:all}
 body.msa-devices #admin-device-dialog .modal-actions{display:flex;gap:var(--space-2)}
 body.msa-devices #admin-device-dialog .modal-actions button{flex:1;width:auto;margin:var(--space-3) 0 0}
