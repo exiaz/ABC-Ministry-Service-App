@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {randomBytes,randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID,generateKeyPairSync,sign} from 'node:crypto';
 import {PassThrough} from 'node:stream';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -8,6 +8,7 @@ import path from 'node:path';
 import {runPilot,stopPilot,PILOT_USERNAME,PIC_USERNAME,PILOT_PORTS} from '../local-auth-pilot.mjs';
 import {portOccupied,waitFor} from '../local-demo.mjs';
 import {fixtureNativeDialog} from './fixtures/msa-native-dialog.mjs';
+import {proofMessage} from '../backend/device-proof.mjs';
 const require=createRequire(import.meta.url);let chromium;
 try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
 
@@ -96,10 +97,36 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     await page.goto(origin+'/');assert.equal(await page.locator('select').count(),0);await page.waitForFunction(()=>document.querySelector('#portal-welcome .msa-visual img')?.naturalWidth>0);assert.equal(await page.locator('#portal-welcome a[href="/register.html"]').isVisible(),true);assert.equal(await page.locator('#portal-mentor-entry a').isVisible(),true);assert.equal(await page.locator('#portal-login').isVisible(),false);await capture('auth-welcome');await page.locator('#portal-welcome a[href="/register.html"]').click();await page.waitForSelector('#registration');await capture('auth-register');await page.locator('.auth-nav a[href="/"]').click();await page.waitForSelector('#portal-welcome:not([hidden])');await page.locator('#portal-welcome a[href="#masuk"]').click();await page.waitForSelector('#portal-login:not([hidden])');assert.equal(await page.locator('#portal-title').evaluate(n=>n===document.activeElement),true);assert.equal(await page.locator('#portal-welcome').isVisible(),false);await page.reload();await page.waitForSelector('#portal-login:not([hidden])');await page.goBack();await page.waitForSelector('#portal-welcome:not([hidden])');await page.goForward();await page.waitForSelector('#portal-login:not([hidden])');await page.locator('#portal-username').focus();await page.keyboard.press('Tab');assert.equal(await page.locator('#portal-password').evaluate(n=>n===document.activeElement),true);await page.locator('#portal-show').click();assert.equal(await page.locator('#portal-password').getAttribute('type'),'text');await capture('login');
     await page.locator('#portal-username').fill(PILOT_USERNAME);await page.locator('#portal-password').fill('incorrect-fictional-password');await page.locator('#portal-login button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#portal-feedback').textContent.includes('tidak valid'));assert.equal(await page.locator('#portal-workspace').isVisible(),false);
     assert.equal(await page.locator('#portal-title').textContent(),'Selamat datang kembali');assert.equal(await page.locator('#portal-login input').count(),2);
-    await login(PILOT_USERNAME,password);await page.goto(origin+'/register.html');await page.waitForURL(origin+'/');await page.waitForSelector('#portal-workspace:not([hidden])');assert.equal(await page.locator('#msa-navigation .msa-nav-group a').count(),7);await page.goto(origin+'/visual-studio.html');await page.locator('#studio').waitFor({state:'visible'});await page.goto(origin+'/');await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.startsWith('Jadwal mendatang'));await capture('superadmin');await emptyDashboard('superadmin');await failedDashboard();
+    await login(PILOT_USERNAME,password);await page.goto(origin+'/register.html');await page.waitForURL(origin+'/');await page.waitForSelector('#portal-workspace:not([hidden])');assert.equal(await page.locator('#msa-navigation .msa-nav-group a').count(),8);await page.goto(origin+'/visual-studio.html');await page.locator('#studio').waitFor({state:'visible'});await page.goto(origin+'/');await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.startsWith('Jadwal mendatang'));await capture('superadmin');await emptyDashboard('superadmin');await failedDashboard();
     assert.equal(await page.locator('#portal-eyebrow').textContent(),'Superadmin');assert.equal(await page.locator('#portal-new').isVisible(),true);
     await page.setViewportSize({width:390,height:900});assert.equal(await page.locator('#msa-navigation .msa-nav-primary a:visible').count(),3);assert.equal(await page.locator('#modul summary').isVisible(),true);
     const api=async(route,body)=>page.evaluate(async({route,body})=>{const {msaFetch}=await import('/msa-session.js');const r=await msaFetch(route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:await r.json()};},{route,body});
+    // Exercise the new page with real portal admission and emulator permissions.
+    await page.goto(origin+'/msa-devices.html');await page.waitForSelector('#admin-devices[data-state=ready]');await capture('msa-devices');await page.setViewportSize({width:390,height:900});
+    await page.locator('#device-school').selectOption('s1');await page.locator('#device-visit').selectOption('fictional-a23-current');await page.locator('[data-device-field=group][value=g1]').check();
+    const issuance=page.waitForResponse(r=>r.url().endsWith('/api/admin/activation-codes')&&r.request().method()==='POST');
+    await page.locator('[data-activation=issue]').click();assert.equal((await issuance).status(),201);await page.waitForSelector('[data-activation-code]');
+    const code=await page.locator('[data-activation-code]').textContent();assert.match(code,/^[A-Za-z0-9_-]{22}$/);
+    const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKey=keys.publicKey.export({type:'spki',format:'der'}).toString('base64url');
+    const redemption={code,publicKey},proof={method:'POST',target:'/api/pairing/redeem',body:JSON.stringify(redemption),timestamp:String(Date.now()),nonce:randomBytes(16).toString('base64url')};
+    proof.signature=sign('sha256',proofMessage({...proof,token:code}),{key:keys.privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url');
+    const device=await f.context.pairing.redeem(redemption,proof);
+    await page.locator('[data-activation=hide]').click();assert.equal(await page.locator('[data-activation-code]').count(),0);
+    await page.locator('[data-device=reload]').click();await page.waitForSelector('[data-device=revoke][data-device-id="'+device.deviceId+'"]');
+    const revoke=page.locator('[data-device=revoke][data-device-id="'+device.deviceId+'"]');
+    await revoke.click();await page.locator('#device-confirm-cancel').click();assert.equal((await root.collection('devices').doc(device.deviceId).get()).data().state,'active');
+    // Legacy revocation accepts only {}, while linked-account revocation keeps its separate reason/revision contract.
+    assert.equal((await api('/api/admin/devices/'+device.deviceId+'/revoke',{reason:'Alasan fiktif'})).status,400);
+    await revoke.click();const revocation=page.waitForResponse(r=>r.url().endsWith('/api/admin/devices/'+device.deviceId+'/revoke'));
+    await page.locator('#device-confirm button[type=submit]').click();const revoked=await revocation;assert.equal(revoked.status(),200);assert.deepEqual(revoked.request().postDataJSON(),{});
+    await page.waitForFunction(id=>document.querySelector('[data-device=revoke][data-device-id="'+id+'"]')?.disabled,device.deviceId);
+    assert.equal((await root.collection('devices').doc(device.deviceId).get()).data().state,'revoked');
+    assert.equal((await api('/api/portal/login',{username:fixtureUsername,password:fixturePassword})).status,200);
+    assert.deepEqual((await api('/api/portal/session')).body.modules,[]);
+    // Personal A1 sessions have no legacy admission: the existing admin router returns 401.
+    for(const [route,body] of [['/api/admin/devices'],['/api/admin/activation-codes',{grants:[],idempotencyKey:randomUUID()}],['/api/admin/devices/'+device.deviceId+'/revoke',{}]])assert.equal((await api(route,body)).status,401);
+    await page.goto(origin+'/msa-devices.html');await page.waitForURL(origin+'/');await page.waitForSelector('#portal-personal:not([hidden])');assert.equal(await page.locator('#msa-navigation a[href="/msa-devices.html"]').count(),0);
+    assert.equal((await api('/api/portal/logout',{})).status,200);await page.reload();await login(PILOT_USERNAME,password);
     const rotatedPassword=randomBytes(24).toString('base64url');
     const changeOwner=async(next,current)=>{
       nativeCredentials.set(PILOT_USERNAME,{password:next,currentPassword:current});
@@ -110,6 +137,8 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
       await page.waitForURL(origin+route);await page.waitForSelector('#msa-navigation');
       if(route==='/username.html'){
         await page.waitForSelector('#admin-root[data-phase=active]');await page.locator('[data-admin-tab=devices]').click();
+        await page.waitForSelector('#admin-devices[data-state=ready]');assert.ok(await page.locator('#device-school option').count()>1);
+      }else if(route==='/msa-devices.html'){
         await page.waitForSelector('#admin-devices[data-state=ready]');assert.ok(await page.locator('#device-school option').count()>1);
       }else await page.waitForFunction(route=>{
         const text=id=>document.getElementById(id)?.textContent??'';
@@ -154,6 +183,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     assert.equal((await api('/api/portal/login',{username:PILOT_USERNAME,password})).status,401);await login(PILOT_USERNAME,rotatedPassword);
     await page.goto(origin+'/');await page.waitForSelector('#portal-workspace:not([hidden])');await page.locator('#msa-account > summary').click();await page.locator('#portal-logout').click();await page.waitForSelector('#portal-login:not([hidden])');assert.equal((await api('/api/stage8/organizations')).status,401);
     await login(PIC_USERNAME,picPassword);assert.equal(await page.locator('#msa-navigation a[href="/msa-users.html"]').count(),0);assert.equal(await page.locator('#msa-navigation a[href="/migration-readiness.html"]').count(),0);assert.equal(await page.locator('#msa-navigation a[href="/visual-studio.html"]').count(),0);assert.equal((await page.evaluate(async()=>{const {msaFetch}=await import('/msa-session.js');return (await msaFetch('/api/visual/welcome')).status;})),403);await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.startsWith('Jadwal mendatang'));await capture('pic');await emptyDashboard('pic');
+    assert.equal((await api('/api/admin/devices/'+device.deviceId+'/revoke',{})).status,403);
     await coreScreens('admin');await serviceScreens('admin');assert.equal(await page.locator('#portal-eyebrow').textContent(),'Admin');assert.equal(await page.locator('#msa-navigation a[href="/msa-users.html"]').count(),0);
     await page.setViewportSize({width:1365,height:900});await auditNavigation((await api('/api/portal/session')).body);
     for(const route of ['/msa-users.html','/identity-review.html','/migration-readiness.html']){await page.goto(origin+route);await page.waitForURL(origin+'/');await page.waitForSelector('#portal-workspace:not([hidden])');assert.equal(await page.locator('#msa-navigation a[href="'+route+'"]').count(),0);}

@@ -162,3 +162,5 @@ body.msa-devices #admin-device-dialog .modal-actions button{flex:1;width:auto;ma
 body.msa-devices #admin-device-dialog .modal-actions button.danger{flex:1.4}
 body.msa-devices #admin-device-dialog .modal-actions button:not(.danger){background:var(--surface-soft);border-color:transparent}
 @media(max-width:640px){body.msa-devices #admin-device-dialog{width:100%;max-width:100%;margin:auto 0 0;padding-bottom:calc(var(--space-5) + var(--safe-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0}}
+/* Tombol nonaktif di dalam kartu abu: --disabled-bg sama dengan latar kartu, jadi tombol tampak seperti teks biasa. */
+body.ui-admin.ui-admin.ui-admin :is(form,article,fieldset,section.panel) button:disabled:not(.ui-btn){background:var(--line)}
