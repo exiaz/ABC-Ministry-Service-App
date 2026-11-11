@@ -12,7 +12,7 @@ body[data-msa-portal] :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip,.calendar-w
 body[data-msa-portal] button:not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){background:var(--msa-blue);color:white;border:1px solid var(--msa-blue);border-radius:8px}
 body[data-msa-portal] button.btn:not(.primary):not(.danger){background:white;color:var(--msa-blue);border-color:var(--msa-line)}
 body[data-msa-portal] button.btn.primary{background:var(--msa-blue);color:white}
-body[data-msa-portal] button.btn.danger{background:#fff2f0;color:#9c2828;border-color:#dfb6b6}
+body[data-msa-portal] button.btn.danger{background:var(--surface-100);color:var(--primary);border-color:var(--primary)}
 body[data-msa-portal] button.secondary{color:var(--msa-blue);background:white;border:1px solid var(--msa-line)}
 body[data-msa-portal] :is(form,article,dialog){border-color:var(--msa-line);border-radius:var(--msa-radius);box-shadow:none}
 body[data-msa-portal] :is(a:not(.ui-btn),summary){color:var(--msa-blue)}
@@ -34,7 +34,7 @@ body[data-msa-portal].msa-shell-active main.intake,body[data-msa-portal].msa-she
 .msa-shell-active .msa-account{font-size:14px;color:var(--msa-muted);margin:8px 0 16px}
 body[data-msa-portal] #portal-modules{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
 body[data-msa-portal] #portal-modules a{display:flex;flex-direction:column;align-items:start;justify-content:center;gap:6px;padding:20px;border:1px solid var(--msa-line);border-radius:12px;color:var(--msa-ink);text-decoration:none}
-#portal-modules a:hover{border-color:var(--msa-blue);background:#f0f5ff}
+#portal-modules a:hover{border-color:var(--msa-blue);background:var(--blue-pale)}
 #portal-modules a span{font-size:14px;color:var(--msa-muted)}
 .portal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
 body[data-msa-portal] :is(#event-brand,#core-brand){margin-bottom:20px}

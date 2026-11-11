@@ -29,7 +29,7 @@ body[data-msa-portal] a.btn{display:inline-flex;align-items:center;min-height:44
 :is(.identity-review,.account-recovery) fieldset{padding:16px;margin:20px 0}
 :is(.identity-review,.account-recovery) legend{font-weight:650;padding:0 6px}
 :is(.identity-review,.account-recovery) #feedback:empty{display:none}
-:is(.identity-review,.account-recovery) #feedback:not(:empty){padding:12px 16px;border-left:3px solid var(--accent-3-text);background:var(--blue-pale)}
+:is(.identity-review,.account-recovery) #feedback:not(:empty){padding:12px 16px;border:1.5px solid var(--accent-3-text);border-radius:var(--radius-lg);background:var(--blue-pale)}
 :is(.identity-review,.account-recovery) dialog{color:inherit;overflow-wrap:anywhere}
 @media(max-width:480px){:is(.identity-review,.account-recovery) .review-toolbar>div{display:flex;flex-wrap:wrap;gap:8px}:is(.identity-review,.account-recovery) .review-toolbar button{margin:0}}
 .identity-review .review-history summary::after,.account-device-card summary::after{content:"+";margin-left:8px}.identity-review .review-history[open] summary::after,.account-device-card details[open] summary::after{content:"−"}
@@ -222,3 +222,5 @@ body[data-msa-portal].msa-events #event-brand{display:none}
 }
 .msa-events .calendar-week{gap:2px;padding:0}
 .msa-events .calendar-week li{flex:1 1 0;min-width:44px}
+/* P7: di 900 px ke atas panel filter tampil sebaris, jadi kapsul ringkasannya tidak diulang. */
+@media(min-width:900px){.msa-events #calendar-chips{display:none}}
