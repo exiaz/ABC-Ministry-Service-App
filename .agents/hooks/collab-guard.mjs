@@ -75,7 +75,7 @@ try {
     out('{}'); finish();
   }
   if (['PostToolUse', 'PostToolUseFailure', 'PermissionDenied'].includes(n.event)) {
-    if (command !== null && !problem && ['write', 'delegate'].includes(classifyShell(command, ctx))) createCoord(top).unclaim(taskId, n.toolId);
+    if (command !== null && !problem && ['write', 'commit', 'delegate'].includes(classifyShell(command, ctx))) createCoord(top).unclaim(taskId, n.toolId);
     out('{}'); finish();
   }
   if (['Stop', 'SessionEnd', 'Interrupt'].includes(n.event)) {
@@ -92,6 +92,11 @@ try {
     const verdict = classifyShell(command, ctx);
     if (verdict === 'read' || verdict === 'self') allow();
     if (verdict === 'deny') deny('DESTRUCTIVE_GIT', 'Operasi Git ini mengubah branch, riwayat atau data. Jalankan hanya lewat pengguna setelah persetujuan eksplisit.');
+    if (verdict === 'commit') {
+      // Commit agen = penulisan biasa: mengunci workspace, jadi tidak bisa menyalip penulis lain.
+      if (delegated) deny('GIT_MUTATION', 'Pekerja terdelegasi tidak boleh commit; serahkan ke sesi induk.');
+      if (['main', 'master'].includes(branch)) deny('PROTECTED_BRANCH', `Commit langsung ke '${branch}' tidak diizinkan; pakai branch kerja.`);
+    }
     if (verdict === 'delegate' && delegated) deny('NESTED_DELEGATION', 'Pekerja terdelegasi tidak boleh memanggil agen lain.');
     if (readOnly) deny('READ_ONLY_WORKER', 'Pekerja read-only tidak boleh menjalankan perintah yang dapat menulis.');
     if (problem) deny('WORKSPACE', problem);

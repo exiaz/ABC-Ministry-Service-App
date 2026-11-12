@@ -64,30 +64,34 @@ export function splitShell(src) {
 
 const READ_CMDS = new Set(['ls', 'dir', 'cat', 'type', 'head', 'tail', 'wc', 'grep', 'egrep', 'fgrep', 'rg', 'pwd', 'echo', 'printf', 'which', 'where', 'where.exe', 'whoami', 'date', 'sort', 'uniq', 'diff', 'cut', 'tr', 'stat', 'file', 'du', 'df', 'printenv', 'test', '[', 'true', 'false', 'sleep', 'basename', 'dirname', 'realpath', 'readlink', 'tree', 'hostname', 'cd', 'pushd', 'popd', 'set-location', 'get-content', 'get-childitem', 'select-string', 'get-location', 'test-path', 'get-item', 'get-process', 'measure-object', 'write-output', 'write-host', 'get-command', 'get-date', 'get-filehash', 'resolve-path', 'format-list', 'format-table', 'select-object', 'where-object', 'sort-object', 'foreach-object', 'convertfrom-json', 'convertto-json', 'gc', 'gci', 'ls.exe']);
 const AGENT_CLIS = new Set(['codex', 'codex.cmd', 'claude', 'claude.exe', 'agy', 'agy.cmd', 'antigravity', 'antigravity.cmd', 'gemini']);
-const GIT_DENY = new Set(['commit', 'merge', 'push', 'reset', 'rebase', 'clean', 'stash', 'switch', 'checkout', 'restore', 'revert', 'cherry-pick', 'pull', 'am', 'update-ref', 'gc', 'prune', 'rm', 'mv']);
+const GIT_DENY = new Set(['merge', 'push', 'reset', 'rebase', 'clean', 'stash', 'switch', 'checkout', 'restore', 'revert', 'cherry-pick', 'pull', 'am', 'update-ref', 'gc', 'prune', 'rm', 'mv']);
 const GIT_READ = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'blame', 'grep', 'describe', 'cat-file', 'check-ignore', 'shortlog', 'merge-base', 'for-each-ref', 'rev-list', 'diff-tree', 'diff-files', 'diff-index', 'name-rev', 'show-ref', 'version', 'help', 'whatchanged', 'count-objects', 'ls-remote', 'check-attr', 'var']);
 const base = s => s.replace(/^.*[\\/]/, '').toLowerCase();
 
-function classifyGit(args) {
-  let i = 0;
+function classifyGit(args, envPrefix = false) {
+  let i = 0, overrides = envPrefix;
   while (i < args.length && args[i].startsWith('-')) { // opsi global
     const a = args[i];
-    i += (a === '-C' || a === '-c' || a === '--git-dir' || a === '--work-tree' || a === '--namespace') ? 2 : 1;
+    if (/^(-c|--config-env|--git-dir|--work-tree|--exec-path)/.test(a)) overrides = true;
+    i += (a === '-C' || a === '-c' || a === '--git-dir' || a === '--work-tree' || a === '--namespace' || a === '--config-env') ? 2 : 1;
   }
   const sub = (args[i] ?? '').toLowerCase(), rest = args.slice(i + 1);
   if (!sub) return 'read';
+  // Commit agen hanya lewat pre-commit hook: tolak amend, --no-verify/-n dan override config/env yang bisa melewati hook.
+  if (sub === 'commit') return overrides || rest.some(a => /^--(amend|no-verify|fixup|squash)/.test(a) || /^-[a-zA-Z]*n/.test(a)) ? 'deny' : 'commit';
   if (GIT_DENY.has(sub)) return 'deny';
   if (GIT_READ.has(sub)) return 'read';
   if (sub === 'branch') return rest.some(a => /^(-[dDmMcC]|--(delete|move|copy|set-upstream-to|unset-upstream|edit-description))/.test(a)) ? 'deny' : rest.some(a => !a.startsWith('-') && !a.startsWith('--list')) && !rest.some(a => /^(-l|--list|-a|-r|-v|-vv|--show-current|--contains|--merged|--no-merged)/.test(a)) ? 'deny' : 'read';
   if (sub === 'worktree') return (rest[0] ?? 'list') === 'list' ? 'read' : 'deny';
   if (sub === 'tag') return rest.some(a => /^(-d|--delete|-f|--force)/.test(a)) ? 'deny' : rest.every(a => a.startsWith('-')) ? 'read' : 'write';
   if (sub === 'remote') return rest.length === 0 || ['-v', 'show', 'get-url'].includes(rest[0]) ? 'read' : 'deny';
-  if (sub === 'config') return rest.some(a => /^(--get|--get-all|--list|-l|--get-regexp)/.test(a)) ? 'read' : 'write';
+  if (sub === 'config') return rest.some(a => /^(--get|--get-all|--list|-l|--get-regexp)/.test(a)) ? 'read' : rest.some(a => /hookspath/i.test(a)) ? 'deny' : 'write';
   if (sub === 'stash' || sub === 'submodule') return 'deny';
   return 'write'; // add, apply, fetch, dll: boleh, tetapi diperlakukan sebagai penulis
 }
 
 function classifyArgv(argv, ctx, depth) {
+  const envPrefix = argv.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[0]);
   while (argv.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[0])) argv = argv.slice(1); // VAR=x cmd
   if (!argv.length) return 'read';
   const cmd = base(argv[0]), args = argv.slice(1);
@@ -97,7 +101,7 @@ function classifyArgv(argv, ctx, depth) {
     return 'write';
   }
   if (cmd === 'env' || cmd === 'command' || cmd === 'time' || cmd === 'nohup') return classifyArgv(args.filter(a => !a.startsWith('-')), ctx, depth + 1);
-  if (cmd === 'git' || cmd === 'git.exe') return classifyGit(args);
+  if (cmd === 'git' || cmd === 'git.exe') return classifyGit(args, envPrefix);
   if (cmd === 'node' || cmd === 'node.exe') {
     const script = args.find(a => !a.startsWith('-'));
     if (args.some(a => a === '--check' || a === '-c' || a === '-v' || a === '--version')) return 'read';
@@ -113,7 +117,7 @@ function classifyArgv(argv, ctx, depth) {
   return 'write';
 }
 
-const RANK = { read: 0, write: 1, self: 1, delegate: 2, deny: 3 };
+const RANK = { read: 0, write: 1, self: 1, commit: 2, delegate: 3, deny: 4 };
 export function classifyShell(command, ctx = {}, depth = 0) {
   let worst = 'read';
   for (const seg of splitShell(String(command ?? ''))) {

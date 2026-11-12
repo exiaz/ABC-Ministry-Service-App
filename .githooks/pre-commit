@@ -1,0 +1,3 @@
+#!/bin/sh
+# Dijalankan Git sebelum commit; logika ada di pre-commit.mjs.
+exec node "$(git rev-parse --show-toplevel)/.githooks/pre-commit.mjs"

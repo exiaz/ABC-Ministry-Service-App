@@ -51,10 +51,12 @@ test('Shared hook rejects historical sources, Git metadata and mixed patches wit
 test('Shared hook rejects Git mutations while allowing read-only shell inspection',t=>{
   active=agentWorkspace(t);
   for(const agent of ['claude','codex']){
-    for(const command of ['git reset --hard','git switch development','git merge codex/example','git commit -m example','git push','git -C "some folder" clean -fd','git worktree remove other','git branch -D old']){
+    for(const command of ['git reset --hard','git switch development','git merge codex/example','git commit --amend -m example','git commit --no-verify -m example','git -c core.hooksPath=/dev/null commit -m example','git config core.hooksPath x','git push','git -C "some folder" clean -fd','git worktree remove other','git branch -D old']){
       assert.equal(run(agent,{hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command}}).permissionDecision,'deny',command);
     }
     assert.equal(run(agent,{hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command:'git status --short'}}).permissionDecision,undefined);
+    // Commit biasa di branch kerja diizinkan; pre-commit hook yang memeriksa isinya.
+    assert.equal(run(agent,{hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command:'git add app.js && git commit -m example'}}).permissionDecision,undefined);
   }
 });
 

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Unit test penuh (~75 dtk) sebelum push; tes emulator tetap manual.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+echo "[pre-push] npm test..." >&2
+npm test --silent || { echo "[pre-push] DITOLAK: npm test gagal." >&2; exit 1; }

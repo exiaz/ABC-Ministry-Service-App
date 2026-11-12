@@ -15,7 +15,7 @@ Rincian arsitektur dan roadmap perluasan MSA yang berstatus **PLANNED / NOT IMPL
 - Utamakan perubahan kode minimal dan terarah; hindari refaktor di luar lingkup.
 - Jalankan tes yang relevan setelah perubahan kode; gunakan `npm.cmd run check` dan `npm.cmd test` sesuai lingkup. Jika npm tidak tersedia, jalankan skrip Node ekuivalen dan laporkan batas verifikasi.
 - Catat kemajuan implementasi signifikan, hasil validasi, dan batasan yang tersisa di `docs/status/<tanggal>-<agen>-<tugas>.md` (template: `docs/status/_TEMPLATE.md`). `PROJECT_STATUS.md` diperbarui oleh integrator setelah integrasi yang diminta pengguna.
-- Jangan deploy, mengaktifkan billing, commit, merge, atau push tanpa persetujuan pengguna. Persetujuan berlaku untuk sesi yang memberikannya.
+- Jangan deploy, mengaktifkan billing, merge, atau push tanpa persetujuan pengguna. Commit boleh dilakukan agen sesuai aturan commit di bagian Workspace dan branch. Persetujuan berlaku untuk sesi yang memberikannya.
 
 ## Penyuntingan teks dengan No AI Slop
 
@@ -74,7 +74,9 @@ Berkas ini sumber aturan bersama untuk semua agen. Claude membacanya lewat `CLAU
 
 - Satu workspace aktif untuk Claude dan Codex: `D:\Work\ABC Ministry Service App\abc-ministry-service-app`. Folder `MSA-claude`, `MSA-codex`, `MSA-codex-xlsx`, dan worktree bersarang adalah sumber historis; jangan dipakai untuk pekerjaan baru, dihapus, atau ditimpa.
 - Jalankan `git rev-parse --show-toplevel`, `git branch --show-current`, dan `git status --short` sebelum menulis. Pastikan root sama dengan workspace aktif; jangan menimpa perubahan lokal milik tugas lain.
-- Pertahankan branch aktif. Bekerja di `development` diizinkan untuk tugas pengguna di workspace ini; jangan membuat/berpindah branch, merge, rebase, reset, commit, atau push tanpa perintah eksplisit pengguna. Branch historis tetap dipertahankan.
+- Pertahankan branch aktif. Bekerja di `development` diizinkan untuk tugas pengguna di workspace ini; jangan membuat/berpindah branch, merge, rebase, reset, atau push tanpa perintah eksplisit pengguna. Branch historis tetap dipertahankan.
+- Commit agen: boleh di branch kerja (bukan `main`/`master`) untuk perubahan tugasnya sendiri saja; stage path tugas secara eksplisit (bukan `git add -A`) dan jangan ikutkan perubahan lokal milik tugas lain. Pekerja terdelegasi tidak commit; sesi induk yang commit. `--amend`, `--no-verify`/`-n` dan override `core.hooksPath` ditolak guard. Commit memegang kunci workspace seperti penulisan biasa, jadi ditolak selama agen lain masih menulis.
+- Git hook proyek ada di `.githooks/` dan aktif lewat `git config core.hooksPath .githooks` (sekali per clone). `pre-commit` memeriksa branch, berkas lokal/kredensial, pola rahasia, `git diff --cached --check` dan `npm run check`; `pre-push` menjalankan `npm test`. Jika hook gagal, perbaiki penyebabnya; jangan melewatinya.
 - Hanya satu penulis aktif pada workspace bersama, termasuk penulisan laporan, perubahan konfigurasi oleh alat, dan operasi Git. Agen kedua membaca/meninjau tanpa menyimpan berkas atau menunggu serah terima. Penugasan baru tidak memberi izin menimpa penulis yang masih aktif.
 - Sebelum serah terima, penulis menyampaikan baseline commit, lingkup/path tugas, perubahan lokal yang dipertahankan, hasil tes dan pekerjaan tersisa di laporan status. Agen penerima membaca ulang berkas dan diff saat ini sebelum menyunting; jangan menulis dari salinan/konteks sesi lama.
 - Periksa isi terbaru sebelum setiap penyuntingan. Jika muncul perubahan tak dikenal atau penulis lain masih aktif, hentikan penulisan pada path tersebut dan koordinasikan; jangan overwrite, reset, stash atau menghapus perubahan agar terlihat bersih.

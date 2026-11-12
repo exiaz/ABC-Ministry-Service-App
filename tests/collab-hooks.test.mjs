@@ -81,9 +81,31 @@ test('2. teks "git reset" dalam prompt/heredoc/kutipan tidak diblokir palsu', ()
 });
 
 test('3. perintah Git destruktif asli ditolak (termasuk dibungkus)', () => {
-  for (const c of ['git reset --hard', 'git -C . push origin main', 'git commit -m x', 'echo hi && git clean -fd', 'bash -c "git checkout ."', 'powershell -Command "git rebase main"', 'git branch -D x', 'git worktree remove x', 'git stash', 'FOO=1 git merge x', 'git status; git push'])
+  for (const c of ['git reset --hard', 'git -C . push origin main', 'git commit --amend', 'echo hi && git clean -fd', 'bash -c "git checkout ."', 'powershell -Command "git rebase main"', 'git branch -D x', 'git worktree remove x', 'git stash', 'FOO=1 git merge x', 'git status; git push'])
     assert.equal(sh('D3', c).denied, true, c);
   assert.equal(pre('D3', 'PowerShell', {command: 'git reset --hard'}).denied, true);
+});
+
+test('3b. commit agen: ditolak di main, untuk pekerja, dan saat agen lain sedang menulis', () => {
+  const onMain = sh('C1', 'git commit -m x');
+  assert.equal(onMain.denied, true); assert.match(onMain.reason, /PROTECTED_BRANCH/);
+  stop('C1');
+  g('switch', '-q', '-c', 'work');
+  try {
+    assert.equal(sh('C2', 'git commit -m x').denied, false);
+    stop('C2');
+    const worker = sh('C3', 'git commit -m x', {env: {MSA_DELEGATED: '1', MSA_TASK_ID: 'C3', MSA_MODE: 'write'}});
+    assert.equal(worker.denied, true); assert.match(worker.reason, /GIT_MUTATION/);
+    assert.equal(pre('C4', 'Write', {file_path: file('a.txt')}).denied, false); // penulis lain aktif
+    const busy = sh('C5', 'git commit -m x');
+    assert.equal(busy.denied, true); assert.match(busy.reason, /SCOPE_CONFLICT/);
+    stop('C4');
+    const done = sh('C5', 'git commit -m x'); // setelah penulis selesai
+    assert.equal(done.denied, false);
+    post('C5', done.id, 'Bash', {command: 'git commit -m x'});
+    assert.equal(pre('C6', 'Write', {file_path: file('b.txt')}).denied, false, 'claim commit harus lepas setelah PostToolUse');
+    stop('C5'); stop('C6');
+  } finally { g('switch', '-q', 'main'); }
 });
 
 test('8. penulisan ke berkas logis yang sama dicegah, berkas lain boleh', () => {
