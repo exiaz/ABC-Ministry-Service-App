@@ -42,6 +42,7 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
     if(a1.visual)await probe(()=>a1.visual.authorize(a),{href:'/visual-studio.html',label:'Visual Studio'});
     const legacy=await authentication.authorize('Bearer '+s.token);
     if(legacy.kind==='ok')modules.push({href:'/username.html',label:'Admin, aktivasi & perangkat'},{href:'/msa-devices.html',label:'Perangkat & kode'});
+    if(legacy.kind==='ok'&&legacy.role==='superadmin')modules.push({href:'/msa-accounts.html',label:'Akun Admin'});
     if(!await a.check())fail(401,'Sesi berakhir. Masuk kembali.');
     return {uid:a.uid,username:a.username??a.profile?.username??s.username,role:legacy.kind==='ok'?legacy.role:'volunteer',modules,expiresAt:s.expiresAt};
   }

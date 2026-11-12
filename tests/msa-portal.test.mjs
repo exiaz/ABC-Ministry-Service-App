@@ -66,7 +66,8 @@ test('Devices portal serves the protected shell assets and grants its module onl
     for(const role of ['superadmin','pic','admin']){
       legacy={kind:'ok',role,uid:'fictional-admin',revision:1};
       const login=await request('/api/portal/login',{body:{username:'fictional.admin',password:'fictional-password'}});assert.equal(login.status,200);
-      assert.deepEqual((await login.json()).modules.map(m=>m.href),['/username.html','/msa-devices.html']);
+      const expectedModules=role==='superadmin'?['/username.html','/msa-devices.html','/msa-accounts.html']:['/username.html','/msa-devices.html'];
+      assert.deepEqual((await login.json()).modules.map(m=>m.href),expectedModules);
     }
     legacy={kind:'forbidden'};
     const login=await request('/api/portal/login',{body:{username:'fictional.volunteer',password:'fictional-password'}});assert.equal(login.status,200);
@@ -74,5 +75,43 @@ test('Devices portal serves the protected shell assets and grants its module onl
     const cookie=login.headers.get('set-cookie').split(';')[0];
     for(const [path,body] of [['/api/admin/devices'],['/api/admin/pairing-codes',{}],['/api/admin/devices/fictional-device/revoke',{}]])assert.equal((await request('/api/portal/dispatch'+path,{cookie,body})).status,403);
     assert.deepEqual((await (await request('/api/portal/session',{cookie})).json()).modules,[]);
+  }finally{await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});}
+});
+
+test('Accounts portal serves the protected shell assets and grants its module only to legacy superadmin accounts',async()=>{
+  let legacy={kind:'ok',role:'superadmin',uid:'fictional-admin',revision:1};
+  const denied=async()=>{throw Object.assign(Error('Ditolak'),{status:403});};
+  const authentication={revoke(){},authorize:async()=>legacy,a1:{
+    login:async()=>({token:'fictional-token'}),authorize:async()=>({uid:'fictional-admin',revision:1}),
+    accounts:{list:denied},legacyPilot:true
+  }};
+  const previous=process.env.ABC_FIRESTORE_NAMESPACE;let server;
+  try{
+    process.env.ABC_FIRESTORE_NAMESPACE='test-auth-pilot-accounts-contract';
+    server=await listen(createAdminServer({adminAuthentication:authentication,portal:true}),0);
+  }finally{if(previous===undefined)delete process.env.ABC_FIRESTORE_NAMESPACE;else process.env.ABC_FIRESTORE_NAMESPACE=previous;}
+  const origin='http://127.0.0.1:'+server.address().port;
+  const request=(path,{cookie,body}={})=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'X-MSA-Portal':'1',...(cookie?{Cookie:cookie}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  try{
+    const reference=await fetch(origin+'/msa-users.html');assert.equal(reference.status,200);
+    for(const file of ['/msa-accounts.html','/msa-accounts.js']){
+      const response=await fetch(origin+file);assert.equal(response.status,200,file);
+      for(const header of ['cache-control','content-security-policy','x-content-type-options','referrer-policy','x-abc-mode'])assert.equal(response.headers.get(header),reference.headers.get(header),file+' '+header);
+      if(file.endsWith('.html'))assert.match(await response.text(),/<body data-msa-portal="true"/);
+    }
+    assert.equal((await fetch(origin+'/msa-accounts.html?token=ignored')).status,404);
+    assert.equal((await fetch(origin+'/msa-accounts.html',{method:'POST'})).status,405);
+    const head=await fetch(origin+'/msa-accounts.html',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
+    legacy={kind:'ok',role:'superadmin',uid:'fictional-admin',revision:1};
+    const superLogin=await request('/api/portal/login',{body:{username:'fictional.admin',password:'fictional-password'}});assert.equal(superLogin.status,200);
+    assert.ok((await superLogin.json()).modules.some(m=>m.href==='/msa-accounts.html'),'superadmin harus mendapat modul msa-accounts.html');
+    for(const role of ['pic','admin']){
+      legacy={kind:'ok',role,uid:'fictional-admin',revision:1};
+      const login=await request('/api/portal/login',{body:{username:'fictional.admin',password:'fictional-password'}});assert.equal(login.status,200);
+      assert.ok(!(await login.json()).modules.some(m=>m.href==='/msa-accounts.html'),role+' tidak boleh mendapat modul msa-accounts.html');
+    }
+    legacy={kind:'forbidden'};
+    const noLegacyLogin=await request('/api/portal/login',{body:{username:'fictional.volunteer',password:'fictional-password'}});assert.equal(noLegacyLogin.status,200);
+    assert.ok(!(await noLegacyLogin.json()).modules.some(m=>m.href==='/msa-accounts.html'),'akun tanpa admission legacy tidak boleh mendapat modul msa-accounts.html');
   }finally{await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});}
 });

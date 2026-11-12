@@ -97,7 +97,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     await page.goto(origin+'/');assert.equal(await page.locator('select').count(),0);await page.waitForFunction(()=>document.querySelector('#portal-welcome .msa-visual img')?.naturalWidth>0);assert.equal(await page.locator('#portal-welcome a[href="/register.html"]').isVisible(),true);assert.equal(await page.locator('#portal-mentor-entry a').isVisible(),true);assert.equal(await page.locator('#portal-login').isVisible(),false);await capture('auth-welcome');await page.locator('#portal-welcome a[href="/register.html"]').click();await page.waitForSelector('#registration');await capture('auth-register');await page.locator('.auth-nav a[href="/"]').click();await page.waitForSelector('#portal-welcome:not([hidden])');await page.locator('#portal-welcome a[href="#masuk"]').click();await page.waitForSelector('#portal-login:not([hidden])');assert.equal(await page.locator('#portal-title').evaluate(n=>n===document.activeElement),true);assert.equal(await page.locator('#portal-welcome').isVisible(),false);await page.reload();await page.waitForSelector('#portal-login:not([hidden])');await page.goBack();await page.waitForSelector('#portal-welcome:not([hidden])');await page.goForward();await page.waitForSelector('#portal-login:not([hidden])');await page.locator('#portal-username').focus();await page.keyboard.press('Tab');assert.equal(await page.locator('#portal-password').evaluate(n=>n===document.activeElement),true);await page.locator('#portal-show').click();assert.equal(await page.locator('#portal-password').getAttribute('type'),'text');await capture('login');
     await page.locator('#portal-username').fill(PILOT_USERNAME);await page.locator('#portal-password').fill('incorrect-fictional-password');await page.locator('#portal-login button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#portal-feedback').textContent.includes('tidak valid'));assert.equal(await page.locator('#portal-workspace').isVisible(),false);
     assert.equal(await page.locator('#portal-title').textContent(),'Selamat datang kembali');assert.equal(await page.locator('#portal-login input').count(),2);
-    await login(PILOT_USERNAME,password);await page.goto(origin+'/register.html');await page.waitForURL(origin+'/');await page.waitForSelector('#portal-workspace:not([hidden])');assert.equal(await page.locator('#msa-navigation .msa-nav-group a').count(),8);await page.goto(origin+'/visual-studio.html');await page.locator('#studio').waitFor({state:'visible'});await page.goto(origin+'/');await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.startsWith('Jadwal mendatang'));await capture('superadmin');await emptyDashboard('superadmin');await failedDashboard();
+    await login(PILOT_USERNAME,password);await page.goto(origin+'/register.html');await page.waitForURL(origin+'/');await page.waitForSelector('#portal-workspace:not([hidden])');assert.equal(await page.locator('#msa-navigation .msa-nav-group a').count(),9);await page.goto(origin+'/visual-studio.html');await page.locator('#studio').waitFor({state:'visible'});await page.goto(origin+'/');await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.startsWith('Jadwal mendatang'));await capture('superadmin');await emptyDashboard('superadmin');await failedDashboard();
     assert.equal(await page.locator('#portal-eyebrow').textContent(),'Superadmin');assert.equal(await page.locator('#portal-new').isVisible(),true);
     await page.setViewportSize({width:390,height:900});assert.equal(await page.locator('#msa-navigation .msa-nav-primary a:visible').count(),3);assert.equal(await page.locator('#modul summary').isVisible(),true);
     const api=async(route,body)=>page.evaluate(async({route,body})=>{const {msaFetch}=await import('/msa-session.js');const r=await msaFetch(route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:await r.json()};},{route,body});
@@ -127,6 +127,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     for(const [route,body] of [['/api/admin/devices'],['/api/admin/activation-codes',{grants:[],idempotencyKey:randomUUID()}],['/api/admin/devices/'+device.deviceId+'/revoke',{}]])assert.equal((await api(route,body)).status,401);
     await page.goto(origin+'/msa-devices.html');await page.waitForURL(origin+'/');await page.waitForSelector('#portal-personal:not([hidden])');assert.equal(await page.locator('#msa-navigation a[href="/msa-devices.html"]').count(),0);
     assert.equal((await api('/api/portal/logout',{})).status,200);await page.reload();await login(PILOT_USERNAME,password);
+    await page.goto(origin+'/msa-accounts.html');await page.waitForSelector('#admin-accounts[data-state=ready]');await capture('msa-accounts');
     const rotatedPassword=randomBytes(24).toString('base64url');
     const changeOwner=async(next,current)=>{
       nativeCredentials.set(PILOT_USERNAME,{password:next,currentPassword:current});
@@ -140,6 +141,8 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
         await page.waitForSelector('#admin-devices[data-state=ready]');assert.ok(await page.locator('#device-school option').count()>1);
       }else if(route==='/msa-devices.html'){
         await page.waitForSelector('#admin-devices[data-state=ready]');assert.ok(await page.locator('#device-school option').count()>1);
+      }else if(route==='/msa-accounts.html'){
+        await page.waitForSelector('#admin-accounts[data-state=ready]');
       }else await page.waitForFunction(route=>{
         const text=id=>document.getElementById(id)?.textContent??'';
         if(route==='/msa-events.html')return text('dashboard-result').startsWith('Jadwal mendatang')&&document.querySelectorAll('#dashboard-content>section').length===3;
@@ -151,7 +154,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
         if(route==='/visual-studio.html')return !document.querySelector('#studio')?.hidden&&text('revision').includes('Revisi slot:');
         throw Error('Missing destination-content assertion: '+route);
       },route);
-      assert.equal(new URL(page.url()).origin,origin);assert.equal(await page.locator('input[type=password]:visible,input[type=email]:visible').count(),0);
+      assert.equal(new URL(page.url()).origin,origin);assert.equal(await page.locator('input[type=password]:visible,input[type=email]:visible').count(),await page.locator('#account-form input[type=password]:visible,#account-form input[type=email]:visible').count());
       assert.equal(await page.locator('body').getAttribute('data-msa-portal'),'true');
     };
     const auditNavigation=async profile=>{
@@ -174,7 +177,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     const cookie=(await context.cookies()).find(c=>c.name.startsWith('msa_session_'));assert.equal(cookie.httpOnly,true);assert.equal(cookie.sameSite,'Strict');assert.equal(await page.evaluate(()=>document.cookie.includes('msa_session_')),false);
     assert.equal((await context.cookies(f.options.mentorOrigin+'/')).some(c=>c.name===cookie.name),false);
     await page.setViewportSize({width:1365,height:900});await auditNavigation(profile.body);
-    for(const [route,workspace] of [['/msa-events.html','#event-workspace'],['/msa-core.html','#core-workspace'],['/msa-users.html','#msa-management'],['/identity-review.html','#review-workspace'],['/account-recovery.html','#review-workspace'],['/migration-readiness.html','#migration-report'],['/username.html','[data-phase=active]']]){
+    for(const [route,workspace] of [['/msa-events.html','#event-workspace'],['/msa-core.html','#core-workspace'],['/msa-users.html','#msa-management'],['/identity-review.html','#review-workspace'],['/account-recovery.html','#review-workspace'],['/migration-readiness.html','#migration-report'],['/username.html','[data-phase=active]'],['/msa-accounts.html','#admin-accounts']]){
       console.log('SESSION NAV '+route);await page.goto(origin+route);assert.equal(await page.locator('input[type=password]:visible').count(),0);await page.waitForSelector(workspace+':not([hidden])');assert.equal((await api('/api/portal/session')).body.uid,owner);
       await page.waitForSelector('#msa-navigation');
       if(['/msa-core.html','/msa-users.html','/username.html'].includes(route))await capture(route.includes('core')?'organizations':route.includes('a1')?'users':'devices');
