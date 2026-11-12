@@ -20,7 +20,7 @@ test('Portal cookie preserves trusted admission, origin/CSRF boundary, revocatio
   const request=(path,{cookie,body,headers={}}={})=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{'X-MSA-Portal':'1',Origin:origin,...(cookie?{Cookie:cookie}:{}),...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
   try{
     assert.equal((await request('/api/portal/session')).status,401);
-    const login=async()=>{const r=await request('/api/portal/login',{body:{username:'fictional.pic',password:'fictional-password'}});assert.equal(r.status,200);const c=r.headers.get('set-cookie');assert.match(c,/HttpOnly; SameSite=Strict/);const profile=await r.json();assert.equal(profile.token,undefined);assert.equal(profile.role,'pic');assert.ok(!JSON.stringify(profile).includes(token));assert.deepEqual(profile.modules.map(m=>m.href),['/msa-events.html','/msa-core.html','/username.html','/msa-devices.html']);return c.split(';')[0];};
+    const login=async()=>{const r=await request('/api/portal/login',{body:{username:'fictional.pic',password:'fictional-password'}});assert.equal(r.status,200);const c=r.headers.get('set-cookie');assert.match(c,/HttpOnly; SameSite=Strict/);const profile=await r.json();assert.equal(profile.token,undefined);assert.equal(profile.role,'pic');assert.ok(!JSON.stringify(profile).includes(token));assert.deepEqual(profile.modules.map(m=>m.href),['/msa-events.html','/msa-core.html','/msa-devices.html']);return c.split(';')[0];};
     const cookie=await login();
     assert.equal((await request('/api/portal/session',{cookie})).status,200);
     assert.deepEqual(await (await request('/api/portal/dispatch/api/stage8/organizations',{cookie})).json(),{authorized:true});
@@ -66,7 +66,7 @@ test('Devices portal serves the protected shell assets and grants its module onl
     for(const role of ['superadmin','pic','admin']){
       legacy={kind:'ok',role,uid:'fictional-admin',revision:1};
       const login=await request('/api/portal/login',{body:{username:'fictional.admin',password:'fictional-password'}});assert.equal(login.status,200);
-      const expectedModules=role==='superadmin'?['/username.html','/msa-devices.html','/msa-accounts.html']:['/username.html','/msa-devices.html'];
+      const expectedModules=role==='superadmin'?['/msa-devices.html','/msa-accounts.html']:['/msa-devices.html'];
       assert.deepEqual((await login.json()).modules.map(m=>m.href),expectedModules);
     }
     legacy={kind:'forbidden'};
