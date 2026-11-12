@@ -189,3 +189,5 @@ body.msa-accounts .account-feedback:empty{display:none}
 body.msa-accounts .account-feedback{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption);font-weight:700}
 body.msa-accounts .account-error{background:var(--surface-100);color:var(--primary);box-shadow:inset 0 0 0 1.5px var(--primary)}
 body.msa-accounts .account-field-error:not([hidden]){display:block;color:var(--primary);font:var(--type-caption);margin:var(--space-2) 0 0 var(--space-4)}
+/* P5-C: sembunyikan judul panel yang duplikat secara visual; tetap tersedia bagi pembaca layar (aria-labelledby tetap aktif) */
+body.msa-accounts #account-panel-title{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
