@@ -135,7 +135,8 @@ export async function mountMsaShell(profile,options={}){
   for(const [title,paths] of groups){const items=remaining.filter(m=>paths.includes(m.href));if(!items.length)continue;const group=document.createElement('div'),heading=document.createElement('p');group.className='msa-nav-group';heading.textContent=title;group.append(heading);items.forEach(item=>add(group,item));panel.append(group);}
   const other=remaining.filter(m=>!groups.some(([,paths])=>paths.includes(m.href)));if(other.length){const group=document.createElement('div');group.className='msa-nav-group';other.forEach(item=>add(group,item));panel.append(group);}
   nav.append(menu);navigationMedia=matchMedia('(min-width: 1101px)');menu.open=navigationMedia.matches||location.hash==='#modul';
-  navigationMediaChange=()=>{menu.open=navigationMedia.matches;};navigationMedia.addEventListener('change',navigationMediaChange);
+  // toggle tidak terpicu bila status open tak berubah (lembar terbuka lalu jendela dilebarkan): lepas hanya kunci gulir yang dipasang lembar ini.
+  let sheetLocked=false;navigationMediaChange=()=>{menu.open=navigationMedia.matches;if(sheetLocked&&!sheet()){sheetLocked=false;document.body.style.overflow='';}};navigationMedia.addEventListener('change',navigationMediaChange);
   // Di bawah 1101 px menu Modul berperan sebagai lembar menu: Escape menutup, Tab terkurung, gulir halaman dikunci, fokus kembali ke tombol.
   const sheet=()=>menu.open&&!navigationMedia.matches;
   const sheetKey=e=>{
@@ -146,7 +147,7 @@ export async function mountMsaShell(profile,options={}){
     if(at<0||(e.shiftKey&&at===0)||(!e.shiftKey&&at===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0].focus();}
   };
   const sheetOutside=e=>{if(sheet()&&!menu.contains(e.target))menu.open=false;};
-  menu.addEventListener('toggle',()=>{document.body.style.overflow=sheet()?'hidden':'';if(sheet())panel.querySelector('a')?.focus();});
+  menu.addEventListener('toggle',()=>{sheetLocked=sheet();document.body.style.overflow=sheetLocked?'hidden':'';if(sheetLocked)panel.querySelector('a')?.focus();});
   document.addEventListener('keydown',sheetKey);document.addEventListener('click',sheetOutside);
   const actions=options.accountActions,home=actions?.parentNode,after=actions?.nextSibling,account=accountMenu(profile,options);
   const close=e=>{if(!account.open)return;if(e.type==='keydown'){if(e.key==='Escape'){account.open=false;account.querySelector('summary').focus();}return;}if(!account.contains(e.target))account.open=false;};

@@ -36,7 +36,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
       await page.goto(origin+'/local-account-setup.html');await page.locator('#setup-username').selectOption(username);await page.locator('#setup-form button').click();
       await page.waitForFunction(()=>document.querySelector('#setup-status').textContent.includes('Kata sandi tersimpan'));
     }
-    const capture=async(name,target=page)=>{for(const width of [360,390,768,1365]){await target.setViewportSize({width,height:900});await target.screenshot({path:path.join(screenshots,name+'-'+width+'.png'),fullPage:true});assert.equal(await target.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.ok(await target.locator('input:visible').evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).fontSize)>=16)));assert.deepEqual(await target.locator('button:visible,a:visible,summary:visible').evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().height<44).map(n=>({text:n.textContent,height:n.getBoundingClientRect().height,html:n.outerHTML}))),[]);}};
+    const capture=async(name,target=page)=>{for(const width of [360,390,768,1365]){await target.setViewportSize({width,height:900});await target.waitForTimeout(400);await target.screenshot({path:path.join(screenshots,name+'-'+width+'.png'),fullPage:true});assert.equal(await target.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.ok(await target.locator('input:visible').evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).fontSize)>=16)));assert.deepEqual(await target.locator('button:visible,a:visible,summary:visible').evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().height<44).map(n=>({text:n.textContent,height:n.getBoundingClientRect().height,html:n.outerHTML}))),[]);}};
     const emptyDashboard=async name=>{
       const pattern='**/api/portal/dispatch/api/stage9b2/dashboard';
       await page.route(pattern,route=>route.fulfill({status:200,json:{organizations:[],horizonDays:90,upcoming:[],assigned:[],drafts:[]}}));
@@ -138,6 +138,14 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
       {groupId:'g2',groupName:'Kelompok 5',schoolName:'SDN Pacarkeling V',latest:{serviceSessionId:'s2',date:'2026-11-06',state:'draft',present:1,total:1},trend:[],deltaPresentVsPrevious:null,averagePresentLast3:null},
       {groupId:'g3',groupName:'Kelompok Baru',schoolName:'SDN Pacarkeling V',latest:null,trend:[],deltaPresentVsPrevious:null,averagePresentLast3:null}]});
     await page.waitForSelector('#dash-content .dash-tiles');await capture('msa-dashboard');
+    // Tinjauan P7a: tren lebih dari 26 tanggal harus diberi keterangan (ringkasan mencakup seluruh periode).
+    const longTrend=Array.from({length:30},(_,i)=>({date:new Date(Date.UTC(2026,3,1)+i*7*86400000).toISOString().slice(0,10),present:10,total:20}));
+    await mockSummary(200,{periodWeeks:26,sessionsCounted:30,notice:null,groups:[{groupId:'g1',groupName:'Kelompok Panjang',schoolName:'SDN Pacarkeling V',latest:{serviceSessionId:'s1',date:'2026-11-06',state:'completed',present:10,excused:5,absent:5,unmarked:0,total:20},trend:longTrend,deltaPresentVsPrevious:0,averagePresentLast3:10}]});
+    assert.match(await page.locator('#dash-content').innerText(),/26 tanggal terbaru dari 30 tanggal/);
+    // Tinjauan P7a: lembar Modul terbuka di ponsel lalu jendela dilebarkan tidak boleh mengunci gulir halaman.
+    await page.setViewportSize({width:390,height:900});await page.goto(origin+'/');await page.waitForSelector('#msa-navigation');await page.locator('#modul > summary').click();
+    assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
+    await page.setViewportSize({width:1365,height:900});await page.waitForFunction(()=>document.body.style.overflow==='');
     await mockSummary(200,{periodWeeks:6,sessionsCounted:0,notice:null,groups:[]});assert.match(await page.locator('#dash-content').innerText(),/Belum ada absensi pada periode ini/);await capture('msa-dashboard-kosong');
     await mockSummary(403,{error:'Ditolak.'});assert.match(await page.locator('#dash-content').innerText(),/Izin Anda tidak mencakup dasbor kehadiran/);
     await mockSummary(500,{error:'Galat.'});assert.equal(await page.locator('#dash-retry').count(),1);await capture('msa-dashboard-galat');
@@ -190,10 +198,10 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     const cookie=(await context.cookies()).find(c=>c.name.startsWith('msa_session_'));assert.equal(cookie.httpOnly,true);assert.equal(cookie.sameSite,'Strict');assert.equal(await page.evaluate(()=>document.cookie.includes('msa_session_')),false);
     assert.equal((await context.cookies(f.options.mentorOrigin+'/')).some(c=>c.name===cookie.name),false);
     await page.setViewportSize({width:1365,height:900});await auditNavigation(profile.body);
-    for(const [route,workspace] of [['/msa-events.html','#event-workspace'],['/msa-core.html','#core-workspace'],['/msa-users.html','#msa-management'],['/identity-review.html','#review-workspace'],['/account-recovery.html','#review-workspace'],['/migration-readiness.html','#migration-report'],['/msa-accounts.html','#admin-accounts']]){
+    for(const [route,workspace] of [['/msa-events.html','#event-workspace'],['/msa-core.html','#core-workspace'],['/msa-users.html','#msa-management'],['/identity-review.html','#review-workspace'],['/account-recovery.html','#review-workspace'],['/migration-readiness.html','#migration-report'],['/visual-studio.html','#studio'],['/msa-accounts.html','#admin-accounts']]){
       console.log('SESSION NAV '+route);await page.goto(origin+route);assert.equal(await page.locator('input[type=password]:visible').count(),0);await page.waitForSelector(workspace+':not([hidden])');assert.equal((await api('/api/portal/session')).body.uid,owner);
       await page.waitForSelector('#msa-navigation');
-      if(['/msa-core.html','/msa-users.html'].includes(route))await capture(route.includes('core')?'organizations':'users');
+      await capture(route.includes('core')?'organizations':route.includes('msa-users')?'users':'rute'+route.replace(/[^a-z0-9]+/gi,'-'));
     }
     await changeOwner(rotatedPassword,password);await page.goto(origin+'/');assert.equal((await api('/api/portal/session')).status,401);
     assert.equal((await api('/api/portal/login',{username:PILOT_USERNAME,password})).status,401);await login(PILOT_USERNAME,rotatedPassword);

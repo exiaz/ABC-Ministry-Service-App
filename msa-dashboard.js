@@ -58,7 +58,7 @@ function render({groups,sessionsCounted}){
   content.innerHTML='<section class="dash-focus" aria-label="Ringkasan"><p class="dash-focus__label">Rata-rata kehadiran</p><p class="dash-focus__value">'+(sumT?pct(sumP,sumT)+'%':'–')+'</p><p class="dash-focus__range">'+uiEsc(range)+'</p><span class="dash-focus__pill">'+groups.length+' kelompok</span></section>'
     +(latests.length?'<section aria-label="Sesi terakhir"><h2>Sesi terakhir</h2><div class="dash-tiles">'+tile('Hadir','present','dash-tile--yellow')+tile('Izin','excused','')+tile('Tidak hadir','absent','')+tile('Belum ditandai','unmarked','')+'</div>'
       +(hidden?'<p class="dash-note">'+HIDDEN+'</p>':'')+(latests.some(l=>l.state==='draft')?'<p class="dash-note">Sesi terakhir belum diselesaikan; hitungan sementara.</p>':'')+'</section>':'')
-    +(bars.length?'<section class="dash-card" aria-label="Tren kehadiran"><div class="dash-card__head"><h2>Tren kehadiran</h2><span class="dash-chip">% anak hadir</span></div>'+barChart(bars,{caption:'Tren kehadiran gabungan per tanggal'})+'</section>':'')
+    +(bars.length?'<section class="dash-card" aria-label="Tren kehadiran"><div class="dash-card__head"><h2>Tren kehadiran</h2><span class="dash-chip">% anak hadir</span></div>'+barChart(bars,{caption:'Tren kehadiran gabungan per tanggal'})+(dates.length>MAX_BARS?'<p class="dash-note">Grafik menampilkan '+MAX_BARS+' tanggal terbaru dari '+dates.length+' tanggal pada periode ini; rata-rata di atas mencakup seluruh periode.</p>':'')+'</section>':'')
     +'<section aria-label="Per kelompok"><h2>Per kelompok</h2><ul class="dash-groups">'+groups.slice(0,MAX_GROUPS).map(group).join('')+'</ul></section>';
 }
 
