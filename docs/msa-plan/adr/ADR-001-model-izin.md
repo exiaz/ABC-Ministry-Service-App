@@ -1,0 +1,259 @@
+# ADR-001 — Model izin terpadu MSA
+
+Status: **DISETUJUI ARAHNYA oleh pengguna (14 November 2026)**, keputusan K1–K6 di bagian 10. Menunggu tinjauan adversarial Codex (1B) sebelum implementasi.
+Tanggal: 14 November 2026 · Penulis: Claude (orkestrator) · Baseline: `80e60bd`
+Acuan: [BRIEF](../BRIEF.md) bagian 3, 11A, 13, 19 · [grand plan](../../status/2026-11-14-claude-grand-plan-msa.md) Fase 1 · [audit](../../status/2026-11-14-claude-audit-brief-msa.md) bagian 2.
+Tinjauan berikutnya: tinjauan adversarial Codex (paket 1B), lalu implementasi Codex (1C).
+
+## 1. Konteks
+
+Saat ini ada **lima jalur izin** terpisah, semuanya ditegakkan di server dan diperiksa ulang dalam transaksi:
+
+| # | Jalur | Lokasi | Bentuk |
+|---|---|---|---|
+| 1 | Admin legacy | `backend/admin-accounts.mjs` | `superadmin`/`pic`; tindakan PIC `pairing:read/issue/revoke`; cakupan sekolah-kelompok-sesi |
+| 2 | Akun personal A1 | `backend/msa-accounts.mjs` | Peran tetap `superadmin/admin/pic/volunteer` × cakupan `{organizationId, programId?, eventId?}`; beberapa grant per UID; penjaga Superadmin terakhir |
+| 3 | Keanggotaan Stage 8 | `backend/msa-core.mjs` | `owner/manager/viewer` dengan daftar izin beku `coreRoles`; grant platform `organizations:manage` |
+| 4 | Grant event Stage 9 | `backend/msa-events.mjs`, `msa-calendar.mjs` | Daftar izin per (organisasi, UID): `events:*` |
+| 5 | Mentor dan rangkuman kehadiran | `backend/msa-attendance-summary.mjs`, `defaultMentorAssignments` | Tautan identitas Mentor + penugasan mentor bertanggal efektif per kelompok |
+
+Yang sudah baik dan **dipertahankan**: pemeriksaan per permintaan di dalam transaksi; revisi akun mengikat grant sehingga sesi lama ditolak setelah perubahan; receipt idempoten; audit dengan alasan; penjaga Superadmin terakhir; keanggotaan organisasi eksplisit; modul portal dihitung server dari izin nyata.
+
+Masalah: peran tertanam di kode (tidak bisa diubah tanpa deploy), tiap modul baru menambah model sendiri, tidak ada masa berlaku, tidak ada penugasan berbasis sumber daya selain mentor, dan tidak ada cara melihat "izin efektif" seseorang.
+
+## 2. Keputusan
+
+### 2.1 Lima konsep, dipisah tegas
+
+| Konsep | Apa | Disimpan sebagai | Siapa mengubah |
+|---|---|---|---|
+| **Izin** | Satu kemampuan teknis, mis. `events:publish` | **Konstanta di kode** (katalog), tidak di database | Developer (rilis) |
+| **Peran** | Paket izin bernama, ID tetap + label yang bisa diganti | Data `msaRoles` | Superadmin (Role Editor) |
+| **Pemberian peran** | Akun × peran × cakupan × masa berlaku | Data `msaRoleGrants` | Superadmin |
+| **Penugasan** | Tanggung jawab atas satu sumber daya (PIC event, mentor kelompok, kustodian gudang) dengan paket izin tetap per jenis | Data `msaAssignments` (mentor: tetap `defaultMentorAssignments`) | Supervisor dalam cakupannya, atau Superadmin |
+| **Pembatasan** | Pengecualian "tidak boleh" untuk satu akun | Data `msaRestrictions` | Superadmin |
+
+Role Editor hanya menyalakan/mematikan izin yang sudah ada di katalog; tidak membuat fitur baru (sesuai brief 3A).
+
+### 2.2 Aturan evaluasi (satu fungsi `authz.can`)
+
+`can(actor, permission, resource) → {allowed, reasons[]}` di dalam transaksi pemanggil:
+
+1. **Prinsipal sah**: akun aktif, identitas terverifikasi, revisi sesi = revisi akun (perilaku `subject()`/`principal()` yang ada).
+2. **Kumpulkan sumber izin aktif** milik UID: pemberian peran berstatus aktif, `validFrom ≤ sekarang < validUntil`, peran aktif dan memuat `permission`; ditambah penugasan aktif yang paket izinnya memuat `permission`.
+3. **Cocokkan cakupan**: sumber hanya berlaku bila cakupannya **mencakup** `resource` menurut hierarki di 2.3.
+4. **Pembatasan menang**: bila ada pembatasan aktif untuk `permission` yang mencakup `resource`, hasilnya tolak.
+5. **Tolak secara default**; tidak ada prioritas numerik, tidak ada pewarisan antarperan. Hasil = gabungan (OR) sumber yang cocok, dikurangi pembatasan.
+6. `reasons[]` menyebut sumber yang memberi atau menolak (dipakai inspektor Akses efektif, tidak dikirim ke pengguna biasa).
+
+Tidak ada cache izin di sesi. Karena semua dibaca ulang per permintaan, pencabutan berlaku pada permintaan berikutnya tanpa deploy (skenario 4).
+
+### 2.3 Cakupan
+
+```
+platform                       (hanya untuk izin system:*)
+organization
+ ├─ program
+ │   └─ event
+ ├─ location  (gedung → lantai → ruang → rak; Fase 3)
+ └─ group     (sekolah+kelompok legacy, lewat sumber legacy organisasi)
+resource      (satu ID spesifik; dipakai penugasan)
+```
+
+- Cakupan organisasi mencakup semua turunannya **di organisasi itu saja**. Tidak ada cakupan lintas organisasi; akses ke ABC dan Yayasan = dua pemberian terpisah (skenario 5).
+- **Superadmin bersifat absolut (keputusan K1):** pemberian `platform-superadmin` pada cakupan platform mencakup semua izin di semua organisasi dan sumber daya, termasuk data privat anak dan keuangan. Kompensasinya: setiap tindakan Superadmin tetap melalui `can`, tercatat di audit, dan perubahan berhak tinggi memerlukan ketik ulang kata sandi (2.8). Pembatasan (`msaRestrictions`) tidak berlaku untuk Superadmin; menonaktifkan Superadmin dilakukan dengan mencabut perannya (dijaga penjaga Superadmin terakhir).
+- Selain Superadmin, cakupan platform hanya untuk izin `system:*`.
+- Event baru otomatis berada di bawah organisasi dan programnya; tidak ada pemberian otomatis untuk event baru di luar cakupan yang sudah ada.
+
+### 2.4 Delegasi dan anti-eskalasi
+
+- **Mengelola peran dan pemberian peran** hanya dengan `system:roles:manage` (Superadmin). Peran yang memuat izin `system:*` hanya dapat diberikan pada cakupan platform, dengan ketik ulang kata sandi dan alasan; penjaga Superadmin terakhir tetap berlaku.
+- **Supervisor boleh menugaskan mentor (keputusan K2)** dalam cakupannya, tetap bertanggal efektif dan beraudit. Aturan AGENTS.md "perubahan tetap bertanggal efektif yang hanya dikelola admin" perlu diubah saat implementasi menjadi "dikelola admin atau supervisor dalam cakupannya" (tugas integrator, bersama paket 2C).
+- **Penugasan** (Assignment Manager): pelaku memerlukan `assignments:manage` pada cakupan yang mencakup sumber daya, **dan** jenis penugasan harus termasuk daftar yang boleh didelegasikan, **dan** paket izin jenis itu harus subset dari izin yang dimiliki pelaku pada cakupan tersebut ("tidak bisa memberi melebihi milik sendiri"). Penugasan wajib punya `validUntil` dengan batas maksimum per jenis.
+- Pelaku tidak dapat menugaskan dirinya sendiri untuk jenis yang memperluas haknya, dan tidak dapat mengubah pemberian peran siapa pun.
+- Setiap penolakan untuk tindakan berhak tinggi (`system:*`, `assignments:manage`, keuangan, penyesuaian stok) dicatat di audit (skenario 8).
+
+### 2.5 Jenis penugasan awal (di kode)
+
+| Jenis | Sumber daya | Paket izin | Boleh didelegasikan ke supervisor | Batas masa |
+|---|---|---|---|---|
+| `event-pic` | event | `events:read`, `events:edit` (event itu), `rundown:edit`, `team:read`, `partner-contact:read` (event itu) | Ya | sampai 7 hari setelah tanggal event |
+| `mentor` | kelompok legacy | akses absensi kelompok itu (jalur Stage 4–6 yang ada) | Ya, lihat K2 | mengikuti tanggal efektif legacy |
+| `event-team` | event | `events:read` (event itu), `rundown:read` | Ya | sampai 7 hari setelah event |
+| `inventory-custodian` | lokasi | izin inventaris lokasi itu (Fase 3) | Ya | tanpa batas, wajib ditinjau tahunan |
+
+PIC event **tidak** otomatis mendapat izin komunikasi massal (`invitations:send`), sesuai brief 5.
+
+### 2.6 Pengguna tidak melihat peran teknis
+
+- `GET /api/portal/session` untuk non-Superadmin hanya mengembalikan daftar modul dan penugasan aktif dengan label tugas ("PIC Pelayanan Natal GBI X"), bukan ID peran atau daftar izin. Field `role` yang kini dikirim diganti (paket 1E).
+- Katalog izin, daftar peran dan pemberian orang lain hanya dapat dibaca dengan `system:roles:manage` atau `system:access:inspect`.
+- Menyembunyikan di UI bukan kontrol; semua tetap ditegakkan oleh `can`.
+
+### 2.7 Role Editor: mekanisme ala Discord dengan modifikasi MSA
+
+Pengalaman Superadmin dibuat mirip pengaturan peran server Discord, tetapi aturan aksesnya mengikuti 2.2–2.4.
+
+| Mekanisme Discord | Di MSA | Modifikasi dan alasan |
+|---|---|---|
+| Daftar peran di sisi kiri, bisa diurutkan dengan seret | Daftar peran dengan warna dan ikon, bisa diseret | Urutan **hanya tampilan**, tidak memberi kuasa atas peran di bawahnya. Hanya Superadmin yang mengelola peran, jadi hierarki kuasa tidak diperlukan dan lebih mudah diuji |
+| Peran `@everyone` sebagai izin dasar | Peran dasar "Anggota" per organisasi, otomatis untuk setiap anggota aktif | Isi awalnya kosong atau minimal (beranda dan tugas sendiri); bisa diubah Superadmin |
+| Tab Tampilan / Izin / Kelola Anggota | Tab **Umum** (nama, warna, ikon, deskripsi), **Izin**, **Anggota**, **Riwayat** | Tab Riwayat menampilkan audit perubahan peran itu |
+| Izin dikelompokkan per kategori dengan toggle on/off dan pencarian | Kategori: Sistem, Organisasi, Pelayanan, Penugasan, Absensi dan anak, Relawan dan komunikasi, Inventaris, Keuangan | Izin berstatus "rencana" tampil terkunci dengan label "belum tersedia" |
+| Override per channel (izinkan / netral / tolak) | **Cakupan** per pemberian (organisasi, program, event, lokasi, kelompok) dan **pembatasan** per akun | Override tidak dipasang pada peran, melainkan pada pemberian, supaya satu peran bisa dipakai di banyak cakupan |
+| Satu anggota bisa punya banyak peran | Sama; izin efektif = gabungan | Ditambah masa berlaku per pemberian |
+| "Lihat server sebagai peran" | **Pratinjau akses**: pilih akun atau peran, lihat izin efektif, modul yang muncul dan alasan izin yang tidak ada | Baca saja, tidak meniru sesi pengguna (brief 11A) |
+| Duplikat peran | Duplikat peran dan **templat peran** (mis. "Pemeriksa gudang", "Bendahara") | Templat adalah peran custom siap pakai, bukan peran sistem |
+| Perubahan langsung tersimpan | **Pratinjau dampak** sebelum simpan ("izin baru untuk 12 akun, 1 akun kehilangan akses X"), lalu ketik ulang kata sandi untuk perubahan berhak tinggi | Mencegah salah klik pada peran yang dipakai banyak orang |
+| Peran bisa dihapus | Peran **diarsipkan**, tidak dihapus; peran sistem tidak bisa diarsipkan | Riwayat dan audit tetap utuh |
+
+Supervisor tidak melihat Role Editor. Mereka memakai **Assignment Manager** terpisah dengan label tugas ("Tugaskan PIC Pelayanan", "Tugaskan Mentor"), yang hanya menampilkan jenis penugasan yang boleh mereka berikan.
+
+### 2.8 Perubahan berhak tinggi dan pemulihan (keputusan K5)
+
+- **Verifikasi:** ketik ulang kata sandi akun yang sedang masuk, diverifikasi server lewat broker yang ada, berlaku untuk satu perubahan (tidak membuka jendela waktu). Berlaku untuk: perubahan peran dan pemberian peran, pembatasan, pemberian `system:*`, dan tindakan dokumen yang ditandai berhak tinggi (mis. hapus/batalkan, persetujuan keuangan, penyesuaian stok).
+- **Log:** setiap perubahan mencatat siapa, kapan, apa (sebelum/sesudah), alasan, dan bahwa verifikasi kata sandi berhasil.
+- **Dapat dibalik untuk dokumen (non-sistem):** perubahan pada data operasional (pelayanan, rundown, penugasan, mitra, relawan, inventaris, keuangan) disimpan sebagai revisi; tombol **Pulihkan versi ini** membuat revisi baru yang isinya sama dengan versi lama, tanpa menghapus riwayat. Absensi anak mengikuti aturan koreksi yang sudah ada (versi lama dan jejak dipertahankan).
+- **Perubahan sistem** (peran, pemberian, pembatasan) tidak dibalik otomatis; pembaliknya adalah perubahan baru yang juga tercatat, dibantu tampilan Riwayat yang menunjukkan nilai sebelumnya.
+
+## 3. Katalog izin v1
+
+Konvensi mengikuti kode yang ada: `domain:aksi` (titik dua). Kolom "Ada" menunjukkan izin yang sudah ditegakkan hari ini dengan nama lain/sama.
+
+| Izin | Arti | Cakupan | Ada |
+|---|---|---|---|
+| `system:roles:manage` | Role Editor, pemberian peran, pembatasan | platform | baru |
+| `system:accounts:manage` | Registry akun, status akun | platform | `accounts:manage` |
+| `system:organizations:manage` | Membuat/mengubah organisasi | platform | `organizations:manage` |
+| `system:access:inspect` | Inspektor Akses efektif (baca saja) | platform | baru |
+| `system:audit:read` | Membaca audit izin | platform | baru |
+| `system:appearance:manage` | Visual Studio/Appearance Editor | platform | Visual Studio |
+| `organization:read` | Melihat organisasi | organisasi | ada |
+| `programs:read` / `programs:write` | Program | organisasi | ada |
+| `memberships:read` / `memberships:manage` | Anggota organisasi | organisasi | ada |
+| `events:read` / `events:calendar:read` | Lihat draf+terbit / hanya terbit | organisasi, program, event | ada |
+| `events:create` / `events:edit` | Buat / ubah event | organisasi, program, event | ada |
+| `events:publish` / `events:cancel` | Terbitkan / batalkan | organisasi, program, event | ada |
+| `assignments:manage` | Assignment Manager | organisasi, program | baru |
+| `attendance:summary:read` | Dasbor kehadiran | organisasi, group | ada (rangkuman) |
+| `students:private:read` | Data privat anak | organisasi, group | aturan AGENTS |
+| `devices:pairing:issue` / `:revoke` / `:read` | Kode aktivasi Mentor | group | `pairing:*` |
+| `legacy:read` | Adapter legacy baca saja | organisasi | ada |
+| `rundown:read` / `rundown:edit` / `rundown:publish` | Rundown (Fase 2F) | event | rencana |
+| `partners:read` / `partners:write` / `partner-contact:read` | Direktori mitra (2A) | organisasi | rencana |
+| `volunteers:read` / `volunteer-contact:read` / `volunteers:write` | Direktori relawan (2D) | organisasi | rencana |
+| `invitations:send` | Undangan relawan (2E) | organisasi, event | rencana |
+| `inventory:*`, `finance:*` | Fase 3/4 | organisasi, lokasi | rencana; dirinci saat fasenya |
+
+`events:pic` hari ini (kelayakan menjadi PIC) digantikan oleh penugasan `event-pic`. Izin berstatus "rencana" tidak dapat dipasang ke peran sebelum modulnya ada.
+
+## 4. Peran sistem awal (bisa diganti label, tidak bisa dihapus)
+
+| ID tetap | Label awal | Izin inti | Cakupan wajar |
+|---|---|---|---|
+| `platform-superadmin` | Superadmin | **semua izin**, semua organisasi (K1) | platform |
+| `org-owner` | Pemilik organisasi | organisasi, program, keanggotaan, legacy, `students:private:read` | organisasi |
+| `org-manager` | Pengelola | organisasi, program, keanggotaan:read, `students:private:read` | organisasi |
+| `org-viewer` | Pembaca | `organization:read`, `programs:read` | organisasi |
+| `supervisor` | Supervisor | `events:*` + `assignments:manage` + `attendance:summary:read` + `students:private:read` | organisasi/program |
+| `staff` | Staf | `events:read/create/edit`, `partners:read`, `students:private:read` | organisasi/program |
+| `leader` | Pemimpin | `events:calendar:read`, rekap/statistik baca, `students:private:read` | organisasi |
+| `volunteer` | Volunteer | tanpa izin organisasi; hanya portal pribadi; **tidak** membaca data privat anak | organisasi |
+| `legacy-admin-pic` | Admin legacy (PIC) | `devices:pairing:*` pada kelompok | group |
+
+Peran khusus (mis. "Pemeriksa gudang Castle") dibuat Superadmin di Role Editor sebagai peran `custom` dengan ID tetap hasil sistem.
+
+## 5. Matriks izin (brief bagian F)
+
+✓ = boleh dalam cakupannya · ◐ = hanya melalui penugasan pada sumber daya itu · — = tidak
+
+| Tindakan | Volunteer | Staf | Supervisor | Pemimpin | Superadmin (platform) |
+|---|---|---|---|---|---|
+| Lihat beranda dan tugas sendiri | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Lihat jadwal terbit | ◐ | ✓ | ✓ | ✓ | ✓ |
+| Buat/ubah draf pelayanan | — | ✓ | ✓ | — | ✓ |
+| Terbitkan/batalkan pelayanan | — | — | ✓ | — | ✓ |
+| Kelola event sebagai PIC | ◐ | ◐ | ✓ | — | ✓ |
+| Tugaskan PIC/mentor/tim | — | — | ✓ | — | ✓ |
+| Catat absensi kelompok | ◐ mentor | ◐ mentor | — | — | ✓ |
+| Dasbor kehadiran | — | — | ✓ | ✓ | ✓ |
+| Data privat anak | — | ✓ | ✓ | ✓ | ✓ |
+| Lihat kontak relawan | — | ✓ (rencana) | ✓ | — | ✓ |
+| Kirim undangan relawan | — | ✓ bila diberi | ✓ | — | ✓ |
+| Kelola peran, pemberian, pembatasan | — | — | — | — | ✓ |
+| Inspektor Akses efektif, audit | — | — | — | — | ✓ |
+| Pengaturan organisasi | — | — | — | — | ✓ |
+
+Superadmin absolut atas keputusan pengguna (K1); pemisahan kewenangan keuangan diberlakukan antarperan non-Superadmin (mis. Bendahara menyetujui, Staf mengajukan), dirinci pada Fase 4.
+
+## 6. Model data (Firestore, di bawah namespace yang sama)
+
+| Koleksi | Dokumen | Field utama |
+|---|---|---|
+| `msaRoles/{roleId}` | peran | `id` (tetap), `label`, `description`, `kind: system\|custom`, `permissions[]`, `allowedScopes[]`, `status: active\|archived`, `revision`, `createdBy`, `updatedAt` |
+| `msaRoleGrants/{grantId}` | pemberian | `uid`, `roleId`, `scope{type, organizationId?, programId?, eventId?, groupKey?, locationId?}`, `validFrom`, `validUntil?`, `status: active\|revoked`, `accountRevision`, `identityRevision`, `grantedBy`, `reason`, `revision`, `source: role-editor\|migration` |
+| `msaAssignments/{assignmentId}` | penugasan | `uid`, `type`, `resource{type, id, organizationId}`, `validFrom`, `validUntil`, `status`, `assignedBy`, `reason`, `revision` |
+| `msaRestrictions/{id}` | pembatasan | `uid`, `permission`, `scope`, `validUntil?`, `reason`, `createdBy`, `status` |
+| `msaAuthzAudit/{id}` | audit | `actorUid`, `operation`, `target`, `before`, `after`, `decision` (untuk penolakan), `reason`, `at` |
+| `msaAuthzReceipts/{hash}` | idempotensi | `fingerprint`, `result` |
+
+- ID grant deterministik dari `(uid, roleId, scope)`; status revoked tidak dihidupkan kembali oleh reaktivasi akun (perilaku A1).
+- Semua mutasi memakai `expectedRevision`, `requestId`, alasan wajib dan audit dalam transaksi yang sama (pola `coreMutationInput`).
+- Kueri dibatasi (≤200 per UID) dengan galat eksplisit, sesuai pola yang ada; indeks `uid` + `status`.
+- Penugasan `mentor` tidak menyalin data: adapter membaca `defaultMentorAssignments` yang bertanggal efektif, sehingga aturan AGENTS (riwayat dan snapshot mentor) tetap utuh.
+
+## 7. Migrasi dari lima jalur (aditif, di balik `ABC_MSA_AUTHZ`)
+
+| Langkah | Isi | Kriteria |
+|---|---|---|
+| M0 | Modul `backend/msa-authz.mjs`: katalog, peran sistem (seed fiktif), `can`, mutasi peran/pemberian/penugasan/pembatasan, audit | Unit test semua aturan 2.2–2.4 |
+| M1 | **Adapter baca**: `can` juga membaca keanggotaan Stage 8, grant event Stage 9 dan grant A1 sebagai sumber virtual (tanpa menulis data baru) | Tes kesetaraan: untuk semua fixture Stage 8/9/A1, keputusan lama = keputusan baru |
+| M2 | Modul Stage 8/9 memanggil `can` alih-alih pemeriksaan sendiri | Semua tes emulator Stage 8/9 lulus tanpa perubahan kontrak HTTP |
+| M3 | Skrip migrasi tepercaya (emulator `test-*`) menulis pemberian baru dari data lama dengan `source: migration`; data lama menjadi baca saja | Rekonsiliasi jumlah dan keputusan sebelum/sesudah |
+| M4 | Inspektor Akses efektif (API baca saja, Superadmin) dan penghapusan `role` dari profil sesi non-Superadmin | Skenario 1–5, 8 lulus |
+
+Jalur admin legacy (1) dan perangkat/absensi Mentor (5) **tidak diubah** pada Fase 1 selain dibaca adapter untuk visibilitas modul. Penggabungan penuh menunggu Production Readiness.
+
+## 8. Skenario penerimaan (brief bagian 19)
+
+| # | Skenario | Bagaimana model ini memenuhinya | Tes |
+|---|---|---|---|
+| 1 | Staf diberi tugas pemeriksa inventaris | Superadmin membuat peran custom berizin `inventory:*` pada lokasi, memberikannya; modul muncul karena `describe()` memakai `can` | Fase 3 (izin inventaris belum ada); di Fase 1 diuji dengan peran custom berizin `partners:read` |
+| 2 | Supervisor menugaskan mentor kelompok | Penugasan `mentor` lewat adapter legacy; supervisor tidak memiliki `system:roles:manage` | Fase 2C |
+| 3 | Volunteer PIC satu event | Penugasan `event-pic` dengan `validUntil`; event lain ditolak karena cakupan sumber daya | Fase 1 |
+| 4 | Pencabutan | Tidak ada cache; permintaan berikutnya ditolak | Fase 1 |
+| 5 | Pemisahan organisasi | Cakupan per organisasi; tidak ada pewarisan lintas organisasi | Fase 1 |
+| 6 | Transfer inventaris | Di luar ADR ini (Fase 3) | — |
+| 7 | FEFO | Di luar ADR ini (Fase 3) | — |
+| 8 | Supervisor mencoba memberi izin global | Ditolak karena `system:*` hanya pada cakupan platform dan aturan subset; penolakan diaudit | Fase 1 |
+
+Tes tambahan: penugasan kedaluwarsa ditolak tepat setelah `validUntil`; pembatasan mengalahkan pemberian; penjaga Superadmin terakhir (termasuk dua pencabutan bersamaan); retry dengan `requestId` sama tidak menggandakan; peran diarsipkan menghentikan semua pemberiannya; label peran diganti tidak memengaruhi keputusan.
+
+## 9. Alternatif yang ditolak
+
+| Alternatif | Alasan ditolak |
+|---|---|
+| Terus menambah grant per modul | Inilah penyebab lima jalur; Role Editor mustahil |
+| Hierarki peran berprioritas ala Discord | Sulit diprediksi dan diuji; brief sendiri meminta model yang lebih sederhana bila lebih aman |
+| Firebase custom claims | Basi sampai token diperbarui (melanggar skenario 4), ukuran terbatas |
+| Mesin kebijakan eksternal (OPA, Cedar) | Dependensi dan hosting baru; aturan yang dibutuhkan masih kecil |
+| Izin disimpan di database (bukan kode) | Superadmin bisa "menciptakan" izin yang tidak ditegakkan kode mana pun |
+
+## 10. Keputusan pengguna (14 November 2026)
+
+- **K1 Superadmin absolut.** Mencakup semua izin dan organisasi, termasuk data anak dan keuangan; tetap diaudit dan memerlukan ketik ulang kata sandi untuk perubahan berhak tinggi. (Menggantikan usulan awal "Superadmin perlu grant organisasi".)
+- **K2 Supervisor boleh menugaskan mentor** dalam cakupannya, bertanggal efektif dan beraudit. AGENTS.md diubah saat implementasi 2C.
+- **K3 Data privat anak dibaca oleh akun staf ke atas** (staf, supervisor, pemimpin, pengelola/pemilik organisasi, Superadmin), dalam cakupan organisasinya. Volunteer dan Mentor tidak, termasuk lewat ekspor.
+- **K4 Pembatasan masuk Fase 1** (setuju usulan; bagian dari M0).
+- **K5 Ketik ulang kata sandi** untuk perubahan berhak tinggi, dengan log pelaku; perubahan dokumen non-sistem dapat dipulihkan lewat revisi (2.8).
+- **K6 Batas masa disetujui:** `event-pic` berakhir 7 hari setelah event; kustodian ditinjau tahunan.
+- **Role Editor mengikuti mekanisme Discord** dengan modifikasi di 2.7.
+
+## 11. Dampak dan langkah berikutnya
+
+- Paket 1B: tinjauan adversarial Codex atas dokumen ini (eskalasi, pencabutan, lintas organisasi, kondisi balapan).
+- Paket 1C: implementasi M0–M2 oleh Codex setelah tinjauan 1B.
+- Mockup **M10 Role Editor** (2.7) dapat dibuat lebih awal di sesi Artifact karena mekanismenya sudah ditetapkan; implementasinya tetap Fase 5, sedangkan Pratinjau akses (M4) masuk Fase 1.
+- Perubahan aturan AGENTS.md soal mentor (K2) dan privasi data anak (K3: "admin berwenang" menjadi "akun staf ke atas dalam cakupannya") dikerjakan integrator bersama implementasi, bukan sekarang.
+- Paket 1D/1E: M4 + mockup M1 (pemilih organisasi, inspektor Akses efektif).
+- Dokumen kontrak akun (`MSA_ACCOUNT_ARCHITECTURE.md` bagian A1 dan Stage 8/9) diperbarui oleh pelaksana saat M2, bukan sekarang.

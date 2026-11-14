@@ -510,7 +510,7 @@ Kontrol tambahan yang perlu dibangun: rate limit persisten untuk login/registras
 
 ## Penyelarasan roadmap autentikasi — 29 Oktober 2026
 
-**Status terbaru:** AUTH-UX 1 dan AUTH-SESSION 1A tersedia terbatas pada pilot emulator; kontrak, hasil tes dan batasnya ada di README dan PROJECT_STATUS.md. Sesi portal pengelolaan dan Mentor tetap terpisah; login tidak memberi hak perangkat atau absensi. AUTH-SESSION 1B, AUTH-GOOGLE 1–2, kebijakan provider operasional, reautentikasi, konflik dan unlink tetap direncanakan. Tidak ada linking otomatis berdasarkan kesamaan identitas, cutover, atau kesiapan produksi. Fase A0–A4 berikut adalah rencana historis.
+**Status terbaru:** AUTH-UX 1 dan AUTH-SESSION 1A tersedia terbatas pada pilot emulator; kontrak, hasil tes dan batasnya ada di README dan PROJECT_STATUS.md. Sesi portal pengelolaan dan Mentor tetap terpisah; login tidak memberi hak perangkat atau absensi. Sejak 14 November 2026 sisa rencana ini (sesi lintas proses, provider Google, reautentikasi, konflik dan unlink) dipindah ke gate Production Readiness dan Fase 5 pada [grand plan MSA](docs/status/2026-11-14-claude-grand-plan-msa.md); model peran/izin terpadu Fase 1 akan menggantikan kontrak role A1 secara aditif. Tidak ada linking otomatis berdasarkan kesamaan identitas, cutover, atau kesiapan produksi. Fase A0–A4 berikut adalah rencana historis.
 
 ## 9. Fase implementasi minimal yang direkomendasikan
 

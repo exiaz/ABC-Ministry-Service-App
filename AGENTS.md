@@ -2,7 +2,7 @@
 
 Acuan aturan bisnis: [MASTER_BRIEF.md](MASTER_BRIEF.md). Baca revisi terbaru [PROJECT_STATUS.md](PROJECT_STATUS.md) untuk status implementasi dan batasan; bagian riwayat bukan status terkini.
 
-Rincian arsitektur dan roadmap perluasan MSA yang berstatus **PLANNED / NOT IMPLEMENTED** ada di [MSA_PRODUCT_VISION.md](MSA_PRODUCT_VISION.md); `MASTER_BRIEF.md` tetap acuan kebutuhan. Rencana tersebut bukan izin implementasi tahap berikutnya.
+Arah pengembangan MSA berikutnya (**PLANNED / NOT IMPLEMENTED**) ada di [docs/msa-plan/BRIEF.md](docs/msa-plan/BRIEF.md), brief terkonsolidasi pengguna 14 November 2026; fase, siklus paket kerja dan antrean ada di [grand plan MSA](docs/status/2026-11-14-claude-grand-plan-msa.md). Brief ini menggantikan roadmap lama (Stage 10–13, AUTH-UX/SESSION/GOOGLE). `MASTER_BRIEF.md` tetap acuan aturan bisnis aplikasi yang sudah ada; [MSA_PRODUCT_VISION.md](MSA_PRODUCT_VISION.md) bagian 2–10 tetap rujukan rancangan konseptual, dan bila bertentangan, brief baru berlaku. Rencana tersebut bukan izin implementasi; setiap paket kerja tetap memerlukan persetujuan pengguna.
 
 - Pertahankan arsitektur JavaScript ES modules/Node.js yang ada kecuali perubahan disetujui pengguna.
 - Gunakan bahasa Indonesia untuk seluruh teks yang tampil kepada pengguna.

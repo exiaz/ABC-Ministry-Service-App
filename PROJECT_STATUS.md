@@ -1,5 +1,9 @@
 # ABC Attendance — status revisi
 
+## 14 November 2026 — Arah baru MSA dan grand plan Fase 0–6
+
+**PLANNED / NOT IMPLEMENTED.** Brief terkonsolidasi pengguna didaftarkan sebagai [docs/msa-plan/BRIEF.md](docs/msa-plan/BRIEF.md). Roadmap lama (Stage 10–13 dan workstream AUTH-UX/SESSION/GOOGLE) di `MSA_PRODUCT_VISION.md` bagian 11, `MASTER_BRIEF.md`, README dan `MSA_ACCOUNT_ARCHITECTURE.md` diganti rujukan ke Fase 0–6. Audit baca-saja: [laporan audit](docs/status/2026-11-14-claude-audit-brief-msa.md); rencana, siklus paket dan antrean: [grand plan MSA](docs/status/2026-11-14-claude-grand-plan-msa.md). Tidak ada kode yang diubah; baseline `npm.cmd test` 323/323 dan `npm.cmd run check` 254 berkas pada `e939077` dengan perubahan P7 lokal. Audit akhir UI P7 berjalan terpisah. Produksi: NO-GO.
+
 ## 10 November 2026 — UI/UX Pil P0–P3 dan grand plan P3c–P7
 
 **IMPLEMENTED (lapisan tampilan) untuk P0–P2b; P3 PARTIAL; P4–P7 PLANNED / NOT IMPLEMENTED.** Pil menjadi satu-satunya arah visual (C10 historis). P0: `BRIEF.md` diselaraskan. P1: komponen bersama `ui/msa-*` dan galeri mengikuti Pil. P2/P2b: halaman Mentor lepas dari `styles.css`; Beranda, Absensi dan Perangkat menjadi layar terpisah dengan kartu fokus dan cincin. P3: layar masuk, daftar dan pemulihan tanpa krem, galat/info berikon; sisa (nada umpan balik di `msa-portal.js`/`mentor-account.js`, alasan tombol nonaktif) masuk P3c. Rincian dan hasil tes per fase: [P0–P1](docs/status/2026-11-06-claude-p1-orkestrasi.md), [P2](docs/status/2026-11-08-claude-p2-orkestrasi.md), [P2b](docs/status/2026-11-08-claude-sonnet-p2b-layar-mentor.md), [P3](docs/status/2026-11-09-claude-p3-orkestrasi.md). Rencana lanjutan dan prompt worker: [grand plan](docs/status/2026-11-10-claude-grand-plan-ui.md); baseline S0: [laporan S0](docs/status/2026-11-10-claude-s0-baseline.md). Belum diuji: perangkat fisik, Safari/iOS, screen reader. Produksi: NO-GO.

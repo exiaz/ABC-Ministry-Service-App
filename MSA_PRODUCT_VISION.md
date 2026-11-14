@@ -4,6 +4,8 @@
 
 Dokumen ini berisi rencana, bukan izin implementasi atau perubahan schema. [MASTER_BRIEF.md](MASTER_BRIEF.md) tetap acuan kebutuhan; dokumen ini merinci arsitektur dan roadmap usulannya. [PROJECT_STATUS.md](PROJECT_STATUS.md) mencatat implementasi serta bukti pengujian. Stage 1–6 tetap berlaku; Stage 6 **Backup Mentor / Temporary Group Merge** sudah tersedia dalam lingkup lokal/emulator. Stage 7 **Testing, security, documentation** kini diverifikasi pada lingkup lokal/emulator (hasil dan batasnya di PROJECT_STATUS.md); kajian akun personal tidak mengganti tahap asli atau memberi izin implementasi.
 
+**Arah baru 14 November 2026:** roadmap di bagian 11 diganti mengikuti [brief terkonsolidasi](docs/msa-plan/BRIEF.md) dan [grand plan MSA](docs/status/2026-11-14-claude-grand-plan-msa.md). Bagian 2–10 tetap rujukan rancangan.
+
 **Pembacaan status:** bagian bertanggal di bawah adalah checkpoint historis; bagian 11 dan revisi terbaru PROJECT_STATUS.md mengatasi pernyataan status tahap yang telah diperbarui kemudian.
 
 ## Portal MSA lokal — 27 Oktober 2026
@@ -230,42 +232,22 @@ Utamakan satu kolom pada ponsel, tombol simpan/status yang jelas, input opsional
 5. Uji rollback pada data fiktif. Utamakan menonaktifkan adapter/fitur baru tanpa menghapus data MSA atau memulihkan ulang seluruh namespace. Restore snapshot lama dapat menghidupkan izin yang telah dicabut; peninjauan/revokasi ulang tetap diperlukan. Jangan memakai rollback untuk membuka kembali credential lama secara otomatis.
 6. Aktifkan modul per organisasi setelah gate fungsional, keamanan, privasi dan operasi lulus. Cutover tidak dianggap selesai hanya karena UI sudah memakai nama MSA; tidak ada deployment yang diizinkan oleh dokumen ini.
 
-## 11. Roadmap dan urutan — status 29 Oktober 2026
+## 11. Roadmap — arah 14 November 2026
 
-Penomoran Stage 1–13 tetap; workstream tambahan tidak menggantikan Stage. Status dan bukti aktual berada di [PROJECT_STATUS.md](PROJECT_STATUS.md); setiap pekerjaan baru di bawah **PLANNED**, bukan izin implementasi. Semua implementasi yang sudah ada tetap terbatas pada lokal/emulator dan data fiktif; produksi NO-GO.
+Roadmap versi 29 Oktober 2026 (Stage 10–13 serta workstream P0, AUTH-UX 1, AUTH-SESSION 1, AUTH-GOOGLE 1–2) **digantikan**. Arah baru ada di [brief terkonsolidasi](docs/msa-plan/BRIEF.md); fase, siklus paket kerja, kebutuhan mockup dan antrean ada di [grand plan MSA](docs/status/2026-11-14-claude-grand-plan-msa.md). Nomor Stage 1–9 tetap dipakai sebagai catatan implementasi yang sudah ada; pekerjaan baru memakai Fase 0–6. Semua yang sudah ada tetap terbatas pada lokal/emulator dan data fiktif; produksi NO-GO.
 
-| Tahap | Status dan lingkup saat ini / target |
-|---|---|
-| Stage 1–5 | **IMPLEMENTED / TESTED** dalam batas lokal/emulator; jalur legacy dan keterbatasan backend tetap berlaku. |
-| Stage 6 | **IMPLEMENTED / TESTED** lokal/emulator: Backup Mentor / Temporary Group Merge, dengan scope, TTL dan histori yang ada. |
-| Stage 7 | **TESTED** pada lingkup lokal/emulator; bukan sertifikasi produksi. |
-| Stage 8 | **PARTIAL: IMPLEMENTED / TESTED** fondasi organisasi/program, membership/grant dan adapter baca-saja pada emulator; governance dan migrasi operasional belum selesai. |
-| Stage 9 | **PARTIAL: IMPLEMENTED / TESTED** 9A, 9B.1 dan recurrence/beranda 9B.2 dalam batas gate emulator. Ekspor kalender manual bukan sinkronisasi; perluasan di luar kontrak itu tetap PLANNED. |
-| Stage 10 — Rundown Builder / BibleMax | **PLANNED:** Core, Templates dan Publish/Sharing sebagaimana dirinci di bawah. |
-| Stage 11 — Google Sheets | **PLANNED:** proyeksi awal satu arah MSA → Sheets; mapping, owner/OAuth, read-back, retry, konflik dan revokasi harus diuji. XLSX dan ekspor kalender manual bukan sinkronisasi. |
-| Stage 12 — Volunteers | **PLANNED:** profil, penugasan, kehadiran aktual, riwayat dan laporan relawan; assignment tidak sama dengan hadir dan satu orang dengan banyak peran tidak dihitung ganda. |
-| Stage 13 — Special Programs | **PLANNED:** kebutuhan khusus termasuk Natal, berdasarkan kebutuhan yang disetujui; bukan target mendesak. |
+| Fase | Isi | Asal dari roadmap lama |
+|---|---|---|
+| 0 — Stabilisasi | Audit akhir UI P7, pendaftaran brief, pembaruan status, pembersihan worktree | P0 |
+| 1 — Fondasi izin dan organisasi | Model izin terpadu (peran sebagai data, pemberian bercakupan dan berjangka, penugasan tanggung jawab), inspektor akses efektif, konteks organisasi | Baru; menggantikan perluasan grant per stage |
+| 2 — Pelayanan dan relawan | Direktori mitra, event diperluas, Assignment Manager, direktori relawan, undangan/RSVP manual, rundown (bagian 5), impor riwayat Sheets | Stage 10 Rundown/BibleMax, Stage 12 Volunteers, Stage 13 (riwayat Natal) |
+| 3 — Inventaris | Lokasi berjenjang, aset dan stok, pergerakan, transfer, peminjaman, donasi dan FEFO, stock opname | Baru |
+| 4 — Staf dan administrasi | Dasbor per tanggung jawab, absensi kantor, nota, kas kecil, riwayat pembelian | Baru |
+| 5 — Konfigurasi dan integrasi | Role Editor penuh, Appearance Editor, template, proyeksi Sheets satu arah (bagian 8), integrasi resmi WhatsApp/Gmail/Google | Stage 11, AUTH-GOOGLE 1–2 |
+| 6 — Lanjutan | Otomasi, identifikasi berbantuan foto, riset 3D, provisioning tenant | Baru |
+| Lintas fase — Production Readiness | Pemilik data, hosting/TLS, sesi tahan restart dan lintas proses, rate limit, cadangan/pemulihan, kepatuhan, biaya | Production Readiness dan AUTH-SESSION 1B |
 
-### Workstream tambahan — semuanya PLANNED
-
-| Workstream | Dependensi dan kriteria penerimaan |
-|---|---|
-| P0 — Stabilization & Visual Studio acceptance | Berangkat dari Visual Studio yang **sudah IMPLEMENTED / TESTED terarah** pada emulator, bukan fitur baru. Terima alur terbaru pilih/atur gambar → Terapkan → Simpan, teks, preview Opsi G empat slot, fallback, isolasi draf privat, revisi/konflik, retry body dan ID identik, izin Superadmin server, CSRF, kehilangan izin dan audit. Pertahankan regresi save/draft PNG besar di bawah batas server dan penolakan Base64 rusak; perbaikan stack overflow sudah diuji pada emulator, sedangkan upload asli pengguna belum diulang. Validasi restart/namespace fresh serta penerimaan operator, perangkat/browser dan aksesibilitas yang relevan; catat cakupan dan gap aktual. Jangan menganggap publikasi bertahan lintas Stop → Start pada pilot fresh. |
-| AUTH-UX 1 — Welcome, Sign In, Sign Up terpisah | Setelah P0 dan kontrak navigasi disetujui: tiga tujuan dan transisi jelas pada mobile/desktop, state loading/error/izin dan akses keyboard. Gunakan branding/slot yang ada; pertahankan registrasi pending, review dan jalur Mentor/perangkat. Pemisahan halaman adalah target, bukan klaim UI baru sudah ada. |
-| AUTH-SESSION 1 — Persistent Mentor authentication | Bergantung pada kontrak sesi, expiry, revocation, recovery dan lintas origin yang disetujui. Kriteria: sesi bertahan sesuai kebijakan yang disepakati, logout/expiry/suspension/revoke segera ditegakkan server, restart/offline/error ditangani fail-closed, dan tidak ada token bearer di URL atau localStorage. Login tetap tidak memberikan aktivasi, proof, grant perangkat atau izin absensi; uji regresi Stage 4–6 dan batas akun/link. |
-| AUTH-GOOGLE 1 — Provider integration | Bergantung pada keputusan provider, identitas/realm, konfigurasi dan lingkungan uji terisolasi. Uji login, pembatalan, error dan akun pending tanpa kenaikan hak; provider identity tidak membuktikan izin domain. Jangan mengaktifkan provider operasional, billing atau produksi dari rencana ini. |
-| AUTH-GOOGLE 2 — Safe account linking | Bergantung pada AUTH-GOOGLE 1 dan kebijakan bukti, reautentikasi, konflik serta recovery yang disetujui. Linking eksplisit dan diaudit harus menjaga UID, role, scope, perangkat dan histori; uji duplikasi/race, provider sudah tertaut, akun salah, revoke dan partial failure. Email/nama/nomor yang sama tidak cukup untuk auto-merge atau memberi izin. |
-| Production Readiness — lintas tahap | **PLANNED; produksi NO-GO.** Bergantung pada governance/pemilik data dan izin, hardening server/TLS/session/CSRF, rate limit dan audit, recovery lintas proses/worker fencing, trusted owner/step-up, anti-rollback/revocation eksternal, rekonsiliasi dan retirement/rebind legacy, serta review izin snapshot. Migrasi emulator ke operasional memerlukan inventaris dan pemetaan UID/ID/role/grant terverifikasi, penanganan konflik dan perangkat unresolved, backup/restore yang diuji, prosedur rollback dan cutover, verifikasi privasi, monitoring serta keputusan GO eksplisit. Dry run A2.4C adalah asesmen fiktif, bukan migrasi atau otorisasi restore. |
-
-### Stage 10 — pembagian PLANNED
-
-- **Core:** editor aktivitas, waktu/durasi, PIC dan catatan; reorder bertahan setelah simpan/reload, dengan revisi dan otorisasi event. Tidak mengubah ID atau histori absensi.
-- **Templates:** template reusable terpisah dari salinan event; edit event tidak mengubah sumber. Materi dan versi BibleMax harus disetujui pemilik metodologi; urutan internal tidak diasumsikan wajib.
-- **Publish/Sharing:** versi draft/published dan pembaca berizin, dengan uji isolasi draft, revisi, pencabutan dan proyeksi minimal. Guest link, masa berlaku dan kebijakan pencabutan perlu keputusan sebelum diimplementasikan.
-
-Urutan yang disarankan: P0 → AUTH-UX 1 → AUTH-SESSION 1 → AUTH-GOOGLE 1 → AUTH-GOOGLE 2 → Stage 10 Core → Templates → Publish/Sharing → Stage 11 → Stage 12 → Stage 13. Production Readiness berjalan lintas tahap dan menjadi gate tersendiri sebelum penggunaan operasional, bukan konsekuensi otomatis selesainya urutan fitur. Dependensi keamanan atau keputusan terbuka dapat mengubah urutan setelah disetujui; setiap lingkup tetap memerlukan otorisasi terpisah.
-
-Fondasi identitas relawan minimal dapat dipakai modul sebelumnya setelah keputusan desain, tanpa mempercepat seluruh Volunteer Management. Tidak ada tanggal, anggaran atau deployment yang ditetapkan.
+AUTH-UX 1 dan AUTH-SESSION 1A sudah tersedia terbatas pada pilot (lihat PROJECT_STATUS.md dan README). Bagian 2–10 dokumen ini tetap rujukan rancangan konseptual; bila bertentangan dengan brief baru, brief baru berlaku. Tidak ada tanggal, anggaran atau deployment yang ditetapkan.
 
 ## 12. Risiko, dependensi dan keputusan terbuka
 

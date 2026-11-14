@@ -104,7 +104,9 @@ Server memeriksa tindakan PIC yang sudah ada (`pairing:read`, `pairing:issue`, `
 - **UX/merek:** rencanakan logo ABC asli dengan pemisah vertikal dan nama ABC | Ministry Service App; mobile-first, layak desktop, dashboard/jadwal gabungan, Buat Pelayanan Baru yang menonjol, identitas organisasi/program, navigasi sesuai peran dan editor rundown efisien. Gunakan pola umum membership PWA sebagai inspirasi kegunaan tanpa menyalin desain BP. Tidak mengubah asset/manifest/UI sekarang.
 - **Arsitektur dan perlindungan:** utamakan perluasan bertahap melalui modul/adapter pada arsitektur yang ada. Pertahankan seluruh ID, sekolah, kelompok, mentor tetap, aktivasi, otorisasi, absensi, snapshot dan riwayat. Model event umum tidak menggantikan `serviceSessionId`. Rancang izin organisasi, anak, relawan, kontak mitra dan lokasi sensitif; tidak ada migrasi, perubahan schema atau perluasan hak yang diizinkan oleh dokumen ini.
 
-**Roadmap terkini:** Stage 1–13 tetap bernomor sama. P0 stabilisasi dan penerimaan Visual Studio, AUTH-UX 1, AUTH-SESSION 1, AUTH-GOOGLE 1–2 serta Production Readiness adalah workstream tambahan **PLANNED**. Stage 10 tetap Rundown Builder/BibleMax (Core, Templates, Publish/Sharing); Stage 11 Sheets, Stage 12 Volunteers dan Stage 13 Special Programs. Urutan, dependensi, acceptance dan batas produksi tercantum di [MSA_PRODUCT_VISION.md bagian 11](MSA_PRODUCT_VISION.md#11-roadmap-dan-urutan--status-29-oktober-2026); status implementasi dan bukti aktual mengacu [PROJECT_STATUS.md](PROJECT_STATUS.md). Rencana ini tidak memberi izin implementasi atau cutover.
+- **Impor riwayat Sheets:** riwayat pelayanan pada Google Sheets (mis. rekap pelayanan Natal) diimpor sekali ke MSA melalui pemetaan kolom, pratinjau, deteksi duplikat, laporan galat dan rollback. Ini terpisah dari proyeksi MSA → Sheets di atas.
+
+**Arah pengembangan (14 November 2026):** kebutuhan di atas diperluas oleh [brief terkonsolidasi](docs/msa-plan/BRIEF.md): organisasi/workspace, model peran dan izin bercakupan (Role Editor Superadmin dan Assignment Manager supervisor), direktori mitra dan relawan, undangan/RSVP, absensi relawan dan staf kantor, inventaris multi-lokasi dengan FEFO, nota dan kas kecil, dasbor per tanggung jawab serta Appearance Editor. Roadmap lama (Stage 10–13 dan workstream AUTH-UX/SESSION/GOOGLE) digantikan Fase 0–6 pada [grand plan MSA](docs/status/2026-11-14-claude-grand-plan-msa.md). Status implementasi dan bukti aktual tetap mengacu [PROJECT_STATUS.md](PROJECT_STATUS.md). Rencana ini tidak memberi izin implementasi atau cutover.
 
 ## Fondasi aplikasi saat ini — Stage 1–5
 
@@ -261,10 +263,7 @@ Logo asli disalin ke `assets/abc-movement-logo.png`, digunakan pada header/sideb
 
 ## Langkah pengembangan berikutnya
 
-1. Validasi alur bersama mentor/admin menggunakan data fiktif, terutama aturan kelompok, koreksi, dan penanganan siswa pindahan.
-2. Rancang perlindungan data anak, izin akses berbasis penugasan, otorisasi perangkat, retensi, serta jejak audit sebelum memakai data nyata.
-3. Setelah fase prototipe disetujui: pilih backend, sinkronisasi dan konflik offline, pemulihan data, serta pengelolaan sesi. Belum dikerjakan pada fase ini.
-4. Uji pada Android fisik: keterbacaan, target sentuh, instalasi, offline, dan kompatibilitas berkas XLSX dengan aplikasi tujuan.
+Langkah prototipe awal di bagian ini sudah dilampaui (backend emulator, otorisasi perangkat, sesi). Urutan kerja berikutnya mengikuti [grand plan MSA](docs/status/2026-11-14-claude-grand-plan-msa.md). Uji pada Android fisik dan Safari/iOS tetap belum dilakukan.
 
 ## Admin: filter kelompok dan ulang tahun
 
@@ -291,5 +290,5 @@ Logo asli disalin ke `assets/abc-movement-logo.png`, digunakan pada header/sideb
 ## Roadmap v1.0 — status
 
 - **Sudah diimplementasikan pada prototipe:** Birthday Tracker admin, filter sekolah/kelompok, gender wajib pada form, penanda gender belum lengkap, ekspor siswa/absensi yang bersumber dari data tersimpan, serta impor XLSX dengan pratinjau dan pemeriksaan ID.
-- **Belum diimplementasikan:** dashboard kelengkapan profil menyeluruh, impor CSV, sinkronisasi/konflik beberapa perangkat, akses admin/perangkat yang aman, pembatasan profil privat pada backend, audit/backup terpusat dan kebijakan retensi data anak.
+- **Belum diimplementasikan pada prototipe frontend lama:** dashboard kelengkapan profil menyeluruh, impor CSV dan sinkronisasi beberapa perangkat. Akses aman, pembatasan profil privat di backend dan audit kini ditangani jalur emulator (lihat bagian tahap di atas); retensi data anak masuk gate Production Readiness pada grand plan MSA.
 - Akses admin masih flag frontend/kode demo; seluruh data ada dalam runtime/localStorage browser yang sama. Pemisahan UI/payload bukan keamanan produksi. Pengujian menggunakan data fiktif; format berkas data siswa asli pengguna belum diberikan. Tidak menambahkan backend, layanan berbayar, dependensi baru atau deployment.
