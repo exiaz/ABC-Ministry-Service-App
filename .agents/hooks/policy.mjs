@@ -68,7 +68,7 @@ const GIT_DENY = new Set(['commit', 'merge', 'push', 'reset', 'rebase', 'clean',
 const GIT_READ = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'blame', 'grep', 'describe', 'cat-file', 'check-ignore', 'shortlog', 'merge-base', 'for-each-ref', 'rev-list', 'diff-tree', 'diff-files', 'diff-index', 'name-rev', 'show-ref', 'version', 'help', 'whatchanged', 'count-objects', 'ls-remote', 'check-attr', 'var']);
 const base = s => s.replace(/^.*[\\/]/, '').toLowerCase();
 
-function classifyGit(args) {
+function classifyGit(args, ctx) {
   let i = 0;
   while (i < args.length && args[i].startsWith('-')) { // opsi global
     const a = args[i];
@@ -76,6 +76,8 @@ function classifyGit(args) {
   }
   const sub = (args[i] ?? '').toLowerCase(), rest = args.slice(i + 1);
   if (!sub) return 'read';
+  // Commit baru oleh planner tetap mengambil klaim penulis; amend tetap penulisan ulang riwayat.
+  if (sub === 'commit' && ctx.allowCommit && !rest.some(a => /^--am/.test(a))) return 'write';
   if (GIT_DENY.has(sub)) return 'deny';
   if (GIT_READ.has(sub)) return 'read';
   if (sub === 'branch') return rest.some(a => /^(-[dDmMcC]|--(delete|move|copy|set-upstream-to|unset-upstream|edit-description))/.test(a)) ? 'deny' : rest.some(a => !a.startsWith('-') && !a.startsWith('--list')) && !rest.some(a => /^(-l|--list|-a|-r|-v|-vv|--show-current|--contains|--merged|--no-merged)/.test(a)) ? 'deny' : 'read';
@@ -97,7 +99,7 @@ function classifyArgv(argv, ctx, depth) {
     return 'write';
   }
   if (cmd === 'env' || cmd === 'command' || cmd === 'time' || cmd === 'nohup') return classifyArgv(args.filter(a => !a.startsWith('-')), ctx, depth + 1);
-  if (cmd === 'git' || cmd === 'git.exe') return classifyGit(args);
+  if (cmd === 'git' || cmd === 'git.exe') return classifyGit(args, ctx);
   if (cmd === 'node' || cmd === 'node.exe') {
     const script = args.find(a => !a.startsWith('-'));
     if (args.some(a => a === '--check' || a === '-c' || a === '-v' || a === '--version')) return 'read';
