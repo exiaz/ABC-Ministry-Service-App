@@ -1,6 +1,6 @@
 # ADR-001 — Model izin terpadu MSA
 
-Status: **DISETUJUI ARAHNYA oleh pengguna (14 November 2026)**, keputusan K1–K6 di bagian 10. Menunggu tinjauan adversarial Codex (1B) sebelum implementasi.
+Status: **DISETUJUI ARAHNYA oleh pengguna (14 November 2026)**, keputusan K1–K6 di bagian 10. Tinjauan adversarial Codex (1B) selesai 15 November 2026; delapan temuan diterima dan dijawab di **bagian 12** (mengikat). Siap untuk implementasi 1C setelah pengguna menyetujui bagian 12.
 Tanggal: 14 November 2026 · Penulis: Claude (orkestrator) · Baseline: `80e60bd`
 Acuan: [BRIEF](../BRIEF.md) bagian 3, 11A, 13, 19 · [grand plan](../../status/2026-11-14-claude-grand-plan-msa.md) Fase 1 · [audit](../../status/2026-11-14-claude-audit-brief-msa.md) bagian 2.
 Tinjauan berikutnya: tinjauan adversarial Codex (paket 1B), lalu implementasi Codex (1C).
@@ -248,6 +248,52 @@ Tes tambahan: penugasan kedaluwarsa ditolak tepat setelah `validUntil`; pembatas
 - **K5 Ketik ulang kata sandi** untuk perubahan berhak tinggi, dengan log pelaku; perubahan dokumen non-sistem dapat dipulihkan lewat revisi (2.8).
 - **K6 Batas masa disetujui:** `event-pic` berakhir 7 hari setelah event; kustodian ditinjau tahunan.
 - **Role Editor mengikuti mekanisme Discord** dengan modifikasi di 2.7.
+
+## 12. Koreksi dari tinjauan adversarial 1B (15 November 2026)
+
+Tinjauan: `docs/reviews/2026-11-15-codex-1b-adr-001.md` (putusan awal NO-GO untuk 1C). Semua delapan temuan diterima; aturan di bawah **mengikat** dan mengalahkan bagian sebelumnya bila bertentangan.
+
+### 12.1 Adapter migrasi tidak boleh memperluas hak
+- `events:pic` lama dipetakan ke **kelayakan** `pic-eligible` (bukan izin). PIC yang sudah tercatat pada event lama dipetakan ke penugasan `event-pic` dengan paket **`legacy-read`** (hanya `events:read` event itu), sama dengan perilaku sekarang. Hak edit PIC hanya ada pada penugasan baru setelah peralihan.
+- Adapter hanya membaca dokumen lama yang aktif **dan** terikat revisi (aturan `bound()`); grant lama berstatus revoked atau tidak terikat tidak pernah menjadi sumber.
+- Setiap koleksi lama punya saklar adapter sendiri; setelah M3 adapter dimatikan per koleksi lalu dihapus. Tes: keputusan lama = baru untuk semua fixture, dan grant tercabut di model lama tetap ditolak di model baru.
+
+### 12.2 Batas waktu delegasi
+- `validUntil` penugasan ≤ min(batas jenis, akhir hak `assignments:manage` pemberi pada cakupan itu). Penugasan menyimpan `grantorUid` dan sumber hak pemberi.
+- Evaluator memeriksa ulang bahwa hak `assignments:manage` pemberi **masih aktif saat evaluasi**; bila pemberi kehilangan hak, penugasan yang dibuatnya berhenti berlaku (dan tampil "perlu ditugaskan ulang"). Penugasan oleh Superadmin tidak bergantung pada pemberi.
+- Delegasi satu tingkat: hak dari penugasan tidak dapat dipakai untuk membuat penugasan lain.
+
+### 12.3 Ikatan revisi dan konsistensi transaksi
+- Setiap pemberian, penugasan dan pembatasan menyimpan `accountRevision` dan `identityRevision` saat dibuat; evaluator mewajibkan keduanya sama dengan revisi akun saat ini. Perubahan status akun menaikkan revisi, sehingga suspend lalu reaktivasi **tidak** menghidupkan hak lama; hak harus diberikan ulang.
+- `now` diambil sekali per transaksi; kedaluwarsa dibandingkan dengan nilai itu. Mutasi memeriksa otorisasi di awal dan sekali lagi tepat sebelum menulis (pola `mutate` yang ada), di transaksi yang sama.
+- Sesi 30 menit bukan mekanisme pencabutan; pencabutan dijamin oleh evaluasi per permintaan ini.
+
+### 12.4 Organisasi dibaca otoritatif
+- Evaluator membaca event/program/lokasi dari Firestore di dalam transaksi untuk menentukan organisasi dan leluhurnya; `resource.organizationId` pada penugasan hanya salinan dan harus cocok, bila tidak ditolak.
+- Event dan program **tidak dapat dipindah** antarorganisasi; perpindahan dilakukan dengan membuat yang baru.
+- Cakupan `group` hanya berlaku untuk tuple lengkap (`schoolId`, `groupId`) yang terdaftar di sumber legacy organisasi (`msaCoreLegacySources`).
+
+### 12.5 Penjaga Superadmin bersama
+- Satu dokumen kunci `msaSecurity/superadmins` dibaca dan ditulis oleh **semua** jalur yang dapat mencabut/menonaktifkan Superadmin (A1 dan model baru) selama transisi. Penghitungan memakai sumber aktif dari kedua model, terikat revisi, tidak kedaluwarsa.
+- Pemberian `platform-superadmin` tidak boleh memiliki `validUntil`.
+- Tes: dua pencabutan bersamaan di dua model, dan pencabutan bersamaan dengan suspend akun.
+
+### 12.6 Verifikasi ketik ulang kata sandi
+- `POST` same-origin dengan header portal dan pemeriksaan Origin seperti sesi portal; kata sandi hanya diteruskan ke broker, tidak dicatat, tidak masuk audit, dan dikosongkan dari memori setelah dipakai.
+- Keberhasilan menghasilkan token acak **sekali pakai** yang terikat pada (sesi, UID, jenis operasi, sidik jari isi permintaan), berlaku 2 menit, dan dikonsumsi atomik di transaksi mutasi. Token tidak dapat dipakai untuk operasi lain atau isi lain.
+- Pembatasan percobaan memakai limiter A1 (per username dan global); audit mencatat berhasil/gagal tanpa kata sandi.
+
+### 12.7 Pemulihan versi
+- "Pulihkan" adalah mutasi baru biasa: diotorisasi dengan hak **saat ini** dan divalidasi dengan relasi saat ini (status akun, penugasan aktif, organisasi).
+- Pemulihan tidak pernah menyentuh pemberian, penugasan atau pembatasan. Field dokumen yang menunjuk orang (mis. PIC event) dipulihkan sebagai nilai, tetapi tidak memberi hak; penugasan yang dicabut tetap dicabut.
+
+### 12.8 Invarian data privat anak (K3)
+- Akun mendapat atribut **kategori** (`volunteer`, `staff`, `supervisor`, `leader`), ditetapkan Superadmin dan beraudit. `students:private:read` (dan ekspor data privat) hanya berlaku bila kategori akun `staff` ke atas, apa pun perannya.
+- Peran dasar "Anggota" tidak boleh memuat `students:private:read` atau izin organisasi selain portal pribadi; Role Editor menolak penyimpanan yang melanggar.
+- Fixture skenario 1 pada Fase 1 memakai izin yang sudah ditegakkan (mis. `events:read`), bukan izin berstatus rencana.
+
+### Daftar tes tambahan 1C
+Pencabutan pemberi delegasi · reaktivasi akun · transaksi bersamaan · kedaluwarsa menjelang commit · upaya perpindahan event/program · tuple legacy tidak lengkap · pencabutan Superadmin silang simultan · replay dan salah-operasi token verifikasi · pemulihan versi setelah pencabutan · penolakan peran dasar/custom berizin data anak untuk kategori volunteer.
 
 ## 11. Dampak dan langkah berikutnya
 

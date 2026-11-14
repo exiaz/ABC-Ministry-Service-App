@@ -215,7 +215,7 @@ Selesai: H1 riset kelayakan (`2026-11-14-claude-h1-riset-kelayakan.md`), H2 migr
 | 1 | Konfirmasi keputusan H2 (tahun absen, program Paskah dll., kemungkinan duplikat) | Pengguna | — | Daftar di laporan H2 |
 | 2 | Commit dokumen arah baru + H1/H2/H3 | Orkestrator, atas izin | P7 ter-commit (sesi lain) | Path eksplisit, terpisah dari berkas P7 |
 | 3 | **H3 perbaikan dan rancangan template Sheets** | Codex (akses Drive pengguna) | #1 disarankan | Brief: `docs/msa-plan/prompts/H3-codex-template-sheets.md`; T1 kamus skema menjadi acuan model data Fase 1/2 |
-| 4 | **1A ADR-001 model izin + matriks + model data** | Orkestrator | — | **Arah disetujui pengguna** (K1 Superadmin absolut, K2 supervisor menugaskan mentor, K3 data privat anak untuk staf ke atas, K5 ketik ulang kata sandi + revisi dokumen, Role Editor ala Discord): `docs/msa-plan/adr/ADR-001-model-izin.md`; berikutnya tinjauan Codex 1B |
+| 4 | **1A ADR-001 model izin + matriks + model data** | Orkestrator | — | **Arah disetujui pengguna** (K1 Superadmin absolut, K2 supervisor menugaskan mentor, K3 data privat anak untuk staf ke atas, K5 ketik ulang kata sandi + revisi dokumen, Role Editor ala Discord): `docs/msa-plan/adr/ADR-001-model-izin.md`; tinjauan Codex 1B selesai (8 temuan diterima, koreksi di ADR §12, `docs/reviews/2026-11-15-codex-1b-adr-001.md`); berikutnya 1C |
 | 5 | Brief mockup M1 (pemilih organisasi + Akses efektif) | Orkestrator → sesi Artifact | Draf #4 | |
 | 6 | Tinjauan hasil H3 (visual di browser, rumus, privasi) | Orkestrator | #3 | Termasuk cek tampilan yang belum dilihat pada H2 |
 | 7 | 1B tinjauan adversarial ADR → 1C modul `msa-authz` | Codex | #4 disetujui | |
