@@ -58,7 +58,7 @@ export function createMsaAttendanceSummary({db,root,accounts,enabled,now=Date.no
     return {kind:'groups',schools,smallCells};
   };
   const scopeKey=s=>s.kind==='superadmin'?'superadmin':JSON.stringify([s.smallCells,[...s.schools].map(([school,groups])=>[school,[...groups].sort()]).sort(([a],[b])=>a.localeCompare(b))]);
-  return async(actor,params)=>{
+  const summary=async(actor,params)=>{
     enabled();
     if(!actor)fail(401,'Sesi berakhir. Masuk kembali.');
     return db.runTransaction(async tx=>{
@@ -69,19 +69,19 @@ export function createMsaAttendanceSummary({db,root,accounts,enabled,now=Date.no
       let schoolId=params.get('schoolId');
       if(!/^(?:[1-9]|[1-4][0-9]|5[0-2])$/.test(raw)||groupId!==null&&!id(groupId)||schoolId!==null&&!id(schoolId))invalid();
       const weeks=Number(raw);
-      if(scope.kind==='groups'){
-        if(schoolId===null){if(scope.schools.size!==1)fail(400,'Pilih sekolah untuk rangkuman kehadiran.');schoolId=scope.schools.keys().next().value;}
-        if(!scope.schools.has(schoolId)||groupId!==null&&!scope.schools.get(schoolId).has(groupId))denied();
+      if(scope.kind==='groups'&&schoolId!==null&&!scope.schools.has(schoolId))denied();
+      // Daftar sekolah dalam cakupan (hanya id dan nama) agar halaman dapat menawarkan pilihan.
+      const listed=scope.kind==='groups'?await Promise.all([...scope.schools.keys()].map(async sid=>(await tx.get(col('schools').doc(sid))).data())):(await tx.get(col('schools').limit(51))).docs.map(d=>d.data());
+      if(listed.length>50)fail(413,'Terlalu banyak sekolah untuk dipilih. Hubungi administrator.');
+      if(listed.some(s=>!s||!id(s.id)||typeof s.name!=='string'))scope.kind==='groups'?denied():conflict();
+      const schools=listed.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+      if(schoolId===null){
+        if(schools.length>1){await recheck();return {periodWeeks:weeks,groups:[],sessionsCounted:0,notice:'Pilih sekolah untuk melihat rangkuman kehadiran.',schools};}
+        schoolId=schools[0]?.id??null;
       }
-      let school;
-      if(schoolId!==null)school=(await tx.get(col('schools').doc(schoolId))).data();
-      else{
-        const rows=await tx.get(col('schools').limit(2));
-        if(rows.size>1)fail(400,'Pilih sekolah untuk rangkuman kehadiran.');
-        school=rows.docs[0]?.data();
-      }
-      if(!school){if(schoolId||groupId)denied();await recheck();return {periodWeeks:weeks,groups:[],sessionsCounted:0,notice:null};}
-      if(!id(school.id)||typeof school.name!=='string'||schoolId!==null&&school.id!==schoolId)conflict();
+      if(scope.kind==='groups'&&groupId!==null&&!scope.schools.get(schoolId)?.has(groupId))denied();
+      const school=listed.find(s=>s.id===schoolId);
+      if(!school){if(schoolId||groupId)denied();await recheck();return {periodWeeks:weeks,groups:[],sessionsCounted:0,notice:null,schools};}
       let groups;
       if(groupId!==null){const group=(await tx.get(col('groups').doc(groupId))).data();if(!group||group.id!==groupId||group.schoolId!==school.id)fail(403,'Cakupan kehadiran tidak diizinkan.');groups=[group];}
       else if(scope.kind==='groups'){
@@ -118,7 +118,14 @@ export function createMsaAttendanceSummary({db,root,accounts,enabled,now=Date.no
         return {groupId:g.id,groupName:g.name,schoolName:school.name,latest:rows.at(-1)??null,trend,deltaPresentVsPrevious:trend.length<2?null:trend.at(-1).present-trend.at(-2).present,averagePresentLast3:trend.length?trend.slice(-3).reduce((sum,r)=>sum+r.present,0)/Math.min(3,trend.length):null};
       });
       await recheck();
-      return {periodWeeks:weeks,groups:result,sessionsCounted,notice:null};
+      return {periodWeeks:weeks,groups:result,sessionsCounted,notice:null,schools};
     });
   };
+  // Portal memakainya agar modul dasbor hanya tampil bagi peran yang cakupannya terbukti (403 = tidak tampil).
+  summary.canRead=async actor=>{
+    enabled();
+    if(!actor)fail(401,'Sesi berakhir. Masuk kembali.');
+    return db.runTransaction(async tx=>{await resolveAttendanceScope(tx,actor);return true;});
+  };
+  return summary;
 }

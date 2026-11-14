@@ -40,6 +40,7 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
     if(a1.recovery)await probe(async()=>{const r=await a1.recovery.queue(a);return r.superadmin||!!r.requests.length;},{href:'/account-recovery.html',label:'Tinjau pemulihan akun'});
     if(a1.migration)await probe(()=>a1.migration.inspect(a),{href:'/migration-readiness.html',label:'Kesiapan migrasi (baca saja)'});
     if(a1.visual)await probe(()=>a1.visual.authorize(a),{href:'/visual-studio.html',label:'Visual Studio'});
+    if(a1.attendanceSummary?.canRead)await probe(()=>a1.attendanceSummary.canRead(a),{href:'/msa-dashboard.html',label:'Dasbor kehadiran'});
     const legacy=await authentication.authorize('Bearer '+s.token);
     if(legacy.kind==='ok')modules.push({href:'/msa-devices.html',label:'Perangkat & kode'});
     if(legacy.kind==='ok'&&legacy.role==='superadmin')modules.push({href:'/msa-accounts.html',label:'Akun Admin'});

@@ -53,7 +53,7 @@ test('Devices portal serves the protected shell assets and grants its module onl
   const request=(path,{cookie,body}={})=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'X-MSA-Portal':'1',...(cookie?{Cookie:cookie}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   try{
     const reference=await fetch(origin+'/msa-users.html');assert.equal(reference.status,200);
-    for(const file of ['/msa-devices.html','/msa-devices.js','/admin-devices.js','/admin-activation.js','/admin-backup.js']){
+    for(const file of ['/msa-devices.html','/msa-devices.js','/admin-devices.js','/admin-activation.js','/admin-backup.js','/msa-dashboard.html','/msa-dashboard.js','/ui/msa-charts.js']){
       const response=await fetch(origin+file);assert.equal(response.status,200,file);
       for(const header of ['cache-control','content-security-policy','x-content-type-options','referrer-policy','x-abc-mode'])assert.equal(response.headers.get(header),reference.headers.get(header),file+' '+header);
       if(file.endsWith('.html'))assert.match(await response.text(),/<body data-msa-portal="true"/);
