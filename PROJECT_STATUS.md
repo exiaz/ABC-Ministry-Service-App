@@ -1,5 +1,9 @@
 # ABC Attendance — status revisi
 
+## 15 November 2026 — H3 kamus Sheets dan template v2; ADR-001 disetujui
+
+**IMPLEMENTED (H3, alat bantu di luar aplikasi) / PLANNED (ADR-001).** Codex menambah kamus `docs/msa-plan/schema-sheets-v1.md`, tiga template Google Sheets v2 kosong di Drive pengguna, `backend/msa-sheet-templates.mjs`, generator `generate-msa-templates.mjs` dan perluasan `xlsx.js` (banyak sheet, tipe, rumus, dropdown, freeze, cetak). Diverifikasi orkestrator: `npm.cmd run check` 257 berkas, `npm.cmd test` 327/327. Belum: peralihan data v1 → v2, uji cetak/Excel desktop. Laporan: [H3](docs/status/2026-11-15-codex-h3-template-sheets.md). ADR-001 model izin disetujui pengguna dan dikoreksi dari tinjauan adversarial 1B ([tinjauan](docs/reviews/2026-11-15-codex-1b-adr-001.md)); brief implementasi 1C: `docs/msa-plan/prompts/1C-codex-msa-authz.md`. Produksi: NO-GO.
+
 ## 14 November 2026 — Arah baru MSA dan grand plan Fase 0–6
 
 **PLANNED / NOT IMPLEMENTED.** Brief terkonsolidasi pengguna didaftarkan sebagai [docs/msa-plan/BRIEF.md](docs/msa-plan/BRIEF.md). Roadmap lama (Stage 10–13 dan workstream AUTH-UX/SESSION/GOOGLE) di `MSA_PRODUCT_VISION.md` bagian 11, `MASTER_BRIEF.md`, README dan `MSA_ACCOUNT_ARCHITECTURE.md` diganti rujukan ke Fase 0–6. Audit baca-saja: [laporan audit](docs/status/2026-11-14-claude-audit-brief-msa.md); rencana, siklus paket dan antrean: [grand plan MSA](docs/status/2026-11-14-claude-grand-plan-msa.md). Tidak ada kode yang diubah; baseline `npm.cmd test` 323/323 dan `npm.cmd run check` 254 berkas pada `e939077` dengan perubahan P7 lokal. Audit akhir UI P7 berjalan terpisah. Produksi: NO-GO.

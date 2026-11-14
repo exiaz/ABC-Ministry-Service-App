@@ -33,7 +33,7 @@ test('Counts preserve the four statuses and include provisional records',()=>{
   assert.deepEqual(count(records),{present:2,excused:1,absent:1,unmarked:1});
   assert.equal(escape('<img src=x> & "hello"'), '&lt;img src=x&gt; &amp; &quot;hello&quot;');
 });
-test('XLSX is a valid five-part ZIP with central directory, checksums and escaped literal cells',async()=>{
+test('XLSX is a valid six-part ZIP with central directory, checksums and escaped literal cells',async()=>{
   const blob=buildWorkbook([['SIMULASI — DATA FIKTIF'],['Nama','Status'],['A & B <contoh>','Hadir'],['=1+1','Izin']]);
   const bytes=new Uint8Array(await blob.arrayBuffer()),view=new DataView(bytes.buffer),decoder=new TextDecoder();
   assert.equal(blob.type,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -44,10 +44,10 @@ test('XLSX is a valid five-part ZIP with central directory, checksums and escape
     const name=decoder.decode(bytes.slice(offset+30,offset+30+nl)),start=offset+30+nl+el,body=bytes.slice(start,start+size);
     assert.equal(crc32(body),crc,`CRC: ${name}`);files[name]=decoder.decode(body);locals.push({offset,name,size,crc});offset=start+size;
   }
-  assert.equal(Object.keys(files).length,5);
+  assert.equal(Object.keys(files).length,6);
   const centralStart=offset;
   for(const local of locals){assert.equal(view.getUint32(offset,true),0x02014b50);assert.equal(view.getUint32(offset+42,true),local.offset);assert.equal(view.getUint32(offset+16,true),local.crc);const nl=view.getUint16(offset+28,true);assert.equal(decoder.decode(bytes.slice(offset+46,offset+46+nl)),local.name);offset+=46+nl;}
-  assert.equal(view.getUint32(offset,true),0x06054b50);assert.equal(view.getUint32(offset+16,true),centralStart);assert.equal(view.getUint16(offset+10,true),5);assert.equal(offset+22,bytes.length);
+  assert.equal(view.getUint32(offset,true),0x06054b50);assert.equal(view.getUint32(offset+16,true),centralStart);assert.equal(view.getUint16(offset+10,true),6);assert.equal(offset+22,bytes.length);
   assert.match(files['xl/worksheets/sheet1.xml'],/A &amp; B &lt;contoh&gt;/);
   assert.match(files['xl/worksheets/sheet1.xml'],/t="inlineStr"><is><t xml:space="preserve">=1\+1/);
   assert.match(files['xl/workbook.xml'],/SIMULASI - Data Fiktif/);
