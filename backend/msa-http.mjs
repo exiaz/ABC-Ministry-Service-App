@@ -101,6 +101,11 @@ export async function msaRoute({req,url,authorization,local,adminAuthentication,
     send(405,{error:'Tindakan tidak tersedia.'});return true;
   }
   if(scheduling){
+    if(path==='/api/stage9b2/attendance-summary'){
+      if(req.method!=='GET')fail(405,'Metode tidak diizinkan.');
+      if(!a1.attendanceSummary){send(404,{error:'Tidak ditemukan.'});return true;}
+      send(200,await a1.attendanceSummary(actor,url.searchParams));return true;
+    }
     if(url.search)fail(400,'Parameter tidak diizinkan.');const s=a1.scheduling;
     if(path==='/api/stage9b2/dashboard'&&req.method==='GET'){send(200,await s.dashboard(actor));return true;}
     const match=/^\/api\/stage9b2\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/(preview|series)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(path);

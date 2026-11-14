@@ -11,6 +11,7 @@ import {createMsaCore} from './msa-core.mjs';
 import {createMsaEvents} from './msa-events.mjs';
 import {createMsaCalendar} from './msa-calendar.mjs';
 import {createMsaScheduling} from './msa-scheduling.mjs';
+import {createMsaAttendanceSummary} from './msa-attendance-summary.mjs';
 import {createVisualPilotGate} from './msa-visual-gate.mjs';
 import {createMsaVisual} from './msa-visual.mjs';
 
@@ -127,6 +128,7 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
   if(api.core&&process.env.ABC_MSA_STAGE9A==='1')api.events=createMsaEvents({db,root,auth,core:api.core,now});
   if(api.events&&process.env.ABC_MSA_STAGE9B1==='1')api.calendar=createMsaCalendar({db,root,core:api.core,events:api.events,now});
   if(api.calendar&&process.env.ABC_MSA_STAGE9B2==='1')api.scheduling=createMsaScheduling({db,root,core:api.core,events:api.events,calendar:api.calendar,now});
+  if(api.scheduling)api.attendanceSummary=createMsaAttendanceSummary({db,root,accounts,enabled:()=>api.scheduling.enabled(),now});
   if(process.env.ABC_MSA_VISUAL_V1A==='1'){
     const gate=createVisualPilotGate();
     api.visual=createMsaVisual({db,root,accounts,now,enabled:()=>{assertLocal();gate.enabled();}});
