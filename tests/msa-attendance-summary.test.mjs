@@ -14,7 +14,7 @@ function fixture(){
   const db={runTransaction:fn=>fn(tx)},accounts=createMsaAccounts({db,root,auth:{},assertLocal(){}}),actor={uid:'test-owner',revision:1,check:async()=>true};
   const summary=createMsaAttendanceSummary({db,root,accounts,enabled(){},now:()=>Date.parse('2026-11-14T12:00:00Z')});
   function batch(id,date,state,statuses){tables.serviceSessions.push({id,date,schoolId:'test-school',groupIds:['test-group']});tables.sessions.push({id:'batch-'+id,schoolId:'test-school',groupId:'test-group',serviceSessionId:id,state,revision:1,records:statuses.map((status,i)=>({studentId:'test-child-'+i,status,name:'Rahasia Fiktif',guardian:'Privat'}))});}
-  return {tables,reads,actor,summary,batch,accounts};
+  return {tables,reads,actor,summary,batch,accounts,tx};
 }
 const keys=(value,allowed)=>assert.deepEqual(Object.keys(value).sort(),allowed.split(' ').sort());
 const status=n=>e=>e.status===n;
@@ -38,9 +38,103 @@ test('correction returning a completed batch to draft appears in latest and leav
   Object.assign(f.tables.sessions[0],{state:'draft',revision:2,records:[{studentId:'test-child-0',status:'present'}]});
   const r=await f.summary(f.actor,new URLSearchParams());assert.equal(r.groups[0].latest.present,1);assert.equal(r.groups[0].latest.state,'draft');assert.deepEqual(r.groups[0].trend,[]);assert.equal(r.sessionsCounted,0);
 });
-test('one-child group is available only to Superadmin; all other roles denied before attendance reads',async()=>{
+test('one-child group stays unsuppressed for Superadmin; unlinked A1 roles denied before attendance reads',async()=>{
   const f=fixture();f.batch('test-one','2026-11-13','completed',['excused']);const r=await f.summary(f.actor,new URLSearchParams());assert.equal(r.groups[0].latest.total,1);assert.equal(r.groups[0].latest.excused,1);
   for(const role of ['admin','pic','mentor','volunteer']){f.tables.msaAccounts[0].roles=[{role,status:'active',scope:{organizationId:'test-org',schoolId:'test-school',groupId:'test-group'}}];f.reads.length=0;await assert.rejects(f.summary(f.actor,new URLSearchParams()),status(403));assert.ok(!f.reads.some(r=>['schools','groups','sessions'].includes(r.name)));}
+});
+
+function mentorFixture(){
+  const f=fixture(),scope={schoolId:'test-school',groupId:'test-group',serviceSessionId:'test-link-session'};
+  Object.assign(f.tables.msaAccounts[0],{roles:[],identity:{state:'verified',scope},mentorLink:{mentorId:'test-mentor',revision:1,scope}});
+  f.tables.mentorIdentityLinks=[{id:'test-mentor',mentorId:'test-mentor',uid:f.actor.uid,state:'active',revision:1,scope}];
+  f.tables.mentors=[{id:'test-mentor',name:'Mentor Fiktif'}];
+  f.tables.defaultMentorAssignments=[{id:'test-assignment',groupId:'test-group',mentorId:'test-mentor',effectiveFrom:'0001-01-01'}];
+  return f;
+}
+function picFixture(){
+  const f=fixture(),grant={schoolId:'test-school',groupId:'test-group',serviceSessionId:'test-grant-session'};
+  f.actor={...f.actor,kind:'legacy',uid:'test-pic'};
+  f.tables.adminSecurity=[{id:'owner',uid:'test-owner'}];
+  f.tables.adminAccounts=[{id:'test-pic',uid:'test-pic',createdBy:'test-owner',role:'pic',state:'active',revision:1,actions:['pairing:read'],grants:[grant]}];
+  f.tables.adminPairingPermissions=[{id:'test-pic',active:true,grants:[{...grant}]}];
+  return f;
+}
+const readSummary=(f,q='')=>f.summary(f.actor,new URLSearchParams(q));
+function mutateDuringRead(f,change){
+  const get=f.tx.get;let changed=false;
+  f.tx.get=async ref=>{const result=await get(ref);if(ref.name==='schools'&&!changed){changed=true;change();}return result;};
+}
+test('Mentor reads entire period for current permanent group with unsuppressed allowlist',async()=>{
+  const f=mentorFixture();f.batch('test-history','2026-09-01','completed',['excused']);
+  const r=await readSummary(f),g=r.groups[0];assert.equal(r.sessionsCounted,1);assert.equal(g.latest.excused,1);
+  keys(r,'periodWeeks groups sessionsCounted notice');keys(g,'groupId groupName schoolName latest trend deltaPresentVsPrevious averagePresentLast3');keys(g.latest,'serviceSessionId date state present excused absent unmarked total');g.trend.forEach(t=>keys(t,'date present total'));
+  assert.deepEqual((await readSummary(f,'groupId=test-group')).groups.map(g=>g.groupId),['test-group']);
+  await assert.rejects(readSummary(f,'groupId=test-other'),status(403));await assert.rejects(readSummary(f,'schoolId=test-other'),status(403));
+});
+for(const [name,change] of [
+  ['missing link',f=>delete f.tables.msaAccounts[0].mentorLink],
+  ['revoked link',f=>f.tables.mentorIdentityLinks[0].state='revoked'],
+  ['unverified identity',f=>f.tables.msaAccounts[0].identity.state='unverified'],
+  ['wrong link UID',f=>f.tables.mentorIdentityLinks[0].uid='test-other'],
+  ['link revision mismatch',f=>f.tables.mentorIdentityLinks[0].revision=2],
+  ['link scope mismatch',f=>f.tables.mentorIdentityLinks[0].scope={schoolId:'test-other',groupId:'test-group',serviceSessionId:'test-link-session'}],
+  ['missing Mentor identity',f=>f.tables.mentors=[]],
+  ['ended yesterday',f=>f.tables.defaultMentorAssignments[0].disabledFrom='2026-11-13'],
+  ['ends today WIB',f=>f.tables.defaultMentorAssignments[0].disabledFrom='2026-11-14'],
+  ['not yet effective',f=>f.tables.defaultMentorAssignments[0].effectiveFrom='2026-11-15'],
+  ['duplicate effective assignment',f=>f.tables.defaultMentorAssignments.push({...f.tables.defaultMentorAssignments[0],id:'test-duplicate',mentorId:'test-other'})],
+  ['malformed assignment date',f=>f.tables.defaultMentorAssignments[0].effectiveFrom='2026-02-30'],
+  ['session substitute only',f=>{f.tables.defaultMentorAssignments=[];f.tables.sessionMentorOverrides=[{groupId:'test-group',mentorId:'test-mentor',serviceSessionId:'test-session'}];}],
+])test('Mentor rejects '+name,async()=>{
+  const f=mentorFixture();change(f);await assert.rejects(readSummary(f),status(403));assert.ok(!f.reads.some(r=>r.name==='sessions'));
+});
+test('Mentor moved today loses old group and gains new group without relinking historic identity scope',async()=>{
+  const f=mentorFixture();f.tables.groups.push({id:'test-new',schoolId:'test-school',name:'Kelompok Baru Fiktif'});
+  f.tables.defaultMentorAssignments.push({id:'test-replaced',groupId:'test-group',mentorId:'test-other',effectiveFrom:'2026-11-14'},{id:'test-new-assignment',groupId:'test-new',mentorId:'test-mentor',effectiveFrom:'2026-11-14'});
+  await assert.rejects(readSummary(f,'groupId=test-group'),status(403));assert.deepEqual((await readSummary(f,'groupId=test-new')).groups.map(g=>g.groupId),['test-new']);
+});
+for(const [name,change] of [
+  ['account revision',f=>f.tables.msaAccounts[0].revision++],
+  ['link revoked',f=>f.tables.mentorIdentityLinks[0].state='revoked'],
+  ['link revision',f=>f.tables.mentorIdentityLinks[0].revision++],
+  ['assignment replaced',f=>f.tables.defaultMentorAssignments[0].mentorId='test-other'],
+])test('Mentor rechecks '+name+' after reading data',async()=>{
+  const f=mentorFixture();mutateDuringRead(f,()=>change(f));await assert.rejects(readSummary(f),status(403));
+});
+test('PIC grant pairs deduplicate sessions, filter groups and deny outside scope',async()=>{
+  const f=picFixture();f.tables.groups.push({id:'test-second',schoolId:'test-school',name:'Kelompok Kedua Fiktif'},{id:'test-outside',schoolId:'test-school',name:'Di luar'});
+  const grants=[...f.tables.adminAccounts[0].grants,{schoolId:'test-school',groupId:'test-group',serviceSessionId:'test-other-session'},{schoolId:'test-school',groupId:'test-second',serviceSessionId:'test-grant-session'}];
+  f.tables.adminAccounts[0].grants=grants;f.tables.adminPairingPermissions[0].grants=structuredClone(grants);
+  assert.deepEqual((await readSummary(f)).groups.map(g=>g.groupId),['test-group','test-second']);
+  await assert.rejects(readSummary(f,'groupId=test-outside'),status(403));await assert.rejects(readSummary(f,'schoolId=test-outside'),status(403));
+});
+for(const total of [1,2,3])test('PIC small-cell latest allowlist with total '+total,async()=>{
+  const f=picFixture();f.batch('test-current','2026-11-13','completed',Array.from({length:total},(_,i)=>i?'present':'absent'));
+  const r=await readSummary(f),g=r.groups[0];keys(r,'periodWeeks groups sessionsCounted notice');keys(g,'groupId groupName schoolName latest trend deltaPresentVsPrevious averagePresentLast3');
+  keys(g.latest,total<3?'serviceSessionId date state present total':'serviceSessionId date state present excused absent unmarked total');
+  assert.equal(g.latest.total,total);assert.equal(g.latest.present,total-1);g.trend.forEach(t=>keys(t,'date present total'));
+});
+for(const [name,change] of [
+  ['policy revoked',f=>f.tables.adminAccounts[0].state='revoked'],
+  ['policy revision',f=>f.tables.adminAccounts[0].revision++],
+  ['pairing permission revoked',f=>f.tables.adminPairingPermissions[0].active=false],
+  ['pairing grant removed',f=>f.tables.adminPairingPermissions[0].grants=[]],
+  ['grant mismatch',f=>f.tables.adminPairingPermissions[0].grants[0].serviceSessionId='test-other'],
+  ['invalid tuple',f=>delete f.tables.adminAccounts[0].grants[0].schoolId],
+  ['unsupported admin role',f=>f.tables.adminAccounts[0].role='admin'],
+])test('PIC rejects '+name+' initially and during reads',async()=>{
+  let f=picFixture();change(f);await assert.rejects(readSummary(f),status(403));
+  f=picFixture();mutateDuringRead(f,()=>change(f));await assert.rejects(readSummary(f),status(403));
+});
+for(const make of [mentorFixture,picFixture])test(make.name+' requires school for multiple schools',async()=>{
+  const f=make();f.tables.schools.push({id:'test-school2',name:'Sekolah Kedua Fiktif'});f.tables.groups.push({id:'test-group2',schoolId:'test-school2',name:'Kelompok Lintas Sekolah'});
+  if(make===mentorFixture)f.tables.defaultMentorAssignments.push({id:'test-assignment2',groupId:'test-group2',mentorId:'test-mentor',effectiveFrom:'2026-11-14'});
+  else{const grant={schoolId:'test-school2',groupId:'test-group2',serviceSessionId:'test-grant2'};f.tables.adminAccounts[0].grants.push(grant);f.tables.adminPairingPermissions[0].grants.push({...grant});}
+  await assert.rejects(readSummary(f),status(400));assert.deepEqual((await readSummary(f,'schoolId=test-school2')).groups.map(g=>g.groupId),['test-group2']);await assert.rejects(readSummary(f,'schoolId=test-school&groupId=test-group2'),status(403));
+});
+test('summary denies missing actor and rechecks Mentor and PIC sessions',async()=>{
+  const f=fixture();await assert.rejects(f.summary(null,new URLSearchParams()),status(401));
+  for(const make of [mentorFixture,picFixture]){const f=make();let checks=0;f.actor.check=async()=>++checks===1;await assert.rejects(readSummary(f),status(403));}
 });
 test('summary rejects stale, revoked and inactive Superadmin',async()=>{
   const f=fixture();await assert.rejects(f.summary({...f.actor,revision:2},new URLSearchParams()),status(403));await assert.rejects(f.summary({...f.actor,check:async()=>false},new URLSearchParams()),status(403));f.tables.msaAccounts[0].state='suspended';await assert.rejects(f.summary(f.actor,new URLSearchParams()),status(403));
