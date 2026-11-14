@@ -76,6 +76,8 @@ export function createMsaAttendanceSummary({db,root,accounts,enabled,now=Date.no
       if(listed.some(s=>!s||!id(s.id)||typeof s.name!=='string'))scope.kind==='groups'?denied():conflict();
       const schools=listed.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
       if(schoolId===null){
+        // Kelompok di luar cakupan tetap 403, bukan notice (konsisten dengan kontrak P6a).
+        if(scope.kind==='groups'&&groupId!==null&&![...scope.schools.values()].some(s=>s.has(groupId)))denied();
         if(schools.length>1){await recheck();return {periodWeeks:weeks,groups:[],sessionsCounted:0,notice:'Pilih sekolah untuk melihat rangkuman kehadiran.',schools};}
         schoolId=schools[0]?.id??null;
       }
@@ -94,9 +96,13 @@ export function createMsaAttendanceSummary({db,root,accounts,enabled,now=Date.no
       const dates=new Map();
       for(const d of visits){const v=d.data();if(!validServiceSession(v)||v.id!==d.id||v.schoolId!==school.id||!Array.isArray(v.groupIds))conflict();dates.set(d.id,v);}
       const batches=[];
-      for(let i=0;i<visits.length;i+=30){
-        const rows=await tx.get(col('sessions').where('schoolId','==',school.id).where('serviceSessionId','in',visits.slice(i,i+30).map(d=>d.id)).limit(2081-batches.length));
-        batches.push(...rows.docs);if(batches.length>2080)fail(413,'Data rangkuman terlalu banyak. Persempit filter.');
+      // Baca batch per kelompok terpilih saja: volume kelompok lain tidak boleh memengaruhi respons atau biaya pemanggil.
+      for(const g of groups){
+        const own=visits.filter(d=>dates.get(d.id).groupIds.includes(g.id));
+        for(let i=0;i<own.length;i+=30){
+          const rows=await tx.get(col('sessions').where('schoolId','==',school.id).where('groupId','==',g.id).where('serviceSessionId','in',own.slice(i,i+30).map(d=>d.id)).limit(2081-batches.length));
+          batches.push(...rows.docs);if(batches.length>2080)fail(413,'Data rangkuman terlalu banyak. Persempit filter.');
+        }
       }
       const selected=new Map(groups.map(g=>[g.id,[]])),seen=new Set();
       for(const d of batches){

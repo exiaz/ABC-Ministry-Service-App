@@ -186,3 +186,18 @@ test('canRead (modul dasbor di portal) benar untuk Superadmin, Mentor tertaut da
   await assert.rejects(f.summary.canRead(null),status(401));
   const g=picFixture();g.tables.adminAccounts[0].state='revoked';await assert.rejects(g.summary.canRead(g.actor),status(403));
 });
+
+test('tinjauan adversarial: batch hanya dibaca per kelompok terpilih dan notice tidak mendahului cakupan kelompok',async()=>{
+  const f=mentorFixture();f.batch('test-own','2026-11-13','completed',['present','absent']);
+  f.tables.groups.push({id:'test-other',schoolId:'test-school',name:'Kelompok Lain Fiktif'});f.tables.serviceSessions[0].groupIds.push('test-other');
+  f.tables.sessions.push({id:'batch-other',schoolId:'test-school',groupId:'test-other',serviceSessionId:'test-own',state:'completed',revision:1,records:[{studentId:'test-other-child',status:'present'}]});
+  f.reads.length=0;const r=await readSummary(f,'weeks=52');
+  assert.deepEqual(r.groups.map(g=>g.groupId),['test-group']);assert.equal(r.groups[0].latest.total,2);
+  const batchReads=f.reads.filter(x=>x.name==='sessions');assert.ok(batchReads.length>0);
+  assert.ok(batchReads.every(x=>x.filters.some(([k,op,v])=>k==='groupId'&&op==='=='&&v==='test-group')),'kueri batch harus dibatasi ke kelompok berizin');
+  // Dua sekolah dalam cakupan: groupId di luar cakupan tanpa schoolId tetap 403; groupId berizin mendapat notice.
+  f.tables.schools.push({id:'test-school2',name:'Sekolah Kedua Fiktif'});f.tables.groups.push({id:'test-group2',schoolId:'test-school2',name:'Kelompok Sekolah Kedua'});
+  f.tables.defaultMentorAssignments.push({id:'test-assignment2',groupId:'test-group2',mentorId:'test-mentor',effectiveFrom:'2026-11-14'});
+  await assert.rejects(readSummary(f,'groupId=test-other'),status(403));await assert.rejects(readSummary(f,'groupId=test-tidak-ada'),status(403));
+  assert.match((await readSummary(f,'groupId=test-group')).notice,/Pilih sekolah/);
+});
