@@ -127,8 +127,8 @@ export function evaluate(input={}){
   const {actor,permission,resource,now}=input;
   if(!principal(actor)||!time(now))return result(false,'Prinsipal atau waktu evaluasi tidak valid.');
   if(!Object.hasOwn(permissionCatalog,permission??'')||!resourceValid(resource))return result(false,'Izin atau rantai sumber daya tidak valid.');
-  if(isSuper(input))return result(true,'Superadmin platform aktif.');
   if(permissionCatalog[permission].status!=='active')return result(false,'Izin belum tersedia.');
+  if(isSuper(input))return result(true,'Superadmin platform aktif.');
   if(permission==='students:private:read'&&!['staff','supervisor','leader'].includes(actor.category))return result(false,'Kategori akun tidak boleh membaca data privat anak.');
   const restrictions=(input.restrictions??[]).filter(s=>live(s,actor,now)&&s.permission===permission&&covers(s.scope,resource,permission));
   if(restrictions.length)return result(false,...restrictions.map(s=>'Dibatasi: '+s.id));
@@ -183,7 +183,7 @@ export function checkRestore(currentAuth,document){
 
 export function operationFingerprint(operation,value){
   if(typeof operation!=='string'||!operation||value===undefined)throw Error('Operasi dan isi permintaan wajib diisi.');
-  const valid=v=>v===null||typeof v==='string'||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v)||Array.isArray(v)&&Object.keys(v).length===v.length&&Array.from(v).every(valid)||v&&Object.getPrototypeOf(v)===Object.prototype&&Object.entries(v).every(([k,x])=>k.toLowerCase()!=='password'&&valid(x));
+  const valid=v=>v===null||typeof v==='string'||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v)||Array.isArray(v)&&Object.keys(v).length===v.length&&Array.from(v).every(valid)||v&&Object.getPrototypeOf(v)===Object.prototype&&Object.entries(v).every(([k,x])=>!/pass(word)?|secret|token/i.test(k)&&valid(x));
   if(!valid(value))throw Error('Isi permintaan harus berupa JSON yang valid.');
   return createHash('sha256').update(JSON.stringify([operation,stable(value)])).digest('hex');
 }

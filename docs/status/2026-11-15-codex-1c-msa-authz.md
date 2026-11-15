@@ -107,3 +107,45 @@ Description:
 - Add immutable permission catalogs and scoped authorization decisions.
 - Validate delegation, superadmin safeguards, restores and step-up bindings.
 - Test ADR invariants and legacy parity with fictional snapshots.
+
+## Jawaban atas tinjauan
+
+15 November 2026 — Codex, worker `codex-1c-fix`; baseline `190bfb8ef65027233835ce78029601abe39ee49e`, branch `agent/codex-1c-fix`. Acuan: tinjauan Claude `docs/reviews/2026-11-15-claude-1c-msa-authz.md` dibaca dari workspace utama, serta ADR-001 §12.6. Bagian terdahulu adalah laporan implementasi awal; hasil perbaikan terbaru ada di bagian ini.
+
+### Keputusan dan perubahan
+
+- **R1 diterima dan diperbaiki.** `operationFingerprint` menolak key yang cocok `/pass(word)?|secret|token/i`, termasuk objek bersarang dan objek di dalam array. Assertion mencakup `newPassword`, `currentPassword`, `passwordConfirm`, `NEWPASSWORD`, `pass`, `clientSecret` dan `accessToken`, masing-masing pada tiga kedalaman/bentuk tersebut. Pemanggil aktual hanya `checkStepUp` dan tes; key operasi sah pada tes (`reason`, `target`, `a`, `b`) tetap diterima. Tidak ada konsumen aplikasi baru.
+- **R2 diterima dan diperbaiki pada `evaluate`.** Status izin diperiksa sebelum `isSuper`; seluruh entri planned, termasuk `inventory:*` dan `finance:*`, ditolak juga bagi Superadmin. Izin aktif `events:edit` dan pengecualian Superadmin atas pembatasan tetap lolos. Assertion lama Superadmin + `finance:*`: `true` → `false` melalui loop seluruh izin planned.
+- **Catatan bukti R2 restore:** assertion eksplisit memastikan `checkRestore` inventaris/keuangan ditolak bagi Superadmin. Pada baseline, `resourceValid` sudah menolak jenis sumber daya `inventory`/`finance`; klaim tinjauan bahwa restore keduanya sebelumnya lolos tidak terkonfirmasi. Tes ini menjaga penolakan yang sudah ada, sedangkan loop `evaluate` mereproduksi lalu memverifikasi perbaikan bypass planned.
+- **R3 ditunda.** Binding revisi pembatasan tetap mengikuti ADR §12.3. Mengubahnya menjadi fail-closed atau menerbitkan ulang pembatasan saat reaktivasi memerlukan keputusan ADR/M2. Risiko pemberian ulang hak tanpa pembatasan lama tetap terbuka; tidak mengubah kode atau ekspektasi tesnya.
+- **D1 diterima sebagai perilaku tetap.** PIC lama tetap memerlukan grant read aktif; eligibility/PIC saja tidak menambah hak. Perluasan hak tidak termasuk perbaikan ini.
+- **D2 diterima sebagai perilaku tetap.** Superadmin A1 tidak otomatis menjadi `platform-superadmin`; peralihan eksplisit tetap pekerjaan M2/M3.
+- **D3 diterima sebagai perilaku tetap.** `team:read` belum aktif karena belum ada dalam katalog izin; menunggu paket/keputusan lanjutan.
+
+### Verifikasi perbaikan
+
+- Sebelum perubahan backend, `node --test tests/msa-authz.test.mjs` dengan assertion regresi: **26 lulus, 2 gagal, 0 skip**. Kegagalan tepat pada key `newPassword` yang diterima dan izin planned Superadmin yang lolos.
+- Sesudah perubahan backend, `node --test tests/msa-authz.test.mjs`: **28 lulus, 0 gagal, 0 skip**, exit 0.
+- `npm.cmd run check`: **260 JS/MJS lulus** sintaks/import lokal, exit 0.
+- `npm.cmd test`: dijalankan dua kali. Run pertama exit 1 dengan kegagalan hook/launcher; keluaran panjang memotong ringkasan jumlah sehingga tidak dipakai sebagai angka akhir. Run kedua dengan filter keluaran: **355 tes, 347 lulus, 8 gagal, 0 cancelled, 0 skip**, exit 1. Semua 28 tes authz lulus pada suite (tidak ada kegagalan authz).
+- Delapan kegagalan run kedua: `collab-guard.test.mjs:28,39,51,62`; `local-demo.test.mjs:32`; `local-msa-setup.test.mjs:36`; `stage3-launcher.test.mjs:66`; `workspace-lock.test.mjs:122`. Run pertama memperlihatkan mismatch keluaran hook karena identitas worker terdelegasi serta prasyarat dependensi belum lengkap pada launcher. Run kedua juga gagal pada tes dialog native; penyebab tambahan ini belum diperiksa. Tidak mengklaim seluruh kegagalan baseline atau selesai diperbaiki.
+- `git diff --check`: lulus; diff kode ditinjau. Tidak menjalankan emulator Firebase, browser atau integrasi M2. Skill codebase-memory tidak dapat dibaca karena akses ditolak; penelusuran memakai sumber terarah, tanpa re-index/konfigurasi baru. `rg` tidak tersedia; pencarian memakai PowerShell.
+
+### Kontrak yang berubah
+
+Input fingerprint dengan key kata sandi/rahasia/token kini ditolak; `checkStepUp` tetap mengembalikan keputusan gagal melalui penanganan error yang sudah ada. `evaluate` kini menolak izin planned untuk semua aktor. Tidak ada perubahan signature, HTTP, penyimpanan, fixture atau konfigurasi.
+
+### Kebutuhan integrasi
+
+Integrasikan hanya tiga path penugasan. Tidak perlu perubahan `sw.js`, `server.mjs` atau dependensi. Suite lengkap belum hijau; kegagalan hook/launcher/native perlu diverifikasi integrator pada lingkungan yang lengkap sebelum menyatakan regresi keseluruhan lulus. Produksi tetap NO-GO; M2 di luar lingkup.
+
+### Serah terima
+
+Hanya `backend/msa-authz.mjs`, `tests/msa-authz.test.mjs` dan tambahan bagian ini yang disunting. Perubahan lokal konfigurasi agen yang sudah ada dipertahankan. Branch/baseline tetap; tidak commit, merge, push, deploy atau mendelegasikan. Siap diserahkan kepada Claude untuk peninjauan/integrasi sesuai izin pengguna; R3 memerlukan keputusan lanjutan.
+
+Usulan commit perbaikan — Summary: `fix(authz): reject secret fields and planned permissions`
+
+Description:
+- Reject password, secret and token keys recursively in operation fingerprints.
+- Deny planned permissions before the Superadmin bypass and extend regression tests.
+- Record review decisions and verification limits.

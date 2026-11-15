@@ -218,7 +218,7 @@ Selesai: H1 riset kelayakan (`2026-11-14-claude-h1-riset-kelayakan.md`), H2 migr
 | 4 | **1A ADR-001 model izin + matriks + model data** | Orkestrator | — | **Arah disetujui pengguna** (K1 Superadmin absolut, K2 supervisor menugaskan mentor, K3 data privat anak untuk staf ke atas, K5 ketik ulang kata sandi + revisi dokumen, Role Editor ala Discord): `docs/msa-plan/adr/ADR-001-model-izin.md`; tinjauan Codex 1B selesai (8 temuan diterima, koreksi di ADR §12, `docs/reviews/2026-11-15-codex-1b-adr-001.md`); berikutnya 1C |
 | 5 | Brief mockup M1 (pemilih organisasi + Akses efektif) | Orkestrator → sesi Artifact | Draf #4 | |
 | 6 | Tinjauan hasil H3 (visual di browser, rumus, privasi) | Orkestrator | #3 | Termasuk cek tampilan yang belum dilihat pada H2 |
-| 7 | 1B tinjauan adversarial ADR → 1C modul `msa-authz` | Codex | #4 disetujui | |
+| 7 | 1B tinjauan adversarial ADR → 1C modul `msa-authz` | Codex | #4 disetujui | ✅ 1C ter-commit `190bfb8` (inti murni M0 + adapter M1). Tinjauan Claude: `docs/reviews/2026-11-15-claude-1c-msa-authz.md`, SIAP DENGAN CATATAN; R1/R2 diperbaiki Codex (`agent/codex-1c-fix`, diintegrasikan ke workspace, 355/355 lulus), R3 ditunda. Berikutnya: brief M2 (pemuat Firestore + pemasangan ke Stage 8/9 di balik `ABC_MSA_AUTHZ`) + brief mockup M1 |
 | 8 | Impor sisa (Pojok Ceria 2025, Mission Trip Papua setelah dikonversi) | Ditunda | Keputusan pengguna | Bukan prioritas |
 
 Paralel yang aman: #3 (Codex di Drive) dan #4 (orkestrator, dokumen repo) tidak berbagi berkas. #7 menunggu #3 selesai bila worker Codex yang sama.

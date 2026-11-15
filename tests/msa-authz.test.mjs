@@ -78,7 +78,8 @@ test('restrictions win over every ordinary source and report the denying source'
   const value=context({grants:[grant()],assignments:[assignment()],restrictions:[restriction]});
   assert.deepEqual(evaluate(value),{allowed:false,reasons:['Dibatasi: restriction']});
   assert.equal(evaluate({...value,grants:[superGrant()]}).allowed,true);
-  assert.equal(allowed({permission:'finance:*',grants:[superGrant()]}),true);
+  for(const [permission,{status}] of Object.entries(permissionCatalog))if(status==='planned')assert.equal(allowed({permission,grants:[superGrant()]}),false,permission);
+  assert.equal(allowed({permission:'events:edit',grants:[superGrant()]}),true);
   assert.equal(allowed({permission:'nonexistent',grants:[superGrant()]}),false);
   assert.equal(allowed({grants:[superGrant({validUntil:NOW+1})]}),false);
 });
@@ -196,6 +197,10 @@ test('restore uses current permissions, does not resurrect assignments and rejec
   for(const type of ['assignment','grant','restriction','msaRoles'])assert.equal(checkRestore(input,{...document,type}).allowed,false);
   for(const key of ['assignments','restrictions','grants','roles','defaultMentorAssignments','msaAssignments'])assert.equal(checkRestore(input,{...document,value:{...document.value,nested:{[key]:[]}}}).allowed,false);
   assert.deepEqual(input.assignments,[assignment()]);
+  for(const type of ['inventory','finance']){
+    const currentAuth=context({grants:[superGrant()],resource:resource({type})});
+    assert.equal(checkRestore(currentAuth,{...document,type}).allowed,false,type);
+  }
 });
 
 test('step-up fingerprint is stable, binds operation and complete content, rejects lossy JSON',()=>{
@@ -203,6 +208,9 @@ test('step-up fingerprint is stable, binds operation and complete content, rejec
   assert.notEqual(operationFingerprint('save',{a:1}),operationFingerprint('revoke',{a:1}));
   assert.notEqual(operationFingerprint('save',{a:1}),operationFingerprint('save',{a:2}));
   for(const value of [undefined,{a:undefined},{a:NaN},new Date(),{a:1n},Array(1),{nested:{password:'fictional-only'}}])assert.throws(()=>operationFingerprint('save',value));
+  for(const key of ['newPassword','currentPassword','passwordConfirm','NEWPASSWORD','pass','clientSecret','accessToken']){
+    for(const value of [{[key]:'fictional-only'},{nested:{[key]:'fictional-only'}},{nested:[{[key]:'fictional-only'}]}])assert.throws(()=>operationFingerprint('save',value),undefined,key);
+  }
 });
 
 test('step-up binds session, uid, operation, body and two-minute lifetime; snapshot consumption prevents replay (§12.6)',()=>{
