@@ -18,3 +18,6 @@ Tidak ada / tidak ada.
 ## Serah terima
 Path: `tests/msa-portal-browser.mjs`, berkas ini. Worktree `../abc-msa-wt/p8b-tes-ui` dan `p8a-kosmetik` tidak dipakai lagi; hapus atas persetujuan pengguna. Sisa: persen batang dasbor di tangkapan 390 px; tangkapan 360–1365 halaman identity-review/migration-readiness setelah P8a/P8c.
 Usulan commit — Summary: `test(portal): cakup lembar Modul, jadwal, mutasi akun, reset filter`; Description: tambah assertion tertunda dari tinjauan P7; tes browser portal lulus.
+
+## Susulan: persen batang dasbor tertutup nav di tangkapan 390 px
+Akar: artefak tangkapan, bukan bug aplikasi. Nav `position:fixed` tergambar di tengah halaman pada `fullPage` dan menutup baris nilai; pengguna nyata tidak terdampak (body sudah `padding-bottom` 96 px). Perbaikan di `tests/msa-portal-browser.mjs` (`capture`): `#msa-navigation` disembunyikan sementara saat tangkapan penuh. `visibility:hidden` gagal (nav tetap tergambar), `display:none` berhasil. Terbukti: tes browser PASS (693 dtk) dan `msa-dashboard-390.png` memperlihatkan 50/79/71/63/54/83%. Penghapusan item dari "Sisa".
