@@ -18,3 +18,6 @@ Tidak ada / tidak ada.
 ## Serah terima
 Path: `ui/msa-admin.css`, laporan P5-0, berkas ini. Sisa: temuan impeccable `identity-review.html`, tes tertunda (P8b/P8c), persen batang dasbor.
 Usulan commit — Summary: `style(ui): seimbangkan judul vonis migration-readiness`; Description: text-wrap balance agar NO-GO tidak patah; hapus spasi akhir laporan P5-0.
+
+## P8c (susulan, dikerjakan sendiri): temuan impeccable `identity-review.html`
+Akar: `msa-intake.css` memberi `#detail`/`#recovery-review` (kartu radius 16 px) `border-top:3px solid var(--accent-yellow)` (`border-accent-on-rounded`), plus padding 16 px di ≤480 px dan pil `.review-state` 3×9 px (`cramped-padding`). Perbaikan: aksen atas diganti `box-shadow:var(--shadow-card)`, padding panel `var(--space-5)`, pil `var(--space-1) var(--space-3)`. Berlaku juga ke `account-recovery` (selektor bersama). Terbukti: `check.mjs` 262 berkas lulus; `npm.cmd test` 361/361. Belum: tangkapan 360–1365 (butuh login emulator), `msa-portal-browser`, dan ulang detektor impeccable terpisah.
