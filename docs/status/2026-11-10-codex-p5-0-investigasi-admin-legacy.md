@@ -92,7 +92,7 @@ Panel mengganti pesan tersebut: perangkat memakai pesan khusus izin/hasil belum 
 
 **Rekomendasi:** pensiunkan lima placeholder; pertahankan Jadwal melalui C. Risiko pensiun: kebutuhan laporan/data siswa tetap belum terpenuhi. Membangun ulang memerlukan API admin berizin dan pengujian privasi baru—bukan migrasi tampilan semata.
 
-**Perubahan/berkas:** tidak ada; empat perubahan lokal tetap dipertahankan.  
+**Perubahan/berkas:** tidak ada; empat perubahan lokal tetap dipertahankan.
 **Verifikasi:** inspeksi sumber selesai; tes dan pemeriksaan cakupan indeks ditolak hook `READ_ONLY_WORKER`.
 
 Emulator/browser tidak dijalankan. Kesetaraan fungsi dan keamanan runtime belum terverifikasi.

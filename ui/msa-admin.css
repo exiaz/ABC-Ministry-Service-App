@@ -126,6 +126,7 @@ body.ui-admin :is(#queue,#recovery-queue)>article button{margin:var(--space-2) 0
 body.ui-admin :is(#detail,#review-devices){margin:var(--space-4) 0}
 body.ui-admin #history p,body.ui-admin #review-history p{margin:0;padding:var(--space-2) 0;border-bottom:1px solid var(--line)}
 
+body.msa-migration #migration-verdict{text-wrap:balance;overflow-wrap:normal}
 /* Kesiapan migrasi: kartu temuan padat, satu kolom di ponsel */
 body.msa-migration :is(#migration-blockers,#migration-checklist,#migration-records){gap:var(--space-3) var(--space-4);margin:var(--space-3) 0}
 body.msa-migration :is(#migration-blockers,#migration-checklist,#migration-records)>article{margin:0;padding:var(--space-4) var(--space-5);background:var(--surface-soft);border-radius:var(--radius-xl)}
