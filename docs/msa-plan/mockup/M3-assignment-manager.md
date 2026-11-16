@@ -17,6 +17,12 @@ Kelompok dalam kewenangan supervisor, Mentor tetap saat ini + tanggal efektif; a
 ## Layar D — Penugasan program
 PIC program per program dengan periode.
 
+## Layar E — Divisi tim per program
+Kelola daftar divisi (tambah, ganti label, urutan, arsip). Hanya untuk staf bertag "Fulltimer"; pengguna lain melihat daftar baca-saja dengan keterangan "Dikelola staf fulltimer".
+
+## Layar F — Tag akun (gaya peran Discord)
+Superadmin: katalog tag (label, warna, deskripsi, "boleh dipasang supervisor"), urutan, arsip. Supervisor: pasang/lepas tag yang diizinkan pada akun di organisasinya, dengan alasan; tidak dapat memasang tag pada diri sendiri. Tag tampil sebagai chip berwarna di profil.
+
 ## Keadaan khusus
 Supervisor tanpa kewenangan di organisasi ini (ditolak, tanpa data); penerima tidak memenuhi syarat (pesan jelas); pemberi kehilangan hak (banner "3 penugasan perlu ditugaskan ulang").
 

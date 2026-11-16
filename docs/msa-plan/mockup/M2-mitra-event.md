@@ -21,6 +21,9 @@ Bagian tambahan pada formulir pelayanan yang ada: Mitra (pilih dari direktori at
 ## Layar D — Katalog cerita panggung boneka
 Daftar sederhana (judul, tema, audiens, durasi, format), tambah dan arsip.
 
+## Layar E — Jenis mitra (dasbor Superadmin)
+Daftar jenis mitra (lima bawaan + tambahan), tambah, ganti label, ubah urutan, arsipkan (jenis yang dipakai tidak dapat dihapus). Hanya Superadmin; pengguna lain tidak melihat layar ini.
+
 ## Yang dikembalikan
 Satu berkas HTML mockup + catatan pilihan desain dan kelemahan per varian. Orkestrator mengaudit lalu menulis spesifikasi UI.
 
