@@ -27,6 +27,9 @@ Diaktifkan bertahap, satu paket satu langkah (status `planned` → `active` di `
 | `volunteer-contact:read` | organization | 2D | WhatsApp/email relawan |
 | `volunteers:write` | organization | 2D | Ubah profil relawan (bukan akun) |
 | `invitations:send` | organization, event | 2E | Membuat undangan dan mencatat status kirim; **tidak** otomatis untuk `event-pic` (brief §5) |
+| `partners:kinds:manage` | platform | 2A | Superadmin menambah/mengubah jenis mitra |
+| `divisions:manage` | organization, program | 2C | Kategori staf ke atas (keputusan §6) |
+| `templates:read`, `templates:write` | organization | 2E | Tulis: kategori staf ke atas |
 
 Peran sistem: `org-manager`, `supervisor`, `staff` mendapat izin baca + tulis yang sesuai; `volunteer` tidak mendapat izin direktori. Kategori `volunteer` tidak pernah mendapat `*-contact:read` atau `invitations:send` (aturan baru serupa §12.8; diuji).
 
@@ -100,7 +103,30 @@ Aturan model:
 | 5 | 2D | — (paralel 2B) | M4 | sama |
 | 6 | 2E | 2D, 2C | M4 | sama |
 
-## 6. Pertanyaan untuk pengguna (sebelum 2A dimulai)
+## 6. Keputusan pengguna (16 November 2026)
+1. **Mitra per organisasi.** Tiap organisasi punya direktori sendiri; tidak ada pewarisan lintas organisasi.
+2. **Jenis mitra** awal: Gereja, Sekolah, Yayasan, Komunitas, Lainnya, **dan dapat ditambah manual oleh Superadmin** di dasbor Superadmin. Model: `msaPartnerKinds/{kindId}` (`label`, `status`, `order`, `revision`) dengan lima jenis bawaan (ID tetap, label dapat diganti, diarsipkan bukan dihapus). Izin `partners:kinds:manage` cakupan platform. `msaPartners.kind` menyimpan `kindId`.
+3. **Daftar divisi tim per program dikelola staf ke atas**, rencananya yang bertanda **fulltimer**. Model: tag akun `msaAccounts.tags[]` (mis. `fulltimer`), ditetapkan dan beraudit seperti kategori (§12.8). Izin `divisions:manage` untuk `staff`/`supervisor`/`org-manager`, dengan evaluator mewajibkan kategori `staff` ke atas. Divisi: `msaDivisions/{id}` (`organizationId`, `programId?`, `label`, `order`, `status`, `revision`).
+4. RSVP: **menunggu keputusan** (§6a).
+5. **Template pesan per organisasi**, mudah dibuat dan diubah staf ke atas: izin `templates:write` (kategori `staff` ke atas), `templates:read` untuk pengirim undangan; editor dengan sisipan placeholder, pratinjau langsung dan riwayat revisi.
+
+### 6a. Pilihan RSVP (perlu keputusan)
+| | A. Tautan bertoken tanpa login | B. Wajib masuk portal | C. Hibrid (usulan) |
+|---|---|---|---|
+| Cara | Tautan unik di pesan WhatsApp langsung menampilkan ringkasan + tombol Bersedia/Tidak bisa/Mungkin | Tautan membuka portal; relawan masuk dulu | Tautan cukup untuk **menjawab**; detail lanjutan (tim, kontak PIC, rundown) hanya setelah masuk |
+| Kemudahan relawan | Paling mudah, satu ketukan | Paling berat: perlu username/kata sandi; banyak relawan belum punya akun aktif | Mudah untuk menjawab |
+| Kepastian identitas | Lemah: tautan yang diteruskan bisa dipakai orang lain | Kuat | Sedang; jawaban ditandai "via tautan" dan staf dapat mengonfirmasi |
+| Data yang terbuka | Nama pelayanan, tanggal, jam, lokasi umum saja | Sesuai izin akun | Sama dengan A sebelum masuk |
+| Pengaman | Token acak per undangan, jawaban bisa diubah sampai batas waktu, kedaluwarsa (mis. H-1), dapat dicabut staf, pembatasan laju | Sesi portal biasa | A, ditambah: "Bersedia" membuat penugasan tim tanpa izin baca data sampai relawan masuk |
+| Cocok untuk | Relawan baru/jarang | Staf/relawan inti | Campuran |
+
+Usulan: **C**. Jawaban lewat tautan tidak pernah memberi akses data.
+
+### 6b. Pertanyaan lanjutan
+- Pengelola divisi wajib bertag `fulltimer`, atau cukup kategori staf ke atas (tag hanya label)?
+- Siapa yang memberi tag `fulltimer`: hanya Superadmin, atau juga pengelola organisasi?
+
+## 7. Pertanyaan awal (dijawab di §6)
 1. Jenis mitra: cukup gereja, sekolah, yayasan, komunitas, lainnya?
 2. Apakah mitra dibagi per organisasi (ABC dan Yayasan masing-masing punya direktori sendiri) atau satu direktori bersama dengan izin per organisasi? Spesifikasi ini mengusulkan **per organisasi** (tanpa pewarisan lintas organisasi, ADR skenario 5).
 3. Divisi tim per program (mis. Panggung boneka, Konsumsi, Dokumentasi): siapa yang mengelola daftarnya, supervisor atau Superadmin?
