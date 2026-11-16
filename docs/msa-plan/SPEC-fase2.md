@@ -122,9 +122,15 @@ Aturan model:
 
 Usulan: **C**. Jawaban lewat tautan tidak pernah memberi akses data.
 
-### 6b. Pertanyaan lanjutan
-- Pengelola divisi wajib bertag `fulltimer`, atau cukup kategori staf ke atas (tag hanya label)?
-- Siapa yang memberi tag `fulltimer`: hanya Superadmin, atau juga pengelola organisasi?
+**Keputusan RSVP (16 November 2026): C Hibrid.** Tautan bertoken cukup untuk menjawab; jawaban tidak pernah membuka data; detail tim, kontak PIC dan rundown hanya setelah masuk portal.
+
+### 6b. Tag akun ala Discord (keputusan 16 November 2026)
+- **Pengelola divisi wajib kategori staf ke atas dan bertag `fulltimer`.** Evaluator memeriksa keduanya untuk `divisions:manage`.
+- **Tag adalah data, dikelola seperti peran Discord:** katalog `msaTags/{tagId}` (`label`, `color`, `description`, `status`, `order`, `revision`; ID tetap, diarsipkan bukan dihapus) dan pemasangan `msaAccountTags/{uid_tagId}` (`uid`, `tagId`, `organizationId?`, `assignedBy`, `reason`, `status`, `accountRevision`, `revision`), beraudit.
+- **Mendefinisikan jenis tag** (buat/ubah/arsip tag, termasuk `fulltimer`): hanya **dev** (`tags:define`, cakupan platform).
+- **Memasang/melepas tag ke akun:** Superadmin/dev dan **supervisor** (`tags:assign`). Supervisor hanya pada akun di organisasi dalam kewenangannya, hanya tag yang ditandai "boleh dipasang supervisor", dan tidak pada dirinya sendiri.
+- Tag tidak memberi izin sendiri; ia hanya syarat tambahan yang dibaca evaluator (seperti kategori §12.8). Layar pengelolaan tag masuk Role Editor Fase 5; sebelum itu cukup halaman sederhana di dasbor Superadmin.
+- **Perlu konfirmasi:** apakah "dev" peran terpisah dari Superadmin (mis. `platform-dev` di atas `platform-superadmin`), atau sebutan lain untuk Superadmin absolut K1? Spesifikasi ini mengasumsikan **peran terpisah** `platform-dev` sampai dikonfirmasi.
 
 ## 7. Pertanyaan awal (dijawab di §6)
 1. Jenis mitra: cukup gereja, sekolah, yayasan, komunitas, lainnya?
