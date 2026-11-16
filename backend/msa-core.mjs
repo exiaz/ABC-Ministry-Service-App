@@ -10,6 +10,8 @@ const text=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.length<=max
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const same=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
 const denied=()=>fail(403,'Akun atau izin organisasi belum diizinkan.');
+// Same provider check as msa-access.mjs: a missing Auth user counts as inactive, other errors propagate.
+export const authProvider=auth=>async uid=>{try{const user=await auth.getUser(uid);return user.uid===uid&&!user.disabled;}catch(e){if(e.code==='auth/user-not-found')return false;throw e;}};
 export function coreProgramReference(value){if(value===null)return null;if(!id(value))fail(400,'Program tidak valid.');return value;}
 export function coreMutationInput(value,allowed){
   if(!keys(value,['requestId','expectedRevision','reason','confirmed',...allowed])||!/^[-\da-f]{36}$/i.test(value.requestId??'')||!/^\w{8}-\w{4}-4\w{3}-[89ab]\w{3}-\w{12}$/i.test(value.requestId)||!Number.isSafeInteger(value.expectedRevision)||value.expectedRevision<0||!text(value.reason,5,300)||value.confirmed!==true)fail(400,'Isi alasan, konfirmasi dan revisi pengajuan yang valid.');
@@ -37,8 +39,10 @@ export function createMsaCore({db,root,auth,repository,assertEnabled,now=Date.no
     if(process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-')){
       if(!id(organizationId))denied();await principal(tx,actor);
       const [{loadSnapshot},{evaluate}]=await Promise.all([import('./msa-authz-store.mjs'),import('./msa-authz.mjs')]);
-      const {s,o,m,input}=await loadSnapshot(tx,{root,actor,organizationId,subject,now});
-      if(!evaluate({...input,permission:action}).allowed)denied();return {s,o,m};
+      const {s,o,m,input}=await loadSnapshot(tx,{root,actor,organizationId,subject,now,providerCheck:authProvider(auth)});
+      if(!evaluate({...input,permission:action}).allowed)denied();
+      // Access from the new model has no legacy membership: callers still read m.role/m.permissions, so expose the evaluated set.
+      return {s,o,m:m??{role:null,permissions:[...new Set(Object.values(coreRoles).flat())].filter(permission=>evaluate({...input,permission}).allowed)}};
     }
     if(!id(organizationId))denied();const s=await principal(tx,actor),[o,m]=(await tx.getAll(orgs.doc(organizationId),members.doc(coreMembershipId(organizationId,s.uid)))).map(d=>d.data());
     if(o?.id!==organizationId||o.status!=='active'||!Number.isSafeInteger(o.revision)||o.revision<1||!/^[-\w]{1,128}$/.test(o.ownerUid??'')||!bound(m,s)||m.organizationId!==organizationId||!coreRoles[m.role]?.includes(action)||!same(m.permissions,coreRoles[m.role])||m.role==='owner'&&o.ownerUid!==s.uid)denied();return {s,o,m};

@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {hash,fail} from './msa-accounts.mjs';
-import {coreMembershipId,coreMutationInput} from './msa-core.mjs';
+import {coreMembershipId,coreMutationInput,authProvider} from './msa-core.mjs';
 
 // Provisional trusted grants only; lifecycle powers require their own gate.
 export const eventPermissions=Object.freeze(['events:read','events:create','events:edit','events:pic']);
@@ -29,8 +29,10 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     if(process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-')){
       enabled();const v=await member(tx,actor,org,'organization:read');
       const [{loadSnapshot},{evaluate}]=await Promise.all([import('./msa-authz-store.mjs'),import('./msa-authz.mjs')]);
-      const {g,input}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now,eventGrants:true,calendar:process.env.ABC_MSA_STAGE9B1==='1'});
-      if(!(Array.isArray(action)?action:[action]).some(permission=>permission==='events:pic'?input.eligibilities.some(e=>e.organizationId===org&&e.membershipId===v.m.id):evaluate({...input,permission}).allowed))denied();return {...v,g};
+      const {g,input}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now,eventGrants:true,calendar:process.env.ABC_MSA_STAGE9B1==='1',providerCheck:authProvider(auth)});
+      if(!(Array.isArray(action)?action:[action]).some(permission=>permission==='events:pic'?input.eligibilities.some(e=>e.organizationId===org&&e.membershipId===v.m.id):evaluate({...input,permission}).allowed))denied();
+      // Same as Stage 8: without a legacy event grant, expose the evaluated permissions (events:pic stays legacy eligibility only).
+      return {...v,g:g??{permissions:[...eventPermissions,...(process.env.ABC_MSA_STAGE9B1==='1'?calendarPermissions:[])].filter(permission=>permission!=='events:pic'&&evaluate({...input,permission}).allowed)}};
     }
     enabled();const v=await member(tx,actor,org,'organization:read'),g=(await tx.get(grants.doc(coreMembershipId(org,actor.uid)))).data();
     const allowed=[...eventPermissions,...(process.env.ABC_MSA_STAGE9B1==='1'?calendarPermissions:[])];

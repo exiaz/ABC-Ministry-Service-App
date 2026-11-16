@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMsaCore,coreRoles,coreMembershipId} from '../backend/msa-core.mjs';
+import {createMsaCore,coreRoles,coreMembershipId,authProvider} from '../backend/msa-core.mjs';
 import {createMsaEvents} from '../backend/msa-events.mjs';
 import {loadSnapshot,m3Enabled} from '../backend/msa-authz-store.mjs';
 import {evaluate,permissionCatalog} from '../backend/msa-authz.mjs';
@@ -23,12 +23,13 @@ function runtime(f=legacyFixture(),{legacy=false,namespace='test-authz-store'}={
   put('msaCoreOrganizations',org,f.organizations[0]);put('msaCoreMemberships',key,f.memberships[0]);put('msaEventGrants',key,f.eventGrants[0]);
   const root={id:namespace,collection:name=>({doc:id=>({path:name+'/'+id,id})})};
   const tx={get:async ref=>{reads.push(ref.path);const row=rows.get(ref.path);return {exists:row!==undefined,data:()=>structuredClone(row)};},getAll:async(...refs)=>Promise.all(refs.map(ref=>tx.get(ref))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>writes.push([ref.path,row])};
-  const db={runTransaction:async fn=>fn(tx)},auth={getUser:async uid=>({uid,disabled:false})};
+  const providerCalls=[],providerDisabled=new Set();
+  const db={runTransaction:async fn=>fn(tx)},auth={getUser:async uid=>{providerCalls.push(uid);return {uid,disabled:providerDisabled.has(uid)};}};
   let ticks=0;
   const now=()=>{ticks++;return NOW;};
   const core=createMsaCore({db,root,auth,assertEnabled:()=>{},now}),events=createMsaEvents({db,root,auth,core,now});
   const actor={uid,revision:f.actor.accountRevision,check:async()=>true};
-  return {rows,reads,writes,root,tx,core,events,actor,org,key,now,ticks:()=>ticks};
+  return {rows,reads,writes,root,tx,core,events,actor,org,key,now,ticks:()=>ticks,providerCalls,providerDisabled,auth};
 }
 async function outcome(fn){
   try{return {value:await fn()};}catch(e){if(e.status!==403&&e.status!==503)throw e;return {status:e.status,message:e.message};}
@@ -229,6 +230,28 @@ test('assignments load with their grantor; a grantor who loses rights ends the a
   grantor({});assert.equal(await evaluateEvent({providerCheck:async()=>true}),true);
   r.rows.get('msaAccounts/fictional-supervisor').state='suspended';
   assert.equal(await evaluateEvent({providerCheck:async()=>true}),false);
+});
+
+test('1G: wired member/access forward the Auth-provider check; delegated assignment follows the grantor provider state',async t=>{
+  m3env(t);const r=withQueries(runtime()),event=resource(),provider=authProvider(r.auth);
+  account(r,'fictional-supervisor');
+  put(r,'msaRoleGrants','supervisor-source',gdoc({id:'supervisor-source',uid:'fictional-supervisor',roleId:'supervisor'}));
+  put(r,'msaAssignments','pic-1',{id:'pic-1',uid:'fictional-user',type:'event-pic',resource:{type:'event',id:event.id,organizationId:event.organizationId},scope:{type:'resource',resourceType:'event',id:event.id,organizationId:event.organizationId},status:'active',revision:1,accountRevision:2,identityRevision:3,validFrom:NOW-1000,validUntil:NOW+1000,authority:'delegated',grantorUid:'fictional-supervisor',grantorSourceIds:['supervisor-source']});
+  const decide=async()=>evaluate({...(await snap(r,{providerCheck:provider})).input,resource:event,permission:'events:edit'}).allowed;
+  assert.equal(await decide(),true,'pemberi aktif di penyedia');
+  r.providerDisabled.add('fictional-supervisor');
+  assert.equal(await decide(),false,'pemberi nonaktif di penyedia');
+  r.providerDisabled.delete('fictional-supervisor');
+  // Provider outcomes: unknown Auth user counts as inactive; other errors propagate.
+  assert.equal(await authProvider({getUser:async()=>{throw Object.assign(Error('x'),{code:'auth/user-not-found'});}})('u'),false);
+  await assert.rejects(()=>authProvider({getUser:async()=>{throw Object.assign(Error('x'),{code:'auth/internal-error'});}})('u'),/x/);
+  // The real wiring calls the provider for the grantor (it fails closed without one).
+  r.providerCalls.length=0;
+  await r.core.authority.member(r.tx,r.actor,r.org,'organization:read');
+  assert.ok(r.providerCalls.includes('fictional-supervisor'),'core.member meneruskan providerCheck');
+  r.providerCalls.length=0;
+  await r.events.authority.access(r.tx,r.actor,r.org,'events:read');
+  assert.ok(r.providerCalls.includes('fictional-supervisor'),'events.access meneruskan providerCheck');
 });
 
 test('per-UID query limit is 200 and fails explicitly with 409 instead of truncating',async t=>{
