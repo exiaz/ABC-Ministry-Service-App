@@ -1,0 +1,170 @@
+import {evaluate,explainSources,mapLegacy,permissionCatalog,systemRoles} from './msa-authz.mjs';
+import {loadSnapshot} from './msa-authz-store.mjs';
+
+const fail=(status,message,code)=>{throw Object.assign(Error(message),{status,...(code?{code}:{})});};
+const id=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
+const categories=['volunteer','staff','supervisor','leader'];
+const accountView=row=>({uid:row.uid,username:row.username??'',displayName:row.fullName??row.username??'Akun pelayanan',category:categories.includes(row.category)?row.category:'volunteer'});
+const names={
+  'system:roles:manage':'Kelola peran','system:accounts:manage':'Kelola akun','system:organizations:manage':'Kelola organisasi',
+  'system:access:inspect':'Periksa akses efektif','system:audit:read':'Baca audit','system:appearance:manage':'Kelola tampilan',
+  'organization:read':'Baca organisasi','programs:read':'Baca program','programs:write':'Kelola program',
+  'memberships:read':'Baca keanggotaan','memberships:manage':'Kelola keanggotaan',
+  'events:read':'Baca pelayanan','events:calendar:read':'Baca kalender pelayanan','events:create':'Buat pelayanan',
+  'events:edit':'Sunting pelayanan','events:publish':'Terbitkan pelayanan','events:cancel':'Batalkan pelayanan',
+  'assignments:manage':'Kelola penugasan','attendance:summary:read':'Baca rangkuman kehadiran','students:private:read':'Baca data privat anak',
+  'legacy:read':'Baca sumber lama','devices:pairing:issue':'Terbitkan kode perangkat','devices:pairing:revoke':'Cabut kode perangkat','devices:pairing:read':'Baca kode perangkat',
+  'rundown:read':'Baca susunan acara','rundown:edit':'Sunting susunan acara','rundown:publish':'Terbitkan susunan acara',
+  'partners:read':'Baca mitra','partners:write':'Kelola mitra','partner-contact:read':'Baca kontak mitra',
+  'volunteers:read':'Baca volunteer','volunteers:write':'Kelola volunteer','volunteer-contact:read':'Baca kontak volunteer',
+  'invitations:send':'Kirim undangan','inventory:*':'Kelola inventaris','finance:*':'Kelola keuangan'
+};
+const category=code=>code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
+const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}).format(value);
+const eventModule={href:'/msa-events.html',label:'Beranda pelayanan & kalender'};
+const coreModule={href:'/msa-core.html',label:'Organisasi, program & keanggotaan'};
+const inspectorModule={href:'/msa-access.html',label:'Akses efektif'};
+
+export function inspectPermissions(input,{organizationName='organisasi ini',diagnostics=[]}={}){
+  return Object.keys(permissionCatalog).map(code=>{
+    const context={...input,permission:code}, {decision,details}=explainSources(context);
+    const reasons=decision.reasons.map(reason=>{
+      if(reason==='Izin belum tersedia.')return {kind:'planned',text:'Izin ini masih direncanakan dan belum tersedia.'};
+      if(reason==='Superadmin platform aktif.')return {kind:'superadmin',text:'Superadmin platform aktif.'};
+      if(reason.startsWith('Kategori'))return {kind:'category',text:reason};
+      if(reason.startsWith('Dibatasi:'))return {kind:'restricted',text:'Akses dibatasi secara eksplisit pada organisasi '+organizationName+'.'};
+      if(reason.startsWith('Pemberian: ')){
+        const source=input.grants.find(g=>g.id===reason.slice(11));
+        if(source?.id.startsWith('stage8-'))return {kind:'legacy',text:'Sumber lama: keanggotaan Stage 8 · organisasi '+organizationName};
+        if(source?.id.startsWith('stage9-'))return {kind:'legacy',text:'Sumber lama: izin pelayanan Stage 9 · organisasi '+organizationName};
+        const role=systemRoles[source?.roleId]??input.roles?.find(r=>r.id===source?.roleId);
+        return {kind:'grant',text:'Pemberian: '+(role?.label??'Peran aktif')+' · organisasi '+organizationName};
+      }
+      if(reason.startsWith('Penugasan: ')){
+        const source=input.assignments.find(a=>a.id===reason.slice(11));
+        return {kind:'assignment',text:'Penugasan: '+(source?.label??'PIC Pelayanan')+(source?.validUntil?' · berakhir '+date(source.validUntil):'')};
+      }
+      return {kind:'none',text:reason};
+    });
+    if(!decision.allowed&&permissionCatalog[code].status==='active')reasons.push(...details,...diagnostics.filter(d=>d.permissions.includes(code)).map(({kind,text})=>({kind,text})));
+    return {code,name:names[code],category:category(code),decision:decision.allowed?'allowed':'denied',reasons};
+  });
+}
+
+// Only existing legacy collections are read. M3 will supply new model sources.
+export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},now=Date.now,events=false,calendar=false}){
+  const enabled=()=>process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-');
+  const gate=()=>{assertLocal();if(!enabled())fail(503,'Inspektor akses uji tidak aktif.');core.enabled();};
+  const col=name=>root.collection(name);
+  async function rows(tx,name){const result=await tx.get(col(name).limit(201));if(result.size>200)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');return result.docs.map(doc=>doc.data());}
+  async function provider(uid){try{const user=await auth.getUser(uid);return user.uid===uid&&!user.disabled;}catch(e){if(e.code==='auth/user-not-found')return false;throw e;}}
+  async function verified(tx,actor){
+    if(!await actor.check()||!await provider(actor.uid))fail(403,'Akses ditolak.');
+    const subject=await core.authority.subject(tx,actor.uid);
+    if(subject.accountRevision!==actor.revision)fail(403,'Akses ditolak.');
+    return subject;
+  }
+  async function superadmin(tx,actor){
+    try{await accounts.authorizeManager(tx,actor);return true;}catch(e){if(e.status===403)return false;throw e;}
+  }
+  async function inspectGate(tx,actor,at){
+    const subject=await verified(tx,actor);
+    if(!await superadmin(tx,actor))fail(403,'Halaman ini khusus Superadmin.');
+    // A1/legacy manager authority is checked transactionally above. This bridge
+    // grants only the new read endpoint; Stage 8/9 inputs stay unchanged.
+    const input={actor:{uid:actor.uid,status:'active',identityVerified:true,providerActive:true,accountRevision:actor.revision,identityRevision:subject.identityRevision,sessionRevision:actor.revision},now:at,resource:{type:'platform',id:'platform'},
+      roles:[{id:'access-inspector',label:'Inspektor akses',kind:'custom',status:'active',permissions:['system:access:inspect'],allowedScopes:['platform']}],
+      grants:[{id:'access-inspector',uid:actor.uid,status:'active',revision:1,accountRevision:actor.revision,identityRevision:subject.identityRevision,validFrom:0,roleId:'access-inspector',scope:{type:'platform'}}]};
+    if(!evaluate({...input,permission:'system:access:inspect'}).allowed)fail(403,'Halaman ini khusus Superadmin.');
+    return input;
+  }
+  async function snapshot(tx,actor,organizationId,at){
+    const options={root,actor,organizationId,subject:core.authority.subject,now:()=>at};
+    const base=await loadSnapshot(tx,options);
+    const event=events?await loadSnapshot(tx,{...options,eventGrants:true,calendar}):null;
+    return {base,event};
+  }
+  function permissions({base,event},organizationName){
+    const diagnostics=[];
+    for(const source of [base.m,event?.g].filter(Boolean)){
+      if(source.accountRevision!==base.s.accountRevision||source.identityRevision!==base.s.identityRevision||source.membershipRevision!==undefined&&source.membershipRevision!==base.m?.revision)diagnostics.push({kind:'revision',text:'Sumber lama perlu diberikan ulang setelah perubahan revisi.',permissions:source.permissions??[]});
+    }
+    const baseRows=inspectPermissions(base.input,{organizationName,diagnostics});
+    if(!event)return baseRows;
+    const eventRows=inspectPermissions(event.input,{organizationName,diagnostics});
+    const member=evaluate({...base.input,permission:'organization:read'}).allowed;
+    return baseRows.map((row,i)=>row.code.startsWith('events:')?member?eventRows[i]:{...eventRows[i],decision:'denied',reasons:[{kind:'none',text:'Keanggotaan organisasi aktif diperlukan untuk membaca pelayanan.'}]}:row);
+  }
+  async function organizations(tx,actor,at,isSuper){
+    const result=[];
+    for(const organization of await rows(tx,'msaCoreOrganizations')){
+      const {id:organizationId,name,status}=organization;
+      if(!id(organizationId)||!['active','inactive'].includes(status))continue;
+      const snap=await snapshot(tx,actor,organizationId,at),allowed=permissions(snap,name).filter(p=>p.decision==='allowed').map(p=>p.code);
+      if(!isSuper&&!allowed.length)continue;
+      const modules=[];
+      if(events&&allowed.includes('events:read'))modules.push(eventModule);
+      if(allowed.includes('organization:read'))modules.push(coreModule);
+      if(isSuper)modules.push(inspectorModule);
+      const assignments=[];
+      if(snap.event){
+        const picEvents=(await tx.get(col('msaServiceEvents').where('organizationId','==',organizationId).limit(201)));
+        if(picEvents.size>200)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');
+        const mapped=mapLegacy({actor:snap.base.input.actor,now:at,organizations:[organization],memberships:snap.base.m?[snap.base.m]:[],eventGrants:snap.event.g?[snap.event.g]:[],picEvents:picEvents.docs.map(d=>d.data()),switches:{eventGrants:true,picEvents:true,calendar}});
+        for(const a of mapped.assignments){
+          const event=picEvents.docs.map(d=>d.data()).find(e=>e.id===a.resource.id);
+          const resource={type:'event',id:event.id,organizationId,organization,event,programId:event.programId,program:event.programId?(await tx.get(col('msaCorePrograms').doc(event.programId))).data():undefined};
+          const decision=evaluate({...snap.event.input,assignments:[a],resource,permission:'events:read'});
+          if(decision.allowed&&decision.reasons.includes('Penugasan: '+a.id))assignments.push({label:'PIC Pelayanan '+event.name,until:new Date(a.validUntil).toISOString()});
+        }
+      }
+      result.push({id:organizationId,name,status,modules,assignments});
+    }
+    return result;
+  }
+  return {
+    enabled,
+    async profile(actor){gate();return db.runTransaction(async tx=>{
+      const at=now();await verified(tx,actor);const isSuper=await superadmin(tx,actor);
+      const result={...(isSuper?{role:'superadmin'}:{}),organizations:await organizations(tx,actor,at,isSuper)};
+      if(!await actor.check())fail(401,'Sesi berakhir. Masuk kembali.');return result;
+    });},
+    async search(actor,{q='',category:filter=''}={}){gate();return db.runTransaction(async tx=>{
+      const at=now();await inspectGate(tx,actor,at);
+      if(typeof q!=='string'||q.trim().length<2||q.length>120||filter&&!categories.includes(filter))fail(400,'Isi pencarian minimal 2 karakter dan kategori yang valid.');
+      const needle=q.trim().toLocaleLowerCase('id-ID'),result=[];
+      const sources=[...await rows(tx,'msaAccounts'),...await rows(tx,'msaLegacyUsernameLinks')];
+      const seen=new Set();
+      for(const row of sources){const view=accountView(row);if(!id(view.uid)||seen.has(view.uid))continue;seen.add(view.uid);if((!filter||view.category===filter)&&[view.username,view.displayName].some(v=>v.toLocaleLowerCase('id-ID').includes(needle)))result.push(view);}
+      await inspectGate(tx,actor,at);return {accounts:result.slice(0,20)};
+    });},
+    async inspect(actor,uid,organizationId){gate();return db.runTransaction(async tx=>{
+      const at=now();await inspectGate(tx,actor,at);
+      if(!id(uid)||!id(organizationId))fail(400,'Akun atau organisasi tidak valid.');
+      const [account,link]=(await tx.getAll(col('msaAccounts').doc(uid),col('msaLegacyUsernameLinks').doc(uid))).map(d=>d.data());
+      if(!account&&!link)fail(404,'Akun tidak ditemukan.');
+      let subject;
+      try{subject=await core.authority.subject(tx,uid);}catch(e){if(e.status!==403)throw e;}
+      const target={uid,revision:subject?.accountRevision,kind:account?'msa':'legacy',check:()=>provider(uid)};
+      const organization=(await tx.get(col('msaCoreOrganizations').doc(organizationId))).data();
+      const invalid={actor:{uid,status:'inactive'},now:at,resource:{type:'organization',id:organizationId,organizationId,organization},grants:[],assignments:[]};
+      const snap=subject?await snapshot(tx,target,organizationId,at):{base:{o:organization,input:invalid,s:{}},event:null};
+      if(!snap.base.o)fail(404,'Organisasi tidak ditemukan.');
+      const providerActive=await provider(uid);
+      snap.base.input.actor.providerActive=providerActive;
+      if(snap.event)snap.event.input.actor.providerActive=providerActive;
+      const result={account:accountView(account??link),organization:{id:organizationId,name:snap.base.o.name},superadmin:!!subject&&await superadmin(tx,target),complete:true,permissions:permissions(snap,snap.base.o.name)};
+      if(result.superadmin){
+        const input=await inspectGate(tx,target,at);
+        const row=inspectPermissions(input).find(p=>p.code==='system:access:inspect');
+        result.permissions=result.permissions.map(p=>p.code===row.code?{...row,reasons:[{kind:'superadmin',text:'Superadmin aktif dapat memeriksa akses efektif.'}]}:p);
+      }
+      await inspectGate(tx,actor,at);return result;
+    });},
+    async context(actor,organizationId){
+      if(!id(organizationId))fail(400,'Organisasi tidak valid.');
+      const profile=await this.profile(actor);
+      if(!profile.organizations.some(o=>o.id===organizationId))fail(403,'Akses ke organisasi ini berakhir.','organization-revoked');
+    }
+  };
+}

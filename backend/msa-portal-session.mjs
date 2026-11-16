@@ -45,6 +45,11 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
     if(legacy.kind==='ok')modules.push({href:'/msa-devices.html',label:'Perangkat & kode'});
     if(legacy.kind==='ok'&&legacy.role==='superadmin')modules.push({href:'/msa-accounts.html',label:'Akun Admin'});
     if(!await a.check())fail(401,'Sesi berakhir. Masuk kembali.');
+    if(process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_FIRESTORE_NAMESPACE?.startsWith('test-')){
+      if(!a1.access?.enabled())fail(503,'Konteks organisasi belum tersedia.');
+      const context=await a1.access.profile(a);
+      return {uid:a.uid,username:a.username??a.profile?.username??s.username,...context,modules,expiresAt:s.expiresAt};
+    }
     return {uid:a.uid,username:a.username??a.profile?.username??s.username,role:legacy.kind==='ok'?legacy.role:'volunteer',modules,expiresAt:s.expiresAt};
   }
   async function json(req){
@@ -64,6 +69,19 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
       try{
         guard(req);const {key,s}=entry(req);
         if(portal){
+          if(url.pathname.startsWith('/api/portal/access/')&&process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_FIRESTORE_NAMESPACE?.startsWith('test-')){
+            if(!s)fail(401,'Sesi berakhir. Masuk kembali.');
+            const a=await actor(s),access=authentication.a1.access;
+            if(!access?.enabled())fail(503,'Inspektor akses uji tidak aktif.');
+            if(req.method!=='GET')fail(405,'Metode sesi tidak diizinkan.');
+            const match=/^\/api\/portal\/access\/accounts\/([A-Za-z0-9_-]{1,128})\/organizations\/([A-Za-z0-9_-]{1,128})$/.exec(url.pathname);
+            if(url.pathname==='/api/portal/access/accounts'){
+              if([...url.searchParams.keys()].some(k=>!['q','category'].includes(k))||['q','category'].some(k=>url.searchParams.getAll(k).length>1))fail(400,'Filter akun tidak valid.');
+              send(200,await access.search(a,{q:url.searchParams.get('q')??'',category:url.searchParams.get('category')??''}));return true;
+            }
+            if(match&&!url.search){send(200,await access.inspect(a,match[1],match[2]));return true;}
+            fail(405,'Metode sesi tidak diizinkan.');
+          }
           if(url.search)fail(400,'Parameter sesi tidak diizinkan.');
           if(url.pathname==='/api/portal/login'&&req.method==='POST'){
             const value=await json(req);if(Object.keys(value).some(k=>!['username','password'].includes(k)))fail(400,'Parameter login tidak valid.');
@@ -86,14 +104,18 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
         // device authorization and public intake keep their own boundaries.
         if(!dispatch||!/^\/api\/(?:admin|a1|a2-2|a2-4|a2-4b|a2-4c|stage8|stage9a|stage9b1|stage9b2|visual)\//.test(url.pathname))fail(403,'Modul tidak termasuk sesi portal.');
         if(['/api/a1/login','/api/admin/login'].includes(url.pathname))fail(403,'Gunakan login portal MSA.');
-        if(!s)fail(401,'Sesi berakhir. Masuk kembali.');await actor(s);
+        if(!s)fail(401,'Sesi berakhir. Masuk kembali.');const a=await actor(s);
+        if(process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_FIRESTORE_NAMESPACE?.startsWith('test-')&&req.headers['x-msa-organization']!==undefined){
+          if(!authentication.a1.access?.enabled())fail(503,'Konteks organisasi belum tersedia.');
+          await authentication.a1.access.context(a,req.headers['x-msa-organization']);
+        }
         req.headers.authorization='Bearer '+s.token;
         // The legacy router deliberately counts raw Authorization headers to
         // reject duplicates. Represent this single trusted internal header too.
         req.rawHeaders.push('Authorization',req.headers.authorization);
         req.url=url.pathname+url.search;
         return false;
-      }catch(e){send([400,401,403,405,409,413,429,503].includes(e.status)?e.status:503,{error:e.status?e.message:'Sesi belum dapat diperiksa. Coba lagi.'});return true;}
+      }catch(e){send([400,401,403,404,405,409,413,429,503].includes(e.status)?e.status:503,{error:e.status?e.message:'Sesi belum dapat diperiksa. Coba lagi.',...(e.code==='organization-revoked'?{code:e.code}:{})});return true;}
     },
     close(){for(const s of sessions.values())revoke(s);sessions.clear();}
   };

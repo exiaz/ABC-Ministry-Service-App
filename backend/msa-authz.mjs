@@ -123,6 +123,21 @@ function delegationValid(input,a){
   return sources.length===a.grantorSourceIds.length&&sources.every(g=>g.validUntil===undefined||a.validUntil<=g.validUntil)&&assignmentPermissions(a).every(p=>evaluate(contextFor(context,p)).allowed);
 }
 const contextFor=(input,permission)=>({...input,permission});
+// Diagnostics use the enforcement predicates; they never decide access.
+export function explainSources(input){
+  const decision=evaluate(input),{actor,resource,permission,now}=input;
+  if(!actor||!resource)return {decision,details:[]};
+  const sources=[...(input.grants??[]),...(input.assignments??[])];
+  const details=[];
+  for(const source of sources){
+    const assignment=(input.assignments??[]).includes(source);
+    if(!covers(source.scope,resource,permission)||!(assignment?assignmentPermissions(source):roleFor(input,source)?.permissions??[]).includes(permission))continue;
+    if(source.accountRevision!==actor.accountRevision||source.identityRevision!==actor.identityRevision)details.push({kind:'revision',text:'Sumber izin perlu diberikan ulang setelah perubahan akun atau identitas.'});
+    else if(source.validUntil!==undefined&&now>=source.validUntil)details.push({kind:'expired',text:'Masa berlaku sumber izin sudah berakhir.'});
+    else if(assignment&&live(source,actor,now)&&!delegationValid(input,source))details.push({kind:'delegation',text:'Hak pemberi penugasan tidak lagi mencukupi; perlu ditugaskan ulang.'});
+  }
+  return {decision,details};
+}
 export function evaluate(input={}){
   const {actor,permission,resource,now}=input;
   if(!principal(actor)||!time(now))return result(false,'Prinsipal atau waktu evaluasi tidak valid.');

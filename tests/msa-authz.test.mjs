@@ -8,6 +8,10 @@ import {NOW,DAY,actor,organization,resource,grant,assignment,context,superGrant,
 
 const custom=(patch={})=>({id:'fictional-custom',label:'Pemeriksa fiktif',kind:'custom',status:'active',permissions:['events:read'],allowedScopes:['organization'],...patch});
 const allowed=input=>evaluate(context(input)).allowed;
+test('access inspector is an active platform permission in the protected Superadmin role',()=>{
+  assert.deepEqual(permissionCatalog['system:access:inspect'],{status:'active',allowedScopes:['platform']});
+  assert.ok(systemRoles['platform-superadmin'].permissions.includes('system:access:inspect'));
+});
 const delegation=()=>{
   const giver={actor:actor('fictional-supervisor',{category:'supervisor'}),grants:[grant('supervisor',{id:'supervisor-source',uid:'fictional-supervisor',validUntil:NOW+2000})]};
   const a=assignment({authority:'delegated',grantorUid:giver.actor.uid,grantorSourceIds:['supervisor-source']});
