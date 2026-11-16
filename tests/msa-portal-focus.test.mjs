@@ -6,11 +6,11 @@ import {readFile} from 'node:fs/promises';
 test('Portal keeps authenticated workspace during focus validation and clears it on 401',async()=>{
   const source=(await readFile(new URL('../msa-portal.js',import.meta.url),'utf8')).replace(/^import .*;\r?\n/gm,'');
   const nodes=new Map(),listeners=new Map();
-  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,value:'',textContent:'',setAttribute(){},replaceChildren(){},append(){},focus(){},cloneNode(){return node(id+'-clone');}});return nodes.get(id);};
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,value:'',textContent:'',setAttribute(){},replaceChildren(){},append(){},remove(){},before(){},focus(){},cloneNode(){return node(id+'-clone');}});return nodes.get(id);};
   const profile={username:'fictional-owner',role:'superadmin',modules:[],expiresAt:Date.now()+1800000};
   let pending,delay=false,requests=0;
   const location={pathname:'/',hash:''};
-  const context=vm.createContext({location,history:{replaceState(_state,_title,url){location.hash=url.includes('#')?'#'+url.split('#')[1]:'';}},document:{getElementById:node,querySelectorAll:()=>[],createElement:()=>node('link'),body:{dataset:{mentorOrigin:'http://127.0.0.1:4276'}}},window:{addEventListener:(name,fn)=>listeners.set(name,fn)},msaBrand:()=>'',mountVisuals:async()=>{},mountMsaShell(){},clearMsaShell(){},setMsaCreate(){},msaRoleLabel:()=> 'Superadmin',setTimeout:()=>1,clearTimeout(){},AbortSignal,Date,URLSearchParams,
+  const context=vm.createContext({location,history:{replaceState(_state,_title,url){location.hash=url.includes('#')?'#'+url.split('#')[1]:'';}},document:{getElementById:node,querySelectorAll:()=>[],createElement:()=>node('link'),body:{dataset:{mentorOrigin:'http://127.0.0.1:4276'}}},window:{addEventListener:(name,fn)=>listeners.set(name,fn)},msaBrand:()=>'',mountVisuals:async()=>{},mountMsaShell(){},clearMsaShell(){},setMsaCreate(){},setMsaOrganizations(){},msaActiveOrganization(){},msaRoleLabel:()=> 'Superadmin',setTimeout:()=>1,clearTimeout(){},AbortSignal,Date,URLSearchParams,
     msaFetch:async()=>{requests++;if(delay)return new Promise(resolve=>pending=resolve);return {ok:true,json:async()=>profile};}});
   vm.runInContext(source,context);const settle=()=>new Promise(resolve=>setImmediate(resolve));await settle();
   assert.equal(node('portal-workspace').hidden,false);assert.equal(node('portal-login').hidden,true);

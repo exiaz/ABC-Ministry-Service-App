@@ -3,6 +3,27 @@ import {msaBrand} from './msa-brand.js';
 // the opt-in launcher server authenticates its HttpOnly cookie independently.
 export const portalMarker='portal-session';
 export const isMsaPortal=()=>typeof document!=='undefined'&&document.body.dataset.msaPortal==='true';
+// Organisasi aktif (hanya ada bila profil sesi memuat `organizations`). Disimpan per uid di sessionStorage sebagai petunjuk tampilan, bukan kontrol akses.
+let orgs=[],activeOrg='',orgUi,orgRevokedNote='';
+const orgKey=uid=>'msa-org:'+uid;
+export function setMsaOrganizations(profile){
+  orgRevokedNote='';
+  if(!Array.isArray(profile?.organizations)){orgs=[];activeOrg='';return;}
+  orgs=profile.organizations;let saved='';
+  try{saved=sessionStorage.getItem(orgKey(profile.uid))??'';}catch{/* Hanya petunjuk tampilan. */}
+  activeOrg=(orgs.find(o=>o.id===saved)??orgs.find(o=>o.status==='active')??orgs[0])?.id??'';
+  try{if(activeOrg)sessionStorage.setItem(orgKey(profile.uid),activeOrg);}catch{/* Hanya petunjuk tampilan. */}
+}
+export const msaActiveOrganization=()=>orgs.find(o=>o.id===activeOrg);
+// Daftar halaman yang diizinkan server: modul global ditambah modul per organisasi.
+const profilePaths=profile=>[...profile.modules,...(profile.organizations??[]).flatMap(o=>o.modules??[])].map(m=>m.href);
+async function orgRevoked(){
+  const gone=msaActiveOrganization();
+  let fresh;try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});if(r.ok)fresh=await r.json();}catch{/* Daftar lokal dipakai. */}
+  orgs=Array.isArray(fresh?.organizations)?fresh.organizations:orgs.filter(o=>o.id!==activeOrg);activeOrg='';
+  orgRevokedNote='Akses ke '+(gone?.name??'organisasi ini')+' berakhir. Pilih organisasi lain.';
+  orgUi?.revoke(orgRevokedNote);
+}
 export async function msaFetch(path,options={}){
   if(!isMsaPortal())return fetch(path,options);
   const url=new URL(path,location.href);
@@ -16,24 +37,30 @@ export async function msaFetch(path,options={}){
   if(url.pathname==='/api/a1/login')path='/api/portal/login';
   if(!String(path).startsWith('/api/portal/'))path='/api/portal/dispatch'+url.pathname+url.search;
   headers.set('X-MSA-Portal','1');
+  const dispatched=String(path).startsWith('/api/portal/dispatch/');
+  // Konteks organisasi hanya petunjuk; server memeriksa ulang terhadap daftar terkini.
+  if(dispatched&&activeOrg)headers.set('X-MSA-Organization',activeOrg);
   const response=await fetch(path,{...options,headers,credentials:'same-origin',cache:'no-store',redirect:'error'});
+  if(dispatched&&activeOrg&&response.status===403)response.clone().json().then(v=>{if(v?.code==='organization-revoked')void orgRevoked();}).catch(()=>{});
   if(url.pathname==='/api/a1/login'&&response.ok){const profile=await response.json();return new Response(JSON.stringify({...profile,token:portalMarker}),{status:200,headers:{'Content-Type':'application/json'}});}
   return response;
 }
-export async function resumeMsaSession(ready,{redirect=true}={}){
+// options.onDenied: halaman yang menampilkan keadaan "ditolak" sendiri (tanpa permintaan data) alih-alih kembali ke Beranda.
+export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
   if(!isMsaPortal())return;
   try{
     const response=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw Error();
-    const profile=await response.json();
-    if(location.pathname!=='/'&&!profile.modules.some(m=>m.href===location.pathname)){
+    const profile=await response.json();setMsaOrganizations(profile);
+    if(location.pathname!=='/'&&!profilePaths(profile).includes(location.pathname)){
+      if(onDenied){await onDenied(profile);await mountMsaShell(profile);return;}
       if(redirect)location.replace('/');return;
     }
     await ready(profile,portalMarker);
     mountMsaShell(profile);
     setTimeout(()=>{window.dispatchEvent(new Event('msa-session-ended'));clearMsaShell();document.querySelector('main').hidden=true;location.replace('/');},Math.max(0,profile.expiresAt-Date.now()));
     const verify=async()=>{
-      try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});const allowed=r.ok&&(await r.json()).modules.some(m=>m.href===location.pathname);if(r.status===401||r.status===403||r.ok&&!allowed){window.dispatchEvent(new Event('msa-session-ended'));document.querySelector('main').hidden=true;location.replace('/');}}catch{/* Existing page requests still fail closed on connectivity loss. */}
+      try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});const allowed=r.ok&&profilePaths(await r.json()).includes(location.pathname);if(r.status===401||r.status===403||r.ok&&!allowed){window.dispatchEvent(new Event('msa-session-ended'));document.querySelector('main').hidden=true;location.replace('/');}}catch{/* Existing page requests still fail closed on connectivity loss. */}
     };
     window.addEventListener('focus',verify);
     window.addEventListener('pageshow',e=>{if(e.persisted){document.querySelector('main').hidden=true;location.reload();}});
@@ -44,7 +71,7 @@ export async function resumeMsaSession(ready,{redirect=true}={}){
 export const msaRoleLabel=role=>({superadmin:'Superadmin',admin:'Admin',pic:'Admin',volunteer:'Mentor / Volunteer'}[role]??'Akun pelayanan');
 // Kerangka bersama halaman portal: sidebar terang (desktop), navigasi bawah + FAB (ponsel), menu akun, banner pilot.
 const spriteHref='/assets/icons/ui-sprite.svg#ui-i-',createKey='msa-can-create',bannerKey='msa-pilot-banner-closed';
-const navIcons={'/':'house','/msa-events.html':'clipboard-check','/msa-events.html#kalender':'calendar-days','/msa-core.html':'school','/msa-users.html':'users','/msa-devices.html':'list-checks','/msa-accounts.html':'users','/msa-dashboard.html':'chart-column','/identity-review.html':'user','/account-recovery.html':'history','/migration-readiness.html':'list-checks','/visual-studio.html':'file-pen'};
+const navIcons={'/':'house','/msa-events.html':'clipboard-check','/msa-events.html#kalender':'calendar-days','/msa-core.html':'school','/msa-users.html':'users','/msa-devices.html':'list-checks','/msa-accounts.html':'users','/msa-dashboard.html':'chart-column','/identity-review.html':'user','/account-recovery.html':'history','/migration-readiness.html':'list-checks','/visual-studio.html':'file-pen','/msa-access.html':'eye'};
 let navigationMedia,navigationMediaChange,shellCleanup,shellToken=0,createAllowed=false;
 const stored=(key,value)=>{try{if(value===undefined)return sessionStorage.getItem(key)==='1';value?sessionStorage.setItem(key,'1'):sessionStorage.removeItem(key);}catch{/* Hanya petunjuk tampilan; server tetap memeriksa izin. */}return false;};
 function icon(name,small){
@@ -59,9 +86,9 @@ function ensureUiStyles(){
 function removeShell(){
   shellCleanup?.();shellCleanup=undefined;
   if(navigationMediaChange)navigationMedia.removeEventListener('change',navigationMediaChange);navigationMediaChange=undefined;
-  document.getElementById('msa-navigation')?.remove();document.getElementById('msa-skip')?.remove();document.getElementById('msa-pilot-banner')?.remove();document.body.classList.remove('msa-shell-active');
+  document.getElementById('msa-navigation')?.remove();document.getElementById('msa-skip')?.remove();document.getElementById('msa-pilot-banner')?.remove();document.getElementById('msa-org')?.remove();document.body.classList.remove('msa-shell-active','msa-org-active');
 }
-export function clearMsaShell(){shellToken++;createAllowed=false;stored(createKey,false);removeShell();}
+export function clearMsaShell(){shellToken++;createAllowed=false;orgs=[];activeOrg='';orgRevokedNote='';stored(createKey,false);removeShell();}
 function updateMsaNavigation(){
   const current=location.pathname==='/'?(location.hash==='#modul'?'/#modul':'/'):location.pathname==='/msa-events.html'&&location.hash==='#kalender'?'/msa-events.html#kalender':location.pathname;
   if(location.hash==='#modul'){const menu=document.getElementById('modul');if(menu)menu.open=true;}
@@ -100,9 +127,11 @@ function accountMenu(profile,options){
   const menu=document.createElement('details'),summary=document.createElement('summary'),avatar=document.createElement('span'),who=document.createElement('span'),role=document.createElement('strong'),name=document.createElement('span'),panel=document.createElement('div'),line=document.createElement('p');
   menu.id='msa-account';menu.className='msa-account-menu';summary.setAttribute('aria-label','Menu akun '+profile.username);
   avatar.className='msa-avatar';avatar.setAttribute('aria-hidden','true');avatar.textContent=String(profile.username??'?').replace(/^@/,'').charAt(0).toUpperCase()||'?';
-  who.className='msa-account-who';role.textContent='@'+profile.username;name.textContent=msaRoleLabel(profile.role);who.append(role,name);
+  // Dengan konteks organisasi, non-Superadmin tidak menerima `role`: tampilkan hanya @username.
+  const roleText=profile.organizations&&!profile.role?'':msaRoleLabel(profile.role);
+  who.className='msa-account-who';role.textContent='@'+profile.username;name.textContent=roleText;who.append(role,name);
   const chevron=icon('chevron-down',true);chevron.classList.add('msa-account-chevron');summary.append(avatar,who,chevron);
-  panel.className='msa-account-panel';line.className='msa-account-line';line.textContent=msaRoleLabel(profile.role)+' · @'+profile.username;panel.append(line);
+  panel.className='msa-account-panel';line.className='msa-account-line';line.textContent=(roleText?roleText+' · ':'')+'@'+profile.username;panel.append(line);
   const actions=accountActions(options);
   panel.append(actions);menu.append(summary,panel);return menu;
 }
@@ -112,6 +141,71 @@ function pilotBanner(){
   banner.id='msa-pilot-banner';banner.className='ui-banner ui-tokens';text.className='ui-banner__text';text.textContent='Pilot lokal · data fiktif';
   close.type='button';close.className='ui-btn ui-btn--icon';close.setAttribute('aria-label','Tutup banner pilot');close.append(icon('x'));
   close.onclick=()=>{stored(bannerKey,true);banner.remove();};banner.append(text,close);return banner;
+}
+// Kapsul organisasi + lembar pilih (hanya bila profil memuat `organizations`). Pola lembar sama dengan menu Modul:
+// Escape/klik luar menutup, Tab terkurung, gulir dikunci di bawah 1101 px (flag `locked`) dan dilepas saat lebar berubah.
+function orgSwitcher(profile,media,main){
+  const root=document.createElement('div'),sheetEl=document.createElement('div'),backdrop=document.createElement('div'),title=document.createElement('h2'),note=document.createElement('p'),group=document.createElement('div');
+  const superadmin=profile.role==='superadmin',initial=o=>String(o?.name??'?').trim().charAt(0).toUpperCase()||'?',activeLabel=()=>msaActiveOrganization()?.name??(orgs.length?'Pilih organisasi':'Belum ada organisasi aktif');
+  root.id='msa-org';root.className='msa-org';backdrop.className='msa-org-backdrop';backdrop.hidden=true;
+  sheetEl.id='msa-org-sheet';sheetEl.className='msa-org-sheet';sheetEl.setAttribute('role','dialog');sheetEl.setAttribute('aria-modal','true');sheetEl.setAttribute('aria-labelledby','msa-org-title');sheetEl.tabIndex=-1;sheetEl.hidden=true;
+  title.id='msa-org-title';title.textContent='Pilih organisasi';note.className='msa-org-note';note.hidden=true;note.setAttribute('role','alert');
+  group.className='msa-org-list';group.setAttribute('role','radiogroup');group.setAttribute('aria-labelledby','msa-org-title');
+  sheetEl.append(title,note,group);
+  let trigger,locked=false,forced=false;
+  const pill=()=>superadmin?'<span class="msa-org-pill">'+uiIcon('eye')+'Superadmin</span>':'';
+  const renderTrigger=()=>{
+    const multi=orgs.length>1||forced;
+    trigger?.remove();trigger=document.createElement(multi?'button':'div');trigger.className='msa-org-trigger';
+    const o=msaActiveOrganization();
+    trigger.innerHTML='<span class="msa-org-initial" aria-hidden="true">'+uiEsc(o?initial(o):'?')+'</span><span class="msa-org-name">'+uiEsc(activeLabel())+'</span>'+pill()+(multi?uiIcon('chevron-down'):'');
+    if(multi){trigger.type='button';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded',String(!sheetEl.hidden));trigger.setAttribute('aria-controls','msa-org-sheet');trigger.setAttribute('aria-label','Organisasi aktif: '+activeLabel()+'. Ganti organisasi');trigger.onclick=()=>sheetEl.hidden?open():close();}
+    root.prepend(trigger);
+  };
+  const renderRows=()=>{
+    group.replaceChildren(...orgs.map(o=>{
+      const row=document.createElement('button'),active=o.status==='active',count=(o.modules??[]).length;
+      row.type='button';row.className='msa-org-row';row.setAttribute('role','radio');row.setAttribute('aria-checked',String(o.id===activeOrg));row.dataset.org=o.id;
+      row.innerHTML='<span class="msa-org-initial" aria-hidden="true">'+uiEsc(initial(o))+'</span><span class="msa-org-row__body"><strong>'+uiEsc(o.name)+'</strong><span class="msa-org-row__meta"><span class="msa-org-status'+(active?'':' msa-org-status--off')+'">'+uiIcon(active?'circle-check':'ban')+(active?'Aktif':'Nonaktif')+'</span><span>'+count+' modul aktif</span></span></span>';
+      row.onclick=()=>choose(o);return row;
+    }));
+    if(!orgs.length){const none=document.createElement('p');none.className='msa-org-empty';none.textContent='Belum ada organisasi aktif. Hubungi Admin organisasi Anda.';group.append(none);}
+  };
+  const rows=()=>[...group.querySelectorAll('[role=radio]')],sheetMode=()=>!sheetEl.hidden&&!media.matches;
+  function open(text){
+    renderRows();note.hidden=!text;note.textContent=text??'';sheetEl.hidden=false;backdrop.hidden=false;trigger?.setAttribute('aria-expanded','true');
+    locked=sheetMode();document.body.style.overflow=locked?'hidden':'';
+    (rows().find(r=>r.getAttribute('aria-checked')==='true')??rows()[0]??sheetEl).focus();
+  }
+  function close(){
+    if(forced)return;
+    sheetEl.hidden=true;backdrop.hidden=true;trigger?.setAttribute('aria-expanded','false');
+    if(locked){locked=false;document.body.style.overflow='';}trigger?.focus();
+  }
+  function choose(o){
+    if(o.id===activeOrg){close();return;}
+    try{sessionStorage.setItem(orgKey(profile.uid),o.id);}catch{/* Hanya petunjuk tampilan. */}
+    locked=false;document.body.style.overflow='';location.reload();
+  }
+  const key=e=>{
+    if(sheetEl.hidden)return;
+    if(e.key==='Escape'){close();return;}
+    const items=rows();
+    if(e.key==='Tab'){const at=items.indexOf(document.activeElement);if(!items.length||at<0||(e.shiftKey&&at===0)||(!e.shiftKey&&at===items.length-1)){e.preventDefault();(items[e.shiftKey?items.length-1:0]??sheetEl).focus();}return;}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const at=items.indexOf(document.activeElement);items[(at+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();}
+  };
+  const outside=e=>{if(!sheetEl.hidden&&!root.contains(e.target))close();};
+  const widen=()=>{if(locked&&!sheetMode()){locked=false;document.body.style.overflow='';}};
+  backdrop.onclick=()=>close();
+  document.addEventListener('keydown',key);document.addEventListener('click',outside);media.addEventListener('change',widen);
+  root.append(backdrop,sheetEl);renderTrigger();
+  const ui={
+    // Organisasi dicabut: isi halaman dikosongkan dan lembar menjadi wajib-pilih (tidak dapat ditutup).
+    revoke(text){forced=true;main.hidden=true;renderTrigger();open(text);},
+    cleanup(){document.removeEventListener('keydown',key);document.removeEventListener('click',outside);media.removeEventListener('change',widen);document.body.style.overflow='';}
+  };
+  if(orgRevokedNote){forced=true;main.hidden=true;renderTrigger();queueMicrotask(()=>open(orgRevokedNote));}
+  return {root,ui};
 }
 // Navigasi hanya proyeksi modul yang diotorisasi server, bukan otoritas.
 // options.accountActions: elemen berisi tombol "Periksa ulang izin" dan "Keluar" milik halaman; dipinjam ke menu akun dan dikembalikan saat shell dilepas.
@@ -130,8 +224,10 @@ export async function mountMsaShell(profile,options={}){
   const menu=document.createElement('details');menu.id='modul';menu.className='msa-nav-menu';
   const summary=document.createElement('summary'),summaryIcon=document.createElement('span'),summaryText=document.createElement('span');summary.className='ui-nav__item';summaryIcon.className='ui-nav__icon msa-nav-icon';summaryIcon.setAttribute('aria-hidden','true');summaryIcon.append(icon('layout-dashboard'));summaryText.textContent='Modul';summary.append(summaryIcon,summaryText);menu.append(summary);
   const panel=document.createElement('div');panel.className='msa-nav-panel';menu.append(panel);
-  const groups=[['Ruang kerja',['/msa-core.html','/msa-dashboard.html']],['Pengelolaan',['/msa-users.html','/msa-devices.html','/msa-accounts.html','/identity-review.html','/account-recovery.html','/migration-readiness.html','/visual-studio.html']]];
-  const remaining=profile.modules.filter(m=>m.href!=='/msa-events.html');menu.hidden=remaining.length===0;
+  const groups=[['Ruang kerja',['/msa-core.html','/msa-dashboard.html']],['Pengelolaan',['/msa-users.html','/msa-devices.html','/msa-accounts.html','/identity-review.html','/account-recovery.html','/migration-readiness.html','/visual-studio.html','/msa-access.html']]];
+  // Modul organisasi aktif (dikirim server) ditambahkan ke modul global tanpa duplikat.
+  const navModules=[...profile.modules,...(msaActiveOrganization()?.modules??[]).filter(m=>!profile.modules.some(g=>g.href===m.href))];
+  const remaining=navModules.filter(m=>m.href!=='/msa-events.html');menu.hidden=remaining.length===0;
   for(const [title,paths] of groups){const items=remaining.filter(m=>paths.includes(m.href));if(!items.length)continue;const group=document.createElement('div'),heading=document.createElement('p');group.className='msa-nav-group';heading.textContent=title;group.append(heading);items.forEach(item=>add(group,item));panel.append(group);}
   const other=remaining.filter(m=>!groups.some(([,paths])=>paths.includes(m.href)));if(other.length){const group=document.createElement('div');group.className='msa-nav-group';other.forEach(item=>add(group,item));panel.append(group);}
   nav.append(menu);navigationMedia=matchMedia('(min-width: 1101px)');menu.open=navigationMedia.matches||location.hash==='#modul';
@@ -152,9 +248,10 @@ export async function mountMsaShell(profile,options={}){
   const actions=options.accountActions,home=actions?.parentNode,after=actions?.nextSibling,account=accountMenu(profile,options);
   const close=e=>{if(!account.open)return;if(e.type==='keydown'){if(e.key==='Escape'){account.open=false;account.querySelector('summary').focus();}return;}if(!account.contains(e.target))account.open=false;};
   document.addEventListener('click',close);document.addEventListener('keydown',close);
-  shellCleanup=()=>{document.removeEventListener('click',close);document.removeEventListener('keydown',close);document.removeEventListener('keydown',sheetKey);document.removeEventListener('click',sheetOutside);document.body.style.overflow='';if(actions&&home)home.insertBefore(actions,after?.parentNode===home?after:null);};
+  const orgPart=Array.isArray(profile.organizations)?orgSwitcher(profile,navigationMedia,main):undefined;orgUi=orgPart?.ui;
+  shellCleanup=()=>{orgUi?.cleanup();orgUi=undefined;document.removeEventListener('click',close);document.removeEventListener('keydown',close);document.removeEventListener('keydown',sheetKey);document.removeEventListener('click',sheetOutside);document.body.style.overflow='';if(actions&&home)home.insertBefore(actions,after?.parentNode===home?after:null);};
   const banner=pilotBanner();shell.append(logo,nav,account);
-  document.body.prepend(...[skip,shell,banner].filter(Boolean));document.body.classList.add('msa-shell-active');
+  document.body.prepend(...[skip,shell,banner,orgPart?.root].filter(Boolean));document.body.classList.add('msa-shell-active');if(orgPart)document.body.classList.add('msa-org-active');
   createAllowed=stored(createKey);renderCreate();updateMsaNavigation();
 }
 

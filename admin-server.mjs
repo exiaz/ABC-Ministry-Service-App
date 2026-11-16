@@ -23,7 +23,7 @@ assets.set('/msa-devices.html','msa-devices.html');
 assets.set('/msa-devices.js','msa-devices.js');
 assets.set('/msa-accounts.html','msa-accounts.html');
 assets.set('/msa-accounts.js','msa-accounts.js');
-for(const file of ['msa-dashboard.html','msa-dashboard.js','ui/msa-charts.js'])assets.set('/'+file,file);
+for(const file of ['msa-dashboard.html','msa-dashboard.js','ui/msa-charts.js','msa-access.html','msa-access.js'])assets.set('/'+file,file);
 assets.set('/msa-brand.js','msa-brand.js');
 assets.set('/assets/msa-auth-documentation.png','assets/msa-auth-documentation.png');
 for(const file of ['msa-visual.js','msa-visual.css','msa-visual.json','assets/msa-visual-default.jpg','assets/msa-visual-welcome.jpg','assets/msa-visual-auth.jpg','assets/msa-visual-dashboard.jpg','assets/msa-visual-program.jpg','assets/msa-visual-campaign.jpg'])assets.set('/'+file,file);

@@ -195,3 +195,53 @@ body[data-msa-portal] .msa-hero{background:var(--primary);color:var(--on-primary
 @media(max-width:1100px){body[data-msa-portal].msa-shell-active main h1:not(#portal-title){padding-right:56px;overflow-wrap:anywhere}
   /* Visual Studio: pil "Pilot lokal" berada di tepi kanan kepala dan tertutup avatar tanpa ruang ini. */
   body[data-msa-portal].msa-shell-active .studio-header{padding-right:56px}}
+
+/* M1: kapsul organisasi + lembar pilih (hanya ada bila profil sesi memuat `organizations`). */
+#msa-org{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:16px;right:80px;z-index:45;max-width:420px}
+body:has(#msa-pilot-banner) #msa-org{top:calc(64px + env(safe-area-inset-top,0px))}
+body.msa-org-active[data-msa-portal].msa-shell-active>main{padding-top:80px}
+#msa-org .msa-org-trigger{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--control);padding:0 var(--space-3) 0 var(--space-2);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--ink);font:var(--type-button);text-align:left}
+#msa-org button.msa-org-trigger{cursor:pointer}
+#msa-org .msa-org-trigger>.ui-icon{flex:none}
+#msa-org .msa-org-initial{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:var(--radius-round);background:var(--accent-3);color:var(--ink);font:var(--type-label);font-size:14px}
+#msa-org .msa-org-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#msa-org .msa-org-pill{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:24px;padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--accent-yellow);color:var(--on-accent);font:var(--type-label)}
+#msa-org .msa-org-pill .ui-icon{width:14px;height:14px}
+#msa-org .msa-org-backdrop:not([hidden]){position:fixed;inset:0;background:rgba(35,31,32,.45)}
+#msa-org .msa-org-sheet:not([hidden]){position:fixed;left:0;right:0;bottom:0;max-height:80vh;overflow-y:auto;padding:var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom,0px));border-radius:var(--radius-lg) var(--radius-lg) 0 0;background:var(--surface-100);box-shadow:var(--shadow-float)}
+#msa-org .msa-org-sheet h2{margin:0 0 var(--space-3);font:var(--type-title)}
+#msa-org .msa-org-note{margin:0 0 var(--space-3);padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);box-shadow:inset 0 0 0 2px var(--primary);font:var(--type-row)}
+#msa-org .msa-org-list{display:grid;gap:var(--space-2)}
+#msa-org .msa-org-row{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:64px;padding:var(--space-2) var(--space-4) var(--space-2) var(--space-3);border:1.5px solid var(--control-border);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);text-align:left;cursor:pointer}
+#msa-org .msa-org-row[aria-checked="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--blue-pale)}
+#msa-org .msa-org-row[aria-checked="true"]::after{content:"✓ Dipilih";margin-left:auto;font:var(--type-label)}
+#msa-org .msa-org-row__body{display:flex;flex-direction:column;min-width:0;gap:2px}
+#msa-org .msa-org-row__body strong{font:var(--type-button);overflow-wrap:anywhere}
+#msa-org .msa-org-row__meta{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3);font:var(--type-caption);color:var(--ink-muted)}
+#msa-org .msa-org-status{display:inline-flex;align-items:center;gap:4px}
+#msa-org .msa-org-status--off{color:var(--ink)}
+#msa-org .msa-org-empty{margin:0;font:var(--type-body);color:var(--ink-muted)}
+#msa-org :is(button,div[tabindex]):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+@media(min-width:1101px){
+  #msa-org{top:16px;left:296px;right:auto;width:380px}
+  body:has(#msa-pilot-banner) #msa-org{top:72px}
+  body.msa-org-active[data-msa-portal].msa-shell-active>main{padding-top:88px}
+  #msa-org .msa-org-backdrop:not([hidden]){background:transparent}
+  #msa-org .msa-org-sheet:not([hidden]){position:absolute;top:calc(100% + 8px);bottom:auto;left:0;right:auto;width:380px;max-height:70vh;padding:var(--space-4);border-radius:var(--radius-lg)}
+}
+@media(prefers-reduced-motion:no-preference){#msa-org .msa-org-trigger,#msa-org .msa-org-row{transition:background-color .16s ease,border-color .16s ease}}
+/* Beranda: kartu organisasi aktif, penugasan, modul. */
+.portal-org{display:grid;gap:var(--space-5);margin:0 0 var(--space-5)}
+.portal-org h3{margin:0 0 var(--space-3);font:var(--type-title)}
+.msa-org-card{padding:var(--space-5);border-radius:var(--radius-xl);background:var(--primary);color:var(--on-primary)}
+.msa-org-card p,.msa-org-card h2{margin:0}
+.msa-org-card__label{font:var(--type-label)}
+.msa-org-card__name{margin-top:var(--space-2)!important;font:var(--type-screen)!important;overflow-wrap:anywhere}
+.msa-org-card__meta{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);margin-top:var(--space-3)!important;font:var(--type-row)}
+.msa-org-card__meta span{display:inline-flex;align-items:center;gap:var(--space-1)}
+.portal-org-list{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.portal-org-list li{display:flex;flex-direction:column;gap:2px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-soft)}
+.portal-org-list li span{font:var(--type-caption);color:var(--ink-muted)}
+.portal-org-list--links li{padding:0;background:none}
+.portal-org-list--links .ui-btn{width:100%;justify-content:flex-start}
+@media(min-width:900px){.portal-org{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-org>:first-child{grid-column:1/-1}}

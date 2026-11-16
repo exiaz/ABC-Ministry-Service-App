@@ -1,5 +1,5 @@
 import {msaBrand} from './msa-brand.js';
-import {msaFetch,mountMsaShell,clearMsaShell,setMsaCreate,msaRoleLabel,serviceCardHtml,uiEsc,uiIcon} from './msa-session.js';
+import {msaFetch,mountMsaShell,clearMsaShell,setMsaCreate,setMsaOrganizations,msaActiveOrganization,msaRoleLabel,serviceCardHtml,uiEsc,uiIcon} from './msa-session.js';
 import {mountVisuals} from './msa-visual.js';
 const $=id=>document.getElementById(id);
 $('portal-brand').innerHTML=msaBrand();
@@ -14,7 +14,7 @@ function route(){
 }
 function clear(){
   if(!$('portal-workspace').hidden)history.replaceState(null,'',location.pathname+'#masuk');
-  generation++;clearTimeout(expiry);clearMsaShell();
+  generation++;clearTimeout(expiry);clearMsaShell();$('portal-org')?.remove();$('portal-eyebrow').hidden=false;
   $('portal-workspace').hidden=true;$('portal-account').textContent='';$('portal-personal').hidden=true;
   $('portal-schedule').replaceChildren();$('portal-schedule').className='';$('portal-stats').replaceChildren();$('portal-services').hidden=true;$('portal-new').hidden=true;
   $('portal-title').textContent='Selamat datang kembali';$('portal-eyebrow').textContent='SELAMAT DATANG';$('portal-back').hidden=false;
@@ -22,12 +22,25 @@ function clear(){
   $('portal-local').hidden=false;$('portal-password').value='';route();
   $('portal-password').type='password';$('portal-show').textContent='Tampilkan';$('portal-show').setAttribute('aria-label','Tampilkan kata sandi');$('portal-show').setAttribute('aria-pressed','false');
 }
+// Kartu organisasi (hanya bila profil memuat `organizations`). Teks penugasan/modul dipakai apa adanya dari server.
+function renderOrg(profile){
+  $('portal-org')?.remove();if(!Array.isArray(profile.organizations))return;
+  const org=msaActiveOrganization(),sec=document.createElement('section');sec.id='portal-org';sec.className='portal-org';sec.setAttribute('aria-label','Organisasi aktif');
+  if(!org){sec.innerHTML='<div class="ui-state portal-empty"><span class="ui-state__icon">'+uiIcon('info')+'</span><h3 class="ui-state__title">Belum ada organisasi aktif</h3><p class="ui-state__text">Hubungi Admin organisasi Anda.</p></div>';}
+  else{
+    const active=org.status==='active',mods=org.modules??[],asg=org.assignments??[],date=iso=>new Date(iso).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'long',year:'numeric'});
+    sec.innerHTML='<div class="msa-org-card"><p class="msa-org-card__label">Organisasi aktif</p><h2 class="msa-org-card__name">'+uiEsc(org.name)+'</h2><p class="msa-org-card__meta"><span>'+uiIcon(active?'circle-check':'ban')+(active?'Aktif':'Nonaktif')+'</span><span>'+mods.length+' modul aktif</span></p></div>'
+      +'<section aria-labelledby="portal-asg-title"><h3 id="portal-asg-title">Penugasan aktif</h3>'+(asg.length?'<ul class="portal-org-list">'+asg.map(a=>'<li><strong>'+uiEsc(a.label)+'</strong><span>sampai '+uiEsc(date(a.until))+'</span></li>').join('')+'</ul>':'<p class="msa-empty">Belum ada penugasan aktif.</p>')+'</section>'
+      +'<section aria-labelledby="portal-mod-title"><h3 id="portal-mod-title">Modul aktif di organisasi ini</h3>'+(mods.length?'<ul class="portal-org-list portal-org-list--links">'+mods.map(m=>'<li><a class="ui-btn ui-btn--tertiary" href="'+uiEsc(m.href)+'">'+uiEsc(m.label)+'</a></li>').join('')+'</ul>':'<p class="msa-empty">Belum ada modul aktif di organisasi ini.</p>')+'</section>';
+  }
+  $('portal-services').before(sec);
+}
 async function show(profile){
-  const current=++generation;clearTimeout(expiry);
+  const current=++generation;clearTimeout(expiry);setMsaOrganizations(profile);
   $('portal-login').hidden=true;$('portal-welcome').hidden=true;$('portal-heading').hidden=false;$('portal-back').hidden=true;$('portal-workspace').hidden=false;$('portal-local').hidden=true;delete document.body.dataset.authScreen;
-  $('portal-title').textContent='Hai, '+profile.username;$('portal-eyebrow').textContent=msaRoleLabel(profile.role);
+  $('portal-title').textContent='Hai, '+profile.username;const noRole=Array.isArray(profile.organizations)&&!profile.role;$('portal-eyebrow').textContent=noRole?'':msaRoleLabel(profile.role);$('portal-eyebrow').hidden=noRole;
   $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;
-  document.title='ABC Ministry Service App | Beranda';void mountMsaShell(profile,{accountActions:$('portal-actions')});
+  document.title='ABC Ministry Service App | Beranda';void mountMsaShell(profile,{accountActions:$('portal-actions')});renderOrg(profile);
   const modules=profile.modules;
   note(modules.length?'':'Belum ada modul pengelolaan yang diizinkan. Hubungi Admin.');
   $('portal-personal').hidden=modules.length>0;
