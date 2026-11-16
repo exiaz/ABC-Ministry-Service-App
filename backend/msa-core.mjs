@@ -34,6 +34,12 @@ export function createMsaCore({db,root,auth,repository,assertEnabled,now=Date.no
   async function principal(tx,actor){enabled();if(!actor||!await actor.check())denied();const s=await subject(tx,actor.uid);if(actor.revision!==s.accountRevision)denied();return s;}
   async function platform(tx,actor){const s=await principal(tx,actor),g=(await tx.get(col('msaCorePlatformGrants').doc(s.uid))).data();if(!bound(g,s)||!same(g.permissions,['organizations:manage']))denied();return s;}
   async function member(tx,actor,organizationId,action){
+    if(process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-')){
+      if(!id(organizationId))denied();await principal(tx,actor);
+      const [{loadSnapshot},{evaluate}]=await Promise.all([import('./msa-authz-store.mjs'),import('./msa-authz.mjs')]);
+      const {s,o,m,input}=await loadSnapshot(tx,{root,actor,organizationId,subject,now});
+      if(!evaluate({...input,permission:action}).allowed)denied();return {s,o,m};
+    }
     if(!id(organizationId))denied();const s=await principal(tx,actor),[o,m]=(await tx.getAll(orgs.doc(organizationId),members.doc(coreMembershipId(organizationId,s.uid)))).map(d=>d.data());
     if(o?.id!==organizationId||o.status!=='active'||!Number.isSafeInteger(o.revision)||o.revision<1||!/^[-\w]{1,128}$/.test(o.ownerUid??'')||!bound(m,s)||m.organizationId!==organizationId||!coreRoles[m.role]?.includes(action)||!same(m.permissions,coreRoles[m.role])||m.role==='owner'&&o.ownerUid!==s.uid)denied();return {s,o,m};
   }

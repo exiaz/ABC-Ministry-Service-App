@@ -1,5 +1,9 @@
 # ABC Attendance — status revisi
 
+## 16 November 2026 — 1C-M2 `msa-authz` dipasang di balik flag
+
+**IMPLEMENTED / TESTED pada emulator `test-*`, flag default mati.** Codex menambah `backend/msa-authz-store.mjs` (snapshot transaksional tanpa cache) dan cabang `ABC_MSA_AUTHZ==='1'` pada `member` (`msa-core.mjs`) dan `access` (`msa-events.mjs`); kode lama utuh saat flag mati, kontrak HTTP/pesan/data tidak berubah. Diverifikasi orkestrator: `npm.cmd run check` 262 berkas, `npm.cmd test` 361/361, `test:stage8`/`stage9a`/`stage9b1`/`stage9b2` PASS dengan flag mati dan hidup. Belum: `platform()`/A1, koleksi M3 + R3, step-up, penjaga Superadmin. Laporan: [1C-M2](docs/status/2026-11-15-codex-1c-m2-pasang-authz.md). Brief mockup M1: `docs/msa-plan/mockup/M1-organisasi-akses-efektif.md`. Produksi: NO-GO.
+
 ## 15 November 2026 — H3 kamus Sheets dan template v2; ADR-001 disetujui
 
 **IMPLEMENTED (H3, alat bantu di luar aplikasi) / PLANNED (ADR-001).** Codex menambah kamus `docs/msa-plan/schema-sheets-v1.md`, tiga template Google Sheets v2 kosong di Drive pengguna, `backend/msa-sheet-templates.mjs`, generator `generate-msa-templates.mjs` dan perluasan `xlsx.js` (banyak sheet, tipe, rumus, dropdown, freeze, cetak). Diverifikasi orkestrator: `npm.cmd run check` 257 berkas, `npm.cmd test` 327/327. Belum: peralihan data v1 → v2, uji cetak/Excel desktop. Laporan: [H3](docs/status/2026-11-15-codex-h3-template-sheets.md). ADR-001 model izin disetujui pengguna dan dikoreksi dari tinjauan adversarial 1B ([tinjauan](docs/reviews/2026-11-15-codex-1b-adr-001.md)); brief implementasi 1C: `docs/msa-plan/prompts/1C-codex-msa-authz.md`. Produksi: NO-GO.

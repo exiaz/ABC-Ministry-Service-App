@@ -219,6 +219,8 @@ Selesai: H1 riset kelayakan (`2026-11-14-claude-h1-riset-kelayakan.md`), H2 migr
 | 5 | Brief mockup M1 (pemilih organisasi + Akses efektif) | Orkestrator → sesi Artifact | Draf #4 | |
 | 6 | Tinjauan hasil H3 (visual di browser, rumus, privasi) | Orkestrator | #3 | Termasuk cek tampilan yang belum dilihat pada H2 |
 | 7 | 1B tinjauan adversarial ADR → 1C modul `msa-authz` | Codex | #4 disetujui | ✅ 1C ter-commit `190bfb8` (inti murni M0 + adapter M1). Tinjauan Claude: `docs/reviews/2026-11-15-claude-1c-msa-authz.md`, SIAP DENGAN CATATAN; R1/R2 diperbaiki Codex (`agent/codex-1c-fix`, diintegrasikan ke workspace, 355/355 lulus), R3 ditunda. Berikutnya: brief M2 (pemuat Firestore + pemasangan ke Stage 8/9 di balik `ABC_MSA_AUTHZ`) + brief mockup M1 |
+| 7a | **1C-M2** pasang `msa-authz` ke `member`/`access` Stage 8/9 di balik `ABC_MSA_AUTHZ` | Codex (pilihan pengguna per paket) | `b7088ff` | ✅ Diimplementasikan Codex (`agent/codex-1c-m2`), diintegrasikan ke workspace: unit 361/361, emulator Stage 8/9A/9B.1/9B.2 lulus dengan flag mati dan hidup. Sisa: `platform()`, A1, M3 koleksi baru + R3, step-up, penjaga Superadmin |
+| 7b | **Mockup M1** pemilih organisasi + Akses efektif | Sesi Artifact (dibawa pengguna) | — | Brief siap: `docs/msa-plan/mockup/M1-organisasi-akses-efektif.md`; paralel dengan 7a |
 | 8 | Impor sisa (Pojok Ceria 2025, Mission Trip Papua setelah dikonversi) | Ditunda | Keputusan pengguna | Bukan prioritas |
 
 Paralel yang aman: #3 (Codex di Drive) dan #4 (orkestrator, dokumen repo) tidak berbagi berkas. #7 menunggu #3 selesai bila worker Codex yang sama.

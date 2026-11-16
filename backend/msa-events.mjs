@@ -26,6 +26,12 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
   const enabled=()=>{core.enabled();if(process.env.ABC_MSA_STAGE9A!=='1'||!root.id.startsWith('test-'))fail(503,'Draf pelayanan uji tidak aktif.');};
   const calendarEnabled=()=>{enabled();if(process.env.ABC_MSA_STAGE9B1!=='1')fail(503,'Kalender pelayanan uji tidak aktif.');};
   async function access(tx,actor,org,action){
+    if(process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-')){
+      enabled();const v=await member(tx,actor,org,'organization:read');
+      const [{loadSnapshot},{evaluate}]=await Promise.all([import('./msa-authz-store.mjs'),import('./msa-authz.mjs')]);
+      const {g,input}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now,eventGrants:true,calendar:process.env.ABC_MSA_STAGE9B1==='1'});
+      if(!(Array.isArray(action)?action:[action]).some(permission=>permission==='events:pic'?input.eligibilities.some(e=>e.organizationId===org&&e.membershipId===v.m.id):evaluate({...input,permission}).allowed))denied();return {...v,g};
+    }
     enabled();const v=await member(tx,actor,org,'organization:read'),g=(await tx.get(grants.doc(coreMembershipId(org,actor.uid)))).data();
     const allowed=[...eventPermissions,...(process.env.ABC_MSA_STAGE9B1==='1'?calendarPermissions:[])];
     if(!bound(g,v.s)||g.organizationId!==org||g.membershipRevision!==v.m.revision||!Array.isArray(g.permissions)||!g.permissions.length||new Set(g.permissions).size!==g.permissions.length||g.permissions.some(p=>!allowed.includes(p))||!(Array.isArray(action)?action:[action]).some(p=>g.permissions.includes(p)))denied();return {...v,g};
