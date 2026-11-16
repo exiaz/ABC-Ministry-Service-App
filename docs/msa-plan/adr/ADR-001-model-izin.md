@@ -267,6 +267,7 @@ Tinjauan: `docs/reviews/2026-11-15-codex-1b-adr-001.md` (putusan awal NO-GO untu
 - Setiap pemberian, penugasan dan pembatasan menyimpan `accountRevision` dan `identityRevision` saat dibuat; evaluator mewajibkan keduanya sama dengan revisi akun saat ini. Perubahan status akun menaikkan revisi, sehingga suspend lalu reaktivasi **tidak** menghidupkan hak lama; hak harus diberikan ulang.
 - `now` diambil sekali per transaksi; kedaluwarsa dibandingkan dengan nilai itu. Mutasi memeriksa otorisasi di awal dan sekali lagi tepat sebelum menulis (pola `mutate` yang ada), di transaksi yang sama.
 - Sesi 30 menit bukan mekanisme pencabutan; pencabutan dijamin oleh evaluasi per permintaan ini.
+- **Keputusan pengguna 16 November 2026 (R3, paket 1F):** pembatasan (`msaRestrictions`) bersifat *fail-closed* dan **tidak** gugur karena `accountRevision`/`identityRevision` berubah. Pembatasan terikat pada `uid`, `status:'active'` dan masa berlaku (`validFrom`/`validUntil`; nilai waktu rusak tidak melepas pembatasan). Hanya pemberian dan penugasan yang tetap terikat revisi; setelah reaktivasi keduanya harus diberikan ulang, sedangkan pembatasan lama tetap menolak sampai dicabut atau berakhir. Ini mengganti kalimat pertama bagian ini untuk pembatasan saja.
 
 ### 12.4 Organisasi dibaca otoritatif
 - Evaluator membaca event/program/lokasi dari Firestore di dalam transaksi untuk menentukan organisasi dan leluhurnya; `resource.organizationId` pada penugasan hanya salinan dan harus cocok, bila tidak ditolak.
@@ -276,6 +277,7 @@ Tinjauan: `docs/reviews/2026-11-15-codex-1b-adr-001.md` (putusan awal NO-GO untu
 ### 12.5 Penjaga Superadmin bersama
 - Satu dokumen kunci `msaSecurity/superadmins` dibaca dan ditulis oleh **semua** jalur yang dapat mencabut/menonaktifkan Superadmin (A1 dan model baru) selama transisi. Penghitungan memakai sumber aktif dari kedua model, terikat revisi, tidak kedaluwarsa.
 - Pemberian `platform-superadmin` tidak boleh memiliki `validUntil`.
+- **Keputusan pengguna 16 November 2026 (D2, paket 1F):** Superadmin A1 **tidak** otomatis menjadi `platform-superadmin`. Peralihan hanya lewat skrip migrasi tepercaya (`backend/msa-authz-migrate.mjs`, opsi `superadmins:[uid…]`), eksplisit per UID dan hanya untuk akun yang saat itu Superadmin A1 aktif. Di inspektor, `superadmin:true` dan "Superadmin absolut" hanya berarti pemberian `platform-superadmin` yang valid di model baru; otoritas A1 saja tidak cukup. Pemberian itu tanpa `validUntil` dan mengalahkan semua pembatasan.
 - Tes: dua pencabutan bersamaan di dua model, dan pencabutan bersamaan dengan suspend akun.
 
 ### 12.6 Verifikasi ketik ulang kata sandi

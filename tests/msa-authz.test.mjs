@@ -50,7 +50,8 @@ test('principal validation includes provider, verified identity, recovery lock a
   for(const now of [undefined,NaN,-1,'1800000000000'])assert.equal(allowed({now,grants:[grant()]}),false);
 });
 
-test('revocation and reactivation cannot revive stale grants, assignments or restrictions (§12.3)',()=>{
+// Lama: pembatasan basi (revisi akun/identitas berbeda) gugur. Baru (R3, keputusan pengguna 16 Nov 2026): pembatasan tetap berlaku (fail-closed).
+test('revocation and reactivation cannot revive stale grants or assignments; restrictions stay in force (§12.3, R3)',()=>{
   assert.equal(allowed({grants:[grant()]}),true);
   assert.equal(allowed({grants:[grant('staff',{status:'revoked'})]}),false);
   for(const source of ['grants','assignments']){
@@ -61,7 +62,15 @@ test('revocation and reactivation cannot revive stale grants, assignments or res
   }
   const restriction={...grant(),permission:'events:read'};
   assert.equal(allowed({grants:[grant()],restrictions:[restriction]}),false);
-  assert.equal(allowed({grants:[grant()],restrictions:[{...restriction,accountRevision:1}]}),true);
+  assert.equal(allowed({grants:[grant()],restrictions:[{...restriction,accountRevision:1,identityRevision:1}]}),false);
+  // Reaktivasi: revisi aktor naik, pemberian basi gugur, pembatasan lama tetap menolak.
+  const reactivated=actor(undefined,{accountRevision:4,sessionRevision:4,identityRevision:5});
+  assert.equal(allowed({actor:reactivated,grants:[grant()],restrictions:[restriction]}),false);
+  assert.equal(allowed({actor:reactivated,grants:[grant('staff',{accountRevision:4,identityRevision:5})]}),true);
+  assert.equal(allowed({actor:reactivated,grants:[grant('staff',{accountRevision:4,identityRevision:5})],restrictions:[restriction]}),false);
+  // Pembatasan hanya gugur karena status, uid lain, atau masa berlaku; masa berlaku rusak tidak melepasnya.
+  for(const patch of [{status:'revoked'},{uid:'fictional-other'},{validUntil:NOW}])assert.equal(allowed({grants:[grant()],restrictions:[{...restriction,...patch}]}),true,JSON.stringify(patch));
+  assert.equal(allowed({grants:[grant()],restrictions:[{...restriction,validUntil:'rusak'}]}),false);
 });
 
 test('time boundaries use caller snapshot: validFrom inclusive, validUntil exclusive; recheck before commit',()=>{

@@ -21,6 +21,8 @@ const names={
 };
 const category=code=>code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
 const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}).format(value);
+const typeLabels={'event-pic':'PIC Pelayanan','event-team':'Tim Pelayanan',mentor:'Mentor','inventory-custodian':'Kustodian inventaris'};
+const scopeText=(scope,organizationName)=>({platform:'platform',organization:'organisasi '+organizationName,program:'program '+scope?.programId,event:'pelayanan '+scope?.eventId,location:'lokasi '+scope?.locationId,group:'kelompok '+scope?.groupId,resource:'sumber daya '+scope?.id}[scope?.type]??'organisasi '+organizationName);
 const eventModule={href:'/msa-events.html',label:'Beranda pelayanan & kalender'};
 const coreModule={href:'/msa-core.html',label:'Organisasi, program & keanggotaan'};
 const inspectorModule={href:'/msa-access.html',label:'Akses efektif'};
@@ -30,19 +32,22 @@ export function inspectPermissions(input,{organizationName='organisasi ini',diag
     const context={...input,permission:code}, {decision,details}=explainSources(context);
     const reasons=decision.reasons.map(reason=>{
       if(reason==='Izin belum tersedia.')return {kind:'planned',text:'Izin ini masih direncanakan dan belum tersedia.'};
-      if(reason==='Superadmin platform aktif.')return {kind:'superadmin',text:'Superadmin platform aktif.'};
+      if(reason==='Superadmin platform aktif.')return {kind:'superadmin',text:'Superadmin absolut; pembatasan tidak berlaku.'};
       if(reason.startsWith('Kategori'))return {kind:'category',text:reason};
-      if(reason.startsWith('Dibatasi:'))return {kind:'restricted',text:'Akses dibatasi secara eksplisit pada organisasi '+organizationName+'.'};
+      if(reason.startsWith('Dibatasi:')){
+        const source=(input.restrictions??[]).find(s=>s.id===reason.slice(10).trim());
+        return {kind:'restricted',text:typeof source?.reason==='string'&&source.reason.trim()?'Dibatasi: '+source.reason.trim():'Akses dibatasi secara eksplisit pada organisasi '+organizationName+'.'};
+      }
       if(reason.startsWith('Pemberian: ')){
         const source=input.grants.find(g=>g.id===reason.slice(11));
         if(source?.id.startsWith('stage8-'))return {kind:'legacy',text:'Sumber lama: keanggotaan Stage 8 · organisasi '+organizationName};
         if(source?.id.startsWith('stage9-'))return {kind:'legacy',text:'Sumber lama: izin pelayanan Stage 9 · organisasi '+organizationName};
         const role=systemRoles[source?.roleId]??input.roles?.find(r=>r.id===source?.roleId);
-        return {kind:'grant',text:'Pemberian: '+(role?.label??'Peran aktif')+' · organisasi '+organizationName};
+        return {kind:'grant',text:'Pemberian: '+(role?.label??'Peran aktif')+' · '+scopeText(source?.scope,organizationName)};
       }
       if(reason.startsWith('Penugasan: ')){
         const source=input.assignments.find(a=>a.id===reason.slice(11));
-        return {kind:'assignment',text:'Penugasan: '+(source?.label??'PIC Pelayanan')+(source?.validUntil?' · berakhir '+date(source.validUntil):'')};
+        return {kind:'assignment',text:'Penugasan: '+(source?.label??typeLabels[source?.type]??'PIC Pelayanan')+(source?.validUntil?' · berakhir '+date(source.validUntil):'')};
       }
       return {kind:'none',text:reason};
     });
@@ -51,7 +56,7 @@ export function inspectPermissions(input,{organizationName='organisasi ini',diag
   });
 }
 
-// Only existing legacy collections are read. M3 will supply new model sources.
+// Legacy collections are always read; the new model collections are read only when ABC_MSA_AUTHZ_M3=1 (see msa-authz-store).
 export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},now=Date.now,events=false,calendar=false}){
   const enabled=()=>process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-');
   const gate=()=>{assertLocal();if(!enabled())fail(503,'Inspektor akses uji tidak aktif.');core.enabled();};
@@ -79,7 +84,7 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
     return input;
   }
   async function snapshot(tx,actor,organizationId,at){
-    const options={root,actor,organizationId,subject:core.authority.subject,now:()=>at};
+    const options={root,actor,organizationId,subject:core.authority.subject,now:()=>at,providerCheck:provider};
     const base=await loadSnapshot(tx,options);
     const event=events?await loadSnapshot(tx,{...options,eventGrants:true,calendar}):null;
     return {base,event};
@@ -153,12 +158,9 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
       const providerActive=await provider(uid);
       snap.base.input.actor.providerActive=providerActive;
       if(snap.event)snap.event.input.actor.providerActive=providerActive;
-      const result={account:accountView(account??link),organization:{id:organizationId,name:snap.base.o.name},superadmin:!!subject&&await superadmin(tx,target),complete:true,permissions:permissions(snap,snap.base.o.name)};
-      if(result.superadmin){
-        const input=await inspectGate(tx,target,at);
-        const row=inspectPermissions(input).find(p=>p.code==='system:access:inspect');
-        result.permissions=result.permissions.map(p=>p.code===row.code?{...row,reasons:[{kind:'superadmin',text:'Superadmin aktif dapat memeriksa akses efektif.'}]}:p);
-      }
+      // Absolute Superadmin means a valid platform-superadmin grant in the new model; A1 authority alone is not enough (D2).
+      const absolute=!!subject&&evaluate({...snap.base.input,permission:'system:access:inspect'}).reasons.includes('Superadmin platform aktif.');
+      const result={account:accountView(account??link),organization:{id:organizationId,name:snap.base.o.name},superadmin:absolute,complete:true,permissions:permissions(snap,snap.base.o.name)};
       await inspectGate(tx,actor,at);return result;
     });},
     async context(actor,organizationId){

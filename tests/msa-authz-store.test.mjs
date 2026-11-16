@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMsaCore,coreRoles,coreMembershipId} from '../backend/msa-core.mjs';
 import {createMsaEvents} from '../backend/msa-events.mjs';
-import {loadSnapshot} from '../backend/msa-authz-store.mjs';
-import {evaluate} from '../backend/msa-authz.mjs';
-import {NOW,legacyFixture} from './fixtures/msa-authz.mjs';
+import {loadSnapshot,m3Enabled} from '../backend/msa-authz-store.mjs';
+import {evaluate,permissionCatalog} from '../backend/msa-authz.mjs';
+import {createMsaAccess} from '../backend/msa-access.mjs';
+import {NOW,DAY,legacyFixture,resource} from './fixtures/msa-authz.mjs';
 
 function environment(t){
   const keys=['ABC_MSA_AUTHZ','ABC_MSA_STAGE8','ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1'];
@@ -124,4 +125,176 @@ test('existing mutate reauthorizes in the same transaction before any write',asy
     const result=await outcome(()=>r.core.saveProgram(r.actor,r.org,'fictional-new',{name:'Program fiktif',description:'',status:'active',requestId:'12345678-1234-4234-8234-123456789012',expectedRevision:0,reason:'Uji fiktif',confirmed:true}));
     assert.equal(result.status,403);assert.equal(reads,2);assert.equal(r.writes.length,0);
   }
+});
+
+// ---- 1F / M3: koleksi izin baru, saklar adapter dan Superadmin absolut ----
+function m3env(t,values={}){
+  const all={ABC_MSA_AUTHZ:'1',ABC_MSA_STAGE8:'1',ABC_MSA_STAGE9A:'1',ABC_MSA_STAGE9B1:'1',ABC_MSA_AUTHZ_M3:'1',...values};
+  const keys=[...new Set([...Object.keys(all),'ABC_MSA_AUTHZ_LEGACY_OFF'])],old=keys.map(k=>process.env[k]);
+  keys.forEach(k=>{if(all[k]===undefined)delete process.env[k];else process.env[k]=all[k];});
+  t.after(()=>keys.forEach((k,i)=>{if(old[i]===undefined)delete process.env[k];else process.env[k]=old[i];}));
+}
+// Adds query support (where/limit) to the in-memory store; reads of single documents are unchanged.
+function withQueries(r){
+  const query=(name,filters=[],max=Infinity)=>({name,filters,max,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>query(name,[...filters,[k,v]],max),limit:n=>query(name,filters,n)});
+  r.root.collection=name=>query(name);
+  const base=r.tx.get;
+  r.tx.get=async ref=>{
+    if(ref.path)return base(ref);
+    r.reads.push(ref.name);
+    const found=[...r.rows].filter(([k,row])=>k.startsWith(ref.name+'/')&&ref.filters.every(([f,v])=>row[f]===v)).slice(0,ref.max);
+    return {size:found.length,docs:found.map(([k,row])=>({id:k.slice(ref.name.length+1),data:()=>structuredClone(row)}))};
+  };
+  return r;
+}
+const put=(r,name,key,row)=>r.rows.set(name+'/'+key,structuredClone(row));
+const gdoc=(patch={})=>({id:'new-grant',uid:'fictional-user',roleId:'staff',scope:{type:'organization',organizationId:'fictional-org'},status:'active',revision:1,accountRevision:2,identityRevision:3,validFrom:NOW-1000,...patch});
+const snap=(r,options={})=>loadSnapshot(r.tx,{root:r.root,actor:r.actor,organizationId:r.org,subject:r.core.authority.subject,now:r.now,...options});
+const can=async(r,permission,options)=>evaluate({...(await snap(r,options)).input,permission}).allowed;
+const account=(r,uid,category='supervisor')=>put(r,'msaAccounts',uid,{uid,state:'active',provisioning:'ready',revision:2,identity:{state:'verified',revision:3},category});
+const superRow=(patch={})=>gdoc({id:'super-grant',roleId:'platform-superadmin',scope:{type:'platform'},...patch});
+
+test('M3 switch off: new collections are neither read nor used, and ABC_MSA_AUTHZ_LEGACY_OFF is ignored',async t=>{
+  m3env(t,{ABC_MSA_AUTHZ_M3:undefined,ABC_MSA_AUTHZ_LEGACY_OFF:'memberships,eventGrants'});
+  const r=withQueries(runtime());
+  put(r,'msaRoleGrants','g1',gdoc());put(r,'msaRestrictions','r1',{id:'r1',uid:'fictional-user',permission:'organization:read',scope:{type:'organization',organizationId:'fictional-org'},status:'active'});
+  const withRows=await snap(r,{eventGrants:true,calendar:true});
+  const plain=withQueries(runtime()),baseline=await snap(plain,{eventGrants:true,calendar:true});
+  assert.deepEqual(withRows.input,baseline.input);
+  assert.equal(r.reads.some(name=>/^msa(RoleGrants|Assignments|Restrictions|Roles)/.test(name)),false);
+  assert.equal(await can(r,'events:create'),false);assert.equal(await can(r,'organization:read'),true);
+  // The switch needs the authorization flag and a test namespace as well.
+  assert.equal(m3Enabled({id:'test-x'}),false);
+  process.env.ABC_MSA_AUTHZ_M3='1';assert.equal(m3Enabled({id:'test-x'}),true);assert.equal(m3Enabled({id:'outside-test'}),false);
+  delete process.env.ABC_MSA_AUTHZ;assert.equal(m3Enabled({id:'test-x'}),false);
+});
+
+test('M3 on without rows keeps every decision identical to the legacy-only loader',async t=>{
+  m3env(t);const r=withQueries(runtime(legacyFixture('manager',['events:read','events:edit','events:calendar:read'])));
+  const on=await snap(r,{eventGrants:true,calendar:true}),onBase=await snap(r);
+  process.env.ABC_MSA_AUTHZ_M3='0';
+  const off=await snap(r,{eventGrants:true,calendar:true}),offBase=await snap(r);
+  for(const [a,b] of [[on,off],[onBase,offBase]])for(const permission of Object.keys(permissionCatalog))assert.equal(evaluate({...a.input,permission}).allowed,evaluate({...b.input,permission}).allowed,permission);
+});
+
+test('new grants allow; revoked, expired and revision-stale grants do not; archived or reserved roles never apply',async t=>{
+  m3env(t);const r=withQueries(runtime());
+  assert.equal(await can(r,'events:create'),false);
+  put(r,'msaRoleGrants','new-grant',gdoc());
+  assert.equal(await can(r,'events:create'),true);
+  for(const patch of [{status:'revoked'},{validUntil:NOW},{accountRevision:1},{identityRevision:1},{uid:'fictional-other'},{validFrom:NOW+1}]){
+    put(r,'msaRoleGrants','new-grant',gdoc(patch));
+    assert.equal(await can(r,'events:create'),false,JSON.stringify(patch));
+  }
+  // Custom role from msaRoles: active applies, archived does not.
+  const role={label:'Pemeriksa fiktif',kind:'custom',status:'active',permissions:['events:create'],allowedScopes:['organization']};
+  put(r,'msaRoleGrants','new-grant',gdoc({roleId:'fictional-custom'}));
+  assert.equal(await can(r,'events:create'),false);
+  put(r,'msaRoles','fictional-custom',role);assert.equal(await can(r,'events:create'),true);
+  put(r,'msaRoles','fictional-custom',{...role,status:'archived'});assert.equal(await can(r,'events:create'),false);
+  // Stored documents cannot shadow the virtual legacy IDs.
+  put(r,'msaRoles','fictional-custom',role);put(r,'msaRoleGrants','new-grant',gdoc({status:'revoked'}));
+  put(r,'msaRoles','stage8-role-0',role);put(r,'msaRoleGrants','stage8-fake',gdoc({id:'stage8-fake',roleId:'stage8-role-0'}));
+  assert.equal(await can(r,'events:create'),false);
+});
+
+test('restrictions beat grants and stay in force after reactivation (R3); absolute Superadmin beats restrictions',async t=>{
+  m3env(t);const r=withQueries(runtime());
+  put(r,'msaRoleGrants','new-grant',gdoc());
+  const restriction={id:'r1',uid:'fictional-user',permission:'events:create',scope:{type:'organization',organizationId:'fictional-org'},status:'active',reason:'Uji fiktif',revision:1,accountRevision:1,identityRevision:1,validFrom:0};
+  put(r,'msaRestrictions','r1',restriction);
+  assert.equal(await can(r,'events:create'),false,'pembatasan dengan revisi basi tetap berlaku');
+  assert.equal(await can(r,'events:edit'),true);
+  put(r,'msaRestrictions','r1',{...restriction,status:'revoked'});assert.equal(await can(r,'events:create'),true);
+  put(r,'msaRestrictions','r1',{...restriction,validUntil:NOW});assert.equal(await can(r,'events:create'),true);
+  put(r,'msaRestrictions','r1',restriction);
+  put(r,'msaRoleGrants','super-grant',superRow());
+  assert.equal(await can(r,'events:create'),true);assert.equal(await can(r,'system:roles:manage'),true);
+  put(r,'msaRoleGrants','super-grant',superRow({validUntil:NOW+DAY}));
+  assert.equal(await can(r,'events:create'),false,'Superadmin dengan masa berlaku tidak absolut');
+});
+
+test('assignments load with their grantor; a grantor who loses rights ends the assignment (§12.2)',async t=>{
+  m3env(t);const r=withQueries(runtime()),event=resource();
+  const evaluateEvent=async options=>evaluate({...(await snap(r,options)).input,resource:event,permission:'events:edit'}).allowed;
+  const grantor=patch=>put(r,'msaRoleGrants','supervisor-source',gdoc({id:'supervisor-source',uid:'fictional-supervisor',roleId:'supervisor',...patch}));
+  account(r,'fictional-supervisor');grantor({});
+  put(r,'msaAssignments','pic-1',{id:'pic-1',uid:'fictional-user',type:'event-pic',resource:{type:'event',id:event.id,organizationId:event.organizationId},scope:{type:'resource',resourceType:'event',id:event.id,organizationId:event.organizationId},status:'active',revision:1,accountRevision:2,identityRevision:3,validFrom:NOW-1000,validUntil:NOW+1000,authority:'delegated',grantorUid:'fictional-supervisor',grantorSourceIds:['supervisor-source']});
+  assert.equal(await can(r,'events:edit'),false,'sumber daya organisasi tidak dicakup penugasan event');
+  assert.equal(await evaluateEvent({}),false,'tanpa verifikasi penyedia pemberi dianggap tidak aktif');
+  assert.equal(await evaluateEvent({providerCheck:async()=>false}),false);
+  assert.equal(await evaluateEvent({providerCheck:async()=>true}),true);
+  grantor({status:'revoked'});assert.equal(await evaluateEvent({providerCheck:async()=>true}),false);
+  grantor({accountRevision:1});assert.equal(await evaluateEvent({providerCheck:async()=>true}),false);
+  grantor({});assert.equal(await evaluateEvent({providerCheck:async()=>true}),true);
+  r.rows.get('msaAccounts/fictional-supervisor').state='suspended';
+  assert.equal(await evaluateEvent({providerCheck:async()=>true}),false);
+});
+
+test('per-UID query limit is 200 and fails explicitly with 409 instead of truncating',async t=>{
+  m3env(t);
+  for(const name of ['msaRoleGrants','msaAssignments','msaRestrictions']){
+    const r=withQueries(runtime());
+    for(let i=0;i<200;i++)put(r,name,'row-'+i,gdoc({id:'row-'+i}));
+    await snap(r);
+    put(r,name,'row-200',gdoc({id:'row-200'}));
+    await assert.rejects(()=>snap(r),e=>e.status===409,name);
+  }
+});
+
+test('legacy adapters switch off per collection only when M3 is on; replacement grants keep access',async t=>{
+  m3env(t,{ABC_MSA_AUTHZ_LEGACY_OFF:'memberships'});
+  let r=withQueries(runtime());
+  assert.equal(await can(r,'organization:read'),false,'adapter keanggotaan mati');
+  assert.equal(await can(r,'events:read',{eventGrants:true}),true,'adapter grant event tetap hidup');
+  put(r,'msaRoleGrants','org-viewer',gdoc({id:'org-viewer',roleId:'org-viewer'}));
+  assert.equal(await can(r,'organization:read'),true);
+  process.env.ABC_MSA_AUTHZ_LEGACY_OFF='eventGrants';r=withQueries(runtime());
+  assert.equal(await can(r,'events:read',{eventGrants:true}),false);assert.equal(await can(r,'organization:read'),true);
+  process.env.ABC_MSA_AUTHZ_LEGACY_OFF='calendar';r=withQueries(runtime(legacyFixture('viewer',['events:calendar:read'])));
+  assert.equal(await can(r,'events:calendar:read',{eventGrants:true,calendar:true}),false,'grant dengan izin kalender gugur bila adapter kalender mati');
+  process.env.ABC_MSA_AUTHZ_LEGACY_OFF='';
+  assert.equal(await can(r,'events:calendar:read',{eventGrants:true,calendar:true}),true);
+});
+
+function accessRuntime(){
+  const r=withQueries(runtime()),owner={uid:'fictional-super',revision:2,check:async()=>true};
+  account(r,owner.uid,'staff');put(r,'msaCoreOrganizations',r.org,{...r.rows.get('msaCoreOrganizations/'+r.org),name:'Organisasi Fiktif'});
+  const auth={getUser:async uid=>({uid,disabled:false})},accounts={authorizeManager:async(tx,a)=>{if(a.uid!==owner.uid)throw Object.assign(Error('Ditolak'),{status:403});}};
+  const access=createMsaAccess({db:{runTransaction:async fn=>fn(r.tx)},root:r.root,auth,core:r.core,accounts,now:()=>NOW});
+  return {...r,owner,access};
+}
+
+test('inspector: absolute Superadmin only with a valid platform-superadmin grant, never from A1 authority alone',async t=>{
+  m3env(t);const r=accessRuntime(),inspect=uid=>r.access.inspect(r.owner,uid,r.org);
+  const a1Only=await inspect(r.owner.uid);
+  assert.equal(a1Only.superadmin,false);assert.equal(a1Only.permissions.find(p=>p.code==='system:access:inspect').decision,'denied');
+  put(r,'msaRoleGrants','super-grant',superRow({uid:r.owner.uid}));
+  const absolute=await inspect(r.owner.uid);
+  assert.equal(absolute.superadmin,true);
+  for(const row of absolute.permissions){
+    const planned=permissionCatalog[row.code].status==='planned';
+    assert.equal(row.decision,planned?'denied':'allowed',row.code);
+    if(!planned)assert.deepEqual(row.reasons,[{kind:'superadmin',text:'Superadmin absolut; pembatasan tidak berlaku.'}],row.code);
+  }
+  put(r,'msaRestrictions','r1',{id:'r1',uid:r.owner.uid,permission:'events:read',scope:{type:'organization',organizationId:r.org},status:'active',reason:'Uji fiktif'});
+  assert.equal((await inspect(r.owner.uid)).permissions.find(p=>p.code==='events:read').decision,'allowed');
+  for(const patch of [{status:'revoked'},{validUntil:NOW+DAY},{accountRevision:1}]){
+    put(r,'msaRoleGrants','super-grant',superRow({uid:r.owner.uid,...patch}));
+    assert.equal((await inspect(r.owner.uid)).superadmin,false,JSON.stringify(patch));
+  }
+  // A non-Superadmin target is unaffected by the owner's grant.
+  put(r,'msaRoleGrants','super-grant',superRow({uid:r.owner.uid}));
+  assert.equal((await inspect(r.actor.uid)).superadmin,false);
+});
+
+test('inspector texts for new-model sources follow the 1D contract',async t=>{
+  m3env(t);const r=accessRuntime();
+  put(r,'msaRoles','fictional-custom',{label:'Pemeriksa fiktif',kind:'custom',status:'active',permissions:['events:create'],allowedScopes:['organization','program']});
+  put(r,'msaRoleGrants','new-grant',gdoc({roleId:'fictional-custom'}));
+  const row=async()=>(await r.access.inspect(r.owner,r.actor.uid,r.org)).permissions.find(p=>p.code==='events:create');
+  assert.deepEqual((await row()).reasons,[{kind:'grant',text:'Pemberian: Pemeriksa fiktif · organisasi Organisasi Fiktif'}]);
+  put(r,'msaRestrictions','r1',{id:'r1',uid:r.actor.uid,permission:'events:create',scope:{type:'organization',organizationId:r.org},status:'active',reason:'Uji fiktif'});
+  const denied=await row();
+  assert.equal(denied.decision,'denied');assert.deepEqual(denied.reasons,[{kind:'restricted',text:'Dibatasi: Uji fiktif'}]);
 });

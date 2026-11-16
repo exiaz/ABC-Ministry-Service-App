@@ -104,7 +104,8 @@ test('inspector gates before account reads, searches safe fields and returns a c
   const stale=await r.access.inspect(r.owner,r.actor.uid,'fictional-org');
   assert.ok(stale.permissions.find(p=>p.code==='events:read').reasons.some(r=>r.kind==='revision'));
   const self=await r.access.inspect(r.owner,r.owner.uid,'fictional-org');
-  assert.equal(self.superadmin,true);assert.equal(self.permissions.find(p=>p.code==='system:access:inspect').decision,'allowed');
+  // 1F (D2): authority A1 saja bukan Superadmin absolut; kasus grant platform-superadmin diuji di msa-authz-store.test.mjs.
+  assert.equal(self.superadmin,false);assert.equal(self.permissions.find(p=>p.code==='system:access:inspect').decision,'denied');
   r.auth.getUser=async uid=>({uid,disabled:uid===r.actor.uid});
   const disabled=await r.access.inspect(r.owner,r.actor.uid,'fictional-org');
   assert.ok(disabled.permissions.every(p=>p.decision==='denied'));

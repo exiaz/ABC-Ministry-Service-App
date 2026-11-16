@@ -63,6 +63,9 @@ const accountActive=actor=>!!actor&&id(actor.uid)&&actor.status==='active'&&acto
 const principal=actor=>accountActive(actor)&&actor.sessionRevision===actor.accountRevision;
 const bound=(source,actor)=>source?.uid===actor?.uid&&source.status==='active'&&revision(source.revision)&&source.accountRevision===actor.accountRevision&&source.identityRevision===actor.identityRevision;
 const live=(source,actor,now)=>bound(source,actor)&&id(source.id)&&time(source.validFrom)&&source.validFrom<=now&&(source.validUntil===undefined||time(source.validUntil)&&now<source.validUntil&&source.validFrom<source.validUntil);
+// R3 (keputusan pengguna 16 Nov 2026): pembatasan fail-closed. Terikat uid, status dan masa berlaku, bukan revisi akun/identitas;
+// validFrom/validUntil yang rusak tidak melepas pembatasan.
+const restrictionLive=(s,actor,now)=>s?.uid===actor?.uid&&s.status==='active'&&id(s.id)&&(!time(s.validFrom)||s.validFrom<=now)&&(!time(s.validUntil)||now<s.validUntil);
 
 // All ancestors and legacy-source tuples must be loaded by the caller in the same transaction.
 function resourceValid(r){
@@ -145,7 +148,7 @@ export function evaluate(input={}){
   if(permissionCatalog[permission].status!=='active')return result(false,'Izin belum tersedia.');
   if(isSuper(input))return result(true,'Superadmin platform aktif.');
   if(permission==='students:private:read'&&!['staff','supervisor','leader'].includes(actor.category))return result(false,'Kategori akun tidak boleh membaca data privat anak.');
-  const restrictions=(input.restrictions??[]).filter(s=>live(s,actor,now)&&s.permission===permission&&covers(s.scope,resource,permission));
+  const restrictions=(input.restrictions??[]).filter(s=>restrictionLive(s,actor,now)&&s.permission===permission&&covers(s.scope,resource,permission));
   if(restrictions.length)return result(false,...restrictions.map(s=>'Dibatasi: '+s.id));
   const reasons=grantSources(input,permission).map(g=>'Pemberian: '+g.id);
   for(const a of input.assignments??[]){
