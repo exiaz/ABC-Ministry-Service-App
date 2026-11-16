@@ -32,5 +32,12 @@ Masukan: `mockup ui_ux/MSA UI UX overhaul · Mockup M2 dan M3.html` (22 artboard
 4. M3F: tambahkan tingkat "Boleh dipasang pengelola" selain supervisor?
 5. Worker untuk paket #3–#7 dan #9 (Sonnet 5.5 default; Antigravity bila ingin).
 
+### Jawaban pengguna (16 November 2026)
+1. Target ketuk tetap **≥48 px**.
+2. Font tetap **Baloo 2 + Nunito Sans** (Pil); bagian Inter dan ikon PWA di PDF tidak dipakai.
+3. M2A: **varian 1 kartu**.
+4. M3F: **dua tingkat pemasangan tag** ("Boleh dipasang pengelola" dan "Boleh dipasang supervisor"); spesifikasi Fase 2 §6b diperluas.
+5. Worker: menunggu pilihan per paket.
+
 ## Kontrak yang berubah / Kebutuhan integrasi / Serah terima
 Belum ada (rencana). Mockup HTML dan PDF tetap di `mockup ui_ux/` milik pengguna; tidak disalin.
