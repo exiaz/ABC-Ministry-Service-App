@@ -6,11 +6,12 @@ import {createMsaAccess,inspectPermissions} from '../backend/msa-access.mjs';
 import {createPortalSessions} from '../backend/msa-portal-session.mjs';
 import {createMsaCore,coreMembershipId} from '../backend/msa-core.mjs';
 import {createMsaEvents} from '../backend/msa-events.mjs';
+import {createMsaAuthentication} from '../backend/msa-auth.mjs';
 import {evaluate,permissionCatalog} from '../backend/msa-authz.mjs';
 import {NOW,legacyFixture,context,grant,assignment} from './fixtures/msa-authz.mjs';
 
 function environment(t){
-  const values={ABC_MSA_AUTHZ:'1',ABC_MSA_STAGE8:'1',ABC_MSA_STAGE9A:'1',ABC_MSA_STAGE9B1:'1',ABC_FIRESTORE_NAMESPACE:'test-access'};
+  const values={ABC_MSA_AUTHZ:'1',ABC_MSA_A2_2:'1',ABC_MSA_STAGE8:'1',ABC_MSA_STAGE9A:'1',ABC_MSA_STAGE9B1:'1',ABC_FIRESTORE_NAMESPACE:'test-access'};
   const old={...process.env};Object.assign(process.env,values);
   t.after(()=>{for(const key of Object.keys(values)){if(old[key]===undefined)delete process.env[key];else process.env[key]=old[key];}});
 }
@@ -31,8 +32,38 @@ function runtime(){
   put('msaCoreMemberships',f.memberships[0].id,f.memberships[0]);put('msaEventGrants',coreMembershipId(f.organizations[0].id,actor.uid),f.eventGrants[0]);
   put('msaServiceEvents',f.picEvents[0].id,{...f.picEvents[0],programId:null,name:'Natal Fiktif'});
   const access=createMsaAccess({db,root,auth,core,accounts,events:true,calendar:true,now:()=>{ticks++;return NOW;}});
-  return {access,actor,owner,core,events,data,put,tx,reads,root,auth,ticks:()=>ticks,transactions:()=>transactions};
+  return {access,actor,owner,core,events,data,put,tx,reads,root,auth,db,ticks:()=>ticks,transactions:()=>transactions};
 }
+
+test('authentication wires access after core/events/calendar and keeps disabled entrypoints unchanged',async t=>{
+  environment(t);const r=runtime();let local=true;
+  r.data.get('msaAccounts/'+r.actor.uid).roles=[];
+  const create=(registrationEnabled=true)=>createMsaAuthentication({db:r.db,root:r.root,auth:r.auth,config:{},registrationEnabled,assertLocal:()=>{if(!local)throw Object.assign(Error('Local only'),{status:503});},now:()=>NOW});
+  const wired=create();t.after(()=>wired.close());
+  assert.ok(wired.core&&wired.events&&wired.calendar&&wired.access?.enabled());
+  const profile=await wired.access.profile(r.actor);
+  assert.equal(Object.hasOwn(profile,'role'),false);
+  assert.deepEqual(profile.organizations.map(o=>o.id),['fictional-org']);
+  assert.deepEqual(profile.organizations[0].modules.map(m=>m.href),['/msa-events.html','/msa-core.html']);
+  r.data.get('msaAccounts/'+r.owner.uid).roles=[{role:'superadmin',status:'active',scope:{organizationId:null}}];
+  assert.equal((await wired.access.search(r.owner,{q:'fi'})).accounts.length,2);
+  assert.equal((await wired.access.inspect(r.owner,r.actor.uid,'fictional-org')).complete,true);
+  await wired.access.context(r.actor,'fictional-org');
+  await assert.rejects(()=>wired.access.context(r.actor,'outside'),e=>e.status===403&&e.code==='organization-revoked');
+  local=false;await assert.rejects(()=>wired.access.profile(r.actor),e=>e.status===503);local=true;
+  delete process.env.ABC_MSA_AUTHZ;
+  const off=create();t.after(()=>off.close());assert.equal(Object.hasOwn(off,'access'),false);
+  await assert.rejects(()=>wired.access.profile(r.actor),e=>e.status===503);
+  process.env.ABC_MSA_AUTHZ='1';
+  delete process.env.ABC_MSA_STAGE9A;
+  const coreOnly=create();t.after(()=>coreOnly.close());
+  assert.deepEqual((await coreOnly.access.profile(r.actor)).organizations[0].modules.map(m=>m.href),['/msa-core.html']);
+  delete process.env.ABC_MSA_STAGE8;
+  const noCore=create();t.after(()=>noCore.close());assert.equal(Object.hasOwn(noCore,'access'),false);
+  r.root.id='outside-test';
+  const outside=create(false);t.after(()=>outside.close());assert.equal(Object.hasOwn(outside,'access'),false);
+  await assert.rejects(()=>wired.access.profile(r.actor),e=>e.status===503);
+});
 
 test('profile isolates organizations and assignments, hides role, and includes inactive organizations for Superadmin',async t=>{
   environment(t);const r=runtime(),profile=await r.access.profile(r.actor);

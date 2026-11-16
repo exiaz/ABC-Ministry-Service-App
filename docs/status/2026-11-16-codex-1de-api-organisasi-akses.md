@@ -4,6 +4,8 @@ Agen: Codex, worker `1de-api` · Branch: `agent/1de-api` · Baseline: `46f275785
 
 Status: **PARTIAL / BLOCKED pada wiring aplikasi**. Service dan HTTP dengan stub telah diuji; belum terpasang ke autentikasi aplikasi. Produksi: NO-GO.
 
+**Pembaruan 1de-wire (2026-11-16): wiring sudah IMPLEMENTED / UNIT TESTED; emulator/browser masih NOT VERIFIED.** Status dan blocker wiring di atas merupakan catatan pekerjaan awal. Lihat addendum di akhir untuk hasil terbaru; penerimaan aplikasi tetap menunggu integrator.
+
 ## Perubahan
 
 - `backend/msa-access.mjs` (baru): service baca-saja, pencarian username/nama (minimal 2 karakter, maksimal 20 hasil, filter kategori), profil organisasi, label penugasan PIC legacy dan inspektor seluruh 36 izin (24 aktif, 12 planned). Hasil pencarian hanya `uid`, `username`, `displayName`, `category`; tanpa email, telepon atau profil anak. Query pilot dibatasi 200; overflow ditolak 409, bukan dipotong diam-diam.
@@ -99,3 +101,71 @@ Description:
 - Add transactional legacy access inspection and organization profiles.
 - Gate portal contracts and cover authorization parity with stub HTTP tests.
 - Document pending authentication wiring and blocked emulator validation.
+
+## Addendum 1de-wire — pemasangan autentikasi (2026-11-16)
+
+Worker: Codex `1de-wire`, branch `agent/1de-wire`, baseline `c0989476bca8867ac807f0d95b01ce2b1c990844`. Pengguna memperluas izin ke `backend/msa-auth.mjs`. Root kerja eksplisit: `D:\Work\ABC Ministry Service App\abc-msa-wt\1de-wire`.
+
+### Status dan perubahan terbaru
+
+- **IMPLEMENTED / UNIT TESTED:** `api.access` terpasang setelah inisialisasi core/events/calendar, hanya jika `api.core` tersedia, `ABC_MSA_AUTHZ==='1'` dan `root.id` berawalan `test-`. Flag mati tidak menambah properti `access` dan tidak memuat modul access baru. Flag tetap diperiksa ulang oleh layanan saat dipanggil.
+- Snippet impor statis semula terbukti menimbulkan cycle `msa-core → msa-accounts → admin-accounts → admin-auth → msa-auth → msa-access → msa-authz → msa-core`, dengan `ReferenceError: Cannot access 'coreRoles' before initialization`. Wiring final memakai dynamic import saat metode access pertama dipanggil, dengan satu instance layanan per factory autentikasi. Factory autentikasi tetap sinkron. Tidak mengubah evaluator, katalog, keputusan izin, atau modul existing.
+- `tests/msa-access.test.mjs`: satu tes entrypoint factory nyata dengan store memori, provider fiktif dan authority akun A1 nyata. Memeriksa profile/search/inspect/context, modul dengan/tanpa events, gate lokal, flag mati, core tidak tersedia, namespace non-test dan recheck setelah flag/namespace berubah. Fixture menambahkan `roles` sesuai kontrak A1.
+- Berkas perubahan lanjutan hanya `backend/msa-auth.mjs`, `tests/msa-access.test.mjs`, laporan ini. `backend/msa-access.mjs` dan `backend/msa-portal-session.mjs` tidak perlu diubah. Tidak menambah dependensi atau tes emulator yang belum dapat dijalankan.
+
+### Kontrak yang berubah
+
+Kontrak HTTP/profil yang didokumentasikan sebelumnya kini dapat dijangkau melalui `createMsaAuthentication().access`, bukan hanya layanan yang dipasang manual di stub. Bentuk respons, rute, header, kode `organization-revoked` dan probe modul global tidak berubah dalam lanjutan ini. `superadmin` tetap indikator authority A1/legacy yang ada; keputusan Stage 8/9 tetap bergantung pada sumber M2, dan izin planned tetap denied.
+
+### Verifikasi aktual lanjutan
+
+| Perintah | AUTHZ | Hasil langsung |
+|---|---|---|
+| `node --test tests/msa-authz.test.mjs tests/msa-authz-store.test.mjs tests/msa-access.test.mjs` | tidak disetel | 42/42 lulus, 0 gagal/skip, exit 0 |
+| Perintah unit yang sama | `1` | 42/42 lulus, 0 gagal/skip, exit 0 |
+| `npm.cmd run check` | tidak disetel | 264 JS/MJS lulus sintaks/import, exit 0 |
+| `npm.cmd run check` | `1` | 264 JS/MJS lulus sintaks/import, exit 0 |
+| `node --input-type=module -e "await import('./backend/msa-core.mjs'); console.log('core entry import OK')"` | tidak disetel | lulus, exit 0 |
+| Perintah impor terpisah yang sama untuk `backend/msa-auth.mjs` dan `backend/admin-auth.mjs` | tidak disetel | keduanya lulus, masing-masing exit 0 |
+| `git diff --check` | — | lulus, exit 0; peringatan konversi LF/CRLF hanya pada perubahan konfigurasi awal |
+
+Run unit pertama memakai snippet statis gagal dua tes: cycle pada entrypoint authz-store dan fixture wiring belum memiliki `roles`. Keduanya diperbaiki; tabel di atas adalah hasil final setelah koreksi, bukan hasil run pertama.
+
+`Test-Path node_modules` menghasilkan `False`. Sesuai instruksi pengguna, tidak memasang/meminjam dependensi dan tidak mengulang delapan runner yang diketahui membutuhkan dependensi. Tidak menjalankan emulator/browser/full suite pada lanjutan ini; kegagalan full suite pada bagian historis belum dievaluasi ulang. Tes unit entrypoint menggunakan store memori, bukan bukti login provider/Firestore nyata. Pembacaan skill Codebase Memory ditolak permission; sumber terkait diperiksa langsung. Karpathy dibaca. Pencarian registry memori tidak menemukan catatan relevan.
+
+### Kebutuhan integrasi
+
+Blocker izin/wiring pada laporan awal telah selesai. Setelah dependensi tersedia melalui operator, integrator perlu menjalankan urutan berikut pada workspace integrasi, masing-masing harus lulus (berhenti dan periksa jika gagal):
+
+```powershell
+Remove-Item Env:ABC_MSA_AUTHZ -ErrorAction SilentlyContinue
+npm.cmd run test:stage8
+npm.cmd run test:stage9a
+npm.cmd run test:stage9b1
+npm.cmd run test:stage9b2
+npm.cmd run test:msa-a2-3
+$env:ABC_MSA_AUTHZ='1'
+npm.cmd run test:stage8
+npm.cmd run test:stage9a
+npm.cmd run test:stage9b1
+npm.cmd run test:stage9b2
+npm.cmd run test:msa-a2-3
+Remove-Item Env:ABC_MSA_AUTHZ
+```
+
+`test:msa-a2-3` mencakup runner Chrome portal login/navigasi/kedaluwarsa yang ada. Integrator juga perlu membuktikan login/sesi dengan **Stage 8 aktif** (beserta prasyarat A2.2), namespace `test-*`, akun fiktif dan port terisolasi pada kedua flag: `POST /api/portal/login`, simpan cookie HttpOnly, lalu `GET /api/portal/session`, header `X-MSA-Portal: 1` dan Origin lokal sesuai server. Flag mati harus tetap `{uid,username,role,modules,expiresAt}`; flag hidup harus mengembalikan organisasi dan menghilangkan role non-Superadmin. Uji kedua rute inspektor sebagai Superadmin/non-Superadmin dan dispatch dengan organisasi yang dicabut. Ini daftar pemeriksaan integrator, **belum dijalankan** worker.
+
+Kebutuhan UI M1 dan keterbatasan M3/step-up/penjaga bersama/rate limiter tetap seperti laporan awal; tidak menyentuh UI, server, rules atau konfigurasi agen. Aset `/msa-access.html` masih pekerjaan UI terpisah.
+
+### Serah terima
+
+Worker menyelesaikan wiring dan verifikasi unit/check; penerimaan emulator/browser **belum selesai**, produksi tetap NO-GO. Tidak delegasi, commit, merge, push, deploy atau instalasi. Perubahan lokal awal pada `.agents/` dan `.codex/config.toml` dipertahankan, termasuk `collab-guard.mjs` dan `policy.mjs` yang ada saat awal lanjutan. Integrator membaca addendum ini dan diff terbaru sebelum menyunting; tidak perlu memasang ulang snippet statis dari bagian historis.
+
+Usulan commit lanjutan:
+
+Summary: `feat(access): wire gated access service into authentication`
+
+Description:
+- Lazily wire the access service after core and event initialization.
+- Cover factory wiring and disabled gates with in-memory tests.
+- Record import-cycle resolution and pending emulator validation.

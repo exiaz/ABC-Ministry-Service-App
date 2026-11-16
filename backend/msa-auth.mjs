@@ -129,6 +129,18 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
   if(api.events&&process.env.ABC_MSA_STAGE9B1==='1')api.calendar=createMsaCalendar({db,root,core:api.core,events:api.events,now});
   if(api.calendar&&process.env.ABC_MSA_STAGE9B2==='1')api.scheduling=createMsaScheduling({db,root,core:api.core,events:api.events,calendar:api.calendar,now});
   if(api.scheduling)api.attendanceSummary=createMsaAttendanceSummary({db,root,accounts,enabled:()=>api.scheduling.enabled(),now});
+  if(api.core&&process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-')){
+    // Static import cycles through admin-auth/accounts before coreRoles is initialized.
+    let access;
+    const service=()=>access??=import('./msa-access.mjs').then(({createMsaAccess})=>createMsaAccess({db,root,auth,core:api.core,accounts,assertLocal,now,events:!!api.events,calendar:!!api.calendar}));
+    api.access={
+      enabled:()=>process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-'),
+      profile:async actor=>(await service()).profile(actor),
+      search:async(actor,filter)=>(await service()).search(actor,filter),
+      inspect:async(actor,uid,organizationId)=>(await service()).inspect(actor,uid,organizationId),
+      context:async(actor,organizationId)=>(await service()).context(actor,organizationId)
+    };
+  }
   if(process.env.ABC_MSA_VISUAL_V1A==='1'){
     const gate=createVisualPilotGate();
     api.visual=createMsaVisual({db,root,accounts,now,enabled:()=>{assertLocal();gate.enabled();}});
