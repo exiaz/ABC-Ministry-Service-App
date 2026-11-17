@@ -81,7 +81,7 @@ test('2. teks "git reset" dalam prompt/heredoc/kutipan tidak diblokir palsu', ()
 });
 
 test('3. perintah Git destruktif asli ditolak (termasuk dibungkus)', () => {
-  for (const c of ['git reset --hard', 'git -C . push origin main', 'git commit --amend -m x', 'git commit --amen -m x', 'git commit -m x && git push', 'echo hi && git clean -fd', 'bash -c "git checkout ."', 'powershell -Command "git rebase main"', 'git branch -D x', 'git worktree remove x', 'git stash', 'FOO=1 git merge x', 'git status; git push'])
+  for (const c of ['git reset --hard', 'git push --force origin main', 'git push --force-with-lease', 'git push -uf origin main', 'git push --delete origin main', 'git push --del origin main', 'git push --mirror', 'git push --prune', 'git push origin :main', 'git push origin +main:main', 'git commit --amend -m x', 'git commit --amen -m x', 'git commit -m x && git push -f', 'echo hi && git clean -fd', 'bash -c "git checkout ."', 'powershell -Command "git rebase main"', 'git branch -D x', 'git worktree remove x', 'git stash', 'FOO=1 git merge x', 'git status; git push -f'])
     assert.equal(sh('D3', c).denied, true, c);
   assert.equal(pre('D3', 'PowerShell', {command: 'git reset --hard'}).denied, true);
 });
@@ -96,14 +96,16 @@ test('8. penulisan ke berkas logis yang sama dicegah, berkas lain boleh', () => 
   stop('W3');
 });
 
-test('planner commits released worker output, keeps reservations and denies worker commits', () => {
+test('planner commits and pushes released worker output, keeps reservations and denies worker Git', () => {
   const coord = createCoord(repo), worktree = canonical(repo);
+  const remote = file('remote.git');
+  g('init', '--bare', '-q', remote);
   for (const agent of ['claude', 'codex', 'antigravity']) {
     const session = 'commit-planner-' + agent, worker = 'commit-worker-' + agent;
     coord.session({session, agent, worktree});
     const parent = coord.parent({session, agent, worktree});
     coord.open({id: worker, parent, parentIdentity: {session, agent, worktree}, agent, worktree, scopes: ['a.txt'], fixed: true});
-    const command = 'git commit -m worker-output', tool_use_id = 'commit-' + agent;
+    const command = 'git commit -m worker-output && git push remote.git main', tool_use_id = 'commit-' + agent;
     const payload = agent === 'antigravity'
       ? {conversationId: session, stepIdx: 1, workspacePaths: [repo], toolCall: {name: 'run_command', args: {CommandLine: command}}}
       : {hook_event_name: 'PreToolUse', session_id: session, cwd: repo, tool_name: 'Bash', tool_use_id, tool_input: {command}};
@@ -117,6 +119,8 @@ test('planner commits released worker output, keeps reservations and denies work
     assert.equal(pre('commit-other', 'Write', {file_path: file('b.txt')}).denied, true);
     g('add', '--', 'a.txt'); g('commit', '-q', '-m', 'worker-output');
     assert.equal(g('show', 'HEAD:a.txt').trim(), agent);
+    g('push', remote, 'main');
+    assert.equal(g('--git-dir', remote, 'show', 'main:a.txt').trim(), agent);
     if (agent === 'antigravity') hook(agent, payload, {event: 'PostToolUse'});
     else hook(agent, {...payload, hook_event_name: 'PostToolUse'});
     assert.equal(pre('commit-other', 'Write', {file_path: file('b.txt')}).denied, false);
@@ -124,6 +128,17 @@ test('planner commits released worker output, keeps reservations and denies work
     if (agent === 'antigravity') hook(agent, payload, {event: 'Stop'});
     else hook(agent, {...payload, hook_event_name: 'Stop'});
   }
+});
+
+test('ordinary planner push forms use reservations; workers cannot push', () => {
+  for (const command of ['git push', 'git -C . push origin main', 'git push -u origin HEAD', 'git push --dry-run origin main:main', 'git status; git push', 'powershell -Command "git push origin main"']) {
+    const r = sh('push-planner', command);
+    assert.equal(r.denied, false, command);
+    assert.match(sh('push-other', 'git push origin main').reason, /SCOPE_CONFLICT/);
+    post('push-planner', r.id, 'Bash', {command});
+    for (const mode of ['read', 'write']) assert.match(sh('push-worker', command, {env: {MSA_DELEGATED: '1', MSA_TASK_ID: 'push-worker', MSA_MODE: mode}}).reason, /DESTRUCTIVE_GIT/);
+  }
+  stop('push-planner'); stop('push-other');
 });
 
 test('8b. shell penulis tak dikenal memegang klaim hanya selama tool berjalan', () => {

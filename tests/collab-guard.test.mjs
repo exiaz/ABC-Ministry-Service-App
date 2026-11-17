@@ -48,14 +48,15 @@ test('Shared hook rejects historical sources, Git metadata and mixed patches wit
   }
 });
 
-test('Shared hook rejects Git mutations while allowing read-only shell inspection',t=>{
+test('Shared hook rejects destructive Git mutations and allows planner commit/push',t=>{
   active=agentWorkspace(t);
   for(const agent of ['claude','codex']){
-    for(const command of ['git reset --hard','git switch development','git merge codex/example','git commit --amend -m example','git push','git -C "some folder" clean -fd','git worktree remove other','git branch -D old']){
+    for(const command of ['git reset --hard','git switch development','git merge codex/example','git commit --amend -m example','git push --force','git push origin :old','git -C "some folder" clean -fd','git worktree remove other','git branch -D old']){
       assert.equal(run(agent,{hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command}}).permissionDecision,'deny',command);
     }
     assert.equal(run(agent,{hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command:'git status --short'}}).permissionDecision,undefined);
     assert.equal(run(agent,{hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command:'git commit -m example'}}).permissionDecision,undefined);
+    assert.equal(run(agent,{hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command:'git push'}}).permissionDecision,undefined);
   }
 });
 

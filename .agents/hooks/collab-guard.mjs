@@ -51,7 +51,7 @@ const deny = (code, reason) => {
   out(ag ? JSON.stringify({decision: 'deny', reason: text}) : JSON.stringify({hookSpecificOutput: {hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: text}}));
   process.exit(0);
 };
-const ctx = {allowCommit: !delegated, isSelfScript: s => within(canonical(path.resolve(n.cwd, s)), root + '/.agents')};
+const ctx = {allowCommit: !delegated, allowPush: !delegated, isSelfScript: s => within(canonical(path.resolve(n.cwd, s)), root + '/.agents')};
 const finish = () => process.exit(0);
 const needIds = () => { if (typeof n.session !== 'string' || !n.session || typeof n.toolId !== 'string' || !n.toolId || n.toolId.endsWith(':undefined')) deny('MISSING_ID', 'session_id/tool_use_id diperlukan sebelum penulisan.'); };
 

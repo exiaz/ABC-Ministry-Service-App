@@ -78,6 +78,10 @@ function classifyGit(args, ctx) {
   if (!sub) return 'read';
   // Commit baru oleh planner tetap mengambil klaim penulis; amend tetap penulisan ulang riwayat.
   if (sub === 'commit' && ctx.allowCommit && !rest.some(a => /^--am/.test(a))) return 'write';
+  // Push biasa oleh planner memakai klaim yang sama; opsi di luar daftar tetap ditolak.
+  if (sub === 'push' && ctx.allowPush && rest.every(a => a.startsWith('-')
+    ? /^(?:-u|-v|-q|--set-upstream|--verbose|--quiet|--dry-run|--porcelain|--atomic|--tags|--follow-tags|--)$/.test(a)
+    : !/^[+:]/.test(a))) return 'write';
   if (GIT_DENY.has(sub)) return 'deny';
   if (GIT_READ.has(sub)) return 'read';
   if (sub === 'branch') return rest.some(a => /^(-[dDmMcC]|--(delete|move|copy|set-upstream-to|unset-upstream|edit-description))/.test(a)) ? 'deny' : rest.some(a => !a.startsWith('-') && !a.startsWith('--list')) && !rest.some(a => /^(-l|--list|-a|-r|-v|-vv|--show-current|--contains|--merged|--no-merged)/.test(a)) ? 'deny' : 'read';
