@@ -13,7 +13,8 @@ test('access inspector is an active platform permission in the protected Superad
   assert.ok(systemRoles['platform-superadmin'].permissions.includes('system:access:inspect'));
 });
 const delegation=()=>{
-  const giver={actor:actor('fictional-supervisor',{category:'supervisor'}),grants:[grant('supervisor',{id:'supervisor-source',uid:'fictional-supervisor',validUntil:NOW+2000})]};
+  const roles=[custom({id:'supervisor-test',permissions:[...systemRoles.supervisor.permissions,'team:read']})];
+  const giver={actor:actor('fictional-supervisor',{category:'supervisor'}),roles,grants:[grant('supervisor-test',{id:'supervisor-source',uid:'fictional-supervisor',validUntil:NOW+2000})]};
   const a=assignment({authority:'delegated',grantorUid:giver.actor.uid,grantorSourceIds:['supervisor-source']});
   return {giver,a,input:context({...giver,target:actor(),assignment:a})};
 };
@@ -24,9 +25,17 @@ test('catalog, nested system roles and assignment kinds are immutable; planned p
   assert.throws(()=>systemRoles.staff.permissions.push('system:roles:manage'),TypeError);
   assert.throws(()=>assignmentTypes['event-pic'].packages['legacy-read'].push('events:edit'),TypeError);
   for(const r of Object.values(systemRoles))assert.equal(validateRole(r).allowed,true,r.id);
-  assert.equal(validateRole(custom({permissions:['partners:read']})).allowed,false);
+  assert.equal(validateRole(custom({permissions:['partners:read']})).allowed,true);
   assert.equal(allowed({permission:'rundown:edit',assignments:[assignment()]}),false);
-  assert.equal(permissionCatalog['team:read'],undefined);
+  assert.deepEqual(permissionCatalog['team:read'],{status:'active',allowedScopes:['event']});
+});
+
+test('Phase 2 catalog activates eight permissions; contact category denies even a platform grant',()=>{
+  for(const code of ['partners:read','partners:write','partner-contact:read','team:read','partners:kinds:manage','divisions:manage','tags:define','tags:assign'])assert.equal(permissionCatalog[code].status,'active',code);
+  for(const role of ['org-manager','supervisor','staff'])for(const code of ['partners:read','partners:write','partner-contact:read','divisions:manage'])assert.ok(systemRoles[role].permissions.includes(code));
+  for(const role of ['org-manager','supervisor'])assert.ok(systemRoles[role].permissions.includes('tags:assign'));
+  assert.equal(systemRoles.staff.permissions.includes('tags:assign'),false);
+  for(const g of [grant('org-manager'),superGrant()])assert.equal(allowed({actor:actor(undefined,{category:'volunteer'}),grants:[g],permission:'partner-contact:read'}),false);
 });
 
 test('custom roles validate stable IDs, active permission sets, scopes and protected system identities',()=>{
@@ -129,6 +138,12 @@ test('volunteer/mentor categories never receive private child data through custo
   for(const category of ['volunteer','mentor','org-manager','org-owner',undefined])assert.equal(allowed({actor:actor(undefined,{category}),roles:[r],grants:[g],permission:'students:private:read'}),false);
   for(const category of ['staff','supervisor','leader'])assert.equal(allowed({actor:actor(undefined,{category}),roles:[r],grants:[g],permission:'students:private:read'}),true);
   assert.equal(allowed({actor:actor(undefined,{category:'volunteer'}),grants:[superGrant()],permission:'students:private:read'}),true);
+});
+
+test('partner contacts need staff-or-higher category, including accounts without a category (fail-closed)',()=>{
+  const r=custom({permissions:['partner-contact:read']}),g=grant(r.id);
+  for(const category of ['volunteer','mentor',undefined])assert.equal(allowed({actor:actor(undefined,{category}),roles:[r],grants:[g],permission:'partner-contact:read'}),false);
+  for(const category of ['staff','supervisor','leader'])assert.equal(allowed({actor:actor(undefined,{category}),roles:[r],grants:[g],permission:'partner-contact:read'}),true);
 });
 
 test('delegation is bounded by kind and grantor source expiry; revoked grantor invalidates assignments (§12.2)',()=>{

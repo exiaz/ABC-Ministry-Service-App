@@ -16,6 +16,7 @@ const names={
   'legacy:read':'Baca sumber lama','devices:pairing:issue':'Terbitkan kode perangkat','devices:pairing:revoke':'Cabut kode perangkat','devices:pairing:read':'Baca kode perangkat',
   'rundown:read':'Baca susunan acara','rundown:edit':'Sunting susunan acara','rundown:publish':'Terbitkan susunan acara',
   'partners:read':'Baca mitra','partners:write':'Kelola mitra','partner-contact:read':'Baca kontak mitra',
+  'team:read':'Baca tim pelayanan','partners:kinds:manage':'Kelola jenis mitra','divisions:manage':'Kelola divisi','tags:define':'Kelola jenis tag','tags:assign':'Pasang tag akun',
   'volunteers:read':'Baca volunteer','volunteers:write':'Kelola volunteer','volunteer-contact:read':'Baca kontak volunteer',
   'invitations:send':'Kirim undangan','inventory:*':'Kelola inventaris','finance:*':'Kelola keuangan'
 };
@@ -109,6 +110,7 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
       if(!isSuper&&!allowed.length)continue;
       const modules=[];
       if(events&&allowed.includes('events:read'))modules.push(eventModule);
+      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
       if(allowed.includes('organization:read'))modules.push(coreModule);
       if(isSuper)modules.push(inspectorModule);
       const assignments=[];

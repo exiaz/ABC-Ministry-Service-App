@@ -125,6 +125,12 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
   if(api.deviceLifecycle&&process.env.ABC_MSA_A2_4B==='1')api.recovery=createMsaRecovery({db,root,auth,registration,now,assertEnabled:()=>{assertLocal();mentorAccounts.lifecycle.enabled();registration.enabled();}});
   if(api.recovery&&process.env.ABC_MSA_A2_4C==='1')api.migration=createMsaMigration({db,root,auth,registration,repository,now,assertEnabled:()=>{assertLocal();api.recovery.enabled();}});
   if(registration&&process.env.ABC_MSA_STAGE8==='1')api.core=createMsaCore({db,root,auth,repository,now,assertEnabled:()=>{assertLocal();registration.enabled();}});
+  if(api.core&&process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_MSA_AUTHZ_M3==='1'&&root.id.startsWith('test-')){
+    let partners;
+    const service=()=>partners??=import('./msa-partners.mjs').then(({createMsaPartners})=>createMsaPartners({db,root,auth,core:api.core,assertLocal,now}));
+    api.partners=Object.fromEntries(['kinds','saveKind','list','detail','save','contacts','saveContact'].map(name=>[name,async(...args)=>(await service())[name](...args)]));
+    api.partners.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Direktori mitra uji tidak aktif.');api.core.enabled();};
+  }
   if(api.core&&process.env.ABC_MSA_STAGE9A==='1')api.events=createMsaEvents({db,root,auth,core:api.core,now});
   if(api.events&&process.env.ABC_MSA_STAGE9B1==='1')api.calendar=createMsaCalendar({db,root,core:api.core,events:api.events,now});
   if(api.calendar&&process.env.ABC_MSA_STAGE9B2==='1')api.scheduling=createMsaScheduling({db,root,core:api.core,events:api.events,calendar:api.calendar,now});

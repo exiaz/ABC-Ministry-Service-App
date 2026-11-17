@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createMsaCore,coreRoles,coreMembershipId,authProvider} from '../backend/msa-core.mjs';
 import {createMsaEvents} from '../backend/msa-events.mjs';
 import {loadSnapshot,m3Enabled} from '../backend/msa-authz-store.mjs';
-import {evaluate,permissionCatalog} from '../backend/msa-authz.mjs';
+import {evaluate,permissionCatalog,systemRoles} from '../backend/msa-authz.mjs';
 import {createMsaAccess} from '../backend/msa-access.mjs';
 import {NOW,DAY,legacyFixture,resource} from './fixtures/msa-authz.mjs';
 
@@ -218,7 +218,8 @@ test('restrictions beat grants and stay in force after reactivation (R3); absolu
 test('assignments load with their grantor; a grantor who loses rights ends the assignment (§12.2)',async t=>{
   m3env(t);const r=withQueries(runtime()),event=resource();
   const evaluateEvent=async options=>evaluate({...(await snap(r,options)).input,resource:event,permission:'events:edit'}).allowed;
-  const grantor=patch=>put(r,'msaRoleGrants','supervisor-source',gdoc({id:'supervisor-source',uid:'fictional-supervisor',roleId:'supervisor',...patch}));
+  put(r,'msaRoles','supervisor-test',{id:'supervisor-test',label:'Supervisor uji',kind:'custom',status:'active',permissions:[...systemRoles.supervisor.permissions,'team:read'],allowedScopes:['organization']});
+  const grantor=patch=>put(r,'msaRoleGrants','supervisor-source',gdoc({id:'supervisor-source',uid:'fictional-supervisor',roleId:'supervisor-test',...patch}));
   account(r,'fictional-supervisor');grantor({});
   put(r,'msaAssignments','pic-1',{id:'pic-1',uid:'fictional-user',type:'event-pic',resource:{type:'event',id:event.id,organizationId:event.organizationId},scope:{type:'resource',resourceType:'event',id:event.id,organizationId:event.organizationId},status:'active',revision:1,accountRevision:2,identityRevision:3,validFrom:NOW-1000,validUntil:NOW+1000,authority:'delegated',grantorUid:'fictional-supervisor',grantorSourceIds:['supervisor-source']});
   assert.equal(await can(r,'events:edit'),false,'sumber daya organisasi tidak dicakup penugasan event');
@@ -235,7 +236,8 @@ test('assignments load with their grantor; a grantor who loses rights ends the a
 test('1G: wired member/access forward the Auth-provider check; delegated assignment follows the grantor provider state',async t=>{
   m3env(t);const r=withQueries(runtime()),event=resource(),provider=authProvider(r.auth);
   account(r,'fictional-supervisor');
-  put(r,'msaRoleGrants','supervisor-source',gdoc({id:'supervisor-source',uid:'fictional-supervisor',roleId:'supervisor'}));
+  put(r,'msaRoles','supervisor-test',{id:'supervisor-test',label:'Supervisor uji',kind:'custom',status:'active',permissions:[...systemRoles.supervisor.permissions,'team:read'],allowedScopes:['organization']});
+  put(r,'msaRoleGrants','supervisor-source',gdoc({id:'supervisor-source',uid:'fictional-supervisor',roleId:'supervisor-test'}));
   put(r,'msaAssignments','pic-1',{id:'pic-1',uid:'fictional-user',type:'event-pic',resource:{type:'event',id:event.id,organizationId:event.organizationId},scope:{type:'resource',resourceType:'event',id:event.id,organizationId:event.organizationId},status:'active',revision:1,accountRevision:2,identityRevision:3,validFrom:NOW-1000,validUntil:NOW+1000,authority:'delegated',grantorUid:'fictional-supervisor',grantorSourceIds:['supervisor-source']});
   const decide=async()=>evaluate({...(await snap(r,{providerCheck:provider})).input,resource:event,permission:'events:edit'}).allowed;
   assert.equal(await decide(),true,'pemberi aktif di penyedia');

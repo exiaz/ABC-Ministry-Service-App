@@ -14,6 +14,7 @@ import {AttendanceError} from './attendance.mjs';
 import {AdminSessionError,createAdminSessionRoutes} from './admin-session-http.mjs';
 import {accountRoute} from './admin-accounts-http.mjs';
 import {msaRoute} from './msa-http.mjs';
+import {partnersRoute} from './msa-route.mjs';
 import {msaMentorRoute,mentorSessionHeader} from './msa-mentor-http.mjs';
 import {createMentorSessions} from './msa-mentor-session.mjs';
 
@@ -38,6 +39,7 @@ export function createRosterServer({credentials=createInMemoryCredentialReposito
       if(cors?.denied||cors&&!local){send(403,{error:'Origin mentor tidak diizinkan.'});return;}
       if(cors){corsHeaders=cors.headers;if(req.method==='OPTIONS'){send(204,{});return;}}
       if(mentorSessions&&await mentorSessions.handle(req,res,url,send))return;
+      if(await partnersRoute({req,url,authorization,local,adminAuthentication,send}))return;
       if(await msaRoute({req,url,authorization,local,adminAuthentication,send}))return;
       if(await msaMentorRoute({req,url,authorization,local,adminAuthentication,pairing,mentorOrigin,send}))return;
       // Every administrative operation must remain inside this guarded branch.
