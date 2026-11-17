@@ -9,6 +9,24 @@ import {NOW,DAY,actor,organization,resource,grant,assignment,context,superGrant,
 const custom=(patch={})=>({id:'fictional-custom',label:'Pemeriksa fiktif',kind:'custom',status:'active',permissions:['events:read'],allowedScopes:['organization'],...patch});
 const allowed=input=>evaluate(context(input)).allowed;
 
+test('2D program PIC inherits only its program events, enforces annual expiry, grantor subset and current restrictions',()=>{
+  const r=resource(),program={type:'program',id:r.programId,organizationId:r.organizationId,organization:r.organization,program:r.program};
+  const giver={actor:actor('program-supervisor',{category:'supervisor'}),grants:[grant('supervisor',{uid:'program-supervisor',id:'source',scope:{type:'program',organizationId:r.organizationId,programId:r.programId}})]};
+  const a=assignment({type:'program-pic',resource:{type:'program',id:r.programId,organizationId:r.organizationId},scope:{type:'resource',resourceType:'program',id:r.programId,organizationId:r.organizationId},validFrom:NOW,validUntil:NOW+365*DAY,authority:'delegated',grantorUid:giver.actor.uid,grantorSourceIds:['source']});
+  const input=context({assignments:[a],grantors:[giver]});
+  assert.equal(checkAssignment({...input,...giver,resource:program,target:actor(),assignment:a}).allowed,true);
+  assert.equal(evaluate({...input,resource:program,permission:'programs:read'}).allowed,true);
+  for(const permission of ['events:read','events:create','events:edit'])assert.equal(evaluate({...input,permission}).allowed,true,permission);
+  for(const permission of ['events:publish','events:cancel','assignments:manage','programs:write'])assert.equal(evaluate({...input,permission}).allowed,false,permission);
+  assert.equal(evaluate({...input,resource:resource({id:'another',event:{...r.event,id:'another',programId:'elsewhere'},programId:'elsewhere',program:{...r.program,id:'elsewhere'}})}).allowed,false);
+  assert.equal(evaluate({...input,resource:resource({organizationId:'elsewhere',organization:organization('elsewhere'),event:{...r.event,organizationId:'elsewhere'},program:{...r.program,organizationId:'elsewhere'}})}).allowed,false);
+  assert.equal(evaluate({...input,now:a.validUntil}).allowed,false);
+  assert.equal(evaluate({...input,assignments:[{...a,validUntil:a.validUntil+1}]}).allowed,false);
+  assert.equal(evaluate({...input,resource:{type:'platform',id:'platform'},assignments:[null,{}]}).allowed,false);
+  giver.grants[0].status='revoked';assert.equal(evaluate(input).allowed,false);giver.grants[0].status='active';
+  giver.restrictions=[{id:'blocked',uid:giver.actor.uid,status:'active',permission:'events:edit',scope:{type:'program',organizationId:r.organizationId,programId:r.programId}}];assert.equal(evaluate(input).allowed,false);
+});
+
 test('2C divisions fail closed without staff category and fulltimer; tag alone grants nothing; K1 remains absolute',()=>{
   for(const category of ['staff','supervisor','leader']){
     assert.equal(allowed({permission:'divisions:manage',actor:actor(undefined,{category,tags:['fulltimer']}),grants:[grant('staff')]}),true);

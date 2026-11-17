@@ -4,7 +4,7 @@ import {coreMutationInput,authProvider} from './msa-core.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {evaluate,checkAssignment,assignmentTypes,permissionCatalog,assignmentGrantSources,hasOrganizationSource} from './msa-authz.mjs';
 import {createMsaTags} from './msa-tags.mjs';
-import {defaultMentorAt} from '../assignments.js';
+import {defaultMentorAt,selectableMentors,setPermanentMentor,setTemporaryMentor} from '../assignments.js';
 import {jakartaToday} from '../dates.js';
 import {validRosterScope} from './access-control.mjs';
 
@@ -79,12 +79,13 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
     const superadmin=evaluate({...input,permission:'system:roles:manage'}).reasons.includes('Superadmin platform aktif.');
     const sources=assignmentGrantSources(input).sort((a,b)=>(b.validUntil??Infinity)-(a.validUntil??Infinity));
     if(!superadmin&&!sources.length)denied();
-    const typeLimit=spec.eventGraceDays?input.resource.event.startAt+spec.eventGraceDays*86400000:input.resource.program?.validUntil;
+    const typeLimit=spec.eventGraceDays?input.resource.event.startAt+spec.eventGraceDays*86400000:(v.validFrom??at)+spec.reviewDays*86400000;
     if(!time(typeLimit))fail(409,'Batas akhir jenis penugasan belum ditetapkan pada program atau pelayanan.');
     const maxValidUntil=Math.min(typeLimit,superadmin?Infinity:sources[0].validUntil??Infinity);
     if(maxValidUntil<=at)fail(409,'Batas kewenangan penugasan sudah berakhir.');
     const until=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(maxValidUntil);
-    return {maxValidUntil,limitText:'Paling lambat '+until+(maxValidUntil<typeLimit?' karena batas kewenangan Anda.':' karena batas masa penugasan ini.'),impact:permissions.map(p=>labels[p]),authority:superadmin?'superadmin':'delegated',grantorSourceIds:superadmin?[]:[sources[0].id]};
+    const impact=v.type==='program-pic'?['Dapat membaca program, serta membaca, membuat dan mengubah pelayanan di program ini sampai '+new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(v.validUntil??maxValidUntil)]:permissions.map(p=>labels[p]);
+    return {maxValidUntil,limitText:'Paling lambat '+until+(maxValidUntil<typeLimit?' karena batas kewenangan Anda.':' karena batas masa penugasan ini.'),impact,authority:superadmin?'superadmin':'delegated',grantorSourceIds:superadmin?[]:[sources[0].id]};
   }
   async function prepareAssignment(tx,input,v,at,key,revision){
     const recipient=await target(tx,v.uid,input.resource.organizationId,at),p=plan(input,v,at);
@@ -98,6 +99,26 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
     const decision=checkAssignment({...input,target:recipient.actor,assignment:a,now:at});
     if(!decision.allowed)fail(403,decision.reasons.join(' '));
     return {a,p,recipient};
+  }
+  async function mentorSource(tx,actor,org,at,groupId){
+    const input=await access(tx,actor,org,'assignments:manage',at);
+    const source=(await tx.get(col('msaCoreLegacySources').doc(org))).data();
+    if(source?.status!=='active'||source.namespace!==root.id||source.organizationId!==org)denied();
+    if(!Array.isArray(source.scopes)||source.scopes.length>200)fail(409,'Batas kelompok pilot tercapai atau sumber tidak valid.');
+    if(!groupId)return source;
+    const group=(await tx.get(col('groups').doc(groupId))).data();
+    if(group?.id!==groupId||!source.scopes.some(s=>validRosterScope(s)&&s.schoolId===group.schoolId&&s.groupId===groupId))denied();
+    const resource={...input.resource,type:'group',id:groupId,groupId,schoolId:group.schoolId,namespace:root.id,legacySource:source};
+    if(!evaluate({...input,resource,permission:'assignments:manage'}).allowed)denied();
+    return group;
+  }
+  async function mentorModel(tx,group){
+    const model={groups:[group],mentors:await rows(tx,col('mentors'))};
+    for(const name of ['defaultMentorAssignments','sessionMentorOverrides','mentorAssignmentSnapshots'])model[name]=await rows(tx,col(name).where('groupId','==',group.id));
+    model.mentorAssignmentSnapshots.sort((a,b)=>(a.capturedAt??'').localeCompare(b.capturedAt??''));
+    model.serviceSessions=(await rows(tx,col('serviceSessions').where('schoolId','==',group.schoolId))).filter(v=>Array.isArray(v.groupIds)&&v.groupIds.includes(group.id));
+    model.mentorAssignmentEvents=[];
+    return model;
   }
   const api={
     enabled,
@@ -172,22 +193,44 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
       },{type:value.programId?'program':'organization',resourceId:value.programId??org});
     },
     async mentors(actor,org){enabled();return db.runTransaction(async tx=>{
-      const at=now();await access(tx,actor,org,'assignments:manage',at);
-      const source=(await tx.get(col('msaCoreLegacySources').doc(org))).data(),groups=[];
-      if(source?.status==='active'&&source.namespace===root.id&&source.organizationId===org){
-        if(!Array.isArray(source.scopes)||source.scopes.length>200)fail(409,'Batas kelompok pilot tercapai atau sumber tidak valid.');
-        for(const scope of source.scopes??[]){
-          if(!validRosterScope(scope)||groups.some(g=>g.id===scope.groupId))continue;
-          const group=(await tx.get(col('groups').doc(scope.groupId))).data();if(group?.id!==scope.groupId||group.schoolId!==scope.schoolId)continue;
-          const history=await rows(tx,col('defaultMentorAssignments').where('groupId','==',scope.groupId)),mentors=[];
-          for(const mentorId of new Set(history.map(h=>h.mentorId).filter(id))){const m=(await tx.get(col('mentors').doc(mentorId))).data();if(m?.id===mentorId)mentors.push({id:m.id,name:m.name});}
-          const effective=defaultMentorAt({defaultMentorAssignments:history,mentors},scope.groupId,jakartaToday(new Date(at)));
-          groups.push({id:group.id,schoolId:group.schoolId,name:group.name,mentor:effective,history:history.map(h=>({id:h.id,mentorId:h.mentorId,effectiveFrom:h.effectiveFrom,disabledFrom:h.disabledFrom??null}))});
-        }
+      const at=now(),source=await mentorSource(tx,actor,org,at),groups=[],mentors=await rows(tx,col('mentors')),today=jakartaToday(new Date(at));
+      for(const scope of source.scopes){
+        if(!validRosterScope(scope)||groups.some(g=>g.id===scope.groupId))continue;
+        const group=await mentorSource(tx,actor,org,at,scope.groupId);if(group.schoolId!==scope.schoolId)continue;
+        const model=await mentorModel(tx,group),history=model.defaultMentorAssignments;
+        groups.push({id:group.id,schoolId:group.schoolId,name:group.name,mentor:defaultMentorAt(model,group.id,today),history:history.map(h=>({id:h.id,mentorId:h.mentorId,effectiveFrom:h.effectiveFrom,disabledFrom:h.disabledFrom??null,revision:h.revision??0})),sessions:model.serviceSessions.filter(v=>!v.legacy&&v.date>=today).map(v=>({id:v.id,date:v.date,override:model.sessionMentorOverrides.filter(o=>o.serviceSessionId===v.id).map(o=>({id:o.id,mentorId:o.mentorId,revision:o.revision??0}))}))});
       }
-      await access(tx,actor,org,'assignments:manage',at);return {groups,canChange:false,notice:'Penggantian Mentor belum tersedia melalui API aman. Gunakan jalur pengelolaan yang sudah ada.'};
+      await access(tx,actor,org,'assignments:manage',at);return {groups,canChange:true,mentors:selectableMentors({mentors}).map(({id,name})=>({id,name}))};
     });},
-    async changeMentor(actor,org){enabled();await db.runTransaction(tx=>access(tx,actor,org,'assignments:manage',now()));fail(503,'Penggantian Mentor belum tersedia melalui API aman.');}
+    async changeMentor(actor,org,groupId,type,value,serviceSessionId){
+      enabled();
+      if(!id(groupId)||!['permanent','temporary'].includes(type)||type==='temporary'&&!id(serviceSessionId))fail(400,'Pilih kelompok dan jenis penugasan Mentor.');
+      coreMutationInput({...value,expectedRevision:value?.expectedRevision??0},['mentorId','effectiveFrom','existingId']);
+      if(!id(value.mentorId)||value.existingId!==undefined&&!id(value.existingId)||type==='temporary'&&value.effectiveFrom!==undefined)fail(400,'Data penugasan Mentor tidak valid.');
+      return db.runTransaction(async tx=>{
+        const at=now(),group=await mentorSource(tx,actor,org,at,groupId),model=await mentorModel(tx,group);
+        const receipt=col('msaAssignmentReceipts').doc(hash(actor.uid+':'+value.requestId)),fingerprint=hash(JSON.stringify([org,groupId,type,serviceSessionId??null,stable(value)])),prior=(await tx.get(receipt)).data();
+        if(prior){if(prior.fingerprint!==fingerprint)fail(409,'ID pengajuan telah digunakan.');await mentorSource(tx,actor,org,at,groupId);return prior.result;}
+        const collection=type==='permanent'?'defaultMentorAssignments':'sessionMentorOverrides',old=structuredClone(model[collection].find(a=>a.id===value.existingId));
+        if(value.expectedRevision!==undefined&&(old?.revision??0)!==value.expectedRevision)fail(409,'Penugasan telah berubah. Muat ulang form.');
+        const before=structuredClone(model);let next;
+        try{next=type==='permanent'?setPermanentMentor(model,{groupId,mentorId:value.mentorId,effectiveFrom:value.effectiveFrom},value.existingId):setTemporaryMentor(model,{groupId,mentorId:value.mentorId,serviceSessionId},value.existingId);}catch(e){fail(/Muat ulang|Sudah ada|tidak ditemukan/.test(e.message)?409:400,e.message);}
+        next.revision=(old?.revision??0)+1;
+        model[collection].find(row=>row.id===next.id).revision=next.revision;
+        const changes=[];
+        for(const name of [collection,'mentorAssignmentSnapshots','mentorAssignmentEvents']){
+          const original=new Map(before[name].map(row=>[row.id,JSON.stringify(row)]));
+          for(const row of model[name])if(original.get(row.id)!==JSON.stringify(row))changes.push({name,row,exists:original.has(row.id)});
+        }
+        if(changes.length>450)fail(409,'Batas perubahan snapshot pilot tercapai.');
+        await mentorSource(tx,actor,org,at,groupId);enabled();if(!await actor.check())denied();
+        const result={updated:true,id:next.id,revision:next.revision};
+        for(const {name,row,exists} of changes)if(exists)tx.set(col(name).doc(row.id),row);else tx.create(col(name).doc(row.id),row);
+        const audit=row=>row?Object.fromEntries(['id','groupId','serviceSessionId','mentorId','effectiveFrom','disabledFrom','revision'].filter(k=>row[k]!==undefined).map(k=>[k,row[k]])):null;
+        tx.create(col('msaCoreAudit').doc(randomUUID()),{actorUid:actor.uid,operation:'mentor-'+type+'-saved',organizationId:org,reason:value.reason.trim(),previous:audit(old),next:audit(next),at});
+        tx.create(receipt,{fingerprint,result});return result;
+      });
+    }
   };
   api.tags=createMsaTags({col,db,enabled,rows,access,target,mutate,now});
   return api;

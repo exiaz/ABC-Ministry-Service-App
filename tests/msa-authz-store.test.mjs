@@ -229,6 +229,16 @@ test('restrictions beat grants and stay in force after reactivation (R3); absolu
   assert.equal(await can(r,'events:create'),false,'Superadmin dengan masa berlaku tidak absolut');
 });
 
+test('2D store loads program PIC grantor with no program deadline and inherits its event rights',async t=>{
+  m3env(t);const r=withQueries(runtime()),event=resource();
+  account(r,'fictional-supervisor');
+  put(r,'msaRoleGrants','program-source',gdoc({id:'program-source',uid:'fictional-supervisor',roleId:'supervisor',scope:{type:'program',organizationId:event.organizationId,programId:event.programId}}));
+  put(r,'msaAssignments','program-pic',{id:'program-pic',uid:'fictional-user',type:'program-pic',resource:{type:'program',id:event.programId,organizationId:event.organizationId},scope:{type:'resource',resourceType:'program',id:event.programId,organizationId:event.organizationId},status:'active',revision:1,accountRevision:2,identityRevision:3,validFrom:NOW-1000,validUntil:NOW+1000,authority:'delegated',grantorUid:'fictional-supervisor',grantorSourceIds:['program-source']});
+  const decide=async()=>evaluate({...(await snap(r,{providerCheck:async()=>true})).input,resource:event,permission:'events:edit'}).allowed;
+  assert.equal(await decide(),true);assert.equal(await can(r,'events:edit'),false);
+  r.rows.get('msaRoleGrants/program-source').status='revoked';assert.equal(await decide(),false);
+});
+
 test('assignments load with their grantor; a grantor who loses rights ends the assignment (§12.2)',async t=>{
   m3env(t);const r=withQueries(runtime()),event=resource();
   const evaluateEvent=async options=>evaluate({...(await snap(r,options)).input,resource:event,permission:'events:edit'}).allowed;

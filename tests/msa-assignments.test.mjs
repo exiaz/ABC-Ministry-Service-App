@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {createMsaCore} from '../backend/msa-core.mjs';
 import {createMsaAssignments} from '../backend/msa-assignments.mjs';
@@ -9,9 +9,11 @@ import {createMsaAccess} from '../backend/msa-access.mjs';
 import {createRosterServer} from '../backend/server.mjs';
 import {loadSnapshot} from '../backend/msa-authz-store.mjs';
 import {evaluate} from '../backend/msa-authz.mjs';
+import {effectiveMentor} from '../assignments.js';
+import {jakartaToday} from '../dates.js';
 
 const NOW=1800000000000;
-function fixture(t,{namespace='test-assignments'}={}){
+function fixture(t,{namespace='test-assignments',now=()=>NOW}={}){
   const keys=['ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3','ABC_MSA_STAGE8'],prior=keys.map(k=>process.env[k]);keys.forEach(k=>process.env[k]='1');
   t.after(()=>keys.forEach((k,i)=>prior[i]===undefined?delete process.env[k]:process.env[k]=prior[i]));
   const data=new Map(),put=(name,key,row)=>data.set(name+'/'+key,structuredClone(row));
@@ -28,8 +30,8 @@ function fixture(t,{namespace='test-assignments'}={}){
   grant('giver','supervisor','supervisor','org-a',{validUntil:NOW+500000});grant('member','recipient');grant('other','other','volunteer','org-b');
   put('msaCorePrograms','program',{id:'program',organizationId:'org-a',name:'Program fiktif',status:'active',validUntil:NOW+1000000});
   for(const key of ['event','event-2'])put('msaServiceEvents',key,{id:key,name:'Pelayanan fiktif',organizationId:'org-a',programId:'program',startAt:NOW,status:'published'});
-  const core=createMsaCore({db,root,auth,assertEnabled:()=>{},now:()=>NOW}),actor={uid:'supervisor',revision:1,check:async()=>true};
-  const api=createMsaAssignments({db,root,auth,core,now:()=>NOW});
+  const core=createMsaCore({db,root,auth,assertEnabled:()=>{},now}),actor={uid:'supervisor',revision:1,check:async()=>true};
+  const api=createMsaAssignments({db,root,auth,core,now});
   return {data,put,grant,disabled,actor,db,root,auth,core,api};
 }
 const control=(patch={})=>({requestId:randomUUID(),expectedRevision:0,reason:'Penugasan fiktif',confirmed:true,...patch});
@@ -127,15 +129,61 @@ test('2C type deadlines, independent Superadmin assignments, existing ADR rows a
   assert.equal((await a.list(u,'org-a',{resourceType:'event',resourceId:'event'})).assignments.find(a=>a.id==='program-member').statusLabel,'Berakhir');
 });
 
-test('2C program PIC requires an authoritative program end and a directly held permission subset',async t=>{
+test('2D program PIC uses a one-year package and needs no program end or extra supervisor source',async t=>{
   const f=fixture(t),a=f.api,u=f.actor,v=spec({type:'program-pic',resourceId:'program'});
-  await rejects(()=>a.preview(u,'org-a',v),403,'supervisor does not own programs:read');
-  f.grant('program-reader','supervisor','org-manager');
-  assert.ok((await a.preview(u,'org-a',v)).impact.includes('Melihat program ini'));
+  delete f.data.get('msaCorePrograms/program').validUntil;
+  const preview=await a.preview(u,'org-a',v);assert.match(preview.impact[0],/membaca, membuat dan mengubah pelayanan/);
   await a.save(u,'org-a','program-pic',control(v));
   assert.equal((await a.list(u,'org-a',{resourceType:'program',resourceId:'program'})).assignments[0].statusLabel,'Aktif');
-  delete f.data.get('msaCorePrograms/program').validUntil;
-  await rejects(()=>a.preview(u,'org-a',v),409);
+  for(const p of ['events:read','events:create','events:edit'])assert.equal(await decision(f,'recipient',p),true,p);
+  for(const p of ['events:publish','events:cancel','assignments:manage'])assert.equal(await decision(f,'recipient',p),false,p);
+  f.grant('giver','supervisor','supervisor');
+  assert.equal((await a.preview(u,'org-a',v)).maxValidUntil,NOW+365*86400000);
+  await rejects(()=>a.preview(u,'org-a',{...v,validUntil:NOW+365*86400000+1}),403);
+  f.put('msaCorePrograms','other-program',{id:'other-program',organizationId:'org-a',status:'active'});
+  f.data.get('msaServiceEvents/event-2').programId='other-program';assert.equal(await decision(f,'recipient','events:edit','event-2'),false);
+  f.data.get('msaAssignments/program-pic').validUntil=NOW;assert.equal(await decision(f,'recipient','events:edit'),false);
+  f.data.get('msaAssignments/program-pic').validUntil=NOW+100000;f.data.get('msaRoleGrants/giver').status='revoked';f.grant('replacement','supervisor','org-manager');
+  assert.equal((await a.list(u,'org-a',{resourceType:'program',resourceId:'program'})).assignments[0].statusLabel,'Perlu ditugaskan ulang');
+});
+
+test('2D mentor HTTP mutations preserve historical hashes, sync future snapshots, reject stale/replayed/outside writes',async t=>{
+  const f=fixture(t,{now:Date.now}),a=f.api,u=f.actor,today=jakartaToday(),date=days=>new Date(Date.parse(today+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
+  f.grant('giver','supervisor','supervisor');
+  f.put('msaCoreLegacySources','org-a',{organizationId:'org-a',namespace:f.root.id,status:'active',scopes:[{schoolId:'school',groupId:'group',serviceSessionId:'future'}]});
+  f.put('groups','group',{id:'group',schoolId:'school',name:'Kelompok fiktif'});
+  for(const [id,name] of [['mentor-lupi','Kak Lupi'],['mentor-chriz','Kak Chriz'],['mentor-old','Mentor lama']])f.put('mentors',id,{id,name,private:'PRIVATE'});
+  for(const [id,day] of [['past',-2],['before',1],['future',3]])f.put('serviceSessions',id,{id,schoolId:'school',date:date(day),groupIds:['group'],legacy:false});
+  f.put('defaultMentorAssignments','baseline',{id:'baseline',groupId:'group',mentorId:'mentor-lupi',effectiveFrom:'0001-01-01',baseline:true});
+  f.put('mentorAssignmentSnapshots','past',{id:'past',groupId:'group',serviceSessionId:'past',serviceDate:date(-2),mentorId:'mentor-old',mentorName:'Mentor lama',source:'default',assignmentId:'baseline',capturedAt:'2026-01-01'});
+  f.put('sessions','past-batch',{id:'past-batch',groupId:'group',mentor:'Mentor lama'});f.put('records','past-attendance',{id:'past-attendance',status:'present'});
+  const frozen=['defaultMentorAssignments/baseline','mentorAssignmentSnapshots/past','sessions/past-batch','records/past-attendance'],digest=()=>createHash('sha256').update(JSON.stringify(frozen.map(k=>f.data.get(k)))).digest('hex'),before=digest();
+  const authentication={authorize:async()=>({kind:'unauthenticated'}),a1:{assignments:a,authorize:async()=>({uid:u.uid,revision:1})}},server=createRosterServer({adminAuthentication:authentication});
+  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));
+  const origin='http://127.0.0.1:'+server.address().port,base=origin+'/api/stage9a/organizations/org-a/assignments/mentors',path=base+'/group';
+  const post=(url,v,method='POST')=>fetch(url,{method,headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(v)});
+  const v=control({mentorId:'mentor-chriz',effectiveFrom:date(2)}),r=await post(path+'/permanent',v,'PUT');assert.equal(r.status,200);const saved=await r.json();
+  assert.deepEqual(await (await post(path+'/permanent',v)).json(),saved);
+  assert.equal((await post(path+'/permanent',{...v,mentorId:'mentor-lupi'})).status,409);
+  assert.equal((await post(path+'/permanent',control({mentorId:'mentor-chriz',effectiveFrom:date(-1)}))).status,400);
+  assert.equal((await post(base+'/outside/permanent',control({mentorId:'mentor-chriz',effectiveFrom:date(2)}))).status,403);
+  assert.equal((await post(path+'/permanent',control({mentorId:'mentor-old',effectiveFrom:date(4)}))).status,400);
+  const temporary=control({mentorId:'mentor-lupi'}),temporaryPath=path+'/sessions/future/temporary';
+  assert.equal((await post(temporaryPath,temporary)).status,200);assert.equal((await post(temporaryPath,temporary)).status,200);
+  assert.equal((await post(path+'/sessions/past/temporary',control({mentorId:'mentor-chriz'}))).status,400);
+  f.put('serviceSessions','wrong-school',{id:'wrong-school',schoolId:'another-school',date:date(3),groupIds:['group']});
+  assert.equal((await post(path+'/sessions/wrong-school/temporary',control({mentorId:'mentor-chriz'}))).status,400);
+  const model=()=>Object.fromEntries(['mentors','defaultMentorAssignments','sessionMentorOverrides','serviceSessions','mentorAssignmentSnapshots'].map(name=>[name,[...f.data].filter(([key])=>key.startsWith(name+'/')).map(([,v])=>v)]));
+  assert.equal(effectiveMentor(model(),'group','before').mentorId,'mentor-lupi');assert.equal(effectiveMentor({...model(),sessionMentorOverrides:[]},'group','future').mentorId,'mentor-chriz');
+  assert.equal(effectiveMentor(model(),'group','future').mentorId,'mentor-lupi');assert.equal(effectiveMentor(model(),'group','past').mentorId,'mentor-old');
+  assert.equal(digest(),before);assert.equal([...f.data.keys()].filter(k=>k.startsWith('mentorAssignmentEvents/')).length,2);
+  assert.ok(model().mentorAssignmentSnapshots.some(s=>s.serviceSessionId==='future'&&s.source==='temporary'));
+  const list=await (await fetch(base)).json();assert.equal(list.canChange,true);assert.equal(list.groups[0].sessions.length,2);assert.equal(list.mentors.length,2);assert.ok(!JSON.stringify(list).includes('PRIVATE'));
+  await rejects(()=>a.changeMentor(u,'org-a','group','permanent',control({mentorId:'mentor-lupi',effectiveFrom:date(2),existingId:saved.id,expectedRevision:7})),409);
+  await rejects(()=>a.changeMentor(u,'org-a','group','permanent',control({mentorId:'mentor-chriz',effectiveFrom:date(4),existingId:'baseline'})),409);
+  await a.changeMentor(u,'org-a','group','permanent',control({mentorId:'mentor-lupi',effectiveFrom:date(2),existingId:saved.id,expectedRevision:1}));assert.equal(f.data.get('defaultMentorAssignments/'+saved.id).revision,2);assert.equal(digest(),before);
+  const count=f.data.size;let checks=0;u.check=async()=>++checks<2;await rejects(()=>a.changeMentor(u,'org-a','group','permanent',control({mentorId:'mentor-chriz',effectiveFrom:date(5)})),403);assert.equal(f.data.size,count);u.check=async()=>true;
+  f.data.get('groups/group').schoolId='other-school';await rejects(()=>a.changeMentor(u,'org-a','group','temporary',control({mentorId:'mentor-chriz'}),'future'),403);
 });
 
 test('2C HTTP routes, safe mentor adapter, program scope portal module, service wiring and flag gates',async t=>{
@@ -147,8 +195,8 @@ test('2C HTTP routes, safe mentor adapter, program scope portal module, service 
   assert.equal((await fetch(base+'?resourceType=event&resourceId=event')).status,200);assert.equal((await fetch(base+'?resourceId=event&resourceId=event')).status,400);
   f.put('msaCoreLegacySources','org-a',{organizationId:'org-a',namespace:f.root.id,status:'active',scopes:[{groupId:'group',schoolId:'school',serviceSessionId:'visit'}]});
   f.put('groups','group',{id:'group',schoolId:'school',name:'Kelompok fiktif'});f.put('mentors','mentor',{id:'mentor',name:'Mentor fiktif'});f.put('defaultMentorAssignments','default',{id:'default',groupId:'group',mentorId:'mentor',effectiveFrom:'2026-01-01'});
-  const mentor=await (await fetch(base+'/mentors')).json();assert.equal(mentor.groups[0].mentor.mentorId,'mentor');assert.equal(mentor.canChange,false);
-  assert.equal((await post(base+'/mentors',{})).status,503);assert.equal(f.data.has('msaAssignments/mentor'),false);
+  const mentor=await (await fetch(base+'/mentors')).json();assert.equal(mentor.groups[0].mentor.mentorId,'mentor');assert.equal(mentor.canChange,true);
+  assert.equal((await post(base+'/mentors',{})).status,400);assert.equal(f.data.has('msaAssignments/mentor'),false);
   f.data.get('msaRoleGrants/giver').scope={type:'program',organizationId:'org-a',programId:'program'};
   const access=createMsaAccess({...f,now:()=>NOW,accounts:{authorizeManager:async()=>{throw Object.assign(Error('Ditolak'),{status:403});}}});
   assert.ok((await access.profile(f.actor)).organizations[0].modules.some(m=>m.href==='/msa-assignments.html'));

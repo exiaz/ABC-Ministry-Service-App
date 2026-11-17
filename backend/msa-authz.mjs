@@ -15,7 +15,7 @@ const scopes=['platform','organization','program','event','location','group','re
 const active={
   'system:roles:manage':['platform'],'system:accounts:manage':['platform'],'system:organizations:manage':['platform'],
   'system:access:inspect':['platform'],'system:audit:read':['platform'],'system:appearance:manage':['platform'],
-  'organization:read':['organization'],'programs:read':['organization'],'programs:write':['organization'],
+  'organization:read':['organization'],'programs:read':['organization','program'],'programs:write':['organization'],
   'memberships:read':['organization'],'memberships:manage':['organization'],
   ...Object.fromEntries(['read','calendar:read','create','edit','publish','cancel'].map(p=>['events:'+p,['organization','program','event','resource']])),
   'assignments:manage':['organization','program'],'attendance:summary:read':['organization','group'],
@@ -40,7 +40,7 @@ export const systemRoles=freeze({
   'org-owner':role('org-owner','Pemilik organisasi',[...coreRoles.owner,'students:private:read'],['organization']),
   'org-manager':role('org-manager','Pengelola',[...coreRoles.manager,'students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign'],['organization']),
   'org-viewer':role('org-viewer','Pembaca',coreRoles.viewer.slice(),['organization']),
-  supervisor:role('supervisor','Supervisor',[...Object.keys(active).filter(p=>p.startsWith('events:')),'assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign'],['organization','program']),
+  supervisor:role('supervisor','Supervisor',[...Object.keys(active).filter(p=>p.startsWith('events:')),'programs:read','assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign'],['organization','program']),
   staff:role('staff','Staf',['events:read','events:create','events:edit','students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage'],['organization','program']),
   leader:role('leader','Pemimpin',['events:calendar:read','attendance:summary:read','students:private:read'],['organization']),
   volunteer:role('volunteer','Volunteer',[],['organization']),
@@ -50,8 +50,7 @@ export const assignmentTypes=freeze({
   'event-pic':{resourceType:'event',permissions:['events:read','events:edit','rundown:edit','team:read','partner-contact:read'],delegatable:true,eventGraceDays:7,packages:{'legacy-read':['events:read']}},
   'event-team':{resourceType:'event',permissions:['events:read','rundown:read','team:read'],delegatable:true,eventGraceDays:7},
   'event-division':{resourceType:'event',permissions:['events:read','rundown:read','team:read'],delegatable:true,eventGraceDays:7},
-  // shortcut: program PIC needs an explicit program deadline, replace when its approved policy is defined.
-  'program-pic':{resourceType:'program',permissions:['programs:read'],delegatable:true,deadline:'program-end'},
+  'program-pic':{resourceType:'program',permissions:['programs:read','events:read','events:create','events:edit'],delegatable:true,reviewDays:365},
   mentor:{resourceType:'group',permissions:[],delegatable:true,deadline:'legacy-effective'},
   'inventory-custodian':{resourceType:'location',permissions:['inventory:*'],delegatable:true,reviewDays:365}
 });
@@ -96,7 +95,7 @@ function covers(s,r,permission){
   if(s.type==='organization')return true;
   if(s.type==='program')return (r.type==='program'?r.id:r.programId)===s.programId;
   if(s.type==='event')return r.type==='event'&&r.id===s.eventId&&(s.programId===undefined||s.programId===r.programId);
-  if(s.type==='resource')return r.type===s.resourceType&&r.id===s.id;
+  if(s.type==='resource')return r.type===s.resourceType&&r.id===s.id||s.resourceType==='program'&&r.type==='event'&&r.programId===s.id&&permission.startsWith('events:');
   if(s.type==='location')return r.type==='location'&&(r.id===s.locationId||r.location.ancestorIds.includes(s.locationId));
   return r.type==='group'&&s.namespace===r.namespace&&s.schoolId===r.schoolId&&s.groupId===r.groupId;
 }
@@ -121,8 +120,13 @@ function deadline(a,r){
   if(!type||r.type!==type.resourceType)return NaN;
   if(type.eventGraceDays)return time(r.event?.startAt)?r.event.startAt+type.eventGraceDays*DAY:NaN;
   if(type.deadline==='legacy-effective')return r.legacyEffectiveUntil;
-  if(type.deadline==='program-end')return r.program?.validUntil;
   return time(a.validFrom)?a.validFrom+type.reviewDays*DAY:NaN;
+}
+function assignmentResource(a,r){
+  if(!a?.resource||a.resource.organizationId!==r.organizationId)return null;
+  if(a.resource.type===r.type&&a.resource.id===r.id)return r;
+  if(a.type==='program-pic'&&a.resource.type==='program'&&r.type==='event'&&a.resource.id===r.programId)return {type:'program',id:r.programId,organizationId:r.organizationId,organization:r.organization,program:r.program};
+  return null;
 }
 function delegationValid(input,a){
   if(a.authority==='superadmin'||a.authority==='legacy'&&a.package==='legacy-read')return true;
@@ -163,7 +167,8 @@ export function evaluate(input={}){
   if(restrictions.length)return result(false,...restrictions.map(s=>'Dibatasi: '+s.id));
   const reasons=grantSources(input,permission).map(g=>'Pemberian: '+g.id);
   for(const a of input.assignments??[]){
-    if(!live(a,actor,now)||!assignmentPermissions(a).includes(permission)||!time(a.validUntil)||!time(deadline(a,resource))||a.validUntil>deadline(a,resource)||!scopeValid(a.scope)||a.scope.type!=='resource'||a.resource?.type!==resource.type||a.resource.id!==resource.id||a.resource.organizationId!==resource.organizationId||!covers(a.scope,resource,permission)||!delegationValid(input,a))continue;
+    const assigned=assignmentResource(a,resource);
+    if(!assigned||!live(a,actor,now)||!assignmentPermissions(a).includes(permission)||!time(a.validUntil)||!time(deadline(a,assigned))||a.validUntil>deadline(a,assigned)||!scopeValid(a.scope)||a.scope.type!=='resource'||a.scope.resourceType!==a.resource.type||a.scope.id!==a.resource.id||!covers(a.scope,resource,permission)||!delegationValid({...input,resource:assigned},a)||assigned!==resource&&!delegationValid(input,a))continue;
     reasons.push('Penugasan: '+a.id);
   }
   return reasons.length?result(true,...reasons):result(false,'Tidak ada sumber izin aktif yang mencakup sumber daya.');
