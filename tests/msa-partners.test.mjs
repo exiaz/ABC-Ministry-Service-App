@@ -68,7 +68,7 @@ test('contacts: separate permission, category invariant, primary demotion and au
   const audits=[...f.data].filter(([k,v])=>k.startsWith('msaPartnerAudit/')&&v.collection==='msaPartnerContacts');assert.equal(audits.length,3);
   for(const [,row] of audits){assert.ok(!JSON.stringify(row).includes('628123450000'));assert.ok(!JSON.stringify(row).includes('fiktif@example.test'));}
   f.data.get('msaAccounts/user').category='volunteer';await rejects(()=>a.contacts(u,'org-a','p1'),403);await rejects(()=>a.saveContact(u,'org-a','p1','c3',contactValue()),403);
-  f.data.get('msaRoleGrants/grant').roleId='platform-superadmin';f.data.get('msaRoleGrants/grant').scope={type:'platform'};await rejects(()=>a.contacts(u,'org-a','p1'),403);
+  f.data.get('msaRoleGrants/grant').roleId='platform-superadmin';f.data.get('msaRoleGrants/grant').scope={type:'platform'};/* Lama: ditolak 403. Baru: Superadmin absolut (K1) boleh membaca kontak. */assert.ok(Array.isArray((await a.contacts(u,'org-a','p1')).contacts));
   f.data.get('msaAccounts/user').category='staff';f.data.get('msaRoleGrants/grant').roleId='org-viewer';f.data.get('msaRoleGrants/grant').scope={type:'organization',organizationId:'org-a'};await rejects(()=>a.contacts(u,'org-a','p1'),403);
 });
 

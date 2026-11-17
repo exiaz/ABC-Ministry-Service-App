@@ -121,6 +121,7 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&managesAssignments)modules.push({href:'/msa-assignments.html',label:'Penugasan'});
       if(allowed.includes('organization:read'))modules.push(coreModule);
       if(isSuper)modules.push(inspectorModule);
+      if(isSuper&&process.env.ABC_MSA_AUTHZ_M3==='1')modules.push({href:'/msa-partner-kinds.html',label:'Jenis mitra'});
       const assignments=[];
       if(snap.event){
         const picEvents=(await tx.get(col('msaServiceEvents').where('organizationId','==',organizationId).limit(201)));

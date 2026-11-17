@@ -155,8 +155,8 @@ export function evaluate(input={}){
   if(!principal(actor)||!time(now))return result(false,'Prinsipal atau waktu evaluasi tidak valid.');
   if(!Object.hasOwn(permissionCatalog,permission??'')||!resourceValid(resource))return result(false,'Izin atau rantai sumber daya tidak valid.');
   if(permissionCatalog[permission].status!=='active')return result(false,'Izin belum tersedia.');
-  if(['partner-contact:read','volunteer-contact:read'].includes(permission)&&!['staff','supervisor','leader'].includes(actor.category))return result(false,'Kategori akun tidak boleh membaca kontak.');
   if(isSuper(input))return result(true,'Superadmin platform aktif.');
+  if(['partner-contact:read','volunteer-contact:read'].includes(permission)&&!['staff','supervisor','leader'].includes(actor.category))return result(false,'Kategori akun tidak boleh membaca kontak.');
   if(permission==='divisions:manage'&&(!['staff','supervisor','leader'].includes(actor.category)||!Array.isArray(actor.tags)||!actor.tags.includes('fulltimer')))return result(false,'Kategori staf ke atas dan tag fulltimer aktif diperlukan untuk mengelola divisi.');
   if(permission==='students:private:read'&&!['staff','supervisor','leader'].includes(actor.category))return result(false,'Kategori akun tidak boleh membaca data privat anak.');
   const restrictions=(input.restrictions??[]).filter(s=>restrictionLive(s,actor,now)&&s.permission===permission&&covers(s.scope,resource,permission));

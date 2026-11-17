@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {PassThrough} from 'node:stream';
+import {createRequire} from 'node:module';
+import {mkdir} from 'node:fs/promises';
+import path from 'node:path';
+import {runPilot,stopPilot,PILOT_USERNAME,PIC_USERNAME,PILOT_PORTS} from '../local-auth-pilot.mjs';
+import {portOccupied,waitFor} from '../local-demo.mjs';
+import {fixtureNativeDialog} from './fixtures/msa-native-dialog.mjs';
+const require=createRequire(import.meta.url);let chromium;
+try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
+
+// UI 2A: halaman Mitra (daftar, tambah dengan duplikat lunak, detail, kontak, arsip) dan Jenis mitra (Superadmin).
+// Memakai pilot portal dengan ABC_MSA_AUTHZ=1 + ABC_MSA_AUTHZ_M3=1 di namespace test-*; data fiktif saja.
+test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{timeout:900000},async()=>{
+  const previous={authz:process.env.ABC_MSA_AUTHZ,m3:process.env.ABC_MSA_AUTHZ_M3};
+  process.env.ABC_MSA_AUTHZ='1';process.env.ABC_MSA_AUTHZ_M3='1';
+  const password=randomBytes(24).toString('base64url'),picPassword=randomBytes(24).toString('base64url'),opened=[];
+  const nativeCredentials=new Map([[PILOT_USERNAME,{password}],[PIC_USERNAME,{password:picPassword}]]);
+  const input=new PassThrough();let ready,reject;const prepared=new Promise((resolve,fail)=>{ready=resolve;reject=fail;});
+  const running=runPilot({unified:true,input,output:new PassThrough(),setupPrompt:options=>fixtureNativeDialog({...options,...nativeCredentials.get(options.username)}),open:async options=>opened.push(options.adminOrigin+'/'),log:()=>{},onReady:ready});running.then(()=>reject(Error('MSA belum siap')),reject);
+  let browser;
+  try{
+    const f=await prepared,origin=f.options.adminOrigin;
+    browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+    const context=await browser.newContext({locale:'id-ID',viewport:{width:390,height:900}}),page=await context.newPage();
+    const errors=[],kindRequests=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('request',r=>{if(r.url().includes('/api/stage9a/partner-kinds'))kindRequests.push(r.url());});
+    const screenshots=path.resolve('.emulator-data/msa-partners-qa/screenshots');await mkdir(screenshots,{recursive:true});
+    // Tangkapan 4 lebar: tanpa overflow horizontal, target ketuk ≥48 px (kecuali kerangka), teks ≥12 px.
+    const capture=async name=>{
+      for(const width of [360,390,768,1365]){
+        await page.setViewportSize({width,height:900});await page.waitForTimeout(400);
+        const hideNav=await page.addStyleTag({content:'#msa-navigation{display:none!important}'});
+        await page.screenshot({path:path.join(screenshots,name+'-'+width+'.png'),fullPage:true});await hideNav.evaluate(n=>n.remove());
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,name+' overflow horizontal pada '+width);
+        assert.deepEqual(await page.locator('main :is(button,a):visible,dialog :is(button,a):visible').evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().height<47.5).map(n=>({text:n.textContent,height:n.getBoundingClientRect().height}))),[],name+' target ketuk <48 px pada '+width);
+        assert.deepEqual(await page.locator('main :is(h1,h2,p,span,strong,a,button,label,li):visible,dialog :is(h2,p,label,button):visible').evaluateAll(nodes=>nodes.filter(n=>[...n.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&parseFloat(getComputedStyle(n).fontSize)<12).map(n=>n.textContent.trim().slice(0,30))),[],name+' teks <12 px pada '+width);
+      }
+      await page.setViewportSize({width:390,height:900});
+    };
+    const login=async(username,value)=>{await page.goto(origin+'/#masuk');await page.locator('#portal-username').fill(username);await page.locator('#portal-password').fill(value);await page.locator('#portal-login button[type=submit]').click();await page.waitForSelector('#portal-workspace:not([hidden])');};
+    const api=async(route,body)=>page.evaluate(async({route,body})=>{const {msaFetch}=await import('/msa-session.js');const r=await msaFetch(route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,body:await r.json()};},{route,body});
+    const sheetDone=async(label)=>{await page.locator('dialog #ptn-reason').fill('Pembaruan uji fiktif');await page.locator('dialog [type=submit]').click();if(label!==false)await page.locator('dialog').waitFor({state:'detached'});};
+    for(const username of [PILOT_USERNAME,PIC_USERNAME]){
+      await page.goto(origin+'/local-account-setup.html');await page.locator('#setup-username').selectOption(username);await page.locator('#setup-form button').click();
+      await page.waitForFunction(()=>document.querySelector('#setup-status').textContent.includes('Kata sandi tersimpan'));
+    }
+    await login(PILOT_USERNAME,password);
+    // D2: Superadmin A1 tidak otomatis Superadmin model baru; berikan grant platform-superadmin fiktif lewat jalur fixture tepercaya.
+    {const root=f.context.root,uid=(await api('/api/portal/session')).body.uid,a=(await root.collection('msaAccounts').doc(uid).get()).data()??{},legacy=(await root.collection('adminAccounts').doc(uid).get()).data()??{};
+      await root.collection('msaRoleGrants').doc('test-ui-superadmin').set({id:'test-ui-superadmin',uid,roleId:'platform-superadmin',scope:{type:'platform'},status:'active',revision:1,accountRevision:a.revision??legacy.revision,identityRevision:a.identity?.revision??a.revision??(await root.collection('msaLegacyUsernameLinks').doc(uid).get()).data()?.revision,validFrom:0,source:'migration'});}
+    const profile=(await api('/api/portal/session')).body;assert.equal(profile.role,'superadmin');assert.ok(profile.organizations.some(o=>o.modules.some(m=>m.href==='/msa-partners.html')),'modul Mitra tersedia');
+    const partnerRoute=/\/api\/stage9a\/organizations\/[^/]+\/partners(\?.*)?$/;
+
+    // 1. Daftar kosong, kartu jumlah dari API, saringan.
+    await page.goto(origin+'/msa-partners.html');await page.waitForSelector('#ptn-list .ui-state');
+    assert.equal(await page.locator('h1').first().textContent(),'Mitra');
+    assert.match(await page.locator('#ptn-list').innerText(),/Belum ada mitra/);
+    assert.match(await page.locator('.ptn-hero').innerText(),/^0\s*mitra aktif/);
+    assert.equal(await page.locator('[data-act=add].ui-btn--primary').count(),1);
+    await capture('mitra-kosong');
+
+    // 2. Tambah mitra, lalu mitra dengan nama sama → peringatan duplikat lunak + tautan "Lihat".
+    const add=async()=>{
+      await page.locator('[data-act=add]').click();await page.locator('dialog #ptn-name').waitFor();
+      await page.locator('dialog #ptn-name').fill('Gereja Uji Fiktif');await page.locator('dialog #ptn-kind').selectOption({index:1});await page.locator('dialog #ptn-area').fill('Wilayah Uji');
+    };
+    await add();await capture('mitra-tambah');await sheetDone();
+    await page.waitForSelector('.ptn-card');
+    assert.match(await page.locator('.ptn-card').first().innerText(),/Gereja Uji Fiktif[\s\S]*Aktif/);
+    assert.match(await page.locator('.ptn-hero').innerText(),/^1\s*mitra aktif/);
+    await add();await sheetDone(false);
+    await page.locator('dialog a:has-text("Lihat Gereja Uji Fiktif")').waitFor();
+    assert.match(await page.locator('dialog [role=status]').innerText(),/tetap berhasil/);
+    await page.locator('dialog a:has-text("Lihat Gereja Uji Fiktif")').click();
+    await page.waitForSelector('#ptn-h1:has-text("Gereja Uji Fiktif")');await page.locator('dialog').waitFor({state:'detached'});
+    assert.match(page.url(),/#mitra\//);
+
+    // 3. Detail: kontak (pengguna berizin) dengan tautan wa.me dan mailto, kontak utama, riwayat kosong.
+    await page.waitForSelector('[data-act=contact-add]');
+    assert.match(await page.locator('.ptn-section').last().innerText(),/Belum ada pelayanan dengan mitra ini/);
+    await page.locator('[data-act=contact-add]').click();
+    await page.locator('dialog #ptn-c-name').fill('Kontak Uji');await page.locator('dialog #ptn-c-role').fill('Koordinator');
+    await page.locator('dialog #ptn-c-wa').fill('081234567890');await page.locator('dialog #ptn-c-mail').fill('kontak.uji@example.test');await sheetDone();
+    await page.waitForSelector('.ptn-contact');
+    assert.equal(await page.locator('.ptn-contact a[href="https://wa.me/6281234567890"]').count(),1);
+    assert.equal(await page.locator('.ptn-contact a[href="mailto:kontak.uji@example.test"]').count(),1);
+    await page.locator('[data-act=contact-primary]').click();await sheetDone();
+    await page.waitForSelector('.ptn-contact .ui-badge:has-text("Kontak utama")');
+    await capture('mitra-detail');
+
+    // 4. Tanpa izin kontak (403 dari rute kontak): kartu gembok, tidak ada kontak maupun tautan.
+    const contactsRoute=/\/api\/stage9a\/organizations\/[^/]+\/partners\/[^/]+\/contacts(\?.*)?$/;
+    await page.route(contactsRoute,r=>r.fulfill({status:403,json:{error:'Tidak ada izin.'}}));
+    await page.reload();await page.waitForSelector('.ptn-lock');
+    assert.equal(await page.locator('.ptn-contact').count(),0);assert.equal(await page.locator('a[href^="https://wa.me/"],a[href^="mailto:"]').count(),0);
+    assert.match(await page.locator('.ptn-lock').innerText(),/Kontak tidak dapat Anda lihat/);
+    await capture('mitra-gembok');
+    await page.unroute(contactsRoute);await page.reload();await page.waitForSelector('.ptn-contact');
+
+    // 5. Arsipkan (lembar konfirmasi + alasan wajib), lalu aktifkan kembali.
+    await page.locator('[data-act=archive]').click();
+    assert.match(await page.locator('dialog h2').innerText(),/^Arsipkan Gereja Uji Fiktif\?/);
+    await sheetDone();
+    await page.waitForSelector('[data-act=reactivate]');assert.match(await page.locator('.ptn-title').innerText(),/Diarsipkan/);
+    await page.locator('[data-act=reactivate]').click();await sheetDone();
+    await page.waitForSelector('[data-act=archive]');assert.match(await page.locator('.ptn-title').innerText(),/Aktif/);
+
+    // 6. Daftar: cari, saring, lepas saringan.
+    await page.locator('a[aria-label="Kembali ke daftar mitra"]').click();await page.waitForSelector('#ptn-q');await page.waitForSelector('.ptn-card');
+    await capture('mitra-daftar');
+    await page.locator('#ptn-q').fill('zzz-tidak-ada');await page.waitForSelector('#ptn-list [data-act=clear]');
+    assert.match(await page.locator('#ptn-list').innerText(),/Tidak ada mitra yang cocok/);
+    await page.locator('[data-act=clear]').click();await page.waitForSelector('.ptn-card');
+    await page.locator('[data-filter=status][data-value=archived]').click();await page.waitForSelector('#ptn-list [data-act=clear]');
+    await page.locator('[data-act=clear]').click();await page.waitForSelector('.ptn-card');
+    await page.locator('[data-filter=area]').first().waitFor();
+
+    // 7. Keadaan wajib lewat route mock: galat (dengan Coba lagi), ditolak (tanpa data), berhasil memuat ulang.
+    await page.route(partnerRoute,r=>r.fulfill({status:500,json:{error:'Galat uji.'}}));
+    await page.reload();await page.waitForSelector('#ptn-list .ui-state--error');
+    assert.match(await page.locator('#ptn-list').innerText(),/Coba lagi/);await capture('mitra-galat');
+    await page.unroute(partnerRoute);await page.locator('[data-act=retry-list]').click();await page.waitForSelector('.ptn-card');
+    await page.route(partnerRoute,r=>r.fulfill({status:403,json:{error:'Tidak ada izin.'}}));
+    await page.reload();await page.waitForSelector('.ptn-denied');
+    assert.match(await page.locator('.ptn-denied').innerText(),/Tidak ada data mitra yang ditampilkan/);assert.equal(await page.locator('.ptn-card').count(),0);
+    await capture('mitra-ditolak');await page.unroute(partnerRoute);
+
+    // 8. Jenis mitra (Superadmin): tambah, ganti label, urutan, arsip; tanpa tombol hapus.
+    await page.goto(origin+'/msa-partner-kinds.html');await page.waitForSelector('.ptn-kind');
+    assert.equal(await page.locator('h1').first().textContent(),'Jenis mitra');
+    assert.match(await page.locator('.ptn-note').innerText(),/tidak dihapus/);
+    assert.equal(await page.locator('button:has-text("Hapus")').count(),0);
+    await capture('jenis-daftar');
+    await page.locator('[data-act=add]').click();await page.locator('dialog #ptn-k-label').fill('Jenis Uji Fiktif');await sheetDone();
+    const row=page.locator('.ptn-kind:has-text("Jenis Uji Fiktif")');await row.waitFor();
+    const labels=async()=>page.locator('.ptn-kind__body strong').allInnerTexts();
+    const before=await labels(),at=before.indexOf('Jenis Uji Fiktif');assert.ok(at>0,'jenis baru harus bukan yang pertama');
+    await row.locator('[data-act=up]').click();await page.waitForFunction(i=>document.querySelectorAll('.ptn-kind__body strong')[i-1]?.textContent==='Jenis Uji Fiktif',at);
+    await row.locator('[data-act=rename]').click();await page.locator('dialog #ptn-k-label').fill('Jenis Uji Diganti');await sheetDone();
+    const renamed=page.locator('.ptn-kind:has-text("Jenis Uji Diganti")');await renamed.waitFor();
+    await renamed.locator('[data-act=archive]').click();await sheetDone();
+    await page.waitForSelector('.ptn-kind:has-text("Jenis Uji Diganti") .ui-badge:has-text("Diarsipkan")');
+    await capture('jenis-arsip');
+
+    // 9. Non-Superadmin (PIC): halaman Jenis mitra menolak tanpa permintaan data jenis.
+    await api('/api/portal/logout',{});await page.goto(origin+'/');await login(PIC_USERNAME,picPassword);
+    kindRequests.length=0;
+    await page.goto(origin+'/msa-partner-kinds.html');await page.waitForSelector('.ptn-denied');
+    assert.match(await page.locator('.ptn-denied').innerText(),/Halaman ini khusus Superadmin/);assert.equal(kindRequests.length,0);assert.equal(await page.locator('.ptn-kind').count(),0);
+    await capture('jenis-ditolak');
+    assert.deepEqual(errors,[]);
+    console.log('PASS UI 2A screenshots: '+screenshots);
+  }finally{
+    for(const [key,value] of [['ABC_MSA_AUTHZ',previous.authz],['ABC_MSA_AUTHZ_M3',previous.m3]]){if(value===undefined)delete process.env[key];else process.env[key]=value;}
+    await browser?.close();await stopPilot({log:()=>{}});await running;await waitFor(async()=>!(await Promise.all(PILOT_PORTS.map(portOccupied))).some(Boolean),{timeout:10000});
+  }
+});

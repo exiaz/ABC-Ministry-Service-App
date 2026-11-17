@@ -40,12 +40,14 @@ test('catalog, nested system roles and assignment kinds are immutable; planned p
   assert.deepEqual(permissionCatalog['team:read'],{status:'active',allowedScopes:['event']});
 });
 
-test('Phase 2 catalog activates eight permissions; contact category denies even a platform grant',()=>{
+test('Phase 2 catalog activates eight permissions; contact category denies org grants but not absolute Superadmin (K1)',()=>{
   for(const code of ['partners:read','partners:write','partner-contact:read','team:read','partners:kinds:manage','divisions:manage','tags:define','tags:assign'])assert.equal(permissionCatalog[code].status,'active',code);
   for(const role of ['org-manager','supervisor','staff'])for(const code of ['partners:read','partners:write','partner-contact:read','divisions:manage'])assert.ok(systemRoles[role].permissions.includes(code));
   for(const role of ['org-manager','supervisor'])assert.ok(systemRoles[role].permissions.includes('tags:assign'));
   assert.equal(systemRoles.staff.permissions.includes('tags:assign'),false);
-  for(const g of [grant('org-manager'),superGrant()])assert.equal(allowed({actor:actor(undefined,{category:'volunteer'}),grants:[g],permission:'partner-contact:read'}),false);
+  // Lama: platform-superadmin bervolunteer juga ditolak. Baru: Superadmin absolut (K1), sama dengan students:private:read.
+  assert.equal(allowed({actor:actor(undefined,{category:'volunteer'}),grants:[grant('org-manager')],permission:'partner-contact:read'}),false);
+  assert.equal(allowed({actor:actor(undefined,{category:'volunteer'}),grants:[superGrant()],permission:'partner-contact:read'}),true);
 });
 
 test('custom roles validate stable IDs, active permission sets, scopes and protected system identities',()=>{
@@ -154,6 +156,7 @@ test('partner contacts need staff-or-higher category, including accounts without
   const r=custom({permissions:['partner-contact:read']}),g=grant(r.id);
   for(const category of ['volunteer','mentor',undefined])assert.equal(allowed({actor:actor(undefined,{category}),roles:[r],grants:[g],permission:'partner-contact:read'}),false);
   for(const category of ['staff','supervisor','leader'])assert.equal(allowed({actor:actor(undefined,{category}),roles:[r],grants:[g],permission:'partner-contact:read'}),true);
+  assert.equal(allowed({actor:actor(undefined,{category:undefined}),grants:[superGrant()],permission:'partner-contact:read'}),true,'Superadmin absolut (K1)');
 });
 
 test('delegation is bounded by kind and grantor source expiry; revoked grantor invalidates assignments (§12.2)',()=>{
