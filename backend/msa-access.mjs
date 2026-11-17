@@ -107,10 +107,18 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
       const {id:organizationId,name,status}=organization;
       if(!id(organizationId)||!['active','inactive'].includes(status))continue;
       const snap=await snapshot(tx,actor,organizationId,at),allowed=permissions(snap,name).filter(p=>p.decision==='allowed').map(p=>p.code);
-      if(!isSuper&&!allowed.length)continue;
+      let managesAssignments=allowed.includes('assignments:manage');
+      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&!managesAssignments){
+        for(const g of snap.base.input.grants.filter(g=>g.scope?.type==='program'&&g.scope.organizationId===organizationId)){
+          const program=(await tx.get(col('msaCorePrograms').doc(g.scope.programId))).data();
+          if(evaluate({...snap.base.input,resource:{...snap.base.input.resource,type:'program',id:g.scope.programId,program},permission:'assignments:manage'}).allowed){managesAssignments=true;break;}
+        }
+      }
+      if(!isSuper&&!allowed.length&&!managesAssignments)continue;
       const modules=[];
       if(events&&allowed.includes('events:read'))modules.push(eventModule);
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
+      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&managesAssignments)modules.push({href:'/msa-assignments.html',label:'Penugasan'});
       if(allowed.includes('organization:read'))modules.push(coreModule);
       if(isSuper)modules.push(inspectorModule);
       const assignments=[];

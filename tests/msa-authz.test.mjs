@@ -8,12 +8,22 @@ import {NOW,DAY,actor,organization,resource,grant,assignment,context,superGrant,
 
 const custom=(patch={})=>({id:'fictional-custom',label:'Pemeriksa fiktif',kind:'custom',status:'active',permissions:['events:read'],allowedScopes:['organization'],...patch});
 const allowed=input=>evaluate(context(input)).allowed;
+
+test('2C divisions fail closed without staff category and fulltimer; tag alone grants nothing; K1 remains absolute',()=>{
+  for(const category of ['staff','supervisor','leader']){
+    assert.equal(allowed({permission:'divisions:manage',actor:actor(undefined,{category,tags:['fulltimer']}),grants:[grant('staff')]}),true);
+    for(const tags of [undefined,[],['other'],'fulltimer'])assert.equal(allowed({permission:'divisions:manage',actor:actor(undefined,{category,tags}),grants:[grant('staff')]}),false);
+  }
+  assert.equal(allowed({permission:'divisions:manage',actor:actor(undefined,{category:'volunteer',tags:['fulltimer']}),grants:[grant('staff')]}),false);
+  assert.equal(allowed({permission:'divisions:manage',actor:actor(undefined,{tags:['fulltimer']})}),false);
+  assert.equal(allowed({permission:'divisions:manage',grants:[superGrant()]}),true);
+});
 test('access inspector is an active platform permission in the protected Superadmin role',()=>{
   assert.deepEqual(permissionCatalog['system:access:inspect'],{status:'active',allowedScopes:['platform']});
   assert.ok(systemRoles['platform-superadmin'].permissions.includes('system:access:inspect'));
 });
 const delegation=()=>{
-  const roles=[custom({id:'supervisor-test',permissions:[...systemRoles.supervisor.permissions,'team:read']})];
+  const roles=[custom({id:'supervisor-test',permissions:[...systemRoles.supervisor.permissions]})];
   const giver={actor:actor('fictional-supervisor',{category:'supervisor'}),roles,grants:[grant('supervisor-test',{id:'supervisor-source',uid:'fictional-supervisor',validUntil:NOW+2000})]};
   const a=assignment({authority:'delegated',grantorUid:giver.actor.uid,grantorSourceIds:['supervisor-source']});
   return {giver,a,input:context({...giver,target:actor(),assignment:a})};

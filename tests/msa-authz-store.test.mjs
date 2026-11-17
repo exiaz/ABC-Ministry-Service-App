@@ -155,6 +155,20 @@ const can=async(r,permission,options)=>evaluate({...(await snap(r,options)).inpu
 const account=(r,uid,category='supervisor')=>put(r,'msaAccounts',uid,{uid,state:'active',provisioning:'ready',revision:2,identity:{state:'verified',revision:3},category});
 const superRow=(patch={})=>gdoc({id:'super-grant',roleId:'platform-superadmin',scope:{type:'platform'},...patch});
 
+test('2C active tags come from bound organization rows and live catalog, never account or request arrays',async t=>{
+  m3env(t);const r=withQueries(runtime());
+  put(r,'msaRoleGrants','new-grant',gdoc());
+  r.rows.get('msaAccounts/'+r.actor.uid).tags=['fulltimer'];
+  assert.equal(await can(r,'divisions:manage'),false);
+  put(r,'msaTags','fulltimer',{status:'active',revision:1});
+  const tag={uid:r.actor.uid,tagId:'fulltimer',organizationId:r.org,status:'active',accountRevision:2,revision:1};
+  put(r,'msaAccountTags','fulltimer-user',tag);assert.equal(await can(r,'divisions:manage'),true);
+  for(const patch of [{status:'revoked'},{accountRevision:1},{organizationId:'other'},{revision:0}]){
+    put(r,'msaAccountTags','fulltimer-user',{...tag,...patch});assert.equal(await can(r,'divisions:manage'),false);
+  }
+  put(r,'msaAccountTags','fulltimer-user',tag);put(r,'msaTags','fulltimer',{status:'archived',revision:2});assert.equal(await can(r,'divisions:manage'),false);
+});
+
 test('M3 switch off: new collections are neither read nor used, and ABC_MSA_AUTHZ_LEGACY_OFF is ignored',async t=>{
   m3env(t,{ABC_MSA_AUTHZ_M3:undefined,ABC_MSA_AUTHZ_LEGACY_OFF:'memberships,eventGrants'});
   const r=withQueries(runtime());
@@ -218,7 +232,7 @@ test('restrictions beat grants and stay in force after reactivation (R3); absolu
 test('assignments load with their grantor; a grantor who loses rights ends the assignment (§12.2)',async t=>{
   m3env(t);const r=withQueries(runtime()),event=resource();
   const evaluateEvent=async options=>evaluate({...(await snap(r,options)).input,resource:event,permission:'events:edit'}).allowed;
-  put(r,'msaRoles','supervisor-test',{id:'supervisor-test',label:'Supervisor uji',kind:'custom',status:'active',permissions:[...systemRoles.supervisor.permissions,'team:read'],allowedScopes:['organization']});
+  put(r,'msaRoles','supervisor-test',{id:'supervisor-test',label:'Supervisor uji',kind:'custom',status:'active',permissions:[...systemRoles.supervisor.permissions],allowedScopes:['organization']});
   const grantor=patch=>put(r,'msaRoleGrants','supervisor-source',gdoc({id:'supervisor-source',uid:'fictional-supervisor',roleId:'supervisor-test',...patch}));
   account(r,'fictional-supervisor');grantor({});
   put(r,'msaAssignments','pic-1',{id:'pic-1',uid:'fictional-user',type:'event-pic',resource:{type:'event',id:event.id,organizationId:event.organizationId},scope:{type:'resource',resourceType:'event',id:event.id,organizationId:event.organizationId},status:'active',revision:1,accountRevision:2,identityRevision:3,validFrom:NOW-1000,validUntil:NOW+1000,authority:'delegated',grantorUid:'fictional-supervisor',grantorSourceIds:['supervisor-source']});
@@ -236,7 +250,7 @@ test('assignments load with their grantor; a grantor who loses rights ends the a
 test('1G: wired member/access forward the Auth-provider check; delegated assignment follows the grantor provider state',async t=>{
   m3env(t);const r=withQueries(runtime()),event=resource(),provider=authProvider(r.auth);
   account(r,'fictional-supervisor');
-  put(r,'msaRoles','supervisor-test',{id:'supervisor-test',label:'Supervisor uji',kind:'custom',status:'active',permissions:[...systemRoles.supervisor.permissions,'team:read'],allowedScopes:['organization']});
+  put(r,'msaRoles','supervisor-test',{id:'supervisor-test',label:'Supervisor uji',kind:'custom',status:'active',permissions:[...systemRoles.supervisor.permissions],allowedScopes:['organization']});
   put(r,'msaRoleGrants','supervisor-source',gdoc({id:'supervisor-source',uid:'fictional-supervisor',roleId:'supervisor-test'}));
   put(r,'msaAssignments','pic-1',{id:'pic-1',uid:'fictional-user',type:'event-pic',resource:{type:'event',id:event.id,organizationId:event.organizationId},scope:{type:'resource',resourceType:'event',id:event.id,organizationId:event.organizationId},status:'active',revision:1,accountRevision:2,identityRevision:3,validFrom:NOW-1000,validUntil:NOW+1000,authority:'delegated',grantorUid:'fictional-supervisor',grantorSourceIds:['supervisor-source']});
   const decide=async()=>evaluate({...(await snap(r,{providerCheck:provider})).input,resource:event,permission:'events:edit'}).allowed;

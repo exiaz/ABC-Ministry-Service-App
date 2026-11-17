@@ -38,9 +38,9 @@ const role=(id,label,permissions,allowedScopes)=>({id,label,kind:'system',status
 export const systemRoles=freeze({
   'platform-superadmin':role('platform-superadmin','Superadmin',Object.keys(active),['platform']),
   'org-owner':role('org-owner','Pemilik organisasi',[...coreRoles.owner,'students:private:read'],['organization']),
-  'org-manager':role('org-manager','Pengelola',[...coreRoles.manager,'students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage','tags:assign'],['organization']),
+  'org-manager':role('org-manager','Pengelola',[...coreRoles.manager,'students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign'],['organization']),
   'org-viewer':role('org-viewer','Pembaca',coreRoles.viewer.slice(),['organization']),
-  supervisor:role('supervisor','Supervisor',[...Object.keys(active).filter(p=>p.startsWith('events:')),'assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage','tags:assign'],['organization','program']),
+  supervisor:role('supervisor','Supervisor',[...Object.keys(active).filter(p=>p.startsWith('events:')),'assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign'],['organization','program']),
   staff:role('staff','Staf',['events:read','events:create','events:edit','students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage'],['organization','program']),
   leader:role('leader','Pemimpin',['events:calendar:read','attendance:summary:read','students:private:read'],['organization']),
   volunteer:role('volunteer','Volunteer',[],['organization']),
@@ -48,7 +48,10 @@ export const systemRoles=freeze({
 });
 export const assignmentTypes=freeze({
   'event-pic':{resourceType:'event',permissions:['events:read','events:edit','rundown:edit','team:read','partner-contact:read'],delegatable:true,eventGraceDays:7,packages:{'legacy-read':['events:read']}},
-  'event-team':{resourceType:'event',permissions:['events:read','rundown:read'],delegatable:true,eventGraceDays:7},
+  'event-team':{resourceType:'event',permissions:['events:read','rundown:read','team:read'],delegatable:true,eventGraceDays:7},
+  'event-division':{resourceType:'event',permissions:['events:read','rundown:read','team:read'],delegatable:true,eventGraceDays:7},
+  // shortcut: program PIC needs an explicit program deadline, replace when its approved policy is defined.
+  'program-pic':{resourceType:'program',permissions:['programs:read'],delegatable:true,deadline:'program-end'},
   mentor:{resourceType:'group',permissions:[],delegatable:true,deadline:'legacy-effective'},
   'inventory-custodian':{resourceType:'location',permissions:['inventory:*'],delegatable:true,reviewDays:365}
 });
@@ -104,6 +107,9 @@ function grantValid(input,g){
 }
 const isSuper=input=>(input.grants??[]).some(g=>grantValid(input,g)&&g.roleId==='platform-superadmin');
 function grantSources(input,permission){return (input.grants??[]).filter(g=>grantValid(input,g)&&roleFor(input,g).permissions.includes(permission)&&covers(g.scope,input.resource,permission));}
+// Only direct, currently evaluated grants can back a new delegation.
+export function assignmentGrantSources(input){return grantSources(input,'assignments:manage').filter(g=>evaluate({...input,assignments:[],grants:[g],permission:'assignments:manage'}).allowed);}
+export function hasOrganizationSource(input){return (input.grants??[]).some(g=>g.scope?.organizationId===input.resource.organizationId&&grantValid(input,g)&&covers(g.scope,input.resource,'organization:read'));}
 function assignmentPermissions(a){
   const type=Object.hasOwn(assignmentTypes,a?.type??'')?assignmentTypes[a.type]:undefined;
   if(!type)return [];
@@ -115,6 +121,7 @@ function deadline(a,r){
   if(!type||r.type!==type.resourceType)return NaN;
   if(type.eventGraceDays)return time(r.event?.startAt)?r.event.startAt+type.eventGraceDays*DAY:NaN;
   if(type.deadline==='legacy-effective')return r.legacyEffectiveUntil;
+  if(type.deadline==='program-end')return r.program?.validUntil;
   return time(a.validFrom)?a.validFrom+type.reviewDays*DAY:NaN;
 }
 function delegationValid(input,a){
@@ -150,6 +157,7 @@ export function evaluate(input={}){
   if(permissionCatalog[permission].status!=='active')return result(false,'Izin belum tersedia.');
   if(['partner-contact:read','volunteer-contact:read'].includes(permission)&&!['staff','supervisor','leader'].includes(actor.category))return result(false,'Kategori akun tidak boleh membaca kontak.');
   if(isSuper(input))return result(true,'Superadmin platform aktif.');
+  if(permission==='divisions:manage'&&(!['staff','supervisor','leader'].includes(actor.category)||!Array.isArray(actor.tags)||!actor.tags.includes('fulltimer')))return result(false,'Kategori staf ke atas dan tag fulltimer aktif diperlukan untuk mengelola divisi.');
   if(permission==='students:private:read'&&!['staff','supervisor','leader'].includes(actor.category))return result(false,'Kategori akun tidak boleh membaca data privat anak.');
   const restrictions=(input.restrictions??[]).filter(s=>restrictionLive(s,actor,now)&&s.permission===permission&&covers(s.scope,resource,permission));
   if(restrictions.length)return result(false,...restrictions.map(s=>'Dibatasi: '+s.id));

@@ -126,6 +126,11 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
   if(api.recovery&&process.env.ABC_MSA_A2_4C==='1')api.migration=createMsaMigration({db,root,auth,registration,repository,now,assertEnabled:()=>{assertLocal();api.recovery.enabled();}});
   if(registration&&process.env.ABC_MSA_STAGE8==='1')api.core=createMsaCore({db,root,auth,repository,now,assertEnabled:()=>{assertLocal();registration.enabled();}});
   if(api.core&&process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_MSA_AUTHZ_M3==='1'&&root.id.startsWith('test-')){
+    let assignments;
+    const assignmentsService=()=>assignments??=import('./msa-assignments.mjs').then(({createMsaAssignments})=>createMsaAssignments({db,root,auth,core:api.core,assertLocal,now}));
+    api.assignments=Object.fromEntries(['catalog','preview','candidates','save','list','divisions','saveDivision','mentors','changeMentor'].map(name=>[name,async(...args)=>(await assignmentsService())[name](...args)]));
+    api.assignments.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Pengelolaan penugasan uji tidak aktif.');api.core.enabled();};
+    api.assignments.tags=Object.fromEntries(['catalog','save','account','assign'].map(name=>[name,async(...args)=>(await assignmentsService()).tags[name](...args)]));
     let partners;
     const service=()=>partners??=import('./msa-partners.mjs').then(({createMsaPartners})=>createMsaPartners({db,root,auth,core:api.core,assertLocal,now}));
     api.partners=Object.fromEntries(['kinds','saveKind','list','detail','save','contacts','saveContact'].map(name=>[name,async(...args)=>(await service())[name](...args)]));

@@ -10,6 +10,7 @@ async function json(req){
 }
 // Shares the Stage 9 listener and portal dispatch; no legacy authorization fallback.
 export async function partnersRoute({req,url,authorization,local,adminAuthentication,send}){
+  if(await assignmentsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   const kindPath='/api/stage9a/partner-kinds',base=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/partners(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/(contacts)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?)?$/;
   const kinds=url.pathname===kindPath||url.pathname.startsWith(kindPath+'/'),match=base.exec(url.pathname);
   if(!kinds&&!match)return false;
@@ -39,4 +40,40 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
     }
   }
   fail(405,'Metode mitra tidak diizinkan.');
+}
+
+export async function assignmentsRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/(assignments|divisions|tags|account-tags)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org,kind,key,subkey]=match,a1=adminAuthentication?.a1,api=a1?.assignments;
+  if(!local||!api)fail(503,'Pengelolaan penugasan uji tidak aktif.');
+  requireAdminOrigin(req);api.enabled();
+  const legacy=await adminAuthentication.authorize(authorization);let actor;
+  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
+  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const filter=allowed=>{if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Parameter penugasan tidak valid.');return Object.fromEntries(url.searchParams);};
+  if(req.method==='GET'){
+    if(kind==='assignments'&&!subkey){
+      if(!key){send(200,await api.list(actor,org,filter(['resourceType','resourceId'])));return true;}
+      if(key==='catalog'){send(200,await api.catalog(actor,org,filter(['programId'])));return true;}
+      if(key==='candidates'){send(200,await api.candidates(actor,org,filter(['q','resourceType','resourceId'])));return true;}
+      if(key==='mentors'){filter([]);send(200,await api.mentors(actor,org));return true;}
+    }
+    if(kind==='divisions'&&!key){send(200,await api.divisions(actor,org,filter(['programId'])));return true;}
+    if(kind==='tags'&&!key){filter([]);send(200,await api.tags.catalog(actor,org));return true;}
+    if(kind==='account-tags'&&key&&!subkey){filter([]);send(200,await api.tags.account(actor,org,key));return true;}
+  }
+  if(req.method==='POST'){
+    filter([]);
+    if(kind==='assignments'&&key&&!subkey){
+      if(key==='preview')send(200,await api.preview(actor,org,await json(req)));
+      else if(key==='mentors')await api.changeMentor(actor,org);
+      else if(['catalog','candidates'].includes(key))fail(405,'Metode penugasan tidak diizinkan.');
+      else send(200,await api.save(actor,org,key,await json(req)));return true;
+    }
+    if(kind==='divisions'&&key&&!subkey){send(200,await api.saveDivision(actor,org,key,await json(req)));return true;}
+    if(kind==='tags'&&key&&!subkey){send(200,await api.tags.save(actor,org,key,await json(req)));return true;}
+    if(kind==='account-tags'&&key&&subkey){send(200,await api.tags.assign(actor,org,key,subkey,await json(req)));return true;}
+  }
+  fail(405,'Metode penugasan tidak diizinkan.');
 }

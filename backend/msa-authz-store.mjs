@@ -12,6 +12,16 @@ export const m3Enabled=root=>process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_MS
 // ABC_MSA_AUTHZ_LEGACY_OFF=memberships,eventGrants,calendar turns single legacy adapters off (ADR §12.1); honoured only with M3.
 export const legacyOff=()=>new Set((process.env.ABC_MSA_AUTHZ_LEGACY_OFF??'').split(',').map(v=>v.trim()).filter(Boolean));
 
+async function activeTags(tx,root,subject,organizationId){
+  const rows=await owned(tx,root,'msaAccountTags',subject.uid),tags=[];
+  for(const row of rows){
+    if(!idLike(row.tagId)||row.accountRevision!==subject.accountRevision||row.organizationId!==organizationId||!Number.isSafeInteger(row.revision)||row.revision<1)continue;
+    const tag=(await tx.get(root.collection('msaTags').doc(row.tagId))).data();
+    if(tag?.status==='active'&&Number.isSafeInteger(tag.revision)&&tag.revision>0)tags.push(row.tagId);
+  }
+  return [...new Set(tags)];
+}
+
 async function owned(tx,root,name,uid){
   const result=await tx.get(root.collection(name).where('uid','==',uid).where('status','==','active').limit(LIMIT+1));
   if(result.size>LIMIT)throw limited();
@@ -48,6 +58,7 @@ export async function loadSnapshot(tx,{root,actor,organizationId,subject,now=Dat
   const mapped=mapLegacy({actor:principal,now:at,organizations:o?[o]:[],memberships:m?[m]:[],eventGrants:g?[g]:[],switches:{memberships:!eventGrants&&!off.has('memberships'),eventGrants:eventGrants&&!off.has('eventGrants'),calendar:calendar&&!off.has('calendar')}});
   const input={actor:principal,resource,now:at,...mapped};
   if(m3){
+    principal.tags=await activeTags(tx,root,s,organizationId);
     const added=await loadAuthority(tx,{root,uid:s.uid,subject,providerCheck});
     input.grants=[...mapped.grants,...added.grants];input.assignments=[...mapped.assignments,...added.assignments];
     input.roles=[...mapped.roles,...added.roles];input.restrictions=added.restrictions;input.grantors=added.grantors;
