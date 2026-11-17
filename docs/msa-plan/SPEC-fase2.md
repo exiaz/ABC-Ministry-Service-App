@@ -132,6 +132,10 @@ Usulan: **C**. Jawaban lewat tautan tidak pernah memberi akses data.
 - Tag tidak memberi izin sendiri; ia hanya syarat tambahan yang dibaca evaluator (seperti kategori §12.8). Layar pengelolaan tag masuk Role Editor Fase 5; sebelum itu cukup halaman sederhana di dasbor Superadmin.
 - **"Dev" = Superadmin** (konfirmasi pengguna 16 November 2026): sebutan untuk Superadmin absolut K1 (`platform-superadmin`), yaitu pengguna sendiri. Tidak ada peran `platform-dev` terpisah; `tags:define` dan `partners:kinds:manage` hanya milik `platform-superadmin`.
 
+### 6c. PIC program (keputusan 17 November 2026)
+- Paket izin `program-pic`: `programs:read` + `events:read`, `events:create`, `events:edit` dalam program itu; **tanpa** publish/batal dan tanpa `assignments:manage`.
+- Batas masa: **maksimal 1 tahun** sejak mulai, juga dibatasi kewenangan pemberi (§12.2); diperpanjang dengan menugaskan ulang. Menggantikan jalan pintas `deadline:'program-end'` di `backend/msa-authz.mjs` (paket Codex berikutnya).
+
 ## 7. Pertanyaan awal (dijawab di §6)
 1. Jenis mitra: cukup gereja, sekolah, yayasan, komunitas, lainnya?
 2. Apakah mitra dibagi per organisasi (ABC dan Yayasan masing-masing punya direktori sendiri) atau satu direktori bersama dengan izin per organisasi? Spesifikasi ini mengusulkan **per organisasi** (tanpa pewarisan lintas organisasi, ADR skenario 5).
