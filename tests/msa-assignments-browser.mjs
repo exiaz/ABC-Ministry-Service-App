@@ -1,0 +1,197 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {PassThrough} from 'node:stream';
+import {createRequire} from 'node:module';
+import {mkdir} from 'node:fs/promises';
+import path from 'node:path';
+import {runPilot,stopPilot,PILOT_USERNAME,PIC_USERNAME,PILOT_PORTS} from '../local-auth-pilot.mjs';
+import {portOccupied,waitFor} from '../local-demo.mjs';
+import {fixtureNativeDialog} from './fixtures/msa-native-dialog.mjs';
+const require=createRequire(import.meta.url);let chromium;
+try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
+
+// UI 2C: halaman Penugasan. Sesi/portal nyata (pilot, flag AUTHZ + M3, namespace test-*); API penugasan ditiru lewat page.route
+// dengan data fiktif agar keadaan (diizinkan/ditolak/kosong/galat, kandidat tidak memenuhi syarat) dapat diuji deterministik.
+// Server integrasi (emulator) sudah dicakup tes backend 2C; tes ini memeriksa perilaku tampilan dan isi permintaan.
+test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
+  const previous={a:process.env.ABC_MSA_AUTHZ,m:process.env.ABC_MSA_AUTHZ_M3};process.env.ABC_MSA_AUTHZ='1';process.env.ABC_MSA_AUTHZ_M3='1';
+  const password=randomBytes(24).toString('base64url'),picPassword=randomBytes(24).toString('base64url'),opened=[];
+  const nativeCredentials=new Map([[PILOT_USERNAME,{password}],[PIC_USERNAME,{password:picPassword}]]);
+  const input=new PassThrough();let ready,reject;const prepared=new Promise((resolve,fail)=>{ready=resolve;reject=fail;});
+  const running=runPilot({unified:true,input,output:new PassThrough(),setupPrompt:options=>fixtureNativeDialog({...options,...nativeCredentials.get(options.username)}),open:async options=>opened.push(options.adminOrigin+'/'),log:()=>{},onReady:ready});running.then(()=>reject(Error('MSA belum siap')),reject);
+  let browser;
+  try{
+    const f=await prepared,origin=f.options.adminOrigin;
+    browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+    const context=await browser.newContext({locale:'id-ID',viewport:{width:390,height:900}}),page=await context.newPage();
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const screenshots=path.resolve('.emulator-data/msa-assignments-qa/screenshots');await mkdir(screenshots,{recursive:true});
+    const capture=async name=>{
+      for(const width of [360,390,768,1365]){
+        await page.setViewportSize({width,height:900});await page.waitForTimeout(300);
+        const hideNav=await page.addStyleTag({content:'#msa-navigation{display:none!important}'});
+        await page.screenshot({path:path.join(screenshots,name+'-'+width+'.png'),fullPage:true});await hideNav.evaluate(n=>n.remove());
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,name+' overflow horizontal pada '+width);
+        assert.deepEqual(await page.locator('button:visible,a:visible,summary:visible,select:visible,input:visible,textarea:visible').evaluateAll(nodes=>nodes.filter(n=>!n.closest('#msa-navigation')&&n.getBoundingClientRect().height<47.5).map(n=>({text:n.textContent||n.id,height:n.getBoundingClientRect().height}))),[],name+' target sentuh <48 px pada '+width);
+        assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(n=>n.offsetParent&&[...n.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&parseFloat(getComputedStyle(n).fontSize)<12).map(n=>n.textContent.trim().slice(0,30))),[],name+' teks <12 px pada '+width);
+      }
+      await page.setViewportSize({width:390,height:900});
+    };
+    const login=async(username,value)=>{await page.goto(origin+'/#masuk');await page.locator('#portal-username').fill(username);await page.locator('#portal-password').fill(value);await page.locator('#portal-login button[type=submit]').click();await page.waitForSelector('#portal-workspace:not([hidden])');};
+    await page.goto(origin+'/local-account-setup.html');await page.locator('#setup-username').selectOption(PILOT_USERNAME);await page.locator('#setup-form button').click();
+    await page.waitForFunction(()=>document.querySelector('#setup-status').textContent.includes('Kata sandi tersimpan'));
+    await login(PILOT_USERNAME,password);
+
+    // Modul Penugasan disuntikkan ke profil agar halaman terbuka; keputusan izin sebenarnya tetap ada pada server (di sini ditiru).
+    let meUid='';
+    await page.route('**/api/portal/session',async route=>{
+      const response=await route.fetch(),json=await response.json();meUid=json.uid;
+      json.organizations=(json.organizations??[]).map(o=>({...o,modules:[...(o.modules??[]).filter(m=>m.href!=='/msa-assignments.html'),{href:'/msa-assignments.html',label:'Penugasan'}]}));
+      await route.fulfill({response,json});
+    });
+
+    // ---- API palsu (data fiktif) ----
+    const now=Date.now(),DAY=86400000;
+    const S={mode:'ok',canManageDivisions:true,posts:[],
+      programs:[{id:'pg-uji',name:'Program Uji Fiktif'}],events:[{id:'ev-uji',name:'Kebaktian Anak Uji',programId:'pg-uji',startAt:now+3*DAY}],
+      assignments:[],divisions:[{id:'dv-musik',programId:null,label:'Musik',order:0,status:'active',revision:1},{id:'dv-sambut',programId:null,label:'Penyambutan',order:1,status:'active',revision:1}],
+      tags:[{id:'fulltimer',label:'Fulltimer',color:'blue',description:'Staf penuh waktu',assignableBy:'supervisor',order:0,status:'active',revision:1,canAssign:true}],accountTags:[],canDefineTags:true,
+      candidates:[{uid:'u-budi',displayName:'Budi Uji',username:'budi-uji',accountRevision:3},{uid:'u-tolak',displayName:'Tolak Uji',username:'tolak-uji',accountRevision:2}]};
+    const seed=(id,uid,name,type,extra={})=>({id,uid,displayName:name,type,resource:{type:'event',id:'ev-uji',organizationId:'o'},validFrom:now,validUntil:now+10*DAY,status:'active',statusLabel:'Aktif',revision:1,...extra});
+    S.assignments=[seed('as-pic','u-pic','Pia Uji','event-pic'),seed('as-musik','u-ani','Ani Uji','event-division',{divisionId:'dv-musik'}),seed('as-tim','u-cici','Cici Uji','event-team')];
+    const json=(route,status,body)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
+    await page.route(/\/api\/portal\/dispatch\/api\/stage9a\/organizations\//,async route=>{
+      const req=route.request(),url=new URL(req.url()),sub=url.pathname.replace(/^.*\/organizations\/[^/]+/,''),post=req.method()==='POST'?req.postDataJSON():undefined;
+      if(post)S.posts.push({sub,body:post});
+      if(S.mode==='denied')return json(route,403,{error:'Akun atau cakupan penugasan tidak diizinkan.'});
+      if(S.mode==='error')return json(route,500,{error:'Galat uji dari server.'});
+      if(sub==='/assignments/catalog')return json(route,200,{programs:S.programs,events:S.events});
+      if(sub==='/assignments'&&!post){const rid=url.searchParams.get('resourceId'),rows=S.assignments.filter(a=>a.resource.id===rid);return json(route,200,{assignments:rows,teamSize:new Set(rows.filter(a=>a.statusLabel==='Aktif'&&a.type.startsWith('event-')).map(a=>a.uid)).size});}
+      if(sub==='/assignments/candidates'){const q=url.searchParams.get('q').toLowerCase();return json(route,200,{accounts:[...S.candidates,{uid:meUid,displayName:'Saya Sendiri',username:'saya',accountRevision:1}].filter(c=>c.displayName.toLowerCase().includes(q))});}
+      if(sub==='/assignments/preview'){if(post.uid==='u-tolak')return json(route,403,{error:'Penerima belum mempunyai sumber aktif di organisasi ini.'});return json(route,200,{validFrom:now,maxValidUntil:now+7*DAY,limitText:'Paling lambat tujuh hari dari sekarang karena batas kewenangan Anda.',impact:['Melihat pelayanan ini','Melihat tim pelayanan ini']});}
+      if(sub==='/assignments/mentors')return json(route,200,{groups:[{id:'g1',schoolId:'s1',name:'Kelompok Uji A',mentor:{name:'Mentor Uji',effectiveFrom:'2026-08-01'},history:[{id:'h1',mentorId:'m1',effectiveFrom:'2026-08-01',disabledFrom:null}]}],canChange:false,notice:'Penggantian Mentor belum tersedia melalui API aman. Gunakan jalur pengelolaan yang sudah ada.'});
+      if(sub.startsWith('/assignments/')&&post){
+        const id=sub.split('/')[2],old=S.assignments.find(a=>a.id===id);
+        if(old){Object.assign(old,{type:post.type,divisionId:post.divisionId,revision:old.revision+1},post.status==='ended'?{status:'ended',statusLabel:'Berakhir'}:{});}
+        else S.assignments.push(seed(id,post.uid,S.candidates.find(c=>c.uid===post.uid).displayName,post.type,{divisionId:post.divisionId,resource:{type:post.type==='program-pic'?'program':'event',id:post.resourceId,organizationId:'o'},revision:1}));
+        return json(route,200,{updated:true,id,revision:1});
+      }
+      if(sub==='/divisions'&&!post)return json(route,200,{divisions:S.divisions,canManage:S.canManageDivisions,notice:'Dikelola staf fulltimer'});
+      if(sub.startsWith('/divisions/')&&post){S.divisions.push({id:sub.split('/')[2],programId:post.programId,label:post.label,order:post.order,status:post.status,revision:1});return json(route,200,{updated:true,id:'x',revision:1});}
+      if(sub==='/tags'&&!post)return json(route,200,{tags:S.tags,canDefine:S.canDefineTags});
+      if(sub.startsWith('/tags/')&&post){S.tags.push({id:sub.split('/')[2],label:post.label,color:post.color,description:post.description,assignableBy:post.assignableBy,order:post.order,status:post.status,revision:1,canAssign:true});return json(route,200,{updated:true,id:'x',revision:1});}
+      if(sub.startsWith('/account-tags/')&&!post)return json(route,200,{account:{uid:sub.split('/')[2],accountRevision:3},tags:S.accountTags});
+      if(sub.startsWith('/account-tags/')&&post){if(sub.split('/')[2]===meUid)return json(route,403,{error:'Tag tidak dapat dipasang pada diri sendiri.'});S.accountTags=[{id:'x',tagId:sub.split('/')[3],status:post.status,accountRevision:3,revision:1}];return json(route,200,{updated:true,id:'x',revision:1});}
+      return json(route,404,{error:'Tidak ditemukan.'});
+    });
+    const lastPost=sub=>[...S.posts].reverse().find(p=>p.sub.startsWith(sub))?.body;
+    const open=async hash=>{S.posts.length=0;await page.goto('about:blank');await page.goto(origin+'/msa-assignments.html'+hash);await page.waitForSelector('#asg-panel:not([aria-busy])');};
+    const dialog=page.locator('#asg-dialog'),toast=page.locator('#asg-toast');
+
+    // 1. Pelayanan: PIC, divisi, tim; jumlah tim dari API; satu aksi utama.
+    await open('#pelayanan');await page.waitForSelector('#asg-event .asg-summary');
+    assert.equal(await page.locator('h1').textContent(),'Penugasan');
+    assert.match(await page.locator('#asg-event .asg-summary').innerText(),/3\s+orang di tim/);
+    assert.match(await page.locator('#asg-event').innerText(),/PIC pelayanan[\s\S]*Pia Uji/);
+    assert.match(await page.locator('.asg-div').first().innerText(),/Musik[\s\S]*Ani Uji/);
+    assert.equal(await page.locator('#asg-panel .ui-btn--primary').count(),1);
+    assert.ok(await page.locator('#asg-event .ui-badge').evaluateAll(n=>n.every(b=>b.querySelector('svg')&&b.textContent.trim().length>0)),'status wajib ikon + teks');
+    assert.doesNotMatch(await page.locator('main').innerText(),/event-team|assignments:|org-manager|supervisor-role/);
+    await capture('penugasan-pelayanan');
+
+    // 2. Dialog tugaskan: pratinjau dan batas dari server, alasan wajib, tombol memuat nama.
+    await page.getByRole('button',{name:'Tambah ke tim'}).click();await dialog.waitFor({state:'visible'});
+    assert.equal(await page.locator('#asg-submit').isDisabled(),true);
+    await page.locator('#asg-q').fill('Bu');await page.locator('.asg-cand',{hasText:'Budi Uji'}).click();
+    await page.waitForFunction(()=>document.querySelector('#asg-limit').textContent.startsWith('Paling lambat'));
+    assert.equal(await page.locator('#asg-limit').textContent(),'Paling lambat tujuh hari dari sekarang karena batas kewenangan Anda.');
+    assert.match(await page.locator('#asg-impact').innerText(),/Melihat pelayanan ini[\s\S]*Melihat tim pelayanan ini/);
+    assert.equal(await page.locator('#asg-from').getAttribute('readonly'),'');
+    assert.equal(await page.locator('#asg-submit').isDisabled(),true,'alasan wajib sebelum menugaskan');
+    await capture('penugasan-dialog');
+    await page.locator('#asg-reason').fill('Menambah tim musik.');
+    assert.equal(await page.locator('#asg-submit').textContent(),'Tugaskan Budi Uji');assert.equal(await page.locator('#asg-submit').isDisabled(),false);
+    await page.locator('#asg-submit').click();await toast.waitFor({state:'visible'});await dialog.waitFor({state:'hidden'});
+    const created=lastPost('/assignments/');
+    assert.equal(created.type,'event-team');assert.equal(created.uid,'u-budi');assert.equal(created.resourceId,'ev-uji');assert.equal(created.expectedRevision,0);assert.equal(created.confirmed,true);assert.equal(created.reason,'Menambah tim musik.');assert.match(created.requestId,/^[0-9a-f-]{36}$/);assert.equal('validFrom' in created,false);
+    await page.waitForFunction(()=>document.querySelector('#asg-event').innerText.includes('Budi Uji'));
+
+    // 3. Penerima tidak memenuhi syarat: alasan server tampil, tombol tetap nonaktif.
+    await page.getByRole('button',{name:'Tambah ke tim'}).click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-q').fill('Tolak');await page.locator('.asg-cand',{hasText:'Tolak Uji'}).click();
+    await page.waitForFunction(()=>document.querySelector('#asg-limit').classList.contains('is-error'));
+    assert.equal(await page.locator('#asg-limit').textContent(),'Penerima belum mempunyai sumber aktif di organisasi ini.');
+    await page.locator('#asg-reason').fill('Mencoba menugaskan.');assert.equal(await page.locator('#asg-submit').isDisabled(),true);
+    await page.locator('#asg-dialog [data-close]').click();await dialog.waitFor({state:'hidden'});
+
+    // 4. Pindahkan ke divisi lain dan akhiri penugasan (menu per orang).
+    await page.locator('[aria-label="Menu untuk Cici Uji"]').click();await page.locator('#asg-m-as-tim [data-move]').click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-div').selectOption('dv-sambut');await page.locator('#asg-reason').fill('Pindah ke penyambutan.');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(lastPost('/assignments/as-tim').type,'event-division');assert.equal(lastPost('/assignments/as-tim').divisionId,'dv-sambut');assert.equal(lastPost('/assignments/as-tim').expectedRevision,1);
+    await page.waitForFunction(()=>/Penyambutan[\s\S]*Cici Uji/.test(document.querySelector('#asg-event').innerText));
+    await page.locator('[aria-label="Menu untuk Ani Uji"]').click();await page.locator('#asg-m-as-musik [data-end]').click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-submit').click();assert.match(await page.locator('#asg-form-msg').textContent(),/Alasan wajib/);
+    await page.locator('#asg-reason').fill('Selesai bertugas.');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(lastPost('/assignments/as-musik').status,'ended');
+    await page.waitForFunction(()=>document.querySelector('.asg-past')?.textContent.includes('Ani Uji'));
+    assert.match(await page.locator('.asg-past').textContent(),/Berakhir/);
+
+    // 5. Banner "perlu ditugaskan ulang": satu aksi utama.
+    S.assignments.find(a=>a.id==='as-pic').statusLabel='Perlu ditugaskan ulang';
+    await open('#pelayanan');await page.waitForSelector('.asg-alert');
+    assert.match(await page.locator('.asg-alert').innerText(),/1 penugasan perlu ditugaskan ulang/);assert.equal(await page.locator('#asg-panel .ui-btn--primary').count(),1);
+    assert.equal(await page.locator('.asg-alert .ui-btn--primary').count(),1);await capture('penugasan-banner');
+    S.assignments.find(a=>a.id==='as-pic').statusLabel='Aktif';
+
+    // 6. Program: satu aksi utama di kepala; tombol kartu sekunder.
+    await open('#program');await page.waitForSelector('#asg-panel article');
+    assert.equal(await page.locator('#asg-panel .ui-btn--primary').count(),1);assert.match(await page.locator('#asg-panel .ui-btn--primary').textContent(),/Tugaskan PIC Program/);
+    assert.equal(await page.locator('#asg-panel article .ui-btn--primary').count(),0);await capture('penugasan-program');
+
+    // 7. Mentor: baca-saja, tanpa tombol ganti.
+    await open('#mentor');await page.waitForSelector('#asg-panel .asg-cards');
+    assert.match(await page.locator('#asg-panel').innerText(),/Penggantian Mentor menyusul[\s\S]*Mentor Uji/);
+    assert.equal(await page.locator('#asg-panel button:visible').filter({hasText:/Ganti|Ubah|Simpan|Pengganti/}).count(),0);await capture('penugasan-mentor');
+
+    // 8. Divisi: diizinkan (tambah) lalu ditolak (baca-saja).
+    await open('#divisi');await page.waitForSelector('#asg-panel .asg-list');
+    await page.getByRole('button',{name:'Tambah divisi'}).click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-label').fill('Dokumentasi');await page.locator('#asg-reason').fill('Divisi baru.');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(lastPost('/divisions/').label,'Dokumentasi');assert.equal(lastPost('/divisions/').expectedRevision,0);assert.equal(lastPost('/divisions/').programId,null);
+    await page.waitForFunction(()=>document.querySelector('#asg-panel').innerText.includes('Dokumentasi'));await capture('penugasan-divisi');
+    S.canManageDivisions=false;await open('#divisi');await page.waitForSelector('#asg-panel .asg-pill');
+    assert.match(await page.locator('#asg-panel .asg-pill').textContent(),/Dikelola staf fulltimer/);assert.equal(await page.getByRole('button',{name:/Tambah divisi|Ubah/}).count(),0);
+
+    // 9. Tag: tambah katalog (Superadmin), pasang tag, diri sendiri tidak dapat dipilih, penolakan server.
+    await open('#tag');await page.waitForSelector('#asg-h-tags');
+    await page.getByRole('button',{name:'Tambah tag'}).click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-label').fill('Pelatih');await page.locator('[data-color=yellow]').click();await page.locator('#asg-level').selectOption('manager');await page.locator('#asg-reason').fill('Tag baru.');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(lastPost('/tags/').color,'yellow');assert.equal(lastPost('/tags/').assignableBy,'manager');
+    await page.waitForFunction(()=>document.querySelector('#asg-panel').innerText.includes('Pelatih'));
+    await page.locator('#asg-tag-q').fill('Sa');await page.locator('#asg-tag-search button[type=submit]').click();await page.waitForSelector('#asg-tag-people .asg-empty');
+    assert.equal(await page.locator('[data-tag-person="'+meUid+'"]').count(),0,'diri sendiri tidak boleh dipilih');
+    await page.locator('#asg-tag-q').fill('Bu');await page.locator('#asg-tag-search button[type=submit]').click();await page.locator('[data-tag-person="u-budi"]').click();
+    await page.waitForSelector('[data-tag-toggle="fulltimer"]');await page.locator('[data-tag-toggle="fulltimer"]').click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-reason').fill('Staf penuh waktu.');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(lastPost('/account-tags/u-budi/fulltimer').status,'active');assert.equal(lastPost('/account-tags/u-budi/fulltimer').accountRevision,3);
+    await page.waitForFunction(()=>document.querySelector('#asg-tag-account').innerText.includes('Terpasang'));await capture('penugasan-tag');
+    const rejected=await page.evaluate(async uid=>{const {msaFetch}=await import('/msa-session.js');const org=(await (await msaFetch('/api/portal/session')).json()).organizations[0].id;const r=await msaFetch('/api/stage9a/organizations/'+org+'/account-tags/'+uid+'/fulltimer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'active',accountRevision:1})});return {status:r.status,body:await r.json()};},meUid);
+    assert.equal(rejected.status,403);assert.match(rejected.body.error,/diri sendiri/);
+
+    // 10. Keadaan ditolak, galat (dengan "Coba lagi") dan kosong.
+    S.mode='denied';await open('#pelayanan');await page.waitForSelector('#asg-panel .ui-state--error');
+    assert.match(await page.locator('#asg-panel').innerText(),/tidak dapat Anda buka/);assert.equal(await page.locator('.asg-row').count(),0);await capture('penugasan-ditolak');
+    S.mode='error';await open('#tag');await page.waitForSelector('#asg-panel [data-act=retry]');
+    assert.match(await page.locator('#asg-panel').innerText(),/Galat uji dari server/);S.mode='ok';
+    await page.locator('#asg-panel [data-act=retry]').click();await page.waitForSelector('#asg-h-tags');await capture('penugasan-galat');
+    S.events=[];S.assignments=[];await open('#pelayanan');await page.waitForSelector('#asg-panel .ui-state');
+    assert.match(await page.locator('#asg-panel').innerText(),/Belum ada pelayanan/);await capture('penugasan-kosong');
+
+    assert.deepEqual(errors,[]);
+    console.log('PASS UI 2C screenshots: '+screenshots);
+  }finally{
+    for(const [key,value] of [['ABC_MSA_AUTHZ',previous.a],['ABC_MSA_AUTHZ_M3',previous.m]])if(value===undefined)delete process.env[key];else process.env[key]=value;
+    await browser?.close();await stopPilot({log:()=>{}});await running;await waitFor(async()=>!(await Promise.all(PILOT_PORTS.map(portOccupied))).some(Boolean),{timeout:10000});
+  }
+});

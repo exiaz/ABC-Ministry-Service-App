@@ -1,0 +1,94 @@
+/* Halaman Penugasan (2C). Dicakup body.msa-assignments; memakai token dan komponen Pil (ui/msa-tokens.css, ui/msa-components.css). */
+body.msa-assignments [hidden]{display:none!important}
+body.msa-assignments main{max-width:960px;margin:0 auto}
+body.msa-assignments h1{font:var(--type-greeting);margin:0}
+body.msa-assignments :is(h2,h3,h4){font:var(--type-title);margin:0;overflow-wrap:anywhere}
+body.msa-assignments h4{margin:var(--space-4) 0 var(--space-2)}
+body.msa-assignments :is(p,strong,span,li){overflow-wrap:anywhere}
+body.msa-assignments :focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--surface-100)}
+body.msa-assignments .ui-caption{margin:var(--space-1) 0 0;color:var(--ink-muted)}
+
+body.msa-assignments .asg-head{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-4)}
+body.msa-assignments .asg-tabs{margin-bottom:var(--space-4);padding-left:0}
+body.msa-assignments #asg-panel{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
+body.msa-assignments #asg-event{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
+body.msa-assignments .asg-pick{max-width:480px}
+
+/* Kartu dan ringkasan */
+body.msa-assignments .asg-card{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-5);background:var(--surface-soft);border-radius:var(--radius-xl);min-width:0}
+body.msa-assignments .asg-summary{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+body.msa-assignments .asg-summary>div{flex:1 1 200px;min-width:0}
+body.msa-assignments .asg-card__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
+body.msa-assignments .asg-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+body.msa-assignments .asg-prev{margin:0}
+body.msa-assignments .asg-empty{margin:0;padding:var(--space-3) var(--space-4);color:var(--ink-muted);font:var(--type-caption)}
+body.msa-assignments .asg-note{display:flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption)}
+body.msa-assignments .asg-pill{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:var(--blue-pale);color:var(--ink);font:var(--type-label)}
+body.msa-assignments .asg-alert{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding:var(--space-4) var(--space-5);border-radius:var(--radius-xl);background:var(--accent-yellow);color:var(--on-accent)}
+body.msa-assignments .asg-alert p{flex:1 1 200px;display:flex;flex-direction:column;gap:var(--space-1);margin:0;font:var(--type-caption)}
+body.msa-assignments .asg-alert p strong{font:var(--type-title)}
+
+/* Baris orang, divisi, kandidat */
+body.msa-assignments .asg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--gap-row)}
+body.msa-assignments .asg-cards{gap:var(--gap-card)}
+body.msa-assignments .asg-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);min-height:var(--student-row-min);padding:var(--space-2) var(--space-3);background:var(--surface-100);border-radius:var(--radius-lg)}
+body.msa-assignments .asg-row__body{display:flex;flex-direction:column;flex:1 1 140px;min-width:0;font:var(--type-caption)}
+body.msa-assignments .asg-row__body strong{font:var(--type-row)}
+body.msa-assignments .asg-row__body span{color:var(--ink-muted)}
+body.msa-assignments .asg-avatar{display:grid;place-items:center;flex:none;width:var(--avatar-size);height:var(--avatar-size);border-radius:var(--radius-round);background:var(--accent-3);color:var(--on-accent);font:var(--type-title)}
+body.msa-assignments .asg-more{display:grid;place-items:center;width:var(--tap-min);height:var(--tap-min);padding:0;border:1.5px solid var(--control-border);border-radius:var(--radius-round);background:var(--surface-100);color:var(--ink);font:800 22px/1 var(--font-body);cursor:pointer}
+body.msa-assignments .asg-more[aria-expanded="true"]{background:var(--ink);color:var(--surface-100)}
+body.msa-assignments .asg-menu{display:flex;flex-direction:column;gap:var(--space-2);flex:1 1 100%;padding-top:var(--space-2)}
+body.msa-assignments .asg-div,body.msa-assignments .asg-past{display:block}
+body.msa-assignments .asg-div+.asg-div{margin-top:var(--space-2)}
+body.msa-assignments .asg-div>summary,body.msa-assignments .asg-past>summary{display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap-min);padding:0 var(--space-3);cursor:pointer;font:var(--type-row);list-style:none}
+body.msa-assignments .asg-div>summary::-webkit-details-marker,body.msa-assignments .asg-past>summary::-webkit-details-marker{display:none}
+body.msa-assignments .asg-div>summary>span:first-child{flex:1;font:var(--type-title)}
+body.msa-assignments .asg-div>summary>.ui-icon,body.msa-assignments .asg-past>summary>.ui-icon{margin-left:auto;transition:transform var(--motion-duration) var(--motion-ease)}
+body.msa-assignments details[open]>summary>.ui-icon{transform:rotate(180deg)}
+body.msa-assignments .asg-count{font:var(--type-caption);color:var(--ink-muted)}
+body.msa-assignments .asg-past ul{margin:0;padding:0 var(--space-3) var(--space-2);list-style:none}
+
+/* Status dicabut: garis merah + larangan (bukan hanya warna) */
+body.msa-assignments .ui-badge--revoked{background:var(--surface-100);color:var(--primary);border-color:var(--primary)}
+
+/* Tag: palet tetap dengan kontras >= 4,5:1 */
+body.msa-assignments .asg-tag{display:inline-flex;align-items:center;min-height:32px;padding:0 var(--space-3);border:1.5px solid transparent;border-radius:var(--radius-pill);font:800 14px/20px var(--font-body)}
+body.msa-assignments .asg-tag--blue{background:var(--blue-pale);color:var(--accent-3-text)}
+body.msa-assignments .asg-tag--yellow{background:var(--accent-yellow);color:var(--on-accent)}
+body.msa-assignments .asg-tag--black{background:var(--ink);color:var(--surface-100)}
+body.msa-assignments .asg-tag--red{background:var(--surface-100);color:var(--primary);border-color:var(--primary)}
+body.msa-assignments .asg-tag--outline{background:var(--surface-100);color:var(--ink);border-color:var(--control-border)}
+body.msa-assignments .ui-chip[aria-pressed="true"] .asg-tag{box-shadow:0 0 0 2px var(--surface-100)}
+body.msa-assignments .asg-fieldset{margin:0;padding:0;border:0;min-width:0}
+body.msa-assignments .asg-fieldset legend{padding:0 0 var(--space-2) var(--space-4);font:var(--type-caption)}
+body.msa-assignments .ui-chip[aria-pressed="true"]:has(.asg-tag){background:var(--surface-100);color:var(--ink);border:3px solid var(--ink)}
+
+/* Dialog tugaskan dan formulir (lembar bawah di ponsel, kartu di layar lebar) */
+body.msa-assignments dialog#asg-dialog{width:100%;max-width:560px;max-height:92vh;margin:auto auto 0;padding:0;border:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;background:var(--surface-100);color:var(--ink);overflow:auto}
+body.msa-assignments dialog#asg-dialog::backdrop{background:rgba(35,31,32,.55)}
+body.msa-assignments #asg-form{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-5) var(--space-5) calc(var(--space-5) + var(--safe-bottom))}
+body.msa-assignments #asg-form .ui-sheet__actions{margin-top:var(--space-2)}
+body.msa-assignments #asg-form .ui-field__error{padding-left:var(--space-4);margin:0}
+body.msa-assignments .asg-cand{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--student-row-min);padding:var(--space-2) var(--space-3);border:1.5px solid var(--control-border);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);text-align:left;font:var(--type-caption);cursor:pointer}
+body.msa-assignments .asg-cand .asg-row__body{flex:1}
+body.msa-assignments .asg-cand[aria-checked="true"]{border:3px solid var(--ink);background:var(--blue-pale)}
+body.msa-assignments .asg-impact{padding:var(--space-4);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption)}
+body.msa-assignments .asg-impact p,body.msa-assignments .asg-impact ul{margin:var(--space-1) 0 0;padding-left:var(--space-5)}
+body.msa-assignments .asg-impact p{padding-left:0}
+body.msa-assignments #asg-limit{padding-left:var(--space-4);margin:0;font:var(--type-caption);color:var(--ink-muted)}
+body.msa-assignments #asg-limit.is-error{color:var(--primary)}
+@media(min-width:900px){body.msa-assignments dialog#asg-dialog{margin:auto;border-radius:var(--radius-xl)}}
+
+/* Toast hasil */
+body.msa-assignments .asg-toast{position:fixed;left:var(--space-4);right:var(--space-4);bottom:calc(var(--nav-clearance) + var(--safe-bottom));z-index:60;max-width:480px;margin:0 auto;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--ink);color:var(--surface-100);font:var(--type-caption)}
+@media(min-width:1101px){body.msa-assignments .asg-toast{bottom:var(--space-5)}}
+@media(min-width:900px){body.msa-assignments .asg-summary>.ui-btn,body.msa-assignments .asg-alert>.ui-btn{flex:none}}
+@media(max-width:480px){body.msa-assignments .asg-card{padding:var(--space-4)}body.msa-assignments .asg-summary>.ui-btn,body.msa-assignments .asg-alert>.ui-btn{width:100%}}
+/* msa-shell.css memberi 44 px untuk select non-.ui-input; komponen Pil .ui-select tetap 56 px (target ≥48). */
+body.msa-assignments[data-msa-portal] :is(select.ui-select,textarea.ui-textarea){min-height:var(--field-height)}
+/* msa-shell.css mewarnai button non-.ui-btn biru (gaya lama); tombol menu dan kandidat memakai gaya Pil sendiri. */
+body.msa-assignments[data-msa-portal] button.asg-more{background:var(--surface-100);color:var(--ink);border:1.5px solid var(--control-border);border-radius:var(--radius-round);min-height:var(--tap-min)}
+body.msa-assignments[data-msa-portal] button.asg-more[aria-expanded="true"]{background:var(--ink);color:var(--surface-100)}
+body.msa-assignments[data-msa-portal] button.asg-cand{background:var(--surface-100);color:var(--ink);border:1.5px solid var(--control-border);border-radius:var(--radius-lg)}
+body.msa-assignments[data-msa-portal] button.asg-cand[aria-checked="true"]{border:3px solid var(--ink);background:var(--blue-pale);color:var(--ink)}

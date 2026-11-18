@@ -1,0 +1,50 @@
+{
+  "originalRequest": "Gunakan mockup terbaru di D:\\Work\\ABC Ministry Service App\\abc-ministry-service-app\\mockup ui_ux. Kita tinggalkan C10",
+  "subject": "Pembaruan UI/UX aplikasi ABC Ministry Service App mengikuti mockup lokal terbaru.",
+  "pageType": "dashboard",
+  "scope": "Menggunakan empat PDF dalam folder mockup ui_ux sebagai sumber desain untuk Welcome, sign-in, beranda Admin, Dashboard Mentor, dan absensi. Menggantikan acuan C10 serta arah ledger sebelumnya, bukan melanjutkan pembangunan ruang Tinjauan UI/UX.",
+  "primaryGoal": "Menerjemahkan mockup pengguna menjadi antarmuka MSA yang setia pada referensi, responsif, aksesibel, dan kompatibel dengan fungsi aplikasi yang ada.",
+  "audience": "Mentor, Admin, dan Superadmin ABC MSA.",
+  "offer": "Antarmuka pelayanan berdasarkan desain pengguna, dengan alur masuk, konteks pelayanan, dan pengerjaan absensi yang jelas.",
+  "primaryAction": "Masuk ke aplikasi dan membuka tindakan utama sesuai peran, terutama absensi pada sesi yang diizinkan.",
+  "creativeControl": "Kesetiaan terhadap mockup menjadi prioritas. Kebebasan terbatas pada adaptasi responsif, aksesibilitas, dan penyambungan fungsi yang sudah tersedia, tanpa memilih arah visual pengganti secara bebas.",
+  "requiredContent": [
+    "Panduan visual: ekstrak aturan komponen, warna, tipografi, dan bentuk dari mockup ui_ux/D0 · Panduan gaya Pil (guideline).pdf.",
+    "Sign-in dan beranda Admin desktop: ikuti referensi mockup ui_ux/ABC Ministry Service App · Mockup UI-Dekstop sign-in, homepage admin.pdf, termasuk susunan navigasi, formulir, informasi, dan tindakan yang benar-benar ditampilkan.",
+    "Welcome, sign-in, dan absensi: ikuti referensi mockup ui_ux/ABC Ministry Service App · Mockup UI-Welcome, Sign-in, absensi.pdf untuk struktur layar dan hubungan antarkomponen.",
+    "Dashboard Mentor: ikuti referensi mockup ui_ux/ABC Ministry Service App · Mockup UI-Dashboard Mentor.pdf untuk konteks pelayanan, navigasi, serta akses menuju pekerjaan Mentor.",
+    "Keadaan interaksi: lengkapi loading, kosong, error, sukses, fokus, selected, dan disabled untuk kontrol yang tersedia tanpa mengarang fitur.",
+    "Adaptasi perangkat: pertahankan hierarki referensi pada desktop dan mobile, dengan transisi berguna untuk navigasi, filter, tab, dan drawer bila tersedia."
+  ],
+  "constraints": [
+    "Empat PDF dalam folder yang ditentukan pengguna menjadi sumber desain utama; keberadaan berkas telah diverifikasi.",
+    "C10 tidak lagi menentukan warna, tipografi, radius, komponen, atau komposisi desain baru.",
+    "Tidak menghapus atau menimpa berkas C10, aset historis, maupun pekerjaan lokal yang tidak terkait.",
+    "Jangan mewarisi arah Achromatic ledger atau tampilan ruang tinjauan sebagai desain aplikasi.",
+    "Periksa isi visual setiap PDF sebelum menetapkan keputusan Brand dan Page Blueprint; nama berkas saja tidak membuktikan detail tampilannya.",
+    "Jika panduan D0 dan mockup layar berbeda, pertahankan komposisi layar spesifik serta catat perbedaannya; aksesibilitas dan keamanan tetap wajib.",
+    "Pertahankan arsitektur vanilla HTML/CSS/JavaScript ES modules dan pipeline proyek tanpa dependensi baru.",
+    "Pertahankan API, hook DOM, rute operasional, autentikasi, otorisasi server, privasi siswa, serta histori absensi.",
+    "Seluruh teks UI berbahasa Indonesia, target sentuh minimal 48px, kontras AA, label terlihat, dan status tidak bergantung pada warna.",
+    "Motion hanya untuk feedback atau perubahan keadaan; hormati prefers-reduced-motion.",
+    "Fase ini hanya menyusun brief, tanpa menyunting atau mengimplementasikan berkas."
+  ],
+  "brandInputs": [
+    "Nama produk existing: ABC Ministry Service App, disingkat ABC MSA.",
+    "Logo existing terverifikasi: assets/abc-movement-logo.png. Pertahankan bentuk, warna, dan proporsi aslinya.",
+    "Warna raster logo yang diperiksa: merah #EE2525, kuning #F8ED32, dan biru #64A4D9. Ini adalah warna logo, bukan keputusan otomatis untuk seluruh antarmuka.",
+    "Nunito Sans dan Baloo 2 tersedia sebagai font lokal proyek. Pemakaian desain baru harus ditentukan dari PDF terbaru, bukan diwarisi karena pernah digunakan C10.",
+    "Identitas visual baru diekstrak dari panduan D0 dan tiga PDF layar dalam mockup ui_ux."
+  ],
+  "assumptions": [
+    "Pengguna menetapkan isi folder mockup ui_ux sebagai mockup terbaru yang harus digunakan.",
+    "Empat berkas yang sebelumnya hanya diketahui melalui katalog kini ditemukan di lokasi proyek yang disebutkan pengguna; keterbatasan lokasi sumber sebelumnya sudah teratasi.",
+    "Isi visual PDF belum diperiksa pada langkah klasifikasi ini, sehingga detail warna, font, dan komposisinya belum dinyatakan terverifikasi.",
+    "Cakupan layar awal mengikuti nama dan tujuan PDF yang ditemukan; fitur tambahan tidak diasumsikan tersedia.",
+    "Penggantian acuan visual tidak otomatis memberi izin mengubah backend atau menghapus implementasi lama."
+  ],
+  "unresolved": [
+    "Detail visual dan perbedaan antara panduan D0 serta mockup layar perlu diekstrak pada fase berikutnya dari berkas yang sudah tersedia."
+  ],
+  "explicitAnswers": []
+}

@@ -1,0 +1,26 @@
+# 2C: API Assignment Manager, divisi dan tag akun — brief untuk Codex
+
+Dari: Claude (orkestrator) · Untuk: Codex Sol (write, worktree) · Baseline: `82a9929` · Tanggal: 17 November 2026
+Acuan mengikat: `AGENTS.md`; `docs/msa-plan/SPEC-fase2.md` (§1, §2, §3 2C, §6 termasuk 6b tag); `docs/ui-overhaul/SPEC-M2-M3.md` §3 (M3A–M3F), §4 K5 (dampak/batas dari server), §5; ADR-001 §12.2 (batas delegasi), §12.3 (revisi), §12.4, §12.8; laporan 2A `docs/status/2026-11-17-claude-2a-integrasi.md` (izin `divisions:manage`, `tags:define`, `tags:assign`, `team:read` sudah ada di katalog). Pola modul: `backend/msa-partners.mjs` + `backend/msa-route.mjs` (prefiks `/api/stage9a/`).
+
+## Tujuan (di balik `ABC_MSA_AUTHZ=1` + `ABC_MSA_AUTHZ_M3=1` + `test-*`)
+1. **Penugasan (`msaAssignments`, ADR §6)** lewat modul baru `backend/msa-assignments.mjs`:
+   - Jenis: `event-pic`, `event-team`, `event-division` (field `divisionId`), `program-pic`. Mentor kelompok memakai jalur bertanggal efektif yang ada (`defaultMentorAssignments`); **jangan** menyalin data mentor, cukup sediakan baca daftar kelompok + Mentor tetap + tanggal efektif dan operasi ganti/pengganti lewat fungsi yang sudah ada bila tersedia; bila belum ada fungsi yang aman, laporkan dan jangan membuat jalur kedua.
+   - Buat/ubah periode/pindah divisi/akhiri dengan `assignments:manage`, `expectedRevision`, `requestId`, alasan wajib, audit, pemeriksaan ulang sebelum menulis. Validasi §12.2: `validUntil` ≤ min(batas jenis, akhir hak `assignments:manage` pemberi pada cakupan itu); penugasan menyimpan `grantorUid` dan sumber hak; delegasi satu tingkat; penerima harus akun aktif terverifikasi yang punya sumber di organisasi itu.
+   - Endpoint **pratinjau** yang mengembalikan `maxValidUntil` + teks batas ("Paling lambat 22 Des karena batas kewenangan Anda") dan teks **dampak** dalam bahasa manusia dari paket izin jenis penugasan (K5).
+   - Pencarian kandidat penerima (≤20, field aman saja, hanya yang memenuhi syarat atau dengan alasan tidak memenuhi syarat).
+   - Daftar per event/program dengan status: Aktif, Berakhir, Dicabut, Perlu ditugaskan ulang (pemberi kehilangan hak, dari `explainSources`/evaluator) dan jumlah tim.
+   - `team:read` diberikan oleh paket `event-team`/`event-division` hanya untuk event itu; PIC event (`event-pic`) mendapat `team:read` event itu.
+2. **Divisi (`msaDivisions`)**: daftar per organisasi/program; buat/ganti label/urutan/arsip dengan `divisions:manage` **dan** kategori staf ke atas **dan** tag aktif `fulltimer` (aturan evaluator baru di `msa-authz.mjs`, fail-closed, dengan tes).
+3. **Tag (`msaTags`, `msaAccountTags`)**: katalog (label, warna dari palet tetap `blue|yellow|black|red|outline`, deskripsi, `assignableBy: superadmin|manager|supervisor`, urutan, arsip) hanya `tags:define`; pasang/lepas dengan `tags:assign` sesuai tingkat (`manager` = pengelola organisasi + Superadmin; `supervisor` = juga supervisor), hanya akun di organisasi dalam kewenangan, **tidak pada diri sendiri**, alasan wajib, audit, terikat `accountRevision`. Tag `fulltimer` disemai idempoten (`assignableBy:'supervisor'`). Pemuat `loadSnapshot` membaca tag aktif aktor agar evaluator dapat memeriksa syarat tag.
+4. Modul portal: `{href:'/msa-assignments.html',label:'Penugasan'}` bila `assignments:manage` lolos; tag/divisi lewat halaman yang sama.
+
+## Berkas yang boleh ditulis
+`backend/msa-assignments.mjs` (baru), `backend/msa-tags.mjs` (baru, bila dipisah), `backend/msa-route.mjs`, `backend/msa-auth.mjs` (pemasangan di balik flag), `backend/msa-authz.mjs` (aturan tag untuk `divisions:manage`, tanpa mengubah keputusan lain), `backend/msa-authz-store.mjs` (baca tag aktif), `backend/msa-access.mjs` (alasan/tag di inspektor bila perlu), `backend/msa-portal-session.mjs` (modul profil saja), tes: `tests/msa-assignments.test.mjs`, `tests/msa-authz.test.mjs`, `tests/msa-authz-store.test.mjs`, `tests/emulator/msa-assignments.test.mjs` (baru, termasuk **skenario penerimaan ADR §8 #2** lewat HTTP), opsi runner `--assignments` di `tests/stage3.mjs`, laporan `docs/status/2026-11-17-codex-2c-api-penugasan.md`.
+Dilarang: UI, `admin-server.mjs`, `server.mjs` di root, `backend/msa-partners.mjs` (kecuali impor bersama yang dicatat), `firestore.rules`, `package.json`, `.agents/`, `AGENTS.md`, berkas sesi lain yang sedang berubah (`msa-shell.css`, `xlsx.js`, `backend/msa-sheet-templates.mjs`).
+
+## Tes wajib
+Supervisor menugaskan PIC/tim dalam batas; melewati batas ditolak; pemberi kehilangan hak → "Perlu ditugaskan ulang"; delegasi kedua tingkat ditolak; penerima tidak memenuhi syarat ditolak dengan alasan; pratinjau dampak/batas dari server; divisi: staf tanpa tag fulltimer ditolak, dengan tag diizinkan, kategori volunteer bertag tetap ditolak; tag: supervisor memasang tag `supervisor` di organisasinya, tidak bisa tag `manager`, tidak pada dirinya sendiri, tidak di organisasi lain; Superadmin mendefinisikan tag; revisi basi 409; idempotensi; flag mati 503; regresi Stage 8/9 dan `--partners`, `--authz` tetap lulus.
+
+## Aturan
+Tanpa dependensi baru, tanpa refaktor di luar lingkup, data fiktif saja, tidak commit/push. Laporan memuat Kontrak yang berubah, Kebutuhan integrasi (UI 2C), Serah terima, hasil tes aktual.

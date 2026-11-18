@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "foundation": {
+    "strategy": "preserve",
+    "existingAssets": [
+      "mockup ui_ux/D0 · Panduan gaya Pil (guideline).pdf",
+      "mockup ui_ux/ABC Ministry Service App · Mockup UI-Dashboard Mentor.pdf",
+      "mockup ui_ux/ABC Ministry Service App · Mockup UI-Dekstop sign-in, homepage admin.pdf",
+      "mockup ui_ux/ABC Ministry Service App · Mockup UI-Welcome, Sign-in, absensi.pdf",
+      "assets/abc-movement-logo.png",
+      "assets/fonts/nunito-sans-latin.woff2",
+      "assets/fonts/baloo2-latin.woff2",
+      "assets/fonts/OFL-NunitoSans.txt",
+      "assets/fonts/OFL-Baloo2.txt",
+      "assets/icons/ui-sprite.svg",
+      "assets/icons/LICENSE-lucide.txt"
+    ],
+    "assetActions": [
+      {
+        "asset": "mockup ui_ux/D0 · Panduan gaya Pil (guideline).pdf",
+        "action": "preserve",
+        "reason": "Satu halaman diperiksa visual dan teksnya dibaca. Menetapkan gaya Pil, peran warna, tipografi, bentuk, navigasi, serta keadaan antarmuka."
+      },
+      {
+        "asset": "mockup ui_ux/ABC Ministry Service App · Mockup UI-Dashboard Mentor.pdf",
+        "action": "preserve",
+        "reason": "Seluruh enam halaman diperiksa visual, mencakup beranda, absensi, dasbor kehadiran, dan contoh navigasi."
+      },
+      {
+        "asset": "mockup ui_ux/ABC Ministry Service App · Mockup UI-Dekstop sign-in, homepage admin.pdf",
+        "action": "preserve",
+        "reason": "Seluruh lima halaman diperiksa visual, termasuk masuk desktop, sidebar, kartu pelayanan, beranda Admin, dan dasbor."
+      },
+      {
+        "asset": "mockup ui_ux/ABC Ministry Service App · Mockup UI-Welcome, Sign-in, absensi.pdf",
+        "action": "preserve",
+        "reason": "Seluruh delapan halaman diperiksa visual, termasuk welcome, masuk, galat, memuat, absensi offline, kalender, filter, dan keadaan kosong."
+      },
+      {
+        "asset": "assets/abc-movement-logo.png",
+        "action": "protect",
+        "reason": "Logo asli tersedia dan digunakan oleh msa-brand.js. Pertahankan keseluruhan simbol, tulisan, warna, dan proporsinya."
+      },
+      {
+        "asset": "assets/fonts/nunito-sans-latin.woff2",
+        "action": "preserve",
+        "reason": "Font lokal tersedia dan keluarga ini secara eksplisit ditetapkan D0 untuk teks antarmuka."
+      },
+      {
+        "asset": "assets/fonts/baloo2-latin.woff2",
+        "action": "preserve",
+        "reason": "Font lokal tersedia. D0 terbaru secara eksplisit mempertahankan Baloo 2 untuk judul dan angka; keputusan ini berasal dari D0, bukan pewarisan C10."
+      },
+      {
+        "asset": "assets/fonts/OFL-NunitoSans.txt",
+        "action": "protect",
+        "reason": "Lisensi SIL Open Font License 1.1 tersedia dan harus tetap menyertai font."
+      },
+      {
+        "asset": "assets/fonts/OFL-Baloo2.txt",
+        "action": "protect",
+        "reason": "Lisensi SIL Open Font License 1.1 tersedia dan harus tetap menyertai font."
+      },
+      {
+        "asset": "assets/icons/ui-sprite.svg",
+        "action": "preserve",
+        "reason": "Set ikon outline lokal tersedia. Gunakan kembali ikon yang sesuai tanpa menganggap seluruh ikon pada PDF sudah tersedia di sprite."
+      },
+      {
+        "asset": "assets/icons/LICENSE-lucide.txt",
+        "action": "protect",
+        "reason": "Pertahankan lisensi bersama ikon lokal."
+      }
+    ],
+    "lockedDecisions": [
+      "Identitas produk adalah ABC Ministry Service App atau ABC MSA; bahasa antarmuka Indonesia.",
+      "Empat PDF dalam mockup ui_ux menjadi sumber desain utama. C10 dan ruang Tinjauan UI/UX sebelumnya tidak menjadi acuan desain baru.",
+      "Gunakan logo ABC Movement asli, tanpa membuat monogram pengganti.",
+      "D0 menetapkan kanvas putih, kontrol dan baris kapsul, ubin radius 32px, serta kartu besar radius 40px.",
+      "Pertahankan Baloo 2 untuk judul dan angka serta Nunito Sans untuk teks lain sebagaimana diwajibkan D0. Tidak menambahkan keluarga baru.",
+      "Desktop memakai sidebar putih dengan pemisah kanan; ponsel memakai navigasi pil mengambang atau bilah aksi tugas sesuai referensi.",
+      "Satu fokus berwarna per layar. Kartu merah hanya hadir pada konteks yang ditunjukkan referensi; layar absensi dan Volunteer menggunakan fokus gelap.",
+      "Kuning memakai teks tinta, biru muda memakai teks tinta, dan merah memakai teks putih. Kuning serta biru muda tidak digunakan sebagai teks di atas putih.",
+      "Target interaksi minimal 48px, label terlihat, fokus terlihat, serta status didukung teks dan tanda.",
+      "Pertahankan kontrak aplikasi, otorisasi server, privasi siswa, dan histori absensi. Tampilan mockup tidak membuktikan fitur sudah tersedia."
+    ],
+    "assumptions": [
+      "Dua puluh halaman dari empat PDF telah diperiksa. Instruksi menggunakan mockup terbaru membuat aturan D0 dan layar spesifik mengungguli bentuk, shell, ukuran, serta pembatasan warna Framed sheet ketika keduanya bertentangan. Prinsip permukaan datar dan hierarki yang jelas tetap digunakan.",
+      "Panduan satu kartu merah tidak diterapkan paksa pada semua layar karena mockup absensi dan Volunteer menunjukkan kartu fokus hitam.",
+      "Merah #C81E1E terkonfirmasi pada render D0. Biru dan kuning menggunakan nilai aset merek #64A4D9 dan #F8ED32; render PDF menunjukkan selisih sekitar satu tingkat kanal.",
+      "Foto pada welcome dan masuk masih ditandai placeholder dalam PDF. Itu merupakan kebutuhan konten yang belum terpenuhi, bukan aset foto siap pakai.",
+      "Nama, tanggal, jumlah, dan persentase pada mockup merupakan data fiktif. Jangan memindahkannya sebagai fakta operasional.",
+      "Peta layar D0 menyatakan Daftar Volunteer, Tinjauan sebelum selesai, Akun, Riwayat, dan Jadwal Mentor belum tersedia sebagai desain. Tautan pada mockup tidak memberi izin mengarang layar tersebut.",
+      "Tidak ada berkas proyek, dependensi, atau implementasi yang diubah. Pemuatan font di browser, interaksi, dan integrasi API belum diuji."
+    ]
+  },
+  "creativeDirection": {
+    "summary": "Face yang dipilih adalah gaya Pil dari mockup terbaru: putih sebagai kanvas, merah ABC sebagai fokus pelayanan, serta kapsul kuning dan biru dengan tinta gelap. Baloo 2 dan logo asli memberi karakter ABC tanpa membawa latar krem C10.",
+    "traits": [
+      {
+        "quality": "Ramah melalui bentuk bulat dan bahasa pelayanan",
+        "boundary": "not ilustrasi dekoratif atau sapaan panjang yang menggeser pekerjaan utama"
+      },
+      {
+        "quality": "Jelas melalui satu fokus dan status tertulis",
+        "boundary": "not semua kartu diberi warna atau semua status dianggap keberhasilan"
+      },
+      {
+        "quality": "Terukur melalui angka beserta cakupannya",
+        "boundary": "not angka contoh yang diperlakukan sebagai hasil nyata"
+      }
+    ],
+    "productiveTension": "Bentuk Pil dan warna ABC mempertahankan kehangatan pelayanan, sementara kanvas putih, label jelas, dan data yang terikat konteks menjaga ketepatan kerja.",
+    "signatureDevice": {
+      "description": "Unit identitas pelayanan: kapsul hari dan tanggal berdampingan dengan nama pelayanan, sekolah atau kelompok, PIC bila relevan, serta status berikon dan teks.",
+      "status": "candidate",
+      "invariants": [
+        "Tanggal, kelompok, PIC, dan status berasal dari konteks aplikasi yang tersedia.",
+        "Status Terbit, Draf, dan Dibatalkan memiliki tanda serta teks yang berbeda.",
+        "Warna tidak menjadi satu-satunya pembeda.",
+        "Nama dan identitas sesi tetap sama ketika konteks dibuka atau diperbarui.",
+        "Kartu yang dibatalkan tetap dapat dibaca; pencoretan hanya penanda tambahan."
+      ]
+    },
+    "restraint": "Ikuti penempatan warna pada referensi terbaru, dengan satu fokus utama dan bidang lainnya putih, abu muda, atau tinta. Penggunaan kartu merah serta navigasi kuning merupakan pengecualian referensi terhadap anggaran warna sheet, bukan izin memperluas warna ke setiap komponen.",
+    "avoid": [
+      "Latar krem C10 atau ruang tinjauan sebagai pengganti aplikasi",
+      "Frame berwarna dan top bar tambahan yang tidak ada pada referensi",
+      "Kartu bersudut tajam",
+      "Gradient, glow, glass, dan bayangan pada kartu diam",
+      "Ikon dekoratif pada setiap KPI",
+      "Grafik atau metrik tambahan tanpa kebutuhan dan data",
+      "Memaksa satu kartu merah pada layar yang referensinya memakai fokus hitam"
+    ]
+  },
+  "colorPalette": [
+    {
+      "name": "ground",
+      "value": "#FFFFFF",
+      "usage": "Kanvas putih sesuai D0, menggantikan ground biru abu sheet."
+    },
+    {
+      "name": "surface",
+      "value": "#FFFFFF",
+      "usage": "Navigasi, formulir, dan permukaan putih."
+    },
+    {
+      "name": "raised",
+      "value": "#F6F6F6",
+      "usage": "Abu muda yang terukur pada render D0 untuk isian, baris, dan ubin sekunder."
+    },
+    {
+      "name": "active",
+      "value": "#F8ED32",
+      "usage": "Kapsul navigasi aktif sesuai referensi; selalu memakai teks dan ikon tinta."
+    },
+    {
+      "name": "border",
+      "value": "#E8EAEC",
+      "usage": "Hairline struktur dari sheet untuk batas yang diperlukan; bukan penanda kontrol tunggal."
+    },
+    {
+      "name": "rule",
+      "value": "#F0F1F2",
+      "usage": "Pemisah ringan bila struktur membutuhkan garis."
+    },
+    {
+      "name": "control",
+      "value": "#868485",
+      "usage": "Garis kontrol yang lebih kuat, mengikuti batas abu pada render referensi; bukan warna label."
+    },
+    {
+      "name": "text",
+      "value": "#231F20",
+      "usage": "Tinta yang terkonfirmasi pada D0; teks utama, kartu gelap, dan ikon utama."
+    },
+    {
+      "name": "muted",
+      "value": "#5C5350",
+      "usage": "Teks sekunder bernuansa tinta ABC. Kontras terhadap raised sekitar 6,92:1."
+    },
+    {
+      "name": "accent",
+      "value": "#C81E1E",
+      "usage": "Merah fokus dan tombol utama sesuai D0; teks putih memiliki kontras sekitar 5,74:1."
+    },
+    {
+      "name": "positive",
+      "value": "#1E7B4F",
+      "usage": "Sinyal keberhasilan yang benar-benar dikonfirmasi sistem; tidak digunakan otomatis untuk status Terbit atau Hadir."
+    },
+    {
+      "name": "negative",
+      "value": "#C4242A",
+      "usage": "Galat dengan ikon, pesan, dan langkah pemulihan; kontras terhadap putih sekitar 5,78:1."
+    },
+    {
+      "name": "warning",
+      "value": "#92400E",
+      "usage": "Teks peringatan tambahan bila diperlukan; tidak menggantikan status domain dari mockup."
+    },
+    {
+      "name": "chart-1",
+      "value": "#1D5F99",
+      "usage": "Versi biru yang diperkuat untuk mark data dan garis fokus pada putih, dengan kontras sekitar 6,67:1. Adaptasi aksesibilitas terhadap biru muda referensi."
+    },
+    {
+      "name": "chart-2",
+      "value": "#64A4D9",
+      "usage": "Biru merek pada isi grafik atau status Terbit sesuai referensi. Label memakai tinta; mark di atas putih memerlukan batas gelap atau penguatan melalui chart-1."
+    },
+    {
+      "name": "chart-3",
+      "value": "#F8ED32",
+      "usage": "Sorotan periode terpilih dan proporsi pada bidang gelap sesuai mockup. Pada putih wajib memiliki batas tinta dan nilai tertulis."
+    },
+    {
+      "name": "pill-positive-bg",
+      "value": "#DCFAE5",
+      "usage": "Latar keberhasilan kecil bila didukung keadaan sistem."
+    },
+    {
+      "name": "pill-positive-ink",
+      "value": "#04250E",
+      "usage": "Teks pill keberhasilan; kontras terhadap pasangannya sekitar 14,77:1."
+    },
+    {
+      "name": "pill-negative-bg",
+      "value": "#FFEDEA",
+      "usage": "Latar pesan gagal kecil, bukan isi kartu utama."
+    },
+    {
+      "name": "pill-negative-ink",
+      "value": "#831C1E",
+      "usage": "Teks pill gagal; kontras terhadap pasangannya sekitar 8,63:1."
+    },
+    {
+      "name": "pill-warning-bg",
+      "value": "#F8ED32",
+      "usage": "Kuning D0 untuk Draf, Izin, atau antrean perubahan offline, selalu dibedakan melalui teks dan ikon."
+    },
+    {
+      "name": "pill-warning-ink",
+      "value": "#231F20",
+      "usage": "Tinta pada kuning; kontras sekitar 13,31:1."
+    },
+    {
+      "name": "pill-neutral-bg",
+      "value": "#EBEDEE",
+      "usage": "Status netral kecil dan informasi yang belum memiliki perubahan bermakna."
+    },
+    {
+      "name": "pill-neutral-ink",
+      "value": "#353736",
+      "usage": "Teks status netral; kontras terhadap pasangannya sekitar 10,21:1."
+    }
+  ],
+  "typefaces": [
+    {
+      "family": "Nunito Sans",
+      "source": "Aset proyek assets/fonts/nunito-sans-latin.woff2; lisensi assets/fonts/OFL-NunitoSans.txt; penggunaan ditetapkan D0.",
+      "roles": [
+        "interface",
+        "body",
+        "navigation",
+        "labels",
+        "controls",
+        "chart_labels"
+      ],
+      "weights": [
+        400,
+        600,
+        700,
+        800
+      ]
+    },
+    {
+      "family": "Baloo 2",
+      "source": "Aset proyek assets/fonts/baloo2-latin.woff2; lisensi assets/fonts/OFL-Baloo2.txt; keluarga existing yang secara eksplisit dipertahankan D0.",
+      "roles": [
+        "headings",
+        "figures"
+      ],
+      "weights": [
+        700,
+        800
+      ]
+    }
+  ],
+  "interfaceDirection": "Utamakan gaya Pil yang terverifikasi pada PDF. Desktop: sidebar putih 272px dengan satu pemisah kanan, item kapsul 52px, ikon outline, dan konteks akun di bawah; jangan menambahkan frame L atau top bar kosong. Ponsel: navigasi putih berbentuk pil setinggi 72px, inset 16px, selected kuning, serta aksi pusat gelap bila sesuai peran. Saat tugas absensi berlangsung, bilah aksi menggantikan navigasi. Kepadatan mengikuti referensi, dengan target sentuh minimal 48px dan ruang aman di bawah konten. Isian kapsul 56px, label 14px di atas, teks input minimal 16px, batas 1,5px; galat memakai batas 2px, ikon, dan pesan. Tombol utama 60px, kontrol ikon 48px, chip visual 44px diberi target 48px tanpa tumpang tindih. Terbit memakai bidang biru dengan tinta, Draf dan Izin kuning dengan tinta, Dibatalkan netral dengan ikon serta teks. Fokus memakai cincin biru yang jelas, hover dan pressed memberi perubahan tonal, selected dinyatakan semantik, dan disabled disertai alasan. Gunakan sentence case; label dan metadata 12–14px. Angka tabel dan nilai yang berubah memakai tabular-nums dan rata kanan bila berada dalam kolom.",
+  "designTokens": {
+    "typeScale": {
+      "display": "32px",
+      "h1": "28px",
+      "h2": "20px",
+      "h3": "24px",
+      "body": "16px",
+      "small": "14px",
+      "label": "12px"
+    },
+    "radius": {
+      "scale": [
+        "32px",
+        "40px"
+      ],
+      "pill": "999px"
+    },
+    "spacing": {
+      "section": "24px",
+      "gutter": "16px",
+      "stack": "8px"
+    },
+    "buttons": {
+      "primary": "Satu aksi utama per layar: kapsul merah #C81E1E dengan label putih, tinggi 60px sesuai D0. Aksi yang secara spesifik ditampilkan hitam pada mockup memakai tinta #231F20; keduanya tidak dijadikan dua primary yang bersaing.",
+      "secondary": "Kapsul permukaan putih atau abu muda sesuai konteks referensi, teks tinta, batas control bila diperlukan untuk kejelasan; target minimal 48px. Tidak memakai warna merah sebagai fill sekunder."
+    },
+    "surfaces": "Kanvas dan navigasi putih; ubin serta baris sekunder #F6F6F6; kartu fokus merah atau tinta sesuai referensi. Radius ubin 32px, kartu besar dan bagian atas bottom sheet 40px, kontrol kapsul. D0 mengungguli ukuran serta radius sheet. Desktop memakai jarak kolom 16px dan gutter konten 40px; ponsel memakai sisi 24px sesuai D0, dengan pengurangan terbatas bila diperlukan pada 360px. Tidak ada shadow pada kartu diam. Bayangan ringan hanya pada navigasi mengambang dan overlay; hilangkan glow merah pada tombol. Bottom sheet memakai scrim gelap tanpa blur."
+  },
+  "imageDirection": {
+    "summary": "Logo asli dan identitas orang berupa inisial. Foto hanya mempunyai peran pada welcome serta masuk sebagaimana ditunjukkan referensi, tetapi foto placeholder PDF belum menjadi aset siap pakai.",
+    "subjects": [
+      "Logo ABC Movement lengkap",
+      "Inisial Mentor atau Admin dari identitas yang tersedia",
+      "Dokumentasi tangan menata kartu warna di meja kelas tanpa wajah anak, bila aset yang sesuai tersedia"
+    ],
+    "treatment": "Logo memakai contain tanpa crop atau recolor. Inisial memakai lingkaran sederhana dan nama yang terbaca. Area foto mengikuti bidang membulat referensi; jangan menyalin blur placeholder atau menyatakan foto telah tersedia. Daftar siswa memakai inisial, bukan potret rekaan.",
+    "avoid": [
+      "Foto anak nyata tanpa dasar penggunaan",
+      "Potret fiktif yang menyiratkan identitas pengguna",
+      "Stock photography dekoratif",
+      "Gradient sebagai pengganti foto",
+      "Tulisan placeholder pada hasil akhir"
+    ]
+  },
+  "motionDirection": {
+    "summary": "Feedback interaksi saja, menggunakan durasi bersama 180ms dan cubic-bezier(0.2, 0, 0, 1), tanpa entrance.",
+    "principles": [
+      "Saat navigasi atau tab dipilih, hubungkan kontrol aktif dengan kontennya melalui perubahan tonal atau indikator; 180ms ease-out, dapat diinterupsi.",
+      "Saat menu atau bottom sheet dibuka dan ditutup, pertahankan hubungan pemicu dengan panel; 180ms ease-out, dukung Escape, pengelolaan fokus, dan pengembalian fokus.",
+      "Saat filter atau pencarian berubah, perbarui hasil dengan identitas baris serta posisi fokus yang stabil; 180ms ease-out tanpa entrance ulang.",
+      "Saat periode data dipilih, ubah mark grafik dengan skala dan nilai tetap terbaca; 180ms ease-out, tanpa menghitung naik angka.",
+      "Saat tombol ditekan atau operasi selesai, berikan feedback pada kontrol terkait; 180ms ease-out, keberhasilan hanya setelah konfirmasi sistem.",
+      "Saat prefers-reduced-motion aktif, semua perubahan langsung mencapai keadaan akhir dalam 0ms dengan fungsi dan informasi yang setara."
+    ],
+    "avoid": [
+      "Entrance halaman",
+      "Scroll reveal",
+      "Count-up metrik",
+      "Animasi dekoratif berulang",
+      "Shimmer yang terus berjalan",
+      "Menyembunyikan informasi selama transisi"
+    ]
+  },
+  "voice": {
+    "summary": "Bahasa Indonesia yang langsung dan ramah: Masuk, Cari nama siswa, Mulai absensi, Tinjau & selesaikan, Filter pelayanan, Atur ulang, dan Terapkan. Gunakan status domain yang tersedia: Hadir, Izin, Belum diisi, Draf, Terbit, Dibatalkan. Pesan kosong menyebut konteks dan tindakan berikutnya. Pesan offline membedakan perubahan lokal dari data yang sudah terkirim. Sapaan Kak hanya digunakan bersama nama yang tersedia; jangan mengarang pengguna.",
+    "avoid": [
+      "Items atau Records sebagai label generik",
+      "Berhasil disimpan sebelum konfirmasi server",
+      "Menyamakan login dengan izin absensi",
+      "Menyebut Belum diisi sebagai kegagalan",
+      "Menganggap data fiktif mockup sebagai data operasional",
+      "Klaim bahwa interaksi atau integrasi telah diuji pada fase Brand"
+    ]
+  }
+}

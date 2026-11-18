@@ -1,0 +1,319 @@
+/* Kulit halaman pengelolaan (U6b). Memakai ui/msa-tokens.css dan ui/msa-components.css; dicakup body.ui-admin. */
+/* U6b: kulit bersama halaman pengelolaan (token C10). Dipakai body.ui-admin: Organisasi, Pengguna, Tinjauan identitas,
+   Pemulihan (antrean), Kesiapan migrasi, Visual Studio. Tidak mengubah markup alur; hanya tampilan. */
+body.ui-admin{background:var(--surface-200);color:var(--ink);font:var(--type-body)}
+body.ui-admin main{max-width:1100px;margin:0 auto;padding:var(--space-5) var(--space-4)}
+body.ui-admin h1{font:var(--type-greeting);letter-spacing:0;margin:var(--space-2) 0}
+body.ui-admin :is(h2,h3,h4){font:var(--type-title);letter-spacing:0;margin:var(--space-4) 0 var(--space-2);overflow-wrap:anywhere}
+body.ui-admin p{overflow-wrap:anywhere}
+body.ui-admin .muted,body.ui-admin :is(.core-intro,.core-context-help,.core-help){color:var(--ink-muted)}
+body[data-msa-portal].ui-admin main>header:first-child:not(:has(h1)){display:none}
+body.ui-admin :is(#feedback,#msa-feedback){white-space:pre-wrap;margin:var(--space-3) 0}
+body.ui-admin :is(#feedback,#msa-feedback):empty{display:none}
+body.ui-admin :is(#feedback,#msa-feedback):not(:empty){padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);color:var(--ink);font:var(--type-caption);font-weight:700}
+body.ui-admin :focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--surface-100)}
+body.ui-admin .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Kartu */
+body.ui-admin :is(form,article,fieldset,#detail){padding:var(--space-5);background:var(--surface-soft);border:0;border-radius:var(--radius-xl);box-shadow:none;margin:var(--space-4) 0;min-width:0}
+body.ui-admin :is(form,article,fieldset) :is(form,article,fieldset){padding:var(--space-4);background:var(--surface-100);border-radius:var(--radius-lg);box-shadow:none;margin:var(--space-3) 0}
+body.ui-admin dialog :is(form,article){padding:0;background:none;box-shadow:none;border-radius:0;margin:0}
+body.ui-admin legend{font:var(--type-caption);padding:0 var(--space-2)}
+
+/* Label di atas kolom, kolom kapsul */
+body.ui-admin label{display:block;margin:var(--space-4) 0 var(--space-2);padding-left:var(--space-4);font:var(--type-caption);color:var(--ink)}
+body.ui-admin :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=hidden]),select){display:block;width:100%;min-height:var(--field-height);padding:0 var(--space-5);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--ink);font:var(--type-body)}
+body.ui-admin textarea{display:block;width:100%;min-height:96px;padding:var(--space-3) var(--space-5);border:1.5px solid var(--control-border);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);font:var(--type-body)}
+body.ui-admin :is(input,select,textarea):disabled{background:var(--disabled-bg);color:var(--disabled-ink)}
+body.ui-admin :is(input,select,textarea)[aria-invalid="true"]{border-color:var(--primary)}
+body.ui-admin :is(input[type=checkbox],input[type=radio]){font:var(--type-body);appearance:none;-webkit-appearance:none;display:inline-grid;place-items:center;flex:none;width:var(--check-size);height:var(--check-size);min-height:var(--check-size);margin:0;padding:0;border:1.5px solid var(--control-border);border-radius:var(--radius-round);background:var(--surface-100);color:var(--ink);cursor:pointer}
+body.ui-admin input[type=checkbox]:checked::before{content:"\2713";font:800 22px/1 var(--font-body)}
+body.ui-admin input[type=radio]:checked::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--ink)}
+body.ui-admin :is(input[type=checkbox],input[type=radio]):checked{background:var(--accent-yellow);border:2px solid var(--ink)}
+body.ui-admin .check{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control);padding-left:0}
+body.ui-admin .check input{margin:0}
+body.ui-admin .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 var(--space-4)}
+body.ui-admin .grid>*{min-width:0}
+
+/* Tombol: bawaan = utama; .secondary/.quiet/.btn polos = sekunder; .btn.danger = utama (konfirmasi tetap di dialog) */
+body.ui-admin.ui-admin.ui-admin :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);margin:var(--space-2) var(--space-2) var(--space-2) 0;padding:0 var(--space-5);border:2px solid transparent;border-radius:var(--radius-pill);background:var(--primary);color:var(--on-primary);font:var(--type-button);box-shadow:none;text-decoration:none;cursor:pointer}
+body.ui-admin.ui-admin.ui-admin :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip):hover{background:var(--primary-hover)}
+body.ui-admin.ui-admin.ui-admin :is(button.secondary,button.quiet,button.btn,a.btn):not(.primary,.danger,.ui-btn){background:var(--surface-100);color:var(--ink);border:1.5px solid var(--control-border)}
+body.ui-admin.ui-admin.ui-admin :is(button.secondary,button.quiet,button.btn,a.btn):not(.primary,.danger,.ui-btn):hover{background:var(--surface-soft)}
+body.ui-admin.ui-admin.ui-admin button:disabled:not(.ui-btn){background:var(--disabled-bg);color:var(--disabled-ink);border-color:transparent;opacity:1;cursor:not-allowed}
+body.ui-admin summary{display:flex;align-items:center;min-height:var(--control);cursor:pointer;font:var(--type-button);color:var(--primary)}
+body.ui-admin details{margin:var(--space-3) 0}
+body.ui-admin a:not(.btn,.ui-btn){color:var(--accent-3-text)}
+
+/* Dialog konfirmasi */
+body.ui-admin dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:var(--space-5);border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink);box-shadow:var(--shadow-float)}
+body.ui-admin dialog::backdrop{background:rgba(35,31,32,.45)}
+body.ui-admin dialog :is(h2,h3){margin-top:0}
+body.ui-admin.ui-admin.ui-admin.ui-admin dialog button{display:flex;width:100%;margin:var(--space-3) 0 0}
+
+/* Status: badge berikon */
+body.ui-admin :is(.core-status,.msa-user-status,.review-state,.device-state){display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px var(--space-3);border-radius:var(--radius-pill);background:var(--blue-pale);color:var(--ink);font:var(--type-label);letter-spacing:0;text-transform:none}
+body.ui-admin :is([data-state=active]){background:var(--accent-yellow);color:var(--on-accent)}
+body.ui-admin :is([data-state=active])::before{content:"\2713";font-weight:800}
+body.ui-admin :is([data-state=revoked],[data-state=suspended],[data-state=rejected],[data-state=disabled]){background:var(--surface-100);color:var(--primary);box-shadow:inset 0 0 0 1.5px var(--primary)}
+body.ui-admin :is([data-state=revoked],[data-state=suspended],[data-state=rejected],[data-state=disabled])::before{content:"\2715";font-weight:800}
+body.ui-admin :is([data-state=review],[data-state=pending]){background:var(--surface-100);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--control-border)}
+body.ui-admin :is([data-state=review],[data-state=pending])::before{content:"\2022";font-size:16px;line-height:1}
+
+/* Organisasi & program */
+body.msa-core .core-account-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+body.msa-core .core-context{padding:var(--space-5);background:var(--surface-soft);border-radius:var(--radius-xl);box-shadow:none;margin:var(--space-4) 0}
+body.msa-core #core-org{max-width:560px}
+body.msa-core #core-role{display:inline-block;margin:var(--space-3) 0 0;padding:var(--space-1) var(--space-3);border-radius:var(--radius-pill);background:var(--blue-pale);font:var(--type-label);letter-spacing:0}
+body.msa-core #core-org-name{font:var(--type-greeting);margin:var(--space-2) 0}
+body.msa-core .core-sections{gap:var(--space-4);align-items:start}
+body.msa-core .core-sections>section{padding:var(--space-5);background:var(--surface-soft);border-radius:var(--radius-xl);box-shadow:none}
+body.msa-core .core-sections h3{margin-top:0}
+body.msa-core #core-program-list ul{display:grid;gap:var(--space-2);list-style:none;margin:var(--space-3) 0;padding:0}
+body.msa-core #core-program-list li{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--control);padding:var(--space-2) var(--space-5);border-radius:var(--radius-pill);background:var(--surface-100)}
+body.msa-core #core-program-list li>span:first-child{min-width:0;overflow-wrap:anywhere}
+body.ui-admin :is(#core-empty,.core-empty-state){margin:var(--space-3) 0;padding:var(--space-5) var(--space-4);border-radius:var(--radius-xl);background:var(--surface-soft);text-align:center;color:var(--ink-muted)}
+body.msa-core #core-program-info{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--blue-pale)}
+body.msa-core #core-member-list,body.msa-core #core-platform-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:var(--space-3)}
+body.msa-core .core-member{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3);align-items:center;margin:0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-pill);background:var(--surface-100)}
+body.msa-core .core-member h4{margin:0}
+body.msa-core .core-member p{margin:0;color:var(--ink-muted);font:var(--type-caption)}
+body.msa-core .core-member .core-status{grid-column:2;grid-row:1/3;color:var(--ink)}
+body.msa-core .core-member .core-status[data-state=revoked]{color:var(--primary)}
+body.msa-core #core-platform{margin-top:var(--space-5);padding:var(--space-4);border-radius:var(--radius-xl);background:var(--surface-soft)}
+body.msa-core #core-platform-list article{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-100)}
+body.msa-core #core-platform-list :is(h3,p){margin:var(--space-1) 0}
+@media(max-width:480px){body.ui-admin :is(form,article,fieldset,#detail){padding:var(--space-4)}body.msa-core .core-member{grid-template-columns:1fr;border-radius:var(--radius-lg)}body.msa-core .core-member .core-status{grid-column:1;grid-row:auto;justify-self:start}}
+@media(prefers-reduced-motion:reduce){body.ui-admin *{scroll-behavior:auto!important;transition:none!important}}
+
+/* U6b: Pengguna & izin (a1.html). Daftar padat di desktop, satu kolom di ponsel. */
+body.a1-users #msa-users{max-width:1200px}
+body.a1-users #msa-users>header{display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap}
+body.a1-users #msa-users>header img{width:72px}
+body.a1-users #msa-users>header h1{margin:0}
+body.a1-users #msa-users>header p{margin:var(--space-1) 0 0;color:var(--ink-muted)}
+body[data-msa-portal].a1-users #msa-users>header #msa-brand,body[data-msa-portal].a1-users #msa-users>p:has(a[href="/"]){display:none}
+body.a1-users #msa-login{padding:var(--space-5);background:var(--surface-soft);border-radius:var(--radius-xl);box-shadow:none;margin:var(--space-4) 0;max-width:560px}
+body.a1-users #msa-session{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3)}
+body.a1-users #msa-session p{margin:0;color:var(--ink-muted)}
+body.a1-users #msa-search{align-items:end}
+body.a1-users #msa-detail:empty{display:none}
+body.a1-users #msa-list{display:block}
+body.a1-users #msa-list .account-card{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) auto;gap:var(--space-1) var(--space-4);align-items:center;margin:var(--space-2) 0;padding:var(--space-4) var(--space-5);border-radius:var(--radius-xl);background:var(--surface-soft)}
+body.a1-users .account-card h3{grid-column:1;margin:0}
+body.a1-users .account-card p{grid-column:1;margin:0;color:var(--ink-muted);font:var(--type-caption)}
+body.a1-users .account-card ul{grid-column:2;grid-row:1/4;margin:0;padding-left:var(--space-5);font:var(--type-caption)}
+body.a1-users .account-card button{grid-column:3;grid-row:1/4;margin:0}
+body.a1-users .account-card button[aria-pressed=true]{background:var(--accent-yellow);color:var(--on-accent);border-color:var(--ink)}
+body.a1-users #msa-history article{margin:var(--space-2) 0}
+body.a1-users pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:var(--space-3);border-radius:var(--radius-lg);background:var(--surface-200)}
+@media(max-width:700px){
+ body.a1-users #msa-list .account-card{grid-template-columns:minmax(0,1fr);gap:var(--space-2);padding:var(--space-4)}
+ body.a1-users .account-card :is(h3,p,ul,button){grid-column:1;grid-row:auto}
+ body.a1-users .account-card button{width:100%;margin-top:var(--space-2)}
+}
+
+/* U6b: tinjauan identitas, pemulihan, migrasi, studio visual: pola bersama */
+body.ui-admin.ui-admin.ui-admin dialog :is([id$="cancel"],[id$="dismiss"],[id$="back"]){background:var(--surface-soft);color:var(--ink);border-color:transparent}
+body.ui-admin.ui-admin.ui-admin dialog :is([id$="cancel"],[id$="dismiss"],[id$="back"]):hover{background:var(--line)}
+body.ui-admin :is(.review-toolbar){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
+body.ui-admin .review-toolbar h2{margin:var(--space-3) 0}
+body.ui-admin :is(#queue,#recovery-queue){gap:var(--space-3) var(--space-4);margin:var(--space-3) 0}
+body.ui-admin :is(#queue,#recovery-queue)>article{margin:0;padding:var(--space-4) var(--space-5);background:var(--surface-soft);border-radius:var(--radius-xl)}
+body.ui-admin :is(#queue,#recovery-queue)>article h3{margin:0 0 var(--space-1)}
+body.ui-admin :is(#queue,#recovery-queue)>article p{margin:var(--space-1) 0}
+body.ui-admin :is(#queue,#recovery-queue)>article button{margin:var(--space-2) 0 0;width:100%}
+body.ui-admin :is(#detail,#review-devices){margin:var(--space-4) 0}
+body.ui-admin #history p,body.ui-admin #review-history p{margin:0;padding:var(--space-2) 0;border-bottom:1px solid var(--line)}
+
+body.msa-migration #migration-verdict{text-wrap:balance;overflow-wrap:normal}
+/* Kesiapan migrasi: kartu temuan padat, satu kolom di ponsel */
+body.msa-migration :is(#migration-blockers,#migration-checklist,#migration-records){gap:var(--space-3) var(--space-4);margin:var(--space-3) 0}
+body.msa-migration :is(#migration-blockers,#migration-checklist,#migration-records)>article{margin:0;padding:var(--space-4) var(--space-5);background:var(--surface-soft);border-radius:var(--radius-xl)}
+body.msa-migration :is(#migration-blockers,#migration-checklist,#migration-records) h3{margin:0 0 var(--space-1)}
+body.msa-migration :is(#migration-blockers,#migration-checklist,#migration-records) p{margin:var(--space-1) 0}
+body.msa-migration #migration-verdict{font:var(--type-greeting);margin:0 0 var(--space-2)}
+
+/* Perangkat dan kode aktivasi (P5-B1): gaya markup panel admin-devices/activation/backup */
+:is(body.msa-devices,body.msa-accounts) #msa-devices{max-width:760px}
+:is(body.msa-devices,body.msa-accounts) #msa-devices>header p{color:var(--ink-muted)}
+body.msa-devices #devices-status:empty{display:none}
+body.msa-devices #devices-status{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption);font-weight:700}
+:is(body.msa-devices,body.msa-accounts) section.panel{margin:var(--space-6) 0;padding:0;background:none}
+:is(body.msa-devices,body.msa-accounts) .info-box{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption)}
+:is(body.msa-devices,body.msa-accounts) .warning-box{background:var(--surface-100);box-shadow:inset 0 0 0 2px var(--primary)}
+:is(body.msa-devices,body.msa-accounts) .warning-box::before{content:"! ";font-weight:800;color:var(--primary)}
+:is(body.msa-devices,body.msa-accounts) .student-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+:is(body.msa-devices,body.msa-accounts) :is(.calendar-hint,.mentor-subtitle){color:var(--ink-muted);font:var(--type-caption)}
+body.msa-devices .mentor-subtitle{display:block}
+body.msa-devices .schedule-groups label{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control);margin:var(--space-2) 0;padding-left:0}
+body.msa-devices .device-card ul{margin:var(--space-2) 0;padding-left:var(--space-5)}
+body.msa-devices .device-card .btn{margin-top:var(--space-3)}
+body.msa-devices .badge{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px var(--space-3);border-radius:var(--radius-pill);font:var(--type-label);letter-spacing:0}
+body.msa-devices .badge.present{background:var(--accent-yellow);color:var(--on-accent)}
+body.msa-devices .badge.present::before{content:"\2713";font-weight:800}
+body.msa-devices .badge.absent{background:var(--surface-100);color:var(--primary);box-shadow:inset 0 0 0 1.5px var(--primary)}
+body.msa-devices .badge.absent::before{content:"\2715";font-weight:800}
+body.msa-devices .badge.excused{background:var(--surface-100);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--control-border)}
+body.msa-devices .badge.excused::before{content:"\2022"}
+:is(body.msa-devices,body.msa-accounts) .empty{padding:var(--space-5);border:1.5px dashed var(--control-border);border-radius:var(--radius-lg);color:var(--ink-muted);text-align:center}
+body.msa-devices output{display:block;margin:var(--space-2) 0;font:800 28px/1.3 var(--font-body);font-variant-numeric:tabular-nums;letter-spacing:.04em;overflow-wrap:anywhere;user-select:all}
+body.msa-devices #admin-device-dialog .modal-actions{display:flex;gap:var(--space-2)}
+body.msa-devices #admin-device-dialog .modal-actions button{flex:1;width:auto;margin:var(--space-3) 0 0}
+body.msa-devices #admin-device-dialog .modal-actions button.danger{flex:1.4}
+body.msa-devices #admin-device-dialog .modal-actions button:not(.danger){background:var(--surface-soft);border-color:transparent}
+@media(max-width:640px){body.msa-devices #admin-device-dialog{width:100%;max-width:100%;margin:auto 0 0;padding-bottom:calc(var(--space-5) + var(--safe-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0}}
+/* Tombol nonaktif di dalam kartu abu: --disabled-bg sama dengan latar kartu, jadi tombol tampak seperti teks biasa. */
+body.ui-admin.ui-admin.ui-admin :is(form,article,fieldset,section.panel) button:disabled:not(.ui-btn){background:var(--line)}
+
+/* P5-C: Panel Akun Admin (body.msa-accounts) */
+body.msa-accounts .account-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-4)}
+body.msa-accounts .account-section-head>div>h2{font:var(--type-title);margin:0 0 var(--space-1)}
+body.msa-accounts legend,body.msa-accounts .account-form-heading h3{font:var(--type-title);font-weight:700;margin:0 0 var(--space-3);padding:0}
+body.msa-accounts .account-form-heading{margin-bottom:var(--space-4)}
+body.msa-accounts fieldset+fieldset,body.msa-accounts .account-card+.account-card{margin-top:var(--space-5)}
+body.msa-accounts .account-scope-set+.account-scope-set{margin-top:var(--space-5)}
+/* Baris opsi kotak centang: kapsul abu, tinggi ≥48 px, label sebaris */
+body.msa-accounts .account-option{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control);padding:var(--space-2) var(--space-4);border-radius:var(--radius-pill);background:var(--surface-soft);margin:var(--space-2) 0;cursor:pointer}
+body.msa-accounts .account-option input[type=checkbox]{flex:none;width:24px;height:24px;min-height:24px;border-radius:4px;border-width:1.5px;background:var(--surface-100);appearance:auto;-webkit-appearance:auto;accent-color:var(--primary);cursor:pointer}
+body.msa-accounts .account-option input[type=checkbox]::before{display:none}
+body.msa-accounts .account-option span{flex:1;min-width:0;line-height:1.3}
+/* Nama kelompok + nama mentor/pengganti: susun vertikal agar tidak menempel */
+body.msa-accounts .account-option span:has(strong){display:flex;flex-direction:column;gap:2px}
+body.msa-accounts .account-option span small{font:var(--type-caption);color:var(--ink-muted)}
+/* Daftar akun terdaftar: kartu abu radius 40 */
+body.msa-accounts .account-list{margin-top:var(--space-6)}
+body.msa-accounts .account-list-grid{display:grid;gap:var(--space-3);margin-top:var(--space-3)}
+body.msa-accounts .account-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);padding:var(--space-4) var(--space-5);background:var(--surface-soft);border-radius:var(--radius-xl);margin:0}
+body.msa-accounts .account-identity{font:var(--type-caption);font-weight:700;overflow-wrap:anywhere}
+body.msa-accounts .account-feedback:empty{display:none}
+body.msa-accounts .account-feedback{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption);font-weight:700}
+body.msa-accounts .account-error{background:var(--surface-100);color:var(--primary);box-shadow:inset 0 0 0 1.5px var(--primary)}
+body.msa-accounts .account-field-error:not([hidden]){display:block;color:var(--primary);font:var(--type-caption);margin:var(--space-2) 0 0 var(--space-4)}
+/* P5-C: sembunyikan judul panel yang duplikat secara visual; tetap tersedia bagi pembaca layar (aria-labelledby tetap aktif) */
+body.msa-accounts #account-panel-title{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* P6c: Dasbor kehadiran (body.msa-dashboard) */
+body.msa-dashboard #msa-dashboard-page{max-width:960px;margin:0 auto;padding:var(--space-5) var(--space-4) var(--space-6)}
+body.msa-dashboard h2{font:var(--type-title);margin:var(--space-5) 0 var(--space-3)}
+body.msa-dashboard .dash-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+body.msa-dashboard .dash-head h1{flex:1;min-width:0;margin:0;font:var(--type-screen)}
+body.msa-dashboard .dash-back{display:inline-grid;place-items:center;width:var(--control);height:var(--control);border-radius:var(--radius-round);background:var(--surface-soft);color:var(--ink)}
+body.msa-dashboard .dash-period{display:flex;align-items:center;gap:var(--space-2);flex:1 0 100%}
+body.msa-dashboard .dash-period label{font:var(--type-label);font-size:14px}
+body.msa-dashboard .dash-period select{min-height:var(--control);padding:0 var(--space-5);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--ink);font:var(--type-body)}
+body.msa-dashboard :is(select,a,button):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+body.msa-dashboard .dash-focus{margin-top:var(--space-5);padding:var(--space-5);border-radius:var(--radius-xl);background:var(--primary);color:var(--on-primary)}
+body.msa-dashboard .dash-focus p{margin:0}
+body.msa-dashboard .dash-focus__label,body.msa-dashboard .dash-focus__range{font:var(--type-caption)}
+body.msa-dashboard .dash-focus__value{font:var(--type-hero)}
+body.msa-dashboard .dash-focus__pill{display:inline-block;margin-top:var(--space-3);padding:var(--space-1) var(--space-4);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--ink);font:var(--type-label);font-size:14px}
+body.msa-dashboard .dash-tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--space-3)}
+body.msa-dashboard .dash-tile{min-width:0;padding:var(--space-4);border-radius:var(--radius-lg);background:var(--surface-soft)}
+body.msa-dashboard .dash-tile--yellow{background:var(--accent-yellow);color:var(--on-accent)}
+body.msa-dashboard .dash-tile p{margin:0}
+body.msa-dashboard :is(.dash-tile__label,.dash-tile__pct){font:var(--type-caption)}
+body.msa-dashboard .dash-tile__value{font:var(--type-stat)}
+body.msa-dashboard .dash-note{margin:var(--space-3) 0 0;font:var(--type-caption);color:var(--ink-muted)}
+body.msa-dashboard .dash-card{margin-top:var(--space-5);padding:var(--space-5);border-radius:var(--radius-xl);background:var(--surface-soft)}
+body.msa-dashboard .dash-card__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
+body.msa-dashboard .dash-card h2{margin:0}
+body.msa-dashboard .dash-chip{padding:var(--space-1) var(--space-3);border-radius:var(--radius-pill);background:var(--blue-pale);font:var(--type-label);font-size:14px}
+body.msa-dashboard .dash-bars{overflow-x:auto;margin-top:var(--space-4);padding-bottom:var(--space-2)}
+body.msa-dashboard .dash-bars ol{display:flex;align-items:flex-end;gap:var(--space-2);height:220px;min-width:min-content;margin:0;padding:0;list-style:none}
+body.msa-dashboard .dash-bar{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);flex:1 0 44px;height:100%;font:var(--type-caption)}
+body.msa-dashboard .dash-bar__value{font-weight:800}
+body.msa-dashboard .dash-bar__track{display:flex;align-items:flex-end;flex:1;width:100%;border-radius:var(--radius-pill);background:var(--surface-100)}
+body.msa-dashboard .dash-bar__fill{display:block;width:100%;min-height:8px;border-radius:var(--radius-pill);background:var(--accent-3)}
+body.msa-dashboard .dash-bar.is-latest .dash-bar__fill{background:var(--accent-yellow);box-shadow:inset 0 0 0 2px var(--ink)}
+body.msa-dashboard .dash-bar__label{white-space:nowrap;color:var(--ink-muted);font-size:12px}
+body.msa-dashboard .dash-groups{display:grid;gap:var(--space-3);margin:0;padding:0;list-style:none}
+body.msa-dashboard .dash-group{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-4) var(--space-5);border-radius:var(--radius-xl);background:var(--surface-soft)}
+body.msa-dashboard .dash-group>div:first-child{min-width:0;overflow-wrap:anywhere}
+body.msa-dashboard .dash-group h3{margin:0;font:var(--type-title)}
+body.msa-dashboard .dash-meta{margin:var(--space-1) 0 0;font:var(--type-caption);color:var(--ink-muted)}
+body.msa-dashboard .dash-group__ring{display:flex;flex-direction:column;align-items:center;flex:none;font:var(--type-label)}
+body.msa-dashboard .dash-ring{width:72px;height:72px}
+body.msa-dashboard .dash-skel{display:grid;place-items:center;min-height:240px;margin-top:var(--space-5);border-radius:var(--radius-xl);background:var(--surface-soft);color:var(--ink-muted);font:var(--type-caption)}
+body.msa-dashboard .dash-state{margin-top:var(--space-5);padding:var(--space-6) var(--space-5);border-radius:var(--radius-xl);background:var(--surface-soft);text-align:center}
+body.msa-dashboard .dash-state[role=alert]{background:var(--surface-100);box-shadow:inset 0 0 0 2px var(--primary)}
+
+/* M1: halaman Akses efektif (body.msa-access). Ponsel: alur bertahap; ≥1101 px: kolom Akun + Organisasi lalu tabel padat. */
+body.msa-access #msa-access-page{max-width:1180px;margin:0 auto;padding:var(--space-5) var(--space-4) var(--space-6)}
+body.msa-access.msa-org-active #msa-access-page{padding-top:80px}
+body.msa-access h2{font:var(--type-title);margin:var(--space-5) 0 var(--space-3)}
+body.msa-access :is(a,button,input,select,summary):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+body.msa-access .acc-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+body.msa-access .acc-title{flex:1 1 200px;min-width:0}
+body.msa-access .acc-title h1{margin:0;font:var(--type-screen)}
+body.msa-access .acc-title p{margin:0;color:var(--ink-muted);font:var(--type-caption)}
+body.msa-access .acc-back{display:inline-grid;place-items:center;width:var(--control);height:var(--control);border-radius:var(--radius-round);background:var(--surface-soft);color:var(--ink)}
+body.msa-access .acc-pill{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:var(--blue-pale);color:var(--ink);font:var(--type-label)}
+body.msa-access .acc-pill--small{min-height:24px;padding:0 var(--space-2)}
+body.msa-access .acc-pill--muted{background:var(--surface-soft);color:var(--ink-muted)}
+body.msa-access .acc-steps{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-4) 0 0;padding:0;list-style:none}
+body.msa-access .acc-steps li{padding:var(--space-1) var(--space-3);border-radius:var(--radius-pill);background:var(--surface-soft);color:var(--ink-muted);font:var(--type-label)}
+body.msa-access .acc-steps li[aria-current="step"]{background:var(--ink);color:var(--surface-100)}
+body.msa-access .acc-step{display:none}
+body.msa-access [data-step="1"] .acc-step[data-n="1"],body.msa-access [data-step="2"] .acc-step[data-n="2"],body.msa-access [data-step="3"] .acc-step[data-n="3"]{display:block}
+body.msa-access .acc-step h2:focus{outline:none}
+body.msa-access .acc-search{display:grid;gap:var(--space-3)}
+body.msa-access .acc-search .ui-btn{justify-self:start}
+body.msa-access .acc-list{display:grid;gap:var(--space-2);margin:var(--space-4) 0 0;padding:0;list-style:none}
+body.msa-access :is(.acc-account,.acc-org){display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:64px;padding:var(--space-2) var(--space-4) var(--space-2) var(--space-3);border:1.5px solid var(--control-border);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);text-align:left;cursor:pointer}
+body.msa-access :is(.acc-account.is-selected,.acc-org[aria-checked="true"]){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--blue-pale)}
+body.msa-access .acc-org[aria-checked="true"]::after{content:"✓ Dipilih";margin-left:auto;font:var(--type-label)}
+body.msa-access .acc-avatar{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:var(--radius-round);background:var(--accent-3);font:var(--type-title)}
+body.msa-access .acc-account__body,body.msa-access .acc-card__body{display:flex;flex-direction:column;min-width:0;gap:2px}
+body.msa-access .acc-account__body strong,body.msa-access .acc-card__body strong{font:var(--type-button);overflow-wrap:anywhere}
+body.msa-access .acc-account__body span,body.msa-access .acc-card__body span{display:inline-flex;align-items:center;gap:4px;font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
+body.msa-access .acc-orgs-list{display:grid;gap:var(--space-2)}
+body.msa-access .acc-org-select{display:none}
+body.msa-access .acc-card{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-4);border-radius:var(--radius-lg);background:var(--surface-soft)}
+body.msa-access .acc-card .acc-pill{margin-left:auto;flex:none}
+body.msa-access .acc-counts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:var(--space-3) 0}
+body.msa-access .acc-decision{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);font:var(--type-label)}
+body.msa-access .acc-decision--ok{background:var(--blue-pale);color:var(--ink)}
+body.msa-access .acc-decision--no{background:var(--surface-100);color:var(--ink);box-shadow:inset 0 0 0 2px var(--primary)}
+body.msa-access .acc-note{margin:0 0 var(--space-3);padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-soft);font:var(--type-row)}
+body.msa-access .acc-filters{display:none}
+body.msa-access .acc-group{margin:0 0 var(--space-3);border:1.5px solid var(--line);border-radius:var(--radius-lg)}
+body.msa-access .acc-group summary{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-2);min-height:var(--control);padding:var(--space-2) var(--space-4);cursor:pointer;font:var(--type-button)}
+body.msa-access .acc-group summary span{font:var(--type-caption);color:var(--ink-muted)}
+body.msa-access .acc-group ul{margin:0;padding:0 var(--space-4) var(--space-3);list-style:none;display:grid;gap:var(--space-3)}
+body.msa-access .acc-perm{display:grid;gap:var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--line)}
+body.msa-access .acc-perm__name{display:flex;flex-direction:column;gap:2px}
+body.msa-access code{font:600 13px/18px ui-monospace,Consolas,monospace;color:var(--ink-muted);overflow-wrap:anywhere}
+body.msa-access .acc-reason-btn{display:inline-flex;align-items:center;gap:var(--space-1);min-height:48px;padding:0 var(--space-3);border:0;border-radius:var(--radius-pill);background:none;color:var(--accent-3-text);font:var(--type-button);cursor:pointer;text-decoration:underline}
+body.msa-access .acc-reason-btn .ui-icon{transition:transform .16s ease}
+body.msa-access .acc-reason-btn[aria-expanded="true"] .ui-icon{transform:rotate(180deg)}
+body.msa-access .acc-reasons{margin:0;padding:0 0 0 var(--space-5);font:var(--type-body)}
+body.msa-access .acc-noreason{font:var(--type-caption);color:var(--ink-muted)}
+body.msa-access .acc-tablewrap{display:none}
+body.msa-access .acc-history{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-top:var(--space-4)}
+body.msa-access .acc-denied{margin-top:var(--space-6)}
+@media(min-width:1101px){
+  body.msa-access #msa-access-page{padding:var(--space-6)}
+  body.msa-access.msa-org-active #msa-access-page{padding-top:88px}
+  body.msa-access .acc-steps,body.msa-access .acc-orgs-list{display:none}
+  body.msa-access .acc-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:var(--space-5);align-items:start}
+  body.msa-access .acc-step{display:block!important}
+  body.msa-access .acc-result-step{grid-column:1/-1}
+  body.msa-access .acc-org-select{display:flex}
+  body.msa-access .acc-filters{display:flex}
+  body.msa-access .acc-cards{display:none}
+  body.msa-access .acc-tablewrap{display:block;overflow-x:auto}
+  body.msa-access .acc-table{width:100%;border-collapse:collapse;font:var(--type-body)}
+  body.msa-access .acc-table :is(th,td){padding:var(--space-2) var(--space-3);text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  body.msa-access .acc-table thead th{font:var(--type-label);color:var(--ink-muted)}
+  body.msa-access .acc-table td strong{display:block;font:var(--type-row)}
+  body.msa-access .acc-table .acc-cat th{padding-top:var(--space-4);background:var(--surface-soft);font:var(--type-button)}
+}
+@media(prefers-reduced-motion:reduce){body.msa-access *{transition:none!important}}
+@media(min-width:768px){body.msa-dashboard .dash-tiles{grid-template-columns:repeat(4,1fr)}body.msa-dashboard .dash-period{flex:none}}
+/* Tombol daftar/alasan halaman Akses efektif bukan tombol utama: kalahkan gaya tombol merah bawaan body.ui-admin (spesifisitas 0,5,2). */
+body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org,.acc-reason-btn),body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org,.acc-reason-btn):hover{margin:0;justify-content:flex-start;color:var(--ink);background:var(--surface-100)}
+body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account.is-selected,.acc-org[aria-checked="true"]){background:var(--blue-pale)}
+body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn,body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn:hover{background:none;border:0;color:var(--accent-3-text);padding:0 var(--space-2)}
+body.msa-access.msa-access.ui-admin.ui-admin.ui-admin .ui-search .ui-input{padding-left:52px}
+body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org){min-height:64px}

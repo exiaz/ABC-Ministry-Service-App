@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "verdict": "pass",
+  "summary": "Desktop 1440×900: (1) pertanyaan cara memulai dijawab oleh kelompok tindakan Masuk; media besar mengikuti referensi Welcome; (2) jarak media–konten kini sekitar 80px sesuai blueprint; (3) identitas Pil terlihat dan lingkaran panah putih sesuai mockup; (4) tidak ada total atau perubahan numerik untuk dihitung; (5) tidak ada nol, missing value, atau badge antrean; (6) tidak ada grafik, legenda, atau label bertabrakan; (7) navigasi aplikasi tidak ditampilkan pada autentikasi. Ponsel 390×844: (1) tindakan Masuk terlihat; (2) panel dan kontrol mengikuti tepi konten tanpa potongan terlihat; (3) warna panah sesuai referensi; (4–6) tidak ada angka, badge numerik, grafik, atau legenda untuk dinilai; (7) tidak ada sidebar terbuka atau overflow horizontal yang terlihat. Kedua audit DOM mencatat satu h1 dan tanpa pelanggaran target interaksi. Tidak ditemukan temuan visual tersisa; komposisi autentikasi mengikuti pengecualian referensi Pil terhadap Framed sheet. Confidence unknown untuk interaksi, motion, provenance, dan layar lain yang tidak ditangkap; review ini tidak memverifikasinya.",
+  "findings": []
+}

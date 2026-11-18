@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {createMsaCore} from '../backend/msa-core.mjs';
+import {createMsaVolunteers} from '../backend/msa-volunteers.mjs';
+import {evaluate} from '../backend/msa-authz.mjs';
+
+const NOW=1800000000000;
+function fixture(t,{role='org-manager',category='staff',namespace='test-volunteers'}={}){
+  const keys=['ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3','ABC_MSA_STAGE8'],prior=keys.map(k=>process.env[k]);keys.forEach(k=>process.env[k]='1');
+  t.after(()=>keys.forEach((k,i)=>prior[i]===undefined?delete process.env[k]:process.env[k]=prior[i]));
+  const data=new Map(),put=(name,key,row)=>data.set(name+'/'+key,structuredClone(row));
+  const query=(name,filters=[],max=Infinity)=>({name,filters,max,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>{assert.ok(['==','array-contains'].includes(op));return query(name,[...filters,[k,v,op]],max);},limit:n=>query(name,filters,n)});
+  const root={id:namespace,collection:name=>query(name)},disabled=new Set(),auth={getUser:async uid=>({uid,disabled:disabled.has(uid)})};
+  const db={runTransaction:async fn=>{
+    const writes=[],snap=(path,id)=>({id,data:()=>structuredClone(data.get(path))});
+    const tx={get:async ref=>{assert.equal(writes.length,0,'all reads precede writes');if(ref.path)return snap(ref.path,ref.id);const found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want,op])=>op==='array-contains'?v[field]?.includes(want):v[field]===want)).slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>{assert.ok(!data.has(ref.path));writes.push([ref.path,row]);}};
+    const result=await fn(tx);for(const [key,row] of writes)data.set(key,structuredClone(row));return result;
+  }};
+  const account=(uid,patch={})=>put('msaAccounts',uid,{uid,state:'active',provisioning:'ready',revision:1,identity:{state:'verified',revision:1},category:'volunteer',username:uid,fullName:'Relawan '+uid,...patch});
+  const grant=(uid,roleId,org='org-a')=>put('msaRoleGrants','grant-'+uid+'-'+org,{id:'grant-'+uid+'-'+org,uid,roleId,scope:roleId==='platform-superadmin'?{type:'platform'}:{type:'organization',organizationId:org},status:'active',revision:1,accountRevision:1,identityRevision:1,validFrom:0});
+  account('user',{category,fullName:'Staf Fiktif'});grant('user',role);
+  for(const org of ['org-a','org-b'])put('msaCoreOrganizations',org,{id:org,status:'active',revision:1,ownerUid:'owner'});
+  const core=createMsaCore({db,root,auth,assertEnabled:()=>{},now:()=>NOW}),actor={uid:'user',revision:1,check:async()=>true};
+  return {data,put,account,grant,disabled,actor,db,root,auth,core,api:createMsaVolunteers({db,root,auth,core,now:()=>NOW})};
+}
+const control=(patch={})=>({requestId:randomUUID(),expectedRevision:0,reason:'Perubahan data relawan fiktif',confirmed:true,...patch});
+const profile=(patch={})=>control({status:'active',interests:['Musik'],skills:['Gitar'],preferredChannel:'whatsapp',consent:{contact:true,note:'Setuju dihubungi'},...patch});
+const rejects=(fn,status)=>assert.rejects(fn,e=>e.status===status,String(status));
+const withVolunteer=(f,uid='v1',org='org-a')=>{f.account(uid);f.grant(uid,'volunteer',org);};
+
+test('volunteers: staff create, read, update, deactivate and reactivate with idempotency and revisions',async t=>{
+  const f=fixture(t),a=f.api,u=f.actor;withVolunteer(f);
+  const v=profile(),first=await a.save(u,'org-a','v1',v);assert.equal(first.revision,1);assert.equal(first.id,'v1');
+  assert.deepEqual(await a.save(u,'org-a','v1',v),first,'permintaan sama mengembalikan hasil sama');
+  await rejects(()=>a.save(u,'org-a','v1',{...v,skills:['Drum']}),409);
+  await rejects(()=>a.save(u,'org-a','v1',profile({expectedRevision:0})),409);
+  const saved=f.data.get('msaVolunteers/'+first.id);assert.equal(saved.displayName,'Relawan v1');assert.equal(saved.consent.recordedBy,'user');assert.equal(saved.consent.recordedAt,NOW);
+  // Tanpa perubahan persetujuan, penanda siapa/kapan tidak berubah.
+  f.data.get('msaVolunteers/'+first.id).consent.recordedAt=1;
+  await a.save(u,'org-a','v1',profile({expectedRevision:1,skills:['Gitar','Drum']}));assert.equal(f.data.get('msaVolunteers/'+first.id).consent.recordedAt,1);
+  await a.save(u,'org-a','v1',profile({expectedRevision:2,consent:{contact:false}}));assert.equal(f.data.get('msaVolunteers/'+first.id).consent.recordedAt,NOW);
+  await a.save(u,'org-a','v1',profile({expectedRevision:3,status:'inactive',consent:{contact:false}}));
+  const list=await a.list(u,'org-a',{status:'inactive'});assert.equal(list.activeCount,0);assert.deepEqual(list.volunteers.map(r=>[r.uid,r.contactAllowed]),[['v1',false]]);
+  await a.save(u,'org-a','v1',profile({expectedRevision:4,status:'active',consent:{contact:false}}));
+  assert.equal((await a.list(u,'org-a',{q:'relawan',interest:'musik',channel:'whatsapp'})).volunteers.length,1);
+  assert.equal((await a.list(u,'org-a',{interest:'tidak ada'})).volunteers.length,0);
+  assert.equal(f.data.get('msaVolunteers/'+first.id).revision,5,'arsip bukan hapus: ID dan riwayat tetap');
+  // Validasi.
+  for(const bad of [{status:'archived'},{interests:Array.from({length:21},(_,i)=>'minat'+i)},{skills:['a','a ']},{preferredChannel:'sms'},{consent:{contact:true,recordedBy:'x'}},{consent:{contact:true,recordedAt:1}},{consent:{contact:'ya'}},{consent:null},{reason:''},{confirmed:false}])await rejects(()=>a.save(u,'org-a','v1',profile({expectedRevision:5,...bad})),400);
+});
+
+test('volunteers: one shared profile and contact across organizations; joining and leaving only change the organization list',async t=>{
+  const f=fixture(t),a=f.api,u=f.actor,phone='+628123450000';withVolunteer(f);f.grant('v1','volunteer','org-b');f.grant('user','org-manager','org-b');
+  await a.save(u,'org-a','v1',profile());await a.saveContact(u,'org-a','v1',control({whatsapp:phone}));
+  assert.equal((await a.list(u,'org-b')).volunteers.length,0);await rejects(()=>a.detail(u,'org-b','v1'),403);await rejects(()=>a.contact(u,'org-b','v1'),403);
+  assert.deepEqual((await a.candidates(u,'org-b',{q:'relawan'})).accounts.filter(c=>c.uid==='v1'),[{uid:'v1',displayName:'Relawan v1',hasProfile:true}]);
+  // Mendaftarkan tidak menimpa profil bersama dan tidak meminta revisi profil.
+  await rejects(()=>a.save(u,'org-b','v1',profile({expectedRevision:1,skills:['Biola']})),409);
+  await rejects(()=>a.save(u,'org-b','v1',profile({listedHere:false})),409);
+  const joined=await a.save(u,'org-b','v1',profile({skills:['Biola'],consent:{contact:false},interests:['Seni']}));assert.equal(joined.joined,true);
+  const row=f.data.get('msaVolunteers/v1');assert.deepEqual(row.organizationIds,['org-a','org-b']);assert.deepEqual(row.skills,['Gitar']);assert.equal(row.consent.contact,true);
+  assert.equal((await a.list(u,'org-b')).volunteers.length,1);assert.equal((await a.contact(u,'org-b','v1')).contact.whatsapp,phone);
+  assert.ok(!JSON.stringify(await a.detail(u,'org-b','v1')).includes('org-a'),'organisasi lain tidak ditampilkan');
+  // Perubahan dari organisasi mana pun terlihat di semua organisasi yang mendaftarkan relawan itu.
+  const revision=row.revision;await a.save(u,'org-b','v1',profile({expectedRevision:revision,skills:['Biola']}));
+  assert.deepEqual((await a.list(u,'org-a')).volunteers[0].skills,['Biola']);
+  // Melepas dari satu organisasi tidak menghapus profil dan tidak memengaruhi organisasi lain.
+  await a.save(u,'org-b','v1',profile({expectedRevision:revision+1,listedHere:false}));
+  assert.equal((await a.list(u,'org-b')).volunteers.length,0);assert.equal((await a.list(u,'org-a')).volunteers.length,1);await rejects(()=>a.contact(u,'org-b','v1'),403);
+  assert.deepEqual(f.data.get('msaVolunteers/v1').organizationIds,['org-a']);
+});
+
+test('volunteers: candidates are active verified accounts with a source in the organization and no profile yet',async t=>{
+  const f=fixture(t),a=f.api,u=f.actor;
+  withVolunteer(f,'ok');withVolunteer(f,'other-org','org-b');f.account('no-grant');withVolunteer(f,'suspended');f.data.get('msaAccounts/suspended').state='suspended';
+  withVolunteer(f,'unverified');f.data.get('msaAccounts/unverified').identity.state='pending';withVolunteer(f,'provider-off');f.disabled.add('provider-off');withVolunteer(f,'has-profile');
+  await a.save(u,'org-a','has-profile',profile());
+  assert.deepEqual((await a.candidates(u,'org-a',{q:'relawan'})).accounts,[{uid:'ok',displayName:'Relawan ok',hasProfile:false}]);
+  await rejects(()=>a.candidates(u,'org-a',{q:'r'}),400);
+  for(const uid of ['other-org','no-grant','suspended','unverified','provider-off'])await rejects(()=>a.save(u,'org-a',uid,profile()),403);
+  assert.equal([...f.data.keys()].filter(k=>k.startsWith('msaVolunteers/')).length,1);
+  // Pengaktifan ulang memeriksa syarat yang sama.
+  await a.save(u,'org-a','has-profile',profile({expectedRevision:1,status:'inactive'}));f.data.get('msaRoleGrants/grant-has-profile-org-a').status='revoked';
+  await rejects(()=>a.save(u,'org-a','has-profile',profile({expectedRevision:2,status:'active'})),403);
+});
+
+test('volunteers: contact is separate, staff-category only and never appears in other views or audit',async t=>{
+  const f=fixture(t),a=f.api,u=f.actor,phone='+628123450000',mail='fiktif@example.test';withVolunteer(f);
+  await a.save(u,'org-a','v1',profile());
+  await rejects(()=>a.saveContact(u,'org-a','missing',control({whatsapp:phone})),403);
+  await rejects(()=>a.saveContact(u,'org-a','v1',control({whatsapp:'abc'})),400);await rejects(()=>a.saveContact(u,'org-a','v1',control({email:'bukan-email'})),400);
+  assert.equal((await a.saveContact(u,'org-a','v1',control({whatsapp:phone,email:mail}))).revision,1);
+  assert.deepEqual((await a.contact(u,'org-a','v1')).contact,{uid:'v1',whatsapp:phone,email:mail,revision:1});
+  const shown=JSON.stringify([await a.list(u,'org-a'),await a.detail(u,'org-a','v1'),await a.candidates(u,'org-a',{q:'relawan'})]);
+  assert.ok(!shown.includes(phone)&&!shown.includes(mail));
+  const audit=JSON.stringify([...f.data].filter(([k])=>k.startsWith('msaVolunteerAudit/')).map(([,r])=>r).filter(r=>r.collection==='msaVolunteerContacts'));
+  assert.ok(audit.includes('hasWhatsapp')&&!audit.includes(phone)&&!audit.includes(mail)&&!audit.includes('Perubahan data relawan'));
+  await rejects(()=>a.save(u,'org-b','v1',profile()),403);
+  // Kategori volunteer dengan peran pengelola: boleh profil, tidak boleh kontak.
+  f.data.get('msaAccounts/user').category='volunteer';
+  await rejects(()=>a.contact(u,'org-a','v1'),403);await rejects(()=>a.saveContact(u,'org-a','v1',control({expectedRevision:1,whatsapp:phone})),403);
+  assert.equal((await a.list(u,'org-a')).volunteers.length,1,'profil tanpa kontak tetap terbaca oleh peran pengelola');
+});
+
+test('volunteers: permissions, tenant isolation, history, limits and gates',async t=>{
+  for(const role of ['volunteer','org-viewer']){const f=fixture(t,{role});for(const call of [()=>f.api.list(f.actor,'org-a'),()=>f.api.detail(f.actor,'org-a','v1'),()=>f.api.candidates(f.actor,'org-a',{q:'relawan'}),()=>f.api.save(f.actor,'org-a','v1',profile()),()=>f.api.contact(f.actor,'org-a','v1')])await rejects(call,403);}
+  const f=fixture(t),a=f.api,u=f.actor;withVolunteer(f);
+  await rejects(()=>a.list(u,'org-b'),403);await rejects(()=>a.detail(u,'org-b','v1'),403);
+  await a.save(u,'org-a','v1',profile());
+  // Penugasan program-pic atau event-pic tidak memberi akses direktori.
+  const pic=fixture(t,{role:'volunteer'});pic.put('msaAssignments','pic',{id:'pic',uid:'user',type:'program-pic',resource:{type:'program',id:'p',organizationId:'org-a'},scope:{type:'resource',resourceType:'program',id:'p',organizationId:'org-a'},status:'active',revision:1,accountRevision:1,identityRevision:1,validFrom:0,validUntil:NOW+1000,authority:'superadmin'});
+  await rejects(()=>pic.api.list(pic.actor,'org-a'),403);
+  // Riwayat penugasan hanya organisasi ini; undangan belum ada.
+  f.put('msaAssignments','a1',{id:'a1',uid:'v1',type:'event-pic',resource:{type:'event',id:'e',organizationId:'org-a'},status:'active',validFrom:5,validUntil:9,grantorUid:'secret'});
+  f.put('msaAssignments','a2',{id:'a2',uid:'v1',type:'event-pic',resource:{type:'event',id:'e',organizationId:'org-b'},status:'active',validFrom:5,validUntil:9});
+  const detail=await a.detail(u,'org-a','v1');assert.deepEqual(detail.assignments.map(x=>x.id),['a1']);assert.deepEqual(detail.invitations,[]);assert.ok(!JSON.stringify(detail).includes('secret'));assert.equal(detail.volunteer.consent.recordedByReference.length,16);
+  // Filter dan batas.
+  await rejects(()=>a.list(u,'org-a',{x:'1'}),400);await rejects(()=>a.list(u,'org-a',{status:'x'}),400);
+  const big=fixture(t);for(let i=0;i<201;i++)big.put('msaVolunteers','row'+i,{id:'row'+i,uid:'u'+i,organizationIds:['org-a'],status:'active',interests:[],displayName:'N'+i,consent:{}});
+  await rejects(()=>big.api.list(big.actor,'org-a'),409);
+  // Superadmin absolut boleh; invitations:send tetap planned.
+  const sup=fixture(t,{role:'platform-superadmin'});withVolunteer(sup);assert.equal((await sup.api.save(sup.actor,'org-a','v1',profile())).revision,1);
+  const {loadSnapshot}=await import('../backend/msa-authz-store.mjs'),snap=await sup.db.runTransaction(tx=>loadSnapshot(tx,{root:sup.root,actor:sup.actor,organizationId:'org-a',subject:sup.core.authority.subject,now:()=>NOW}));
+  assert.equal(evaluate({...snap.input,permission:'invitations:send'}).allowed,false);
+  // Gerbang.
+  process.env.ABC_MSA_AUTHZ_M3='0';await rejects(()=>a.list(u,'org-a'),503);
+  const outside=fixture(t,{namespace:'bukan-uji'});await rejects(()=>outside.api.list(outside.actor,'org-a'),503);
+});

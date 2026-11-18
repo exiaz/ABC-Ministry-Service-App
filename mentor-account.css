@@ -1,0 +1,196 @@
+/* Jalur Mentor ke Pil (P2): halaman tidak lagi memuat styles.css; kelas lama yang dipakai JS/tes diberi gaya Pil di sini. Token dari ui/msa-tokens.css. */
+.mentor-account{margin:0;background:var(--surface-100);color:var(--ink);font:var(--type-body)}
+.mentor-account main{max-width:1280px;margin:auto;padding:var(--space-4) var(--space-4) calc(var(--space-5) + var(--safe-bottom))}
+.mentor-account [hidden]{display:none!important}
+.mentor-account :is(h1,h2,h3,p){overflow-wrap:anywhere}
+.mentor-account :is(button,a,input,select,textarea):focus-visible,.mentor-account .status-select:focus-within{outline:3px solid var(--focus-ring);outline-offset:3px}
+.mentor-account .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.mentor-account .eyebrow{margin:var(--space-3) 0;font:var(--type-label);letter-spacing:var(--label-tracking);color:var(--accent-3-text)}
+.mentor-account .muted,.mentor-account .calendar-hint,.mentor-account .summary-note{color:var(--ink-muted);font:var(--type-caption)}
+.mentor-account #secure-mentor>.calendar-hint{display:none}
+.mentor-account #account-brand{margin:0}
+.mentor-account .msa-brand{display:flex;align-items:center;gap:var(--space-2)}
+.mentor-account .brand-logo{display:block;width:82px;height:40px;object-fit:contain;flex:none}
+.mentor-account .brand-copy{padding-left:var(--space-2);border-left:1px solid var(--control-border);font:var(--type-label);line-height:14px;letter-spacing:0}
+.mentor-account #account-feedback{margin:var(--space-3) 0;white-space:pre-wrap;font:var(--type-caption)}
+.mentor-account #account-feedback:empty{display:none}
+.mentor-account #account-feedback:not(:empty){padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--blue-pale);color:var(--ink);font-weight:700}
+.account-heading,.mentor-account .heading{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-4)}
+.mentor-account .account-groups{display:grid;gap:var(--space-3)}
+.mentor-account .pairing-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-4)}
+.mentor-account .pairing-actions>.btn{flex:1 1 100%}
+.mentor-account .backup-groups{padding:var(--pad-card)}
+.mentor-account .account-access-groups{display:grid;grid-template-columns:1fr;gap:var(--space-3)}
+.mentor-account .account-access-groups section{min-width:0}
+.mentor-account .account-access-groups h3{margin:0 0 var(--space-2);font:var(--type-title)}
+.mentor-account .account-remember{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control)}
+.mentor-account .account-remember input{width:24px;height:24px;margin:0;flex:none}
+.mentor-account .info-box{padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-soft);font:var(--type-caption)}
+.mentor-account .info-box .btn{margin-top:var(--space-3)}
+.mentor-account .warning-box{background:var(--accent-yellow);border:2px solid var(--ink)}
+.mentor-account .badge{display:inline-flex;align-items:center;width:max-content;min-height:28px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:var(--blue-pale);color:var(--ink);font:var(--type-label)}
+.mentor-account .badge.present{background:var(--accent-yellow);box-shadow:inset 0 0 0 2px var(--ink)}
+.mentor-account .badge.absent{background:var(--primary);color:var(--on-primary)}
+.mentor-account .badge.unmarked{background:var(--surface-100);box-shadow:inset 0 0 0 1.5px var(--control-border)}
+.mentor-account .success-panel{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;padding:var(--space-4);border-radius:var(--radius-lg);background:var(--blue-pale)}
+.mentor-account .success-panel h2{margin:0 0 var(--space-1);font:var(--type-title)}
+.mentor-account .success-mark{display:grid;place-items:center;width:var(--avatar-size);height:var(--avatar-size);border-radius:var(--radius-round);background:var(--accent-yellow);border:2px solid var(--ink)}
+.mentor-account .btn.small{min-height:var(--control)}
+.mentor-account .back-btn{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control);padding:0 var(--space-4);border:0;border-radius:var(--radius-pill);background:var(--surface-soft);color:var(--ink);font:var(--type-button);cursor:pointer}
+.mentor-account dialog{box-sizing:border-box;width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:var(--space-5)}
+.mentor-account dialog::backdrop{background:rgba(35,31,32,.55)}
+.mentor-account dialog h2{margin:0 0 var(--space-3);font:var(--type-title)}
+.mentor-account dialog form{display:grid;gap:var(--space-3)}
+.mentor-account dialog .modal-copy{margin:0}
+.mentor-account dialog .confirmation-counts{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.mentor-account dialog .form-row{display:grid;gap:var(--space-2)}
+.mentor-account dialog .form-row label{padding-left:var(--space-4);font:var(--type-caption)}
+.mentor-account dialog :is(select,input){width:100%;min-height:var(--field-height);padding:0 var(--space-4);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-soft);color:var(--ink);font:var(--type-row)}
+.mentor-account .modal-actions{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-top:var(--space-3)}
+.mentor-account .modal-actions>.btn{flex:1 1 140px}
+@media(max-width:999px){html:has(body.mentor-account.account-signed-in){scroll-padding-bottom:calc(168px + env(safe-area-inset-bottom))}.mentor-account :is(button,input,select,textarea,a){scroll-margin-bottom:calc(96px + env(safe-area-inset-bottom))}}
+@media(min-width:600px){.mentor-account .account-access-groups{grid-template-columns:1fr 1fr}.mentor-account .pairing-actions>.btn{flex:0 1 auto}}
+
+/* U5: beranda dan absensi Mentor. Token C10 datang dari .ui-tokens (ui/msa-tokens.css); dicakup ke body.mentor-account agar halaman legacy tidak berubah. */
+.mentor-account.account-signed-in{background:var(--surface-200);color:var(--ink);padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.mentor-account svg.icon{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mentor-account .btn:not(.ui-btn){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);padding:0 var(--space-5);border:2px solid var(--primary);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--primary);font:var(--type-button);text-decoration:none}
+.mentor-account .btn.primary:not(.ui-btn){background:var(--primary);color:var(--on-primary)}
+.mentor-account .ui-mentor .btn:disabled,.mentor-account .ui-mentor .ui-btn:disabled{background:var(--disabled-bg);border-color:var(--disabled-bg);color:var(--disabled-ink);opacity:1}
+.mentor-account .ui-mentor .ui-btn{min-height:var(--control);font:var(--type-button)}
+.mentor-account .ui-mentor .ui-btn--lg{min-height:var(--control-primary)}
+.mentor-account .ui-mentor .ui-btn--primary{background:var(--primary);color:var(--on-primary)}
+.mentor-account .ui-mentor .panel{border:0;border-radius:var(--radius-xl);background:var(--surface-100);box-shadow:var(--shadow-card)}
+.mentor-account .mentor-home{display:grid;gap:var(--space-4);margin:var(--space-4) 0}
+.mentor-account .mentor-home .account-heading{align-items:flex-start}
+.mentor-account .mentor-home .eyebrow{margin:0}
+.mentor-account .mentor-home .ui-h-greeting{font:var(--type-greeting);margin:var(--space-1) 0 0;overflow-wrap:anywhere}
+.mentor-account .ui-mentor .account-week-heading{margin:0 0 var(--space-2);color:var(--accent-3-text);font:var(--type-caption)}
+.mentor-account .ui-mentor .account-week{display:flex;flex-wrap:wrap;gap:var(--space-3);max-width:none;margin:0;padding:0;list-style:none;text-align:center}
+.mentor-account .ui-mentor .account-week li{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);font:var(--type-caption);color:var(--ink-muted)}
+.mentor-account .ui-mentor .account-week .ui-week__dot{width:44px;height:44px;margin:0;border:2px dashed var(--ink);border-radius:var(--radius-round);background:var(--surface-100);color:var(--ink);font:var(--type-caption);font-weight:800}
+.mentor-account .ui-mentor .account-week-selected{color:var(--ink)}
+.mentor-account .ui-mentor .account-week-selected .ui-week__dot{border-style:solid;background:var(--accent-yellow)}
+.mentor-account .mentor-chip{display:inline-flex;align-items:center;gap:var(--space-2);justify-self:start;margin:0;min-height:32px;padding:0 var(--space-3);border:1.5px solid var(--ink);border-radius:var(--radius-pill);background:var(--blue-pale);color:var(--ink);font:var(--type-caption)}
+.mentor-account .mentor-chip[data-state=active]{background:var(--accent-yellow)}
+.mentor-account .mentor-chip[data-state=offline]{background:var(--surface-100);border-color:var(--primary);color:var(--primary)}
+.mentor-account .ui-mentor .account-groups{display:grid;grid-template-columns:1fr;gap:var(--space-3);margin:0}
+.mentor-account .ui-mentor .account-group{padding:0;border:0;border-left:0;border-radius:var(--radius-lg);background:var(--surface-soft)}
+.mentor-account .ui-mentor .ui-service-card__stub{font:var(--type-label);padding:var(--space-3) var(--space-2)}
+.mentor-account .ui-mentor .ui-service-card__body{gap:var(--space-2);padding:var(--space-4)}
+.mentor-account .ui-mentor .ui-service-card__org{margin:0;color:var(--accent-3-text);font:var(--type-label);letter-spacing:var(--label-tracking)}
+.mentor-account .ui-mentor .ui-service-card__title{margin:0;font:var(--type-title)}
+.mentor-account .ui-mentor .ui-service-card__meta{margin:0;font:var(--type-caption);color:var(--ink-muted)}
+.mentor-account .ui-mentor .ui-service-card .ui-btn--block{margin-top:var(--space-2)}
+.mentor-account .ui-mentor .ui-btn__reason{margin:0;padding:0}
+.mentor-account .ui-mentor .mentor-offline{position:sticky;top:var(--space-2);z-index:5;display:flex;align-items:flex-start;gap:var(--space-3);margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--accent-3);color:var(--on-accent)}
+.mentor-account .ui-mentor .mentor-offline h2{margin:0 0 var(--space-1);font:var(--type-title)}
+.mentor-account .ui-mentor .mentor-offline p{margin:0;font:var(--type-caption)}
+.mentor-account .ui-mentor .account-verified{padding:var(--space-3) var(--space-4);border:0;border-radius:var(--radius-lg);background:var(--blue-pale);color:var(--ink);font:var(--type-caption)}
+.mentor-account .ui-mentor .account-activation-panel{border-top:0}
+.mentor-account .ui-mentor .info-box{border-radius:var(--radius-lg)}
+.mentor-account .ui-mentor .heading{align-items:flex-start;margin:var(--space-4) 0}
+.mentor-account .ui-mentor .heading h1{font:var(--type-greeting);font-size:28px;line-height:32px}
+.mentor-account .ui-mentor .mentor-roster{display:grid;gap:var(--space-4);margin:var(--space-4) 0}
+.mentor-account .ui-mentor :is(.mentor-progress__note,.mentor-hint,.mentor-cta__note){margin:0;font:var(--type-caption);color:var(--ink-muted)}
+.mentor-account .ui-mentor .mentor-roster .roster-toolbar{display:grid;gap:var(--space-1);margin:0}
+.mentor-account .ui-mentor .mentor-roster .ui-field__label{display:block;margin:0;font:var(--type-caption);color:var(--ink)}
+.mentor-account .ui-mentor .mentor-roster .search{position:relative;display:block;flex:none}
+.mentor-account .ui-mentor .mentor-roster .search .icon{position:absolute;left:var(--space-4);top:0;bottom:0;margin:auto 0;color:var(--ink-muted);pointer-events:none}
+.mentor-account .ui-mentor .mentor-roster .search .ui-input{display:block;width:100%;min-height:var(--control);height:var(--control);padding:0 var(--space-4) 0 52px;border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--ink);font:var(--type-body)}
+.mentor-account .ui-mentor .mentor-tabs{background:var(--surface-100)}
+/* Tab yang meluber diberi pudar di tepi kanan; spacer agar tab terakhir tidak ikut pudar saat digulir habis. */
+@media(max-width:640px){.mentor-account .ui-mentor .mentor-tabs{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}.mentor-account .ui-mentor .mentor-tabs::after{content:"";flex:0 0 24px}}
+.mentor-account .ui-mentor .mentor-tabs .ui-tab{min-height:var(--control);padding:0 var(--space-4);font:var(--type-button);font-size:15px}
+.mentor-account .ui-mentor .mentor-tabs .ui-tab[aria-pressed=true]{background:var(--accent-yellow);color:var(--on-accent)}
+.mentor-account .ui-mentor .ui-student-list{display:flex;flex-direction:column;gap:var(--space-2)}
+.mentor-account .ui-mentor .ui-student-list .empty{padding:var(--space-5);border-radius:var(--radius-lg);background:var(--surface-100);text-align:center;color:var(--ink-muted)}
+.mentor-account .ui-mentor .student-row{flex-wrap:nowrap;gap:var(--space-3);min-height:var(--student-row-min);margin:0;padding:var(--space-2) var(--space-3);border:0;border-radius:var(--radius-lg);background:var(--surface-100)}
+.mentor-account .ui-mentor .student-row .avatar{width:var(--avatar-size);height:var(--avatar-size);margin:0;border-radius:var(--radius-round);background:var(--blue-pale);color:var(--accent-3-text);font:var(--type-label);letter-spacing:0}
+.mentor-account .ui-mentor .student-row .student-name{flex:1;min-width:0}
+.mentor-account .ui-mentor .student-row .student-name strong{display:block;font:var(--type-title);font-size:17px;white-space:normal;overflow-wrap:anywhere}
+.mentor-account .ui-mentor .student-row .student-name small{display:block;font:var(--type-caption);color:var(--ink-muted)}
+.mentor-account .ui-mentor .student-row .status-actions{display:flex;align-items:center;gap:var(--space-2);margin:0;flex:none}
+.mentor-account .ui-mentor .present-btn.ui-check{display:inline-grid;place-items:center;width:var(--check-size);height:var(--check-size);min-width:var(--check-size);min-height:var(--check-size);padding:0;border:1.5px solid var(--control-border);border-radius:var(--radius-round);background:var(--surface-100);color:transparent;font-size:0}
+.mentor-account .ui-mentor .present-btn.ui-check[aria-pressed=true]{border:2px solid var(--ink);background:var(--accent-yellow);color:var(--ink)}
+.mentor-account .ui-mentor .present-btn.ui-check svg.icon{width:24px;height:24px;stroke-width:3}
+.mentor-account .ui-mentor .status-select{position:relative;display:grid;place-items:center;width:var(--check-size);height:var(--check-size);min-width:var(--check-size);margin:0;border-radius:var(--radius-round);background:var(--blue-pale);color:var(--ink)}
+.mentor-account .ui-mentor .status-select>svg.icon{position:static;pointer-events:none}
+.mentor-account .ui-mentor .status-select select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
+.mentor-account .ui-mentor .status-select:focus-within{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:var(--radius-round)}
+.mentor-account .ui-mentor .mentor-cta{position:sticky;bottom:calc(var(--nav-height) + var(--safe-bottom) + var(--space-2));z-index:10;display:grid;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-lg);background:var(--surface-200);box-shadow:0 -6px 16px rgba(255,255,255,.95)}
+.mentor-account dialog{border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink)}
+.mentor-account .ui-mentor .backup-groups{border-radius:var(--radius-xl);border-top:0}
+.mentor-account .ui-mentor .account-group-choice{border-radius:var(--radius-lg)}
+.mentor-account #account-navigation .ui-nav__item[aria-current=location]{color:var(--ink);font-weight:800}
+.mentor-account #account-navigation .ui-nav__item[aria-current=location] .ui-nav__icon{background:var(--accent-yellow)}
+.mentor-account:has(#secure-student-search:focus) #account-navigation{display:none}
+.mentor-account:has(#secure-student-search:focus) .ui-mentor .mentor-cta{position:static}
+@media(min-width:900px){
+  .mentor-account.account-signed-in{padding-left:calc(280px + 24px);padding-bottom:0}
+  .mentor-account #account-navigation .ui-nav__item[aria-current=location]{background:var(--accent-yellow)}
+  .mentor-account #account-navigation .ui-nav__item[aria-current=location] .ui-nav__icon{background:none}
+  .mentor-account .ui-mentor .mentor-cta{bottom:var(--space-4)}
+  .mentor-account .ui-mentor .account-groups{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+}
+@media(max-width:600px){
+  .mentor-account .mentor-home .ui-h-greeting{font-size:30px;line-height:34px}
+  .mentor-account .ui-mentor .student-row{padding:var(--space-2)}
+}
+@media(prefers-reduced-motion:reduce){.mentor-account .ui-mentor *,.mentor-account #account-navigation *{transition-duration:0s!important;animation-duration:.001ms!important}}
+
+.mentor-account .ui-mentor .account-group-choice.btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0 0 var(--space-2);padding:var(--space-3) var(--space-4);border:1.5px solid var(--control-border);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);text-align:left}
+.mentor-account .ui-mentor .account-group-choice.btn[aria-current=true]{border:2px solid var(--ink);background:var(--accent-yellow)}
+.mentor-account .ui-mentor .account-group-choice strong{font:var(--type-title);font-size:17px}
+.mentor-account .ui-mentor .account-group-choice span{font:var(--type-caption)}
+.mentor-account .ui-mentor .account-selected{color:var(--ink);font-weight:800}
+.mentor-account .ui-mentor .account-activation-panel input{font:var(--type-body);min-height:var(--control);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);padding:0 var(--space-4)}
+.mentor-account .ui-mentor .account-dates:empty,.mentor-account .ui-mentor #account-dates:empty{display:none}
+.mentor-account .ui-mentor .msa-visual{margin:0}
+
+.mentor-account .ui-mentor{display:flex;flex-direction:column}
+.mentor-account .ui-mentor>#account-device:has(.mentor-offline){order:-1}
+.mentor-account #account-feedback:not(:empty){border-left:0;border-radius:var(--radius-lg,28px);background:var(--blue-pale);color:var(--ink);font-weight:700}
+
+.mentor-account .btn.danger:not(.ui-btn){background:var(--primary);color:var(--on-primary)}
+.mentor-account .ui-mentor .panel{margin:var(--space-4) 0}
+
+/* P2b: satu layar per hash (body[data-screen] diatur render di mentor-account.js; tanpa atribut = Beranda). */
+body[data-screen=home] :is(#account-attendance,#account-manage-devices,#account-device-management,#account-device:has(.account-verified)),
+body[data-screen=device] :is(#account-profile,#account-attendance),
+body[data-screen=attendance] :is(#account-profile,#account-device,#account-manage-devices,#account-device-management){display:none!important}
+
+/* D1: kartu fokus merah, cadangan gelap, lainnya abu. */
+.mentor-account .ui-mentor .mentor-focus-card{background:var(--primary);color:var(--surface-200)}
+.mentor-account .ui-mentor .mentor-backup-card{background:var(--ink);color:var(--surface-200)}
+.mentor-account .ui-mentor :is(.mentor-focus-card,.mentor-backup-card) :is(.ui-service-card__org,.ui-service-card__title,.ui-service-card__meta,.ui-btn__reason){color:var(--surface-200)}
+.mentor-account .ui-mentor :is(.mentor-focus-card,.mentor-backup-card) .ui-service-card__stub{background:rgba(255,255,255,.18);color:var(--surface-200)}
+.mentor-account .ui-mentor .ui-service-card .ui-btn--block{justify-content:space-between;padding-right:var(--space-2)}
+.mentor-account .ui-mentor .mentor-go{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:var(--radius-round);background:var(--ink);color:var(--surface-200)}
+.mentor-account .ui-mentor .ui-btn:disabled .mentor-go{background:var(--disabled-ink);color:var(--disabled-bg)}
+.mentor-account .ui-mentor .mentor-focus-card .ui-btn--primary:not(:disabled){background:var(--surface-200);color:var(--ink)}
+
+/* D2: kepala layar Absensi dan ringkasan gelap dengan cincin. */
+.mentor-account .ui-mentor .mentor-attend-head{align-items:center;gap:var(--space-3)}
+.mentor-account .ui-mentor .mentor-attend-head>div{flex:1;min-width:0}
+.mentor-account .ui-mentor .mentor-attend-head h1{margin:0}
+.mentor-account .ui-mentor .mentor-attend-head p{margin:var(--space-1) 0 0;color:var(--ink-muted);font:var(--type-caption)}
+.mentor-account .ui-mentor .mentor-back{flex:none;border-color:transparent;background:var(--surface-soft)}
+.mentor-account .ui-mentor .mentor-progress{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4);border-radius:var(--radius-xl);background:var(--ink);color:var(--surface-200)}
+.mentor-account .ui-mentor .mentor-ring{position:relative;flex:none;display:grid;place-items:center;width:112px;height:112px;border-radius:var(--radius-round);background:conic-gradient(var(--accent-yellow) calc(var(--pct)*1%),rgba(255,255,255,.22) 0)}
+.mentor-account .ui-mentor .mentor-ring::before{content:"";position:absolute;inset:12px;border-radius:var(--radius-round);background:var(--ink)}
+.mentor-account .ui-mentor .mentor-ring__label{position:relative;text-align:center;font:var(--type-caption)}
+.mentor-account .ui-mentor .mentor-ring__label strong{display:block;font:var(--type-stat);font-size:24px;line-height:26px}
+.mentor-account .ui-mentor .mentor-progress__side{display:grid;gap:var(--space-2);min-width:0}
+.mentor-account .ui-mentor .mentor-progress__count{margin:0;font:var(--type-title)}
+.mentor-account .ui-mentor .mentor-progress__count strong{font:var(--type-stat);font-size:32px}
+.mentor-account .ui-mentor .mentor-progress .mentor-progress__note{color:rgba(255,255,255,.85)}
+.mentor-account .ui-mentor .mentor-progress__chips{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0}
+.mentor-account .ui-mentor .mentor-stat-chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:rgba(255,255,255,.16);color:var(--surface-200);font:var(--type-caption)}
+
+/* Ponsel: saat Absensi aktif, bilah aksi bawah menggantikan navigasi. */
+@media(max-width:899px){
+  body[data-screen=attendance] #account-navigation{display:none}
+  body[data-screen=attendance].account-signed-in{padding-bottom:calc(144px + var(--safe-bottom))}
+  body[data-screen=attendance] .ui-mentor .mentor-cta{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:var(--space-3) var(--space-4) calc(var(--space-3) + var(--safe-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0;background:var(--surface-100);box-shadow:0 -8px 24px rgba(35,31,32,.16)}
+}

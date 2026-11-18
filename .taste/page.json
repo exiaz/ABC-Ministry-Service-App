@@ -1,0 +1,1109 @@
+{
+  "version": 1,
+  "page": {
+    "title": "ABC Ministry Service App",
+    "route": "/",
+    "description": "Welcome, masuk, beranda Mentor dan Admin, absensi, pelayanan, kalender, serta dasbor mengikuti mockup terbaru dalam mockup ui_ux. Default pengguna tanpa sesi adalah Welcome; pengguna dengan sesi sah diarahkan ke beranda sesuai capabilities server."
+  },
+  "architecture": {
+    "contract": "Layar awal menjawab: bagaimana saya masuk untuk melanjutkan pelayanan? Setelah masuk, beranda Mentor menjawab sesi mana yang perlu dikerjakan, sedangkan beranda Admin menjawab pelayanan mana yang memerlukan tindakan.",
+    "mode": "operate_monitor",
+    "novelty": "low",
+    "grid": "Gunakan shell referensi sesuai brand system. Desktop 1440px: sidebar 272px + gutter kiri 40px + kanvas 1088px + gutter kanan 40px = 1440px. Grid konten 12 kolom: 12 × 76px + 11 × 16px = 1088px. Tiga kolom objek: 3 × 352px + 2 × 16px = 1088px. Dua kolom sama: 536px + 16px + 536px = 1088px. Pasangan utama dan pendamping: 720px + 16px + 352px = 1088px. Pada 1365px, gunakan fr untuk kanvas 1013px dengan tepi tetap seimbang. Autentikasi tanpa sidebar memakai kanvas 1360px: media 700px + gap 80px + formulir 440px + ruang sisi kanan 140px; seluruhnya berada di dalam margin jendela 40px.",
+    "signatureRule": "Gunakan face dan unit identitas pelayanan dari brand system: tanggal, pelayanan, sekolah atau kelompok, PIC bila relevan, serta status berikon dan teks. Referensi Pil yang telah diperiksa mengungguli komposisi Framed sheet pada layar yang dicakupnya. Pertahankan permukaan datar, satu fokus utama, dan nesting secukupnya; jangan menambahkan frame L, top bar kosong, atau ruang Tinjauan UI/UX.",
+    "rhythm": "Ikuti token brand system. Grid utama menggunakan gap 16px, kelompok isi berjarak 24px, baris terkait berjarak 8px. Padding kartu 16–24px, gutter desktop 40px. Baris siswa minimal 64px; kartu pelayanan sekitar 104px; target interaksi minimal 48px. Judul, angka, label, kontrol kapsul, dan radius memakai peran yang sudah ditetapkan brand system. Tidak ada entrance."
+  },
+  "navigation": [
+    {
+      "label": "Beranda",
+      "target": "#/beranda"
+    },
+    {
+      "label": "Pelayanan",
+      "target": "#/pelayanan"
+    },
+    {
+      "label": "Kalender",
+      "target": "#/kalender"
+    },
+    {
+      "label": "Dasbor kehadiran",
+      "target": "#/dasbor"
+    },
+    {
+      "label": "Jadwal",
+      "target": "#/jadwal"
+    },
+    {
+      "label": "Absensi",
+      "target": "#/absensi"
+    },
+    {
+      "label": "Riwayat",
+      "target": "#/riwayat"
+    },
+    {
+      "label": "Akun",
+      "target": "#/akun"
+    }
+  ],
+  "navigationDesign": {
+    "layoutCase": "app-shell",
+    "layout": "Navigasi disaring menurut konteks dan capabilities, bukan ditampilkan sekaligus. Admin: Beranda, Pelayanan, Kalender, Dasbor kehadiran, Akun. Mentor: Beranda, Jadwal, Absensi sebagai aksi pusat, Riwayat, Akun. Autentikasi tidak memakai sidebar atau navigasi bawah. Desktop menggunakan sidebar putih referensi; ponsel menggunakan navigasi pil mengambang. Absensi mengganti navigasi bawah dengan bilah aksi tugas.",
+    "behavior": [
+      "Hash adalah identitas view pada preview lokal, bukan pengganti kontrak rute aplikasi.",
+      "Pemetaan operasional mempertahankan msa-portal.html dan #masuk, mentor-account.html beserta hook account-*, msa-events.html beserta #kalender dan #baru, register.html, serta account-recovery.html.",
+      "Tidak mengalihkan rute yang sudah ada atau menghapus hook DOM demi router preview.",
+      "Beranda memakai identitas dan capabilities dari sesi sah. Tidak ada pemilih peran yang memberikan akses.",
+      "Setiap tujuan membuka region view tersendiri, memperbarui aria-current, dan memindahkan fokus ke h1.",
+      "Back dan Forward memulihkan view, filter, pilihan sesi, serta posisi daftar yang relevan.",
+      "View pendukung yang belum memiliki mockup memakai frame sederhana dan data yang memang tersedia, tanpa mengarang modul baru.",
+      "Rute tidak dikenal menampilkan Halaman tidak ditemukan dan tindakan Kembali ke beranda."
+    ],
+    "transformation": {
+      "compact": "Pada maksimal 640px sidebar hilang. Navigasi pil berada 16px dari tepi dan memperhitungkan safe area. Label tetap terbaca dan setiap target minimal 48px. Konten memiliki clearance terhadap navigasi atau bilah aksi.",
+      "medium": "Pada 641–1100px sidebar menjadi menu sheet. Panel bertumpuk jika salah satunya akan kurang dari 340px. Menu mendukung Escape, focus trap, scroll lock, dan fokus kembali.",
+      "expanded": "Di atas 1100px sidebar 272px, satu pemisah kanan, tanpa top bar tambahan. Logo, nama produk, lingkup peran, navigasi, aksi yang diizinkan, serta identitas akun mengikuti referensi desktop."
+    }
+  },
+  "sections": [
+    {
+      "id": "shell",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-shell"
+      ],
+      "purpose": "Mengidentifikasi produk, pengguna, dan ruang kerja.",
+      "userQuestion": "Saya sedang bekerja di produk dan lingkup apa?",
+      "stage": "orient",
+      "dependencies": [],
+      "evidence": [
+        "mockup ui_ux/D0 · Panduan gaya Pil (guideline).pdf",
+        "mockup ui_ux/ABC Ministry Service App · Mockup UI-Dekstop sign-in, homepage admin.pdf",
+        "mockup ui_ux/ABC Ministry Service App · Mockup UI-Dashboard Mentor.pdf",
+        "msa-brand.js",
+        "mentor-account.html",
+        "msa-portal.html"
+      ],
+      "copy": {
+        "heading": "ABC Ministry Service App",
+        "body": [
+          "Mentor",
+          "Admin",
+          "Superadmin"
+        ],
+        "callsToAction": []
+      },
+      "layout": "Shell bersama dengan varian autentikasi, Mentor, dan pengelolaan. Gunakan logo utuh serta identitas pengguna yang tersedia. Jangan menambahkan notifikasi, switcher organisasi, atau status perangkat sukses tanpa data pendukung.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "state_change",
+        "behavior": "Perubahan selected dan pembukaan menu mengikuti transisi bersama.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Perubahan langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [
+        "abc-movement-logo"
+      ],
+      "transformation": {
+        "compact": "Identitas ringkas dan navigasi bawah sesuai peran.",
+        "medium": "Identitas serta menu sheet.",
+        "expanded": "Sidebar sesuai mockup desktop."
+      }
+    },
+    {
+      "id": "welcome",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-screen"
+      ],
+      "purpose": "Mengarahkan pengguna ke alur masuk yang benar.",
+      "userQuestion": "Bagaimana saya mulai menggunakan MSA?",
+      "stage": "orient",
+      "dependencies": [
+        "shell"
+      ],
+      "evidence": [
+        "PDF Welcome, Sign-in, absensi halaman 1",
+        "msa-portal.html",
+        "brand-system.imageDirection"
+      ],
+      "copy": {
+        "heading": "ABC Ministry Service App",
+        "body": [
+          "Absensi jadi lebih ringan.",
+          "Masuk untuk melanjutkan absensi dan jadwal pelayanan."
+        ],
+        "callsToAction": [
+          {
+            "label": "Masuk",
+            "target": "#/masuk"
+          },
+          {
+            "label": "Daftar sebagai Volunteer",
+            "target": "/register.html"
+          },
+          {
+            "label": "Masuk sebagai Mentor",
+            "target": "/mentor-account.html"
+          }
+        ]
+      },
+      "layout": "Default view tanpa sesi. Logo, bidang media, finding, lalu satu primary Masuk. Ponsel mengikuti media di atas dan bidang putih membulat di bawah. Desktop mengadaptasi pasangan media dan tindakan dari referensi masuk. Foto placeholder PDF tidak digunakan sebagai aset final. Kegagalan media mempertahankan identitas dan tindakan pada permukaan putih tanpa gambar palsu.",
+      "motion": {
+        "purpose": "feedback",
+        "trigger": "press",
+        "behavior": "Masuk membuka formulir dan memindahkan fokus ke judul.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Navigasi langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [
+        "abc-movement-logo",
+        "msa-auth-documentation"
+      ],
+      "transformation": {
+        "compact": "Komposisi D6, tindakan utama terlihat tanpa menunggu media.",
+        "medium": "Media dan isi bertumpuk atau berpasangan sesuai ruang formulir.",
+        "expanded": "Media dan tindakan mengisi kanvas autentikasi, tanpa sidebar."
+      }
+    },
+    {
+      "id": "masuk",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-screen"
+      ],
+      "purpose": "Mengautentikasi pengguna melalui alur yang tersedia.",
+      "userQuestion": "Bisakah saya masuk dengan akun saya?",
+      "stage": "act",
+      "dependencies": [
+        "welcome"
+      ],
+      "evidence": [
+        "PDF Welcome, Sign-in, absensi halaman 2–4",
+        "PDF Dekstop sign-in, homepage admin halaman 1",
+        "msa-portal.html",
+        "mentor-account.html"
+      ],
+      "copy": {
+        "heading": "Masuk",
+        "body": [
+          "Masuk untuk melanjutkan absensi dan jadwal pelayanan.",
+          "Username",
+          "Kata sandi",
+          "Tampilkan",
+          "Username atau kata sandi tidak cocok. Periksa lagi, ya.",
+          "Memeriksa…"
+        ],
+        "callsToAction": [
+          {
+            "label": "Masuk",
+            "target": "action:submit-existing-login"
+          },
+          {
+            "label": "Lupa kata sandi?",
+            "target": "/account-recovery.html"
+          },
+          {
+            "label": "Daftar sebagai Volunteer",
+            "target": "/register.html"
+          }
+        ]
+      },
+      "layout": "Form 440px pada desktop, media di kiri mengikuti D9. Pada ponsel gunakan bidang putih membulat di atas media mengikuti D7. Pertahankan input, autocomplete, batas panjang, tombol tampilkan sandi, dan feedback existing. Opsi Tetap masuk hanya dirender ketika jalur sesi Mentor benar-benar menyediakannya. Loading, kredensial salah, jaringan gagal, pembatasan percobaan, dan sesi kedaluwarsa memiliki pesan berbeda. Tidak membuat login simulasi.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "state_change",
+        "behavior": "Submit memperbarui busy dan feedback tanpa menggeser formulir.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Feedback langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [
+        "abc-movement-logo",
+        "msa-auth-documentation"
+      ],
+      "transformation": {
+        "compact": "Form penuh dengan label terlihat, input minimal 16px, dan tombol tidak tertutup keyboard.",
+        "medium": "Form tetap terbaca tanpa panel petunjuk kosong yang memakan ruang.",
+        "expanded": "Pasangan media dan form sesuai referensi desktop."
+      }
+    },
+    {
+      "id": "mentor-pelayanan",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "kpi-strip-chart-rail"
+      ],
+      "purpose": "Memimpin Mentor ke sesi yang perlu dikerjakan.",
+      "userQuestion": "Sesi mana yang perlu saya kerjakan sekarang?",
+      "stage": "act",
+      "dependencies": [
+        "shell",
+        "masuk"
+      ],
+      "evidence": [
+        "PDF Dashboard Mentor halaman 1",
+        "mentor-account.html",
+        "MASTER_BRIEF.md bagian AUTH A2.3"
+      ],
+      "copy": {
+        "heading": "Pelayanan hari ini",
+        "body": [
+          "Sample data",
+          "Kelompok 3 masih memiliki 4 siswa belum diisi.",
+          "SDN Pakel V",
+          "Jumat, 6 November 2026 · 09.00 WIB",
+          "Kelompok 3 · 24 siswa"
+        ],
+        "callsToAction": [
+          {
+            "label": "Mulai absensi",
+            "target": "#/absensi"
+          }
+        ]
+      },
+      "layout": "View #/beranda untuk Mentor, satu h1 Beranda. Kartu merah utama 720px, sekitar 240px tinggi, memuat identitas pelayanan dan primary kontekstual. Strip hari berada dekat konteks sesi. Daftar penugasan lain memakai baris ringkas, bukan kartu merah tambahan. Tidak ada penugasan: Belum ada pelayanan pada tanggal ini. Tanpa izin perangkat: tindakan menuju pemeriksaan perangkat, tanpa membuka roster.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "press",
+        "behavior": "Pemilihan hari memperbarui penugasan; Mulai absensi membuka sesi yang sama.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Pilihan dan navigasi langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Kartu utama penuh, strip hari dapat bergulir di dalam regionnya.",
+        "medium": "Kartu dan konteks bertumpuk bila perlu.",
+        "expanded": "Kartu 720px berpasangan dengan konteks 352px, tepi bawah diseimbangkan oleh isi."
+      }
+    },
+    {
+      "id": "mentor-konteks",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-screen"
+      ],
+      "purpose": "Memperlihatkan kesiapan perangkat dan penugasan cadangan.",
+      "userQuestion": "Apakah perangkat dan penugasan saya memenuhi syarat?",
+      "stage": "de_risk",
+      "dependencies": [
+        "mentor-pelayanan"
+      ],
+      "evidence": [
+        "PDF Dashboard Mentor halaman 1",
+        "mentor-account.html",
+        "MASTER_BRIEF.md"
+      ],
+      "copy": {
+        "heading": "Perangkat dan penugasan",
+        "body": [
+          "Sample data",
+          "Perangkat perlu diperiksa",
+          "Kelompok utama · Kelompok 3",
+          "Cadangan · Kelompok 5"
+        ],
+        "callsToAction": [
+          {
+            "label": "Periksa perangkat",
+            "target": "#/perangkat"
+          },
+          {
+            "label": "Lihat riwayat",
+            "target": "#/riwayat"
+          }
+        ]
+      },
+      "layout": "Pendamping 352px pada beranda Mentor. Status perangkat mengikuti respons server, bukan nilai fixture yang dianggap otorisasi. Cadangan hanya tampil bila ada penugasan efektif. Loading dan galat hanya memengaruhi blok terkait. Tidak memperpanjang grant atau membuat aktivasi otomatis.",
+      "motion": {
+        "purpose": "feedback",
+        "trigger": "press",
+        "behavior": "Tindakan membuka konteks perangkat atau riwayat.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Navigasi langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Ringkasan kesiapan langsung setelah kartu pelayanan.",
+        "medium": "Dua blok pendek bila muat.",
+        "expanded": "Kolom pendamping tanpa tinggi minimum yang menyisakan ruang kosong."
+      }
+    },
+    {
+      "id": "admin-ringkasan",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "kpi-strip-chart-rail"
+      ],
+      "purpose": "Menunjukkan pekerjaan pengelolaan yang memerlukan tindakan.",
+      "userQuestion": "Apa yang perlu ditangani Admin pada pekan ini?",
+      "stage": "orient",
+      "dependencies": [
+        "shell",
+        "masuk"
+      ],
+      "evidence": [
+        "PDF Dashboard Mentor halaman 5",
+        "PDF Dekstop sign-in, homepage admin halaman 4",
+        "msa-portal.html",
+        "msa-events.html"
+      ],
+      "copy": {
+        "heading": "Beranda",
+        "body": [
+          "Sample data",
+          "3 draf pelayanan memerlukan tindakan pekan ini.",
+          "2–8 November 2026",
+          "7 pelayanan tercatat",
+          "3 draf perlu tindakan",
+          "18 Volunteer bertugas"
+        ],
+        "callsToAction": [
+          {
+            "label": "Tinjau draf",
+            "target": "#/pelayanan?status=draft"
+          }
+        ]
+      },
+      "layout": "View #/beranda untuk Admin. Finding dan aksi tampil di title row, lalu tiga ubin 352px mengikuti referensi. Tujuh pelayanan mencakup satu dibatalkan; label tidak menyebut semuanya akan berlangsung. Data Volunteer pada fixture tidak dipresentasikan sebagai API analitik yang sudah tersedia. Aksi create ditampilkan hanya bila diizinkan.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "press",
+        "behavior": "Tinjau draf membuka daftar dengan filter yang sama.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Navigasi langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Tiga nilai menjadi pasangan label dan angka, tanpa orphan pada grid.",
+        "medium": "Tiga kolom hanya bila label muat.",
+        "expanded": "Tiga ubin sejajar sesuai D10, tanpa ikon KPI tambahan."
+      }
+    },
+    {
+      "id": "admin-dasbor-link",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-screen"
+      ],
+      "purpose": "Membuka ringkasan kehadiran dari beranda.",
+      "userQuestion": "Di mana saya memeriksa kehadiran?",
+      "stage": "continue",
+      "dependencies": [
+        "admin-ringkasan"
+      ],
+      "evidence": [
+        "PDF Dekstop sign-in, homepage admin halaman 4"
+      ],
+      "copy": {
+        "heading": "Dasbor kehadiran",
+        "body": [
+          "Sample data",
+          "Anak & Volunteer · 6 pekan terakhir"
+        ],
+        "callsToAction": [
+          {
+            "label": "Buka dasbor",
+            "target": "#/dasbor"
+          }
+        ]
+      },
+      "layout": "Kapsul merah penuh 1088px, sekitar 84px tinggi, sesuai referensi. Bukan grafik tambahan dan bukan primary kedua yang bersaing dengan pekerjaan draf.",
+      "motion": {
+        "purpose": "feedback",
+        "trigger": "press",
+        "behavior": "Membuka dasbor dengan cakupan periode yang sama.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Navigasi langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Kapsul penuh dengan label dan satu affordance.",
+        "medium": "Penuh.",
+        "expanded": "Penuh, sejajar dengan ubin dan daftar pelayanan."
+      }
+    },
+    {
+      "id": "admin-pelayanan",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "table-filter-bar"
+      ],
+      "purpose": "Menampilkan pelayanan berikutnya dan statusnya.",
+      "userQuestion": "Pelayanan apa yang terdekat dan mana yang masih draf?",
+      "stage": "evaluate",
+      "dependencies": [
+        "admin-ringkasan"
+      ],
+      "evidence": [
+        "PDF Dekstop sign-in, homepage admin halaman 3–4",
+        "msa-events.html"
+      ],
+      "copy": {
+        "heading": "Pelayanan berikutnya",
+        "body": [
+          "Sample data",
+          "Jum 6 Nov · Pelayanan rutin Jumat · SDN Pakel V · Terbit",
+          "Jum 6 Nov · Pelayanan rutin Jumat · SDN Airlangga · Draf",
+          "Sab 7 Nov · Pelayanan SDN Airlangga · Terbit",
+          "Sab 7 Nov · Latihan drama Natal · Draf",
+          "Min 8 Nov · Pertemuan Volunteer baru · Dibatalkan",
+          "Min 8 Nov · Persiapan Natal 2026 · Draf"
+        ],
+        "callsToAction": [
+          {
+            "label": "Lihat semua",
+            "target": "#/pelayanan"
+          }
+        ]
+      },
+      "layout": "Beranda Admin: enam kartu pada tiga kolom, dua baris, tinggi sekitar 104px per kartu. Setiap kartu menggunakan signature tanggal, nama, tempat, PIC, serta status. Kartu batal tetap terbaca. Empty, loading, dan error mempertahankan judul; galat memiliki retry nyata. Tidak merentangkan satu kartu kosong ke seluruh baris.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "press",
+        "behavior": "Pilihan pelayanan membuka detail dan mempertahankan identitas objek.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Detail langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Satu kolom, tiga pelayanan pertama lalu Lihat semua.",
+        "medium": "Dua kolom bila masing-masing cukup lebar.",
+        "expanded": "3 × 352px + 2 × 16px, dua baris sejajar."
+      }
+    },
+    {
+      "id": "absensi-ringkasan",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-screen"
+      ],
+      "purpose": "Menunjukkan kemajuan pencatatan sesi yang dipilih.",
+      "userQuestion": "Berapa siswa yang masih perlu dicatat?",
+      "stage": "orient",
+      "dependencies": [
+        "mentor-pelayanan"
+      ],
+      "evidence": [
+        "PDF Dashboard Mentor halaman 2",
+        "PDF Welcome, Sign-in, absensi halaman 5",
+        "mentor-attendance.js"
+      ],
+      "copy": {
+        "heading": "Absensi",
+        "body": [
+          "Sample data",
+          "4 siswa belum diisi sebelum sesi dapat diselesaikan.",
+          "Kelompok 3 · SDN Pakel V",
+          "Jumat, 6 November 2026 · 09.00 WIB",
+          "18 dari 24 siswa hadir · 75%",
+          "Izin 2 siswa · Tidak hadir 0 siswa · Belum diisi 4 siswa"
+        ],
+        "callsToAction": [
+          {
+            "label": "Periksa yang belum diisi",
+            "target": "action:filter-unmarked"
+          }
+        ]
+      },
+      "layout": "View #/absensi dengan satu h1. Kartu fokus gelap mengikuti D2, ring proporsi memiliki teks pembilang, penyebut, dan unit. Ringkasan sekitar 200px tinggi. Pada desktop 720px berpasangan dengan konteks tindakan 352px; pada ponsel ringkasan dipadatkan agar baris siswa pertama terlihat di bagian atas layar. Status Tidak hadir dipertahankan dari kontrak existing meski contoh PDF tidak menampilkannya.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "state_change",
+        "behavior": "Perubahan lokal memperbarui hitungan dan proporsi dari dataset yang sama.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Angka dan ring langsung mencapai nilai akhir."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Ring kecil dan angka terbaca; detail periode menjadi subline.",
+        "medium": "Ringkasan penuh dengan tindakan di bawah.",
+        "expanded": "Ringkasan 720px, konteks tindakan 352px."
+      }
+    },
+    {
+      "id": "absensi-siswa",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "table-filter-bar"
+      ],
+      "purpose": "Mencari siswa dan mengubah status kehadiran.",
+      "userQuestion": "Siapa yang perlu dicatat atau diperiksa?",
+      "stage": "act",
+      "dependencies": [
+        "absensi-ringkasan"
+      ],
+      "evidence": [
+        "PDF Dashboard Mentor halaman 2",
+        "mentor-attendance.js"
+      ],
+      "copy": {
+        "heading": "Daftar siswa",
+        "body": [
+          "Sample data",
+          "Semua 24 · Hadir 18 · Izin 2 · Tidak hadir 0 · Belum diisi 4",
+          "Alya Putri · Kelas 3 · Hadir",
+          "Bima Saputra · Kelas 3 · Hadir",
+          "Citra Lestari · Kelas 4 · Belum diisi",
+          "Dafa Ramadhan · Kelas 4 · Izin",
+          "Elsa Wijaya · Kelas 3 · Hadir"
+        ],
+        "callsToAction": [
+          {
+            "label": "Cari nama siswa",
+            "target": "control:student-search"
+          },
+          {
+            "label": "Tinjau & selesaikan",
+            "target": "action:existing-attendance-review"
+          }
+        ]
+      },
+      "layout": "Daftar 720px dengan pencarian dan satu baris filter. Tampilkan seluruh 24 siswa melalui scroll normal, tanpa pagination palsu; lima baris pertama menjadi anggaran desktop. Baris kapsul minimal 64px, inisial, nama, kelas, status teks, dan target status 48px. Pemilihan status membuka pilihan existing yang mencakup unmarked, present, excused, absent. Tidak mengartikan lingkaran kosong sebagai Tidak hadir. Preview fixture hanya mengubah draf lokal; penyimpanan operasional memakai controller existing.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "state_change",
+        "behavior": "Pencarian, filter, dan status memperbarui baris dengan ID stabil tanpa entrance.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Hasil langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Nama dan status pada baris pertama, kelas pada baris kedua. Filter bergulir dalam region sendiri; baris siswa pertama ditargetkan sebelum 60% tinggi layar.",
+        "medium": "Daftar penuh; tindakan tetap dekat pekerjaan.",
+        "expanded": "Daftar 720px dengan pendamping tindakan di kanan."
+      }
+    },
+    {
+      "id": "absensi-penyimpanan",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-screen"
+      ],
+      "purpose": "Membedakan draf lokal, hasil tersimpan, dan sesi selesai.",
+      "userQuestion": "Apakah perubahan saya sudah tersimpan dan sesi boleh diselesaikan?",
+      "stage": "de_risk",
+      "dependencies": [
+        "absensi-siswa"
+      ],
+      "evidence": [
+        "mentor-attendance.js",
+        "MASTER_BRIEF.md bagian AUTH A2.3",
+        "PDF Welcome, Sign-in, absensi halaman 5"
+      ],
+      "copy": {
+        "heading": "Pencatatan sesi",
+        "body": [
+          "Perubahan belum tersimpan.",
+          "Koneksi terputus. Perubahan belum dikirim.",
+          "Hasil penyimpanan belum dapat dipastikan.",
+          "Catat seluruh siswa sebelum menyelesaikan sesi."
+        ],
+        "callsToAction": [
+          {
+            "label": "Simpan perubahan",
+            "target": "action:existing-save-attendance"
+          },
+          {
+            "label": "Coba lagi",
+            "target": "action:retry-existing-request"
+          },
+          {
+            "label": "Muat ulang",
+            "target": "action:reload-existing-attendance"
+          }
+        ]
+      },
+      "layout": "Pendamping 352px pada desktop, bilah aksi bawah pada ponsel. Hanya satu primary aktif sesuai fase. Tinjau & selesaikan memakai pemeriksaan atau dialog existing, tanpa merancang alur finalisasi baru. Finalisasi disabled selama ada unmarked, sesi bukan draft, atau izin tidak sah. Tidak membuat antrean offline otomatis; retry eksplisit mengikuti receipt existing. Konflik mempertahankan konteks dan meminta reload tanpa mengirim ulang draf lama otomatis.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "state_change",
+        "behavior": "Status busy, gagal, tersimpan, dan selesai mengikuti hasil controller; tidak ada keberhasilan optimistis.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Feedback langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Bilah aksi tidak menutupi baris terakhir dan aman terhadap keyboard.",
+        "medium": "Panel ringkas di bawah ringkasan atau daftar.",
+        "expanded": "Kolom kanan hanya setinggi isinya, tanpa panel kosong."
+      }
+    },
+    {
+      "id": "dasbor-anak",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "kpi-strip-chart-rail"
+      ],
+      "purpose": "Menilai kehadiran anak dalam periode yang dipilih.",
+      "userQuestion": "Bagaimana kehadiran anak selama enam pekan?",
+      "stage": "evaluate",
+      "dependencies": [
+        "shell"
+      ],
+      "evidence": [
+        "PDF Dashboard Mentor halaman 3",
+        "PDF Dekstop sign-in, homepage admin halaman 5"
+      ],
+      "copy": {
+        "heading": "Kehadiran anak",
+        "body": [
+          "Sample data",
+          "Kehadiran pekan terakhir 75%, di bawah rerata enam pekan 82%.",
+          "2 Oktober–6 November 2026",
+          "148 siswa · 888 catatan kehadiran",
+          "726 hadir dari 888 catatan · 82%",
+          "Pekan 6 November: 111 hadir, 12 izin, 0 tidak hadir, 25 belum diisi."
+        ],
+        "callsToAction": [
+          {
+            "label": "Periksa pekan terakhir",
+            "target": "action:select-latest-week"
+          }
+        ]
+      },
+      "layout": "View #/dasbor dengan satu h1 Dasbor kehadiran. Kartu fokus merah 720px dipasangkan dengan ringkasan Volunteer 352px; ringkasan status periode terpilih ditempatkan dekat cakupannya. Jangan mencampur angka kelompok 18/24 dengan total program 148 siswa. Tab Anak dan Volunteer mengganti cakupan konten; kontrol periode berada pada satu baris.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "state_change",
+        "behavior": "Tab, periode, dan kelompok memperbarui semua nilai yang terkait dari satu sumber data.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Nilai langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Satu kolom, kontrol satu baris dan ringkasan utama mendahului grafik.",
+        "medium": "Pendamping pindah di bawah jika terlalu sempit.",
+        "expanded": "720px + 16px + 352px, tinggi mengikuti isi."
+      }
+    },
+    {
+      "id": "dasbor-tren",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "kpi-strip-chart-rail"
+      ],
+      "purpose": "Membandingkan kehadiran antarpekan.",
+      "userQuestion": "Pekan mana yang memiliki kehadiran lebih rendah?",
+      "stage": "prove",
+      "dependencies": [
+        "dasbor-anak"
+      ],
+      "evidence": [
+        "PDF Dashboard Mentor halaman 3",
+        "PDF Dekstop sign-in, homepage admin halaman 5",
+        "brand-system.colorPalette"
+      ],
+      "copy": {
+        "heading": "Tren kehadiran",
+        "body": [
+          "Sample data",
+          "2 Okt 78% · 9 Okt 84% · 16 Okt 80%",
+          "23 Okt 86% · 30 Okt 88% · 6 Nov 75%"
+        ],
+        "callsToAction": []
+      },
+      "layout": "Grafik batang kapsul sesuai referensi, penuh 1088px dan sekitar 240px tinggi. Satu seri kehadiran, skala 0–100% terlihat, tick 0, 25, 50, 75, 100. Nilai setiap batang tertulis, periode terpilih memakai outline dan label selain warna. Biru muda menggunakan penguatan mark sesuai brand system. Tidak memakai luas lingkaran sebagai pengganti tinggi batang. Grafik kosong mempertahankan sumbu; missing bukan nol.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "press",
+        "behavior": "Memilih batang memperbarui periode detail tanpa mengubah skala.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Pilihan langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Grafik 160–200px, enam nilai tetap terbaca; label tanggal dipadatkan tanpa scroll halaman.",
+        "medium": "Penuh.",
+        "expanded": "Penuh, sejajar dengan ringkasan di atas."
+      }
+    },
+    {
+      "id": "dasbor-volunteer",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "kpi-strip-chart-rail"
+      ],
+      "purpose": "Memperlihatkan kebutuhan slot Volunteer.",
+      "userQuestion": "Slot pelayanan mana yang belum terisi?",
+      "stage": "evaluate",
+      "dependencies": [
+        "dasbor-anak"
+      ],
+      "evidence": [
+        "PDF Dashboard Mentor halaman 4",
+        "PDF Dekstop sign-in, homepage admin halaman 5",
+        "MASTER_BRIEF.md batas analitik relawan"
+      ],
+      "copy": {
+        "heading": "Volunteer",
+        "body": [
+          "Sample data",
+          "4 dari 22 slot pekan ini belum terisi.",
+          "18 slot terisi · 4 slot kosong · 82% keterisian",
+          "Rerata keterisian enam pekan · 84%",
+          "SDN Airlangga · Kelompok 4 · Butuh 1 Volunteer",
+          "SDN Kertajaya · Kelompok 2 · Butuh 2 Volunteer",
+          "Latihan drama Natal · Butuh 1 Volunteer"
+        ],
+        "callsToAction": [
+          {
+            "label": "Lihat pelayanan",
+            "target": "#/pelayanan"
+          }
+        ]
+      },
+      "layout": "Pada tab Anak tampilkan ringkasan gelap 352px. Pada tab Volunteer gunakan ringkasan dan daftar tiga kebutuhan sebagai isi utama view yang sama. Angka adalah slot, bukan klaim jumlah orang hadir. Rerata 84% dihitung dari snapshot slot, bukan disebut rerata hadir. Tidak menambahkan penugasan atau analitik backend baru; data contoh dapat dibaca dan difilter lokal.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "press",
+        "behavior": "Tab dan pilihan kebutuhan memperbarui konteks pelayanan tanpa membuat penugasan.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Konten langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Ringkasan, lalu tiga baris kebutuhan dua tingkat.",
+        "medium": "Ringkasan dan daftar bertumpuk bila perlu.",
+        "expanded": "Ringkasan pendamping pada tab Anak; ringkasan dan daftar seimbang pada tab Volunteer."
+      }
+    },
+    {
+      "id": "pelayanan-daftar",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "table-filter-bar"
+      ],
+      "purpose": "Menemukan pelayanan dan membuka tindakan yang diizinkan.",
+      "userQuestion": "Pelayanan mana yang perlu saya buka?",
+      "stage": "act",
+      "dependencies": [
+        "shell"
+      ],
+      "evidence": [
+        "D0 kartu pelayanan",
+        "PDF Dekstop sign-in, homepage admin halaman 3–4",
+        "msa-events.html"
+      ],
+      "copy": {
+        "heading": "Pelayanan",
+        "body": [
+          "Sample data",
+          "7 pelayanan · 3 terbit · 3 draf · 1 dibatalkan",
+          "Pelayanan rutin Jumat · SDN Pakel V · Kak Rina",
+          "Latihan drama Natal · Ruang serbaguna · Kak Sari"
+        ],
+        "callsToAction": [
+          {
+            "label": "Buat pelayanan",
+            "target": "/msa-events.html#baru"
+          },
+          {
+            "label": "Atur ulang",
+            "target": "action:reset-service-filters"
+          }
+        ]
+      },
+      "layout": "View #/pelayanan. Pencarian, tab status, organisasi, program, dan tanggal memakai data yang sama dengan beranda. Daftar kartu pelayanan memakai signature; detail terpilih tampil sebagai region sendiri. Form buat, edit, publish, dan cancel tetap memakai implementasi existing dengan grant dan konfirmasi existing. Tidak mendesain workflow pengelolaan baru.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "state_change",
+        "behavior": "Filter dan sorting memperbarui hasil, hitungan, dan selected tanpa kehilangan fokus.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Hasil langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Satu baris filter atau sheet; kartu dua tingkat; detail menggantikan daftar sementara.",
+        "medium": "Dua kolom objek atau daftar dengan detail di bawah.",
+        "expanded": "Tiga kolom objek, detail membuka region terpisah tanpa mengubah ID."
+      }
+    },
+    {
+      "id": "kalender",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "table-filter-bar"
+      ],
+      "purpose": "Menemukan pelayanan menurut hari dan cakupan.",
+      "userQuestion": "Apa pelayanan pada tanggal yang dipilih?",
+      "stage": "evaluate",
+      "dependencies": [
+        "pelayanan-daftar"
+      ],
+      "evidence": [
+        "PDF Welcome, Sign-in, absensi halaman 6–8",
+        "msa-events.html"
+      ],
+      "copy": {
+        "heading": "Kalender",
+        "body": [
+          "Sample data",
+          "2–8 November 2026",
+          "Jumat, 6 November · 2 pelayanan",
+          "Sabtu, 7 November · 2 pelayanan",
+          "Belum ada pelayanan yang cocok dengan filter."
+        ],
+        "callsToAction": [
+          {
+            "label": "Filter pelayanan",
+            "target": "action:open-calendar-filters"
+          },
+          {
+            "label": "Atur ulang filter",
+            "target": "action:reset-calendar-filters"
+          }
+        ]
+      },
+      "layout": "View #/kalender. Strip pekan dan agenda per tanggal mengikuti D8. Satu tanggal selected, status tertulis, dan kartu pelayanan memakai sumber objek yang sama. Sheet filter memuat organisasi, program, status, serta Terapkan dan Atur ulang. Tampilan Bulan hanya tersedia jika controller existing mendukung rentang dan hasil yang benar; jika tidak, pertahankan pekan dan agenda tanpa tombol mati. Tidak menambahkan ilustrasi kosong.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "state_change",
+        "behavior": "Navigasi tanggal dan filter memperbarui agenda; sheet mendukung Escape dan fokus kembali.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Agenda dan sheet langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Strip hari dan satu baris filter; agenda pertama tampil sebelum kontrol memenuhi layar.",
+        "medium": "Agenda dua kolom hanya bila kartu tetap terbaca.",
+        "expanded": "Strip pekan penuh dan kartu agenda sejajar pada grid utama."
+      }
+    },
+    {
+      "id": "jadwal",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-screen"
+      ],
+      "purpose": "Membuka penugasan Mentor tanpa membuat fitur penjadwalan baru.",
+      "userQuestion": "Penugasan mana yang berlaku untuk saya?",
+      "stage": "continue",
+      "dependencies": [
+        "mentor-pelayanan"
+      ],
+      "evidence": [
+        "mentor-account.html",
+        "D0 peta layar"
+      ],
+      "copy": {
+        "heading": "Jadwal",
+        "body": [
+          "Sample data",
+          "Jumat, 6 November · 09.00 WIB · Kelompok 3 · SDN Pakel V"
+        ],
+        "callsToAction": [
+          {
+            "label": "Buka pelayanan",
+            "target": "#/beranda"
+          }
+        ]
+      },
+      "layout": "View pendukung #/jadwal memakai daftar penugasan yang sudah tersedia, judul, dan satu kartu identitas sesi. Tidak mengarang kalender Mentor atau penyuntingan jadwal yang belum dimockup.",
+      "motion": {
+        "purpose": "feedback",
+        "trigger": "press",
+        "behavior": "Pilihan sesi membuka konteks yang sama.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Navigasi langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Daftar satu kolom.",
+        "medium": "Daftar penuh.",
+        "expanded": "Daftar maksimal 720px tanpa panel kosong pendamping."
+      }
+    },
+    {
+      "id": "riwayat",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-screen"
+      ],
+      "purpose": "Membaca catatan sesi yang tersedia tanpa mengubah histori.",
+      "userQuestion": "Catatan sesi mana yang dapat saya periksa?",
+      "stage": "continue",
+      "dependencies": [
+        "mentor-pelayanan"
+      ],
+      "evidence": [
+        "D0 peta layar",
+        "MASTER_BRIEF.md aturan histori"
+      ],
+      "copy": {
+        "heading": "Riwayat",
+        "body": [
+          "Pilih sesi yang tersedia untuk memeriksa catatan absensi."
+        ],
+        "callsToAction": [
+          {
+            "label": "Kembali ke beranda",
+            "target": "#/beranda"
+          }
+        ]
+      },
+      "layout": "View pendukung #/riwayat, frame, h1, dan daftar sesi hanya jika adapter existing menyediakan data berizin. Tanpa adapter, tampilkan Catatan sesi belum tersedia. Tidak menambah endpoint riwayat, kontrol koreksi, atau riwayat finalisasi rekaan.",
+      "motion": {
+        "purpose": "feedback",
+        "trigger": "press",
+        "behavior": "Kembali memulihkan konteks beranda.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Navigasi langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Satu region baca.",
+        "medium": "Satu region baca.",
+        "expanded": "Kolom baca tanpa membentangkan pesan singkat menjadi kartu besar."
+      }
+    },
+    {
+      "id": "akun-perangkat",
+      "layoutFamily": "dashboard",
+      "layoutCases": [
+        "app-screen"
+      ],
+      "purpose": "Mengakses konteks akun dan perangkat yang sudah tersedia.",
+      "userQuestion": "Akun dan perangkat apa yang sedang digunakan?",
+      "stage": "de_risk",
+      "dependencies": [
+        "shell"
+      ],
+      "evidence": [
+        "mentor-account.html",
+        "msa-portal.html",
+        "D0 peta layar"
+      ],
+      "copy": {
+        "heading": "Akun",
+        "body": [
+          "Identitas akun dan akses mengikuti sesi yang sedang aktif."
+        ],
+        "callsToAction": [
+          {
+            "label": "Perangkat saya",
+            "target": "#/perangkat"
+          },
+          {
+            "label": "Keluar",
+            "target": "action:existing-logout"
+          }
+        ]
+      },
+      "layout": "View #/akun memiliki h1 Akun. View #/perangkat memiliki h1 Perangkat dan memakai region pengelolaan perangkat existing. Tidak membuat pengaturan profil, transfer perangkat, pemulihan grant, atau penggunaan kuota. Logout dan pemeriksaan perangkat tetap melalui handler existing.",
+      "motion": {
+        "purpose": "state_change",
+        "trigger": "press",
+        "behavior": "Pembukaan perangkat dan logout mempertahankan feedback serta pengelolaan fokus existing.",
+        "durationMs": 180,
+        "easing": "cubic-bezier(0.2, 0, 0, 1)",
+        "reducedMotion": "Perubahan langsung."
+      },
+      "componentNeeds": [],
+      "assetNeeds": [],
+      "transformation": {
+        "compact": "Satu region akun atau perangkat pada satu waktu.",
+        "medium": "Panel menyesuaikan isi.",
+        "expanded": "Kolom konteks dengan tinggi alami, tanpa pola usage atau billing."
+      }
+    }
+  ],
+  "responsive": [
+    "Default tanpa sesi adalah Welcome yang lengkap; layar lain merupakan view terpisah, bukan bagian panjang di bawah Welcome.",
+    "Pada 1440×900, beranda Admin menampilkan title dan finding, tiga nilai, tautan dasbor, serta header dan dua baris pelayanan. Anggaran: offset 40px + header 80px + gap 16px + nilai 128px + gap 16px + tautan 84px + gap 24px + judul daftar 32px + gap 16px + dua baris 224px + padding bawah 40px = 800px.",
+    "Pada 1440×900, beranda Mentor menampilkan kartu pelayanan, status perangkat, penugasan cadangan, dan akses riwayat. Absensi menampilkan ringkasan, filter, tindakan, dan sedikitnya lima baris siswa; seluruh daftar tetap dapat digulir.",
+    "Dasbor desktop menampilkan ringkasan anak, ringkasan Volunteer, serta grafik enam pekan dalam layar pertama. Tab Volunteer menampilkan header dan tiga kebutuhan slot pada layar pertamanya.",
+    "Uji 360, 390, 768, 1100, 1365, dan 1440px. Tidak ada overflow horizontal halaman.",
+    "Ponsel memakai sisi 24px sesuai referensi, dapat dipadatkan menjadi 16px pada 360px bila diperlukan untuk keterbacaan. Jangan mengecilkan teks atau target sentuh untuk mempertahankan kolom.",
+    "Pada 641–1100px sidebar menjadi menu sheet; pasangan panel ditumpuk ketika salah satu kurang dari 340px.",
+    "Navigasi bawah dan bilah aksi memperhitungkan safe area serta ruang akhir daftar. Tombol tidak menutupi siswa terakhir.",
+    "Filter dan tab dapat menggulir di dalam regionnya; halaman tidak bergulir ke samping.",
+    "Pada ponsel, daftar dan detail tampil satu region pada satu waktu; kembali memulihkan posisi serta filter."
+  ],
+  "interactions": [
+    "Autentikasi memakai handler existing. Validasi kosong, tampilkan sandi, busy, galat kredensial, jaringan, pembatasan percobaan, dan pemulihan fokus harus benar-benar berfungsi.",
+    "Opsi sesi persisten hanya dirender ketika didukung jalur existing. Tidak menyimpan kata sandi atau membuat sesi dari pilihan UI.",
+    "Navigasi, Back, Forward, tab, filter, pencarian, pilihan tanggal, dan pilihan objek memiliki perubahan state nyata serta dapat dioperasikan dengan keyboard.",
+    "Filter pelayanan dan kalender menggunakan AND antarkriteria. Pencarian nama case-insensitive; sorting stabil memakai tanggal, waktu, lalu ID. Reset mengembalikan cakupan awal.",
+    "Sheet filter memiliki pilihan sementara. Terapkan mengubah hasil, sedangkan menutup tanpa menerapkan mempertahankan filter sebelumnya.",
+    "Hitungan tab siswa dihitung dari roster sesi, sementara jumlah hasil pencarian dihitung dari hasil yang cocok. Kedua cakupan diberi nama yang jelas.",
+    "Perubahan status siswa memperbarui draf lokal dan ringkasan. Save, finalize, dan correct tetap melalui controller serta kontrak existing.",
+    "Finalisasi tidak tersedia selama ada siswa unmarked. Status absent tetap dapat dipilih meski nilai awalnya nol.",
+    "Offline tidak membuat antrean atau pengiriman otomatis baru. Hasil write yang belum pasti tidak disebut berhasil; retry eksplisit mengikuti permintaan existing.",
+    "Penolakan izin tidak membuka data privat. Konflik revisi tidak menimpa data server dan tidak mengirim ulang perubahan lama secara otomatis.",
+    "Pada fixture lokal, navigasi, filter, grafik, dan draf dapat bekerja tanpa backend. Kontrol write yang tidak memiliki adapter sah dinonaktifkan dengan alasan Penyimpanan tidak tersedia; tidak memberi sukses palsu.",
+    "Setiap kontrol memiliki hover tonal, pressed, fokus terlihat, selected atau expanded semantik, dan disabled dengan alasan yang relevan.",
+    "Setiap blok data mempertahankan header saat loading, empty, zero, atau error. Loading memakai bidang abu datar tanpa shimmer; refresh mempertahankan nilai sebelumnya sampai hasil tersedia.",
+    "Retry hanya tampil bila benar-benar mengulangi operasi. Tidak menambahkan refresh palsu untuk dataset statis.",
+    "Seluruh transisi menggunakan 180ms dan cubic-bezier(0.2, 0, 0, 1), dapat diinterupsi. Reduced motion menggunakan keadaan akhir langsung.",
+    "Foto gagal dimuat tidak menghalangi login. Jangan menampilkan teks placeholder dari PDF."
+  ],
+  "acceptanceCriteria": [
+    "Fase ini hanya menghasilkan blueprint. Tidak mengubah berkas, menjalankan implementasi, memasang dependensi, atau menjalankan server.",
+    "Inventaris objek: identity memiliki id, displayName, initials, roleLabel, capabilities; organization dan program memiliki id serta name; service memiliki id, organizationId, programId nullable, title, startAt, timezone, venue, picId, lifecycle, revision; session memiliki id, serviceId, groupId, startAt, state, revision; student memiliki id, displayName, classLabel, groupId; attendance memiliki sessionId, studentId, status, updatedAt; volunteerSlot memiliki id, serviceId, groupId nullable, volunteerId nullable.",
+    "Satuan: waktu ISO dengan timezone Asia/Jakarta dan label WIB, jumlah siswa, jumlah pelayanan, jumlah slot, serta persen dengan denominator eksplisit. ID stabil tidak berasal dari indeks hasil filter.",
+    "Pengguna adalah Mentor, Admin, dan Superadmin dengan capabilities berbeda. Frekuensi diasumsikan: Mentor membuka sebelum dan selama sesi; Admin memeriksa jadwal serta draf harian. Pekerjaan paling sering diasumsikan mencatat absensi, dengan Mulai absensi satu klik dari beranda Mentor. Asumsi ini bukan hasil riset pengguna.",
+    "Benda khas produk adalah identitas pelayanan, kelompok, sekolah, PIC, tanggal sesi, status kehadiran, penugasan utama dan cadangan, serta perangkat berizin. Logo dan nama produk hadir pada shell.",
+    "Dataset contoh menggunakan clock 6 November 2026 dan pekan 2–8 November 2026. Clock fixture tidak mengganti waktu atau aturan server operasional.",
+    "Shape fixture: 2 organisasi ilustratif, 3 program ilustratif, 7 service, 6 kelompok, 148 siswa fiktif, 36 session berupa 6 kelompok × 6 pekan, 888 attendance berupa 148 siswa × 6 pekan, 18 identitas Volunteer fiktif, 22 volunteerSlot pekan terpilih, dan 6 snapshot keterisian slot. Tidak menyalin data pribadi anak nyata.",
+    "Tujuh service terdiri dari 3 published, 3 draft, dan 1 cancelled. Tanggal: 4 November satu published; 6 November satu published dan satu draft; 7 November satu published dan satu draft; 8 November satu cancelled dan satu draft. Assert seluruh status berjumlah 7 dan setiap serviceId unik.",
+    "Nama service contoh: Pojok Ceria sesi 4; Pelayanan rutin Jumat di SDN Pakel V; Pelayanan rutin Jumat di SDN Airlangga; Pelayanan SDN Airlangga; Latihan drama Natal; Pertemuan Volunteer baru; Persiapan Natal 2026. Semua diperlakukan sebagai representative records, bukan kegiatan operasional terverifikasi.",
+    "Jumlah siswa per kelompok adalah 24, 25, 24, 25, 25, 25. Assert jumlahnya 148. Kelompok 3 memiliki 24 siswa.",
+    "Status sesi Kelompok 3 pada 6 November adalah 18 present, 2 excused, 0 absent, dan 4 unmarked. Assert 18 + 2 + 0 + 4 === 24 serta round(18 / 24 × 100) === 75.",
+    "Contoh urutan siswa awal: Alya Putri present, Bima Saputra present, Citra Lestari unmarked, Dafa Ramadhan excused, Elsa Wijaya present. Nama lainnya harus fiktif, unik menurut ID, dan melengkapi 24 objek sesuai hitungan.",
+    "Pada pekan terakhir, enam kelompok memiliki present 18,19,18,19,18,19; excused masing-masing 2; absent masing-masing 0; unmarked 4,4,4,4,5,4. Assert total 111 present + 12 excused + 0 absent + 25 unmarked === 148.",
+    "Enam pekan berurutan adalah 2,9,16,23,30 Oktober dan 6 November 2026. Present per pekan 116,124,118,127,130,111 dari 148 siswa. Untuk lima pekan awal, non-present dibentuk dari excused 12,10,12,8,7 dan absent 20,14,18,13,11; unmarked nol. Pekan terakhir memakai pembagian yang sudah ditetapkan.",
+    "Assert total attendance 888, total present 726, dan round(726 / 888 × 100) === 82. Label grafik dibulatkan menjadi 78,84,80,86,88,75 persen. Nilai rerata dihitung dari catatan, bukan rata-rata label yang telah dibulatkan.",
+    "Pekan terakhir program 111/148 dan kelompok 18/24 sama-sama 75%, tetapi cakupannya berbeda dan harus disebutkan. Jangan memakai 18 siswa sebagai bagian langsung dari total 148 pada kartu program.",
+    "VolunteerSlot pekan terpilih: 18 terisi dan 4 kosong dari 22, sehingga keterisian dibulatkan 82%. Empat slot kosong terbagi pada tiga kebutuhan sebesar 1,2,1. Assert seluruh bagian cocok.",
+    "Snapshot slot enam pekan memiliki kapasitas masing-masing 22 dan terisi 18,18,18,19,20,18. Assert total terisi 111 dari kapasitas 132 dan rerata keterisian dibulatkan 84%. Jangan menamai metrik ini kehadiran Volunteer karena sumbernya slot.",
+    "Teks Sample data tercantum pada copy.body setiap blok yang memuat angka contoh dan dirender sekali per view sebagai pemberitahuan tenang. Identitas fixture tidak dipresentasikan sebagai akun operasional.",
+    "Seluruh angka dan fakta berulang berasal dari modul data yang sama. Assert roster tidak memiliki studentId ganda, setiap attendance merujuk siswa dan sesi sah, status hanya enum existing, serta filter tidak mengubah dataset sumber.",
+    "Nol tampil sebagai 0 dengan unit. Missing atau belum tersedia tampil sebagai tanda minus kecil dan keterangan yang tepat, bukan nol, persen kesiapan, atau sukses.",
+    "Referensi empat PDF sudah diperiksa pada fase Brand. Catalog pada fase ini kosong, sehingga tidak membuat referenceDirectionId user-reference-# yang tidak diberikan. Bukti memakai path PDF dan nomor halaman pada evidence.",
+    "Setiap view memiliki tepat satu h1 aktif dalam dokumen. Region tidak aktif tidak meninggalkan h1 ganda. Seluruh elemen interaktif mempunyai box minimal 48×48 CSS px tanpa target bertumpang tindih.",
+    "Satu primary per konteks kerja. Navigasi pusat tidak menjadi primary tambahan ketika bilah tugas absensi aktif.",
+    "Peta layar D0 belum menyediakan desain Jadwal Mentor, Riwayat, Akun, Daftar Volunteer, atau Tinjauan sebelum selesai. Gunakan tujuan dan handler existing, atau view pendukung minimal yang telah dijelaskan; tidak menambah desain alur penuh di luar cakupan.",
+    "Analitik anak dan Volunteer pada blueprint adalah fixture lokal. Keberadaan mockup dan rute preview tidak menjadi klaim backend agregasi, sinkronisasi live, atau penugasan Volunteer sudah diimplementasikan.",
+    "Aset abc-movement-logo merujuk assets/abc-movement-logo.png. Aset msa-auth-documentation adalah kebutuhan media welcome/masuk yang belum dinyatakan ready; fase Assets harus memeriksa slot atau berkas yang sesuai dan provenance-nya. Jangan memakai aset placeholder default sebagai foto final tanpa pemeriksaan.",
+    "Tidak ada perubahan warna atau font dari brand system. Font lokal harus dimuat dan diverifikasi lewat document.fonts.ready, loaded FontFace, document.fonts.check pada bobot aktual, serta pengukuran digit tabular.",
+    "Verifikasi Build mencakup browser console assertions dataset, navigasi dan history, kombinasi filter, reset, pencarian cepat, perubahan status, kondisi finalisasi, galat dan retry, Escape, focus return, keyboard, reduced motion, serta ukuran layar yang ditetapkan. Pemeriksaan runtime tersebut belum dijalankan pada fase ini.",
+    "Pertahankan kontrak request/response, IDs, name, data-*, ARIA yang dibaca JS, DOM replacement hooks, rute operasional, server authorization, dan histori absensi. Tidak mengubah backend atau mengaktifkan gate produksi.",
+    "Pekerjaan lokal yang sudah ada serta berkas C10 tetap dipertahankan. Blueprint ini tidak memberi izin commit, deploy, penghapusan, atau penggantian pekerjaan yang tidak terkait."
+  ]
+}

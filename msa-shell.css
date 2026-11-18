@@ -1,0 +1,247 @@
+/* Shared visual tokens, scoped to the opt-in MSA portal. No legacy layout reset. */
+body[data-msa-portal],body.mentor-account{
+  --msa-ink:var(--ink);--msa-muted:var(--ink-muted);--msa-blue:var(--accent-3-text);--msa-line:var(--line);
+  --msa-paper:var(--surface-200);--msa-canvas:var(--surface-soft);--msa-radius:12px;
+}
+body[data-msa-portal]{background:var(--msa-canvas);color:var(--msa-ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+body[data-msa-portal] h1{font-size:clamp(26px,3vw,34px);line-height:1.2;letter-spacing:-.7px}
+body[data-msa-portal] h2{font-size:22px;line-height:1.3}
+body[data-msa-portal] h3{font-size:17px}
+body[data-msa-portal] :is(input,select,textarea):not(.ui-input){font-size:16px;min-height:44px;border-color:var(--control-border)}
+body[data-msa-portal] :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){min-height:44px;font-size:16px;box-shadow:none}
+body[data-msa-portal] button:not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){background:var(--msa-blue);color:white;border:1px solid var(--msa-blue);border-radius:8px}
+body[data-msa-portal] button.btn:not(.primary):not(.danger){background:white;color:var(--msa-blue);border-color:var(--msa-line)}
+body[data-msa-portal] button.btn.primary{background:var(--msa-blue);color:white}
+body[data-msa-portal] button.btn.danger{background:var(--surface-100);color:var(--primary);border-color:var(--primary)}
+body[data-msa-portal] button.secondary{color:var(--msa-blue);background:white;border:1px solid var(--msa-line)}
+body[data-msa-portal] :is(form,article,dialog){border-color:var(--msa-line);border-radius:var(--msa-radius);box-shadow:none}
+body[data-msa-portal] :is(a:not(.ui-btn),summary){color:var(--msa-blue)}
+body[data-msa-portal] main a:not(.ui-btn){display:inline-flex;align-items:center;min-height:44px;padding:8px 4px}
+body[data-msa-portal] :focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
+body[data-msa-portal] :is(main,section,nav,article,header,footer){min-width:0}
+body[data-msa-portal] button:disabled:not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){opacity:.6;cursor:wait}
+body[data-msa-portal] .msa-eyebrow{font-size:12px;letter-spacing:1px;font-weight:750;color:var(--msa-muted);margin:0 0 8px}
+body[data-msa-portal] .msa-muted{font-size:14px;color:var(--msa-muted)}
+body[data-msa-portal] .msa-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:28px 0 12px}
+body[data-msa-portal] .msa-section-heading h2{margin:0}
+body[data-msa-portal].msa-portal main.intake{max-width:520px;padding:32px 24px}
+.msa-portal .portal-heading h1{margin:0;max-width:440px}
+.msa-portal #portal-feedback:empty{display:none}
+.msa-portal #portal-feedback{padding:12px 0;margin:0}
+.msa-portal .msa-local-note{font-size:13px;color:var(--msa-muted);margin:24px 0 8px}
+.msa-portal #portal-local details{font-size:14px}
+body[data-msa-portal].msa-shell-active main.intake,body[data-msa-portal].msa-shell-active>main{max-width:1180px;padding:24px}
+.msa-shell-active .msa-account{font-size:14px;color:var(--msa-muted);margin:8px 0 16px}
+body[data-msa-portal] #portal-modules{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+body[data-msa-portal] #portal-modules a{display:flex;flex-direction:column;align-items:start;justify-content:center;gap:6px;padding:20px;border:1px solid var(--msa-line);border-radius:12px;color:var(--msa-ink);text-decoration:none}
+#portal-modules a:hover{border-color:var(--msa-blue);background:var(--blue-pale)}
+#portal-modules a span{font-size:14px;color:var(--msa-muted)}
+.portal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+body[data-msa-portal] :is(#event-brand,#core-brand){margin-bottom:20px}
+body[data-msa-portal] summary{min-height:44px;cursor:pointer}
+body[data-msa-portal] #admin-root>.sidebar{display:none}
+body[data-msa-portal] #admin-root>.shell{margin-left:0}
+body[data-msa-portal] #admin-root .topbar{height:auto;min-height:60px;padding:12px 24px}
+body[data-msa-portal] #admin-root .content{padding:24px}
+body[data-msa-portal] #admin-root .admin-tabs{gap:20px}
+body[data-msa-portal] #admin-root .admin-tabs button{background:transparent;border:0;border-bottom:2px solid transparent;color:var(--msa-muted)}
+body[data-msa-portal] #admin-root .admin-tabs button.active{color:var(--msa-blue);border-color:var(--msa-blue)}
+@media(min-width:900px){
+  body[data-msa-portal].msa-shell-active>main,body[data-msa-portal].msa-shell-active main.intake{padding:32px}
+}
+@media(max-width:480px){body[data-msa-portal].msa-portal main.intake,body[data-msa-portal].msa-shell-active>main{padding:24px 16px}
+  body[data-msa-portal] #portal-modules a{padding:16px}
+  body[data-msa-portal] #admin-root .content{padding:16px}}
+
+
+/* Workspace presentation: tokens and portal-only dashboard. */
+body[data-msa-portal]{--msa-canvas:var(--surface-soft);--msa-ink:var(--ink);--msa-muted:var(--ink-muted);--msa-blue:var(--accent-3-text);--msa-line:var(--line);--msa-paper:var(--surface-200);--msa-red:var(--primary);--msa-yellow:var(--accent-yellow);--msa-space:16px;--msa-radius:12px}
+body[data-msa-portal].msa-shell-active.msa-portal main.intake{max-width:1200px}
+/* Beranda: sapaan 32/36, lalu peran dan tanggal perangkat dalam satu baris (D5/D10). */
+.msa-shell-active.msa-portal #portal-heading{display:flex;flex-flow:row wrap;align-items:baseline;gap:0;margin-bottom:var(--space-4);padding-right:56px}
+.msa-shell-active.msa-portal #portal-heading h1{order:1;flex:1 0 100%;margin:0;max-width:none;overflow-wrap:anywhere}
+.msa-shell-active.msa-portal :is(#portal-eyebrow,#portal-intro){margin:0;color:var(--ink-muted);font:var(--type-row)}
+.msa-shell-active.msa-portal #portal-eyebrow{order:2}
+.msa-shell-active.msa-portal #portal-intro{order:3;flex:1 0 100%}
+.msa-portal #portal-services .msa-section-heading{margin-top:28px}
+.msa-portal #portal-service-state{font-size:14px;color:var(--msa-muted)}
+
+
+@media(max-width:1100px){html:has(body[data-msa-portal].msa-shell-active){scroll-padding-bottom:120px}}
+
+
+/* Setelah masuk (Beranda): merek disembunyikan, pengantar dirapatkan. */
+.msa-portal #portal-intro{margin:12px 0 24px;color:var(--msa-muted)}
+.msa-shell-active.msa-portal #portal-brand{display:none}
+
+
+/* ---------- U4: kerangka bersama portal (sidebar terang desktop, nav bawah + FAB ponsel) ----------
+   Token memakai .ui-tokens pada #msa-navigation (ui/msa-tokens.css, dimuat shell bila belum ada). */
+body[data-msa-portal].msa-shell-active{background:var(--surface-200);padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+#msa-skip{position:fixed;top:-100px;left:16px;background:var(--surface-200);color:var(--accent-3-text);z-index:100;padding:12px 20px;min-height:48px;border-radius:999px;font-weight:800;box-shadow:0 8px 24px rgba(35,31,32,.18)}
+#msa-skip:focus{top:12px}
+#msa-navigation.ui-nav{z-index:20}
+#msa-navigation :focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+#msa-navigation nav,#msa-navigation .msa-nav-primary{display:contents}
+#msa-navigation .ui-nav__item{color:var(--ink-muted);text-decoration:none}
+#msa-navigation .ui-nav__item[aria-current="page"],#msa-navigation .ui-nav__item--fab{color:var(--ink)}
+#msa-navigation .msa-nav-primary>:nth-child(1){order:1}
+#msa-navigation .msa-nav-primary>:nth-child(2){order:2}
+#msa-navigation .msa-nav-primary>:nth-child(3){order:4}
+#msa-navigation #msa-create{order:3}
+#msa-navigation .msa-nav-menu{order:5;flex:1;min-width:0}
+#msa-navigation .msa-nav-menu summary{list-style:none}
+#msa-navigation .msa-nav-menu summary::-webkit-details-marker{display:none}
+#msa-navigation .msa-nav-menu[open] summary .ui-nav__icon,#msa-navigation .msa-nav-menu[data-current="true"] summary .ui-nav__icon{background:var(--accent-yellow)}
+#msa-navigation .msa-nav-menu[open]{position:static}
+#msa-navigation .msa-nav-panel{position:absolute;left:auto;right:8px;width:min(360px,calc(100% - 16px));bottom:100%;margin-bottom:8px;max-height:60vh;overflow:auto;padding:8px;background:var(--surface-100);border-radius:var(--radius-lg);box-shadow:var(--shadow-float)}
+#msa-navigation .msa-nav-group p{margin:12px 16px 4px;font:var(--type-label);letter-spacing:var(--label-tracking);text-transform:uppercase;color:var(--ink-muted)}
+#msa-navigation .msa-nav-group .ui-nav__item{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;padding:0 16px;border-radius:var(--radius-pill);font-size:16px}
+#msa-navigation .msa-nav-group .ui-nav__icon{width:24px;height:24px;border-radius:0;background:none}
+#msa-navigation .msa-nav-group .ui-nav__item[aria-current="page"]{background:var(--accent-yellow)}
+#msa-navigation .msa-shell-brand .brand-logo{width:82px;height:40px;object-fit:contain}
+#msa-navigation .msa-shell-brand .brand-copy{font-size:10px}
+/* Menu akun: avatar mengambang di kanan atas (ponsel), kaki sidebar (desktop). */
+#msa-account{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:16px;z-index:25}
+@media(max-width:1100px){body:has(#msa-pilot-banner) #msa-account{top:calc(64px + env(safe-area-inset-top,0px))}}
+#msa-account summary{display:flex;align-items:center;gap:8px;min-width:48px;min-height:48px;list-style:none;cursor:pointer;border-radius:var(--radius-pill);color:var(--ink);text-decoration:none}
+#msa-account summary::-webkit-details-marker{display:none}
+#msa-account .msa-avatar{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:var(--radius-round);background:var(--accent-3);color:var(--ink);font:var(--type-title);box-shadow:var(--shadow-card)}
+#msa-account .msa-account-who,#msa-account .msa-account-chevron{display:none}
+#msa-account .msa-account-panel{position:absolute;top:calc(100% + 8px);right:0;width:min(320px,calc(100vw - 24px));padding:var(--space-4);background:var(--surface-100);border-radius:var(--radius-lg);box-shadow:var(--shadow-float)}
+#msa-account .msa-account-line{margin:0 0 var(--space-3);font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
+#msa-account .portal-actions{display:grid;gap:var(--space-2);margin:0}
+#msa-account .portal-actions .ui-btn{width:100%}
+#msa-account[open] .msa-account-chevron{transform:rotate(180deg)}
+#msa-pilot-banner{position:relative;z-index:1}
+/* Fungsi "Beranda MSA" yang disisipkan server sudah tercakup navigasi. */
+body.msa-shell-active>main>p:has(>a.btn[href="/"]:only-child){display:none}
+.msa-shell-active .msa-account{display:none}
+.portal-actions{margin-top:0}
+@media(min-width:1101px){
+  body[data-msa-portal].msa-shell-active{padding-left:272px;padding-top:0;padding-bottom:0}
+  #msa-navigation.ui-nav{overflow-y:auto}
+  #msa-navigation nav{display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;gap:var(--space-1);padding:6px;margin:-6px}
+  #msa-navigation .msa-nav-primary{display:contents}
+  #msa-navigation .msa-nav-primary>:nth-child(n),#msa-navigation .msa-nav-menu{order:0}
+  /* Aksi utama: kapsul hitam di dasar sidebar, ikon plus di lingkaran kuning. */
+  #msa-navigation #msa-create{order:99;margin-top:auto;flex-direction:row-reverse;justify-content:space-between;padding:0 var(--space-2) 0 var(--space-5);background:var(--ink);color:var(--surface-100);font:var(--type-button)}
+  #msa-navigation #msa-create .ui-nav__icon{width:40px;height:40px;border-radius:var(--radius-round);background:var(--accent-yellow);color:var(--ink)}
+  #msa-navigation .msa-nav-menu{flex:none}
+  #msa-navigation .msa-nav-menu summary{display:none}
+  #msa-navigation .msa-nav-panel{position:static;max-height:none;overflow:visible;margin:0;padding:0;background:none;box-shadow:none}
+  #msa-navigation .msa-nav-group .ui-nav__item{font-size:16px}
+  #msa-navigation .ui-nav__item:not([aria-current="page"]):not(.ui-nav__item--fab):hover{background:var(--surface-soft)}
+  #msa-account{position:relative;top:auto;right:auto;margin-top:auto;padding-top:var(--space-4)}
+  #msa-account summary{width:100%;padding:var(--space-2) var(--space-4) var(--space-2) var(--space-2);background:var(--surface-soft)}
+  #msa-account .msa-avatar{box-shadow:none}
+  #msa-account .msa-account-who strong{font:var(--type-button)}
+  #msa-account .msa-account-who{display:flex;flex-direction:column;flex:1;min-width:0;font:var(--type-caption)}
+  #msa-account .msa-account-who span{color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #msa-account .msa-account-chevron{display:block}
+  #msa-account .msa-account-panel{top:auto;bottom:calc(100% - var(--space-4) + var(--space-2));left:0;right:0;width:auto}
+  #msa-account .msa-account-line{display:none}
+}
+@media(prefers-reduced-motion:no-preference){#msa-navigation .ui-nav__item,#msa-account .msa-account-chevron{transition:background-color .16s ease,transform .16s ease}}
+
+
+/* U6a: Beranda portal (ubin ringkasan + kartu pelayanan) */
+.msa-portal #portal-services .msa-section-heading{align-items:center}
+.msa-portal #portal-service-state{margin:0 0 var(--space-4);color:var(--ink-muted)}
+.msa-portal .portal-stats{margin:0 0 var(--space-5)}
+.msa-portal .portal-stats:empty{display:none}
+#portal-schedule{display:grid;gap:var(--space-5);align-items:start}
+#portal-schedule>section{min-width:0;display:flex;flex-direction:column;gap:var(--space-3)}
+#portal-schedule h3{margin:0;font:var(--type-title)}
+#portal-schedule .msa-empty{margin:0;padding:var(--space-4);border-radius:var(--radius-lg);background:var(--surface-soft);color:var(--ink-muted);font:var(--type-body)}
+#portal-schedule>section>.ui-btn--text{align-self:flex-start}
+@media(max-width:520px){
+ .msa-portal .portal-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
+ .msa-portal .portal-stats .ui-stat{min-height:120px;padding:var(--space-3)}
+}
+@media(min-width:900px){#portal-schedule{grid-template-columns:repeat(3,minmax(0,1fr))}#portal-schedule.portal-schedule--empty{display:block}}
+.portal-heading-actions{display:flex;align-items:center;gap:var(--space-2)}
+@media(max-width:1100px){#portal-new{display:none}}
+#portal-schedule.portal-schedule--empty>section{display:none}
+/* Kartu pelayanan beranda: seluruh kartu menjadi tautan; tombol di dalamnya hanya penanda aksesibel. */
+.portal-event{position:relative;cursor:pointer}
+.portal-event:focus-within{outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--surface-100)}
+.portal-event .ui-service-card__action{margin:0}
+.portal-event .ui-service-card__action a{position:absolute;inset:0;opacity:0}
+
+/* Gaya Pil: shared surface and navigation roles from the latest D0 guide. */
+body[data-msa-portal],body.mentor-account{--msa-ink:var(--ink);--msa-muted:var(--ink-muted);--msa-blue:var(--accent-3-text);--msa-line:var(--line);--msa-paper:var(--surface-100);--msa-canvas:var(--surface-100);--msa-radius:var(--radius-lg)}
+body[data-msa-portal]{font:var(--type-body);background:var(--surface-100)}
+body[data-msa-portal] h1{font:var(--type-greeting);letter-spacing:0}
+body[data-msa-portal] h2{font:var(--type-title)}
+body[data-msa-portal] :focus-visible{outline:3px solid var(--focus-ring)}
+body[data-msa-portal] .msa-eyebrow{text-transform:none;letter-spacing:0;font:var(--type-label)}
+body[data-msa-portal] :is(.ui-card,.ui-stat,.msa-event-card){box-shadow:none}
+body[data-msa-portal] .msa-sidebar{border-radius:0;box-shadow:none;background:var(--surface-100)}
+body[data-msa-portal] .ui-nav__item[aria-current=page]{background:var(--accent-yellow);color:var(--ink)}
+body[data-msa-portal] .msa-hero{background:var(--primary);color:var(--on-primary);box-shadow:none}
+
+/* P4b: ui/msa-components.css memasang sidebar mulai 900 px; kerangka portal baru memakainya mulai 1101 px.
+   Pada 900-1100 px navigasi tetap pil mengambang dan menu Modul menjadi lembar menu. */
+@media(min-width:900px) and (max-width:1100px){
+  #msa-navigation.ui-nav{top:auto;left:16px;right:16px;bottom:calc(16px + var(--safe-bottom));width:auto;height:var(--nav-height);flex-direction:row;align-items:center;justify-content:space-around;gap:0;padding:var(--space-2);border:0;border-radius:var(--radius-pill);box-shadow:var(--shadow-float)}
+  #msa-navigation .ui-nav__brand{display:none}
+  #msa-navigation :is(.msa-nav-primary>.ui-nav__item,#msa-create,.msa-nav-menu>summary){flex:1;flex-direction:column;justify-content:center;gap:2px;width:auto;min-height:var(--control);padding:0;font-size:12px}
+  #msa-navigation :is(.msa-nav-primary>.ui-nav__item,.msa-nav-menu>summary) .ui-nav__icon{width:56px;height:32px;border-radius:var(--radius-pill)}
+  #msa-navigation #msa-create{order:3;margin:0;font-size:0;line-height:0;gap:0;background:none}
+  #msa-navigation #msa-create .ui-nav__icon{width:var(--fab-size);height:var(--fab-size);border-radius:var(--radius-round);background:var(--ink);color:var(--surface-100);box-shadow:var(--shadow-float)}
+}
+/* Avatar akun melayang di kanan atas di bawah 1101 px: judul halaman portal tidak boleh tertindih. */
+@media(max-width:1100px){body[data-msa-portal].msa-shell-active main h1:not(#portal-title){padding-right:56px;overflow-wrap:anywhere}
+  /* Visual Studio: pil "Pilot lokal" berada di tepi kanan kepala dan tertutup avatar tanpa ruang ini. */
+  body[data-msa-portal].msa-shell-active .studio-header{padding-right:56px}}
+
+/* M1: kapsul organisasi + lembar pilih (hanya ada bila profil sesi memuat `organizations`). */
+#msa-org{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:16px;right:80px;z-index:45;max-width:420px}
+body:has(#msa-pilot-banner) #msa-org{top:calc(64px + env(safe-area-inset-top,0px))}
+body.msa-org-active[data-msa-portal].msa-shell-active>main{padding-top:80px}
+#msa-org .msa-org-trigger{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--control);padding:0 var(--space-3) 0 var(--space-2);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--ink);font:var(--type-button);text-align:left}
+#msa-org button.msa-org-trigger{cursor:pointer}
+#msa-org .msa-org-trigger>.ui-icon{flex:none}
+#msa-org .msa-org-initial{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:var(--radius-round);background:var(--accent-3);color:var(--ink);font:var(--type-label);font-size:14px}
+#msa-org .msa-org-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#msa-org .msa-org-pill{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:24px;padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--accent-yellow);color:var(--on-accent);font:var(--type-label)}
+#msa-org .msa-org-pill .ui-icon{width:14px;height:14px}
+#msa-org .msa-org-backdrop:not([hidden]){position:fixed;inset:0;background:rgba(35,31,32,.45)}
+#msa-org .msa-org-sheet:not([hidden]){position:fixed;left:0;right:0;bottom:0;max-height:80vh;overflow-y:auto;padding:var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom,0px));border-radius:var(--radius-lg) var(--radius-lg) 0 0;background:var(--surface-100);box-shadow:var(--shadow-float)}
+#msa-org .msa-org-sheet h2{margin:0 0 var(--space-3);font:var(--type-title)}
+#msa-org .msa-org-note{margin:0 0 var(--space-3);padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);box-shadow:inset 0 0 0 2px var(--primary);font:var(--type-row)}
+#msa-org .msa-org-list{display:grid;gap:var(--space-2)}
+#msa-org .msa-org-row{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:64px;padding:var(--space-2) var(--space-4) var(--space-2) var(--space-3);border:1.5px solid var(--control-border);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);text-align:left;cursor:pointer}
+#msa-org .msa-org-row[aria-checked="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--blue-pale)}
+#msa-org .msa-org-row[aria-checked="true"]::after{content:"✓ Dipilih";margin-left:auto;font:var(--type-label)}
+#msa-org .msa-org-row__body{display:flex;flex-direction:column;min-width:0;gap:2px}
+#msa-org .msa-org-row__body strong{font:var(--type-button);overflow-wrap:anywhere}
+#msa-org .msa-org-row__meta{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3);font:var(--type-caption);color:var(--ink-muted)}
+#msa-org .msa-org-status{display:inline-flex;align-items:center;gap:4px}
+#msa-org .msa-org-status--off{color:var(--ink)}
+#msa-org .msa-org-empty{margin:0;font:var(--type-body);color:var(--ink-muted)}
+#msa-org :is(button,div[tabindex]):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+@media(min-width:1101px){
+  #msa-org{top:16px;left:296px;right:auto;width:380px}
+  body:has(#msa-pilot-banner) #msa-org{top:72px}
+  body.msa-org-active[data-msa-portal].msa-shell-active>main{padding-top:88px}
+  #msa-org .msa-org-backdrop:not([hidden]){background:transparent}
+  #msa-org .msa-org-sheet:not([hidden]){position:absolute;top:calc(100% + 8px);bottom:auto;left:0;right:auto;width:380px;max-height:70vh;padding:var(--space-4);border-radius:var(--radius-lg)}
+}
+@media(prefers-reduced-motion:no-preference){#msa-org .msa-org-trigger,#msa-org .msa-org-row{transition:background-color .16s ease,border-color .16s ease}}
+/* Beranda: kartu organisasi aktif, penugasan, modul. */
+.portal-org{display:grid;gap:var(--space-5);margin:0 0 var(--space-5)}
+.portal-org h3{margin:0 0 var(--space-3);font:var(--type-title)}
+.msa-org-card{padding:var(--space-5);border-radius:var(--radius-xl);background:var(--primary);color:var(--on-primary)}
+.msa-org-card p,.msa-org-card h2{margin:0}
+.msa-org-card__label{font:var(--type-label)}
+.msa-org-card__name{margin-top:var(--space-2)!important;font:var(--type-screen)!important;overflow-wrap:anywhere}
+.msa-org-card__meta{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);margin-top:var(--space-3)!important;font:var(--type-row)}
+.msa-org-card__meta span{display:inline-flex;align-items:center;gap:var(--space-1)}
+.portal-org-list{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.portal-org-list li{display:flex;flex-direction:column;gap:2px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-soft)}
+.portal-org-list li span{font:var(--type-caption);color:var(--ink-muted)}
+.portal-org-list--links li{padding:0;background:none}
+.portal-org-list--links .ui-btn{width:100%;justify-content:flex-start}
+@media(min-width:900px){.portal-org{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-org>:first-child{grid-column:1/-1}}
