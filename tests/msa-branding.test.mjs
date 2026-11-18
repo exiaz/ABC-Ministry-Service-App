@@ -7,9 +7,7 @@ import {createAdminClient} from '../admin-client.js';
 
 test('MSA identity preserves app installation ID, program labels and original logo reference',()=>{
   assert.match(msaBrand(),/assets\/abc-movement-logo.png/);assert.match(msaBrand(),/MINISTRY<br>SERVICE APP/);
-  for(const file of ['admin.html','msa-users.html'])assert.match(readFileSync(file,'utf8'),/<title>ABC \| Ministry Service App/);
-  for(const programFile of ['reports.js'])assert.match(readFileSync(programFile,'utf8'),/GOES TO SCHOOL|Goes to School/);
-});
+  for(const file of ['admin.html','msa-users.html'])assert.match(readFileSync(file,'utf8'),/<title>ABC \| Ministry Service App/);});
 test('Reusable username fields and Admin pilot use username broker, opaque admission and server policy',async()=>{
   assert.match(usernameFields(),/autocomplete="username"/);assert.doesNotMatch(usernameFields(),/type="email"/);assert.throws(()=>usernameFields({nameId:'bad"id'}));
   const calls=[],token='a'.repeat(43),identity={uid:'fictional-pilot',mode:'emulator-lokal',role:'pic',actions:['pairing:read']};

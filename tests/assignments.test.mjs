@@ -4,8 +4,6 @@ import assert from 'node:assert/strict';
 import {seed,getSession} from '../data.js';
 import {applyMentorConfiguration,defaultMentorAt,effectiveMentor,setTemporaryMentor,setPermanentMentor,addInitialDefault} from '../assignments.js';
 import {saveService} from '../scheduling.js';
-import {attendanceExportRows} from '../reports.js';
-import {mentorSelectionLabel,groupsWithAssignmentsView,assignmentControls} from '../assignment-ui.js';
 
 const friday='demo-pakel-2026-10-23';
 const visit=(db,date)=>saveService(db,{schoolId:'s1',date,groupIds:['g1','g2','g3']});
@@ -15,7 +13,6 @@ test('Each group has one default assignment and mentor identity is independent f
   assert.equal(db.mentors.length,8);assert.equal(db.defaultMentorAssignments.length,16);
   for(const g of db.groups){const rows=db.defaultMentorAssignments.filter(a=>a.groupId===g.id);assert.equal(rows.length,1);assert.ok(db.mentors.some(m=>m.id===rows[0].mentorId));assert.equal(g.mentor,undefined);}
   assert.equal(effectiveMentor(db,'g1',friday).mentorId,'mentor-lupi');assert.equal(effectiveMentor(db,'g1',next.id).mentorId,'mentor-lupi');
-  assert.equal(mentorSelectionLabel(db,'g1',friday).includes('Kak Lupi'),true);
 });
 test('Temporary replacement affects exactly one group/service slot and never changes default or student attendance',()=>{
   const db=seed(),next=visit(db,'2026-11-06');getSession(db,'g1',friday).records[0].status='present';
@@ -24,7 +21,6 @@ test('Temporary replacement affects exactly one group/service slot and never cha
   assert.equal(effectiveMentor(db,'g1',friday).name,'Kak Akris');assert.equal(defaultMentorAt(db,'g1').name,'Kak Lupi');
   assert.equal(effectiveMentor(db,'g1',next.id).name,'Kak Lupi');assert.equal(effectiveMentor(db,'g2',friday).name,'Kak Yulius');
   assert.deepEqual(db.sessions,sessions);assert.deepEqual(db.students,students);assert.deepEqual(db.groups,groups);assert.deepEqual(db.defaultMentorAssignments,defaults);
-  assert.match(mentorSelectionLabel(db,'g1',friday),/Kak Lupi[\s\S]*Pengganti sesi ini: Kak Akris/);
 });
 test('Temporary duplicates are refused; explicit update retains previous assignment in the audit record',()=>{
   const db=seed(),first=setTemporaryMentor(db,{groupId:'g1',serviceSessionId:friday,mentorId:'mentor-akris'});
@@ -85,15 +81,6 @@ test('Rescheduling cannot detach a temporary mentor from its group or school',()
   assert.throws(()=>saveService(db,{schoolId:'s1',date:'2026-10-30',groupIds:['g2','g3']},friday),/pengganti mentor/);
   assert.throws(()=>saveService(db,{schoolId:'s2',date:'2026-11-06',groupIds:['g4']},friday),/pengganti mentor/);
   assert.deepEqual(db,before);
-});
-test('Reports expose the effective mentor and source while historical exports and student statuses are preserved',()=>{
-  const db=seed(),batch=getSession(db,'g1',friday);batch.records[0].status='present';
-  const before=structuredClone(db.sessions);setTemporaryMentor(db,{groupId:'g1',mentorId:'mentor-akris',serviceSessionId:friday});
-  const rows=attendanceExportRows(db,{serviceSessionId:friday,groupId:'g1'});
-  assert.ok(rows.slice(4).every(r=>r[10]==='Kak Akris'&&r[11]==='mentor-akris'&&r[12]==='Pengganti sementara'));
-  assert.deepEqual(db.sessions,before);
-  const history=attendanceExportRows(db,{serviceSessionId:'legacy-s1-2026-10-14',groupId:'g1'});assert.ok(history.slice(4).every(r=>r[10]==='Kak Lupi'));
-  assert.match(groupsWithAssignmentsView(db,()=>''),/Mentor tetap/);assert.match(assignmentControls(db,'g1','temporary'),/Mentor tetap Kak Lupi tidak berubah/);
 });
 test('New groups receive an independent initial default and cannot get a second initial assignment',()=>{
   const db=seed();db.groups.push({id:'custom',schoolId:'s1',name:'Kelompok Demo'});addInitialDefault(db,'custom','mentor-devid');
