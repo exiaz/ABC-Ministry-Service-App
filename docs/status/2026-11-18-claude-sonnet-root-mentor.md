@@ -46,3 +46,8 @@ Description: Root Mentor 404 sejak PWA dihapus. Probe kesiapan launcher dan loca
 - Diff ditinjau: probe Mentor `/` -> `/msa-brand.js` di `local-demo.mjs` dan `local-service.mjs`; daftar browser `tests/stage3.mjs` kini 10 berkas `msa-*-ui.mjs`.
 - `node tests/stage3.mjs --from-browser` dijalankan ulang orkestrator: regresi Chrome 11/11, portal 2/2, cold recovery 2/2, exit 0. ("2/2" di jawaban worker adalah hitungan tahap lain.)
 - Belum ditangani: `tests/emulator/mentor-pairing-ui.mjs` (skrip `test:pairing-ui`, `test:roster`) masih menunggu `#pairing-root` PWA lama; tidak ikut stage3.
+
+## Tindak lanjut: tes pairing PWA (worker Haiku, 2026-11-18)
+- Dihapus `tests/emulator/mentor-pairing-ui.mjs` (menunggu `#pairing-root` PWA lama di Mentor `/`), mode `mentor-ui-test` di `tests/emulator/run.mjs`, skrip `test:pairing-ui`; `test:roster` kini hanya `roster-context.test.mjs`. README disesuaikan.
+- Cakupan pengganti: aktivasi perangkat Mentor di `tests/emulator/msa-a2-3-ui.mjs`; API pairing di `tests/emulator/device-pairing.test.mjs`.
+- Verifikasi orkestrator: `npm.cmd run check` 278 berkas; unit 414/414; `ABC_JAVA_TCP_FALLBACK=1 npm.cmd run test:roster` 2/2 (tanpa fallback emulator Firestore gagal start karena socket Java Windows, sesuai README).

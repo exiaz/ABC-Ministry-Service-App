@@ -552,7 +552,7 @@ $env:ABC_JAVA_TCP_FALLBACK='1' # bila Windows memerlukan fallback TCP Java
 npm.cmd run test:roster
 ```
 
-Perintah ini menguji metadata/roster bound credential dan suite browser pairing yang diperluas: grant sekolah/kelompok/sesi, snapshot dan kelas siswa, mentor historis/pengganti, loading/kosong, invalid/expired/revoked, reload, private-field exclusion, API 500/network error tanpa fallback serta pairing/storage yang sudah ada. Tes unit terarah: `node --test tests/roster-context.test.mjs tests/mentor-ui.test.mjs`. Regresi: `npm.cmd run check`, `npm.cmd test`, `npm.cmd run test:emulator`. Tidak memerlukan dependency baru. Screenshot `screenshots/mentor-roster-*.png` terpisah dari bukti M2B.3A sebelumnya.
+Perintah ini menguji metadata/roster API bound credential: grant sekolah/kelompok/sesi, snapshot dan kelas siswa, mentor historis/pengganti, invalid/expired/revoked, private-field exclusion, serta API 500/network error tanpa fallback. Tes unit terarah: `node --test tests/roster-context.test.mjs tests/mentor-ui.test.mjs`. Regresi: `npm.cmd run check`, `npm.cmd test`, `npm.cmd run test:emulator`. Tidak memerlukan dependency baru. Screenshot `screenshots/mentor-roster-*.png` terpisah dari bukti M2B.3A sebelumnya.
 
 Untuk uji manual:
 
@@ -575,14 +575,7 @@ Proof request mengikuti format M2B.2 persis: method/target/hash code atau token/
 
 Transport browser memerlukan **opt-in CORS yang sempit**: set `ABC_MENTOR_ORIGIN=http://127.0.0.1:4176` pada proses API atau parameter `mentorOrigin` pada `createRosterServer`. Hanya `/api/pairing/redeem` dan `/api/device/status` menerima origin persis ini, header proof/Authorization yang dibutuhkan dan preflight GET/POST terkait. Tidak ada wildcard, cookie/CORS credentials, akses CORS admin, atau akses roster CORS. Origin lain (termasuk demo port 4173) ditolak; opsi tidak diatur mempertahankan perilaku API tanpa CORS sebelumnya. Ini hanya izin transport: credential/proof, nonce, limiter, expiry dan revocation server tetap wajib. Frontend memakai CSP yang membatasi script ke origin sendiri dan koneksi ke origin sendiri/API loopback yang dikonfigurasi. Kedua server bind loopback saja. Tidak ada Firebase browser SDK/dependency baru.
 
-Uji otomatis lengkap layar pairing:
-
-```powershell
-$env:ABC_JAVA_TCP_FALLBACK='1'  # bila sandbox Windows memerlukan fallback TCP Java
-npm.cmd run test:pairing-ui
-```
-
-Runner memakai Auth/Firestore Emulator demo dan Chrome terisolasi, namespace/akun fiktif sementara, serta API issuance M2B.2 dengan token admin M2B.1 yang sah. Tidak menggunakan akun/data browser pengguna. Playwright memakai runtime yang sudah tersedia (opsional `ABC_PLAYWRIGHT_MODULE` untuk lokasi paket); Chrome dapat diatur lewat `CHROME_PATH`. Tidak memasang paket baru. Suite browser terpisah dari regresi biasa/emulator agar tidak menambah syarat Chrome pada suite tersebut. Screenshot aktivasi, aktif ponsel dan desktop tersimpan pada `screenshots/mentor-pairing-*.png` tanpa kode/token.
+Uji browser aktivasi perangkat Mentor kini ada di `tests/emulator/msa-a2-3-ui.mjs` (jalur akun Mentor); layar pairing PWA lama dan skrip `test:pairing-ui` sudah dihapus.
 
 Untuk menyiapkan **uji manual** setelah prasyarat operator terpenuhi:
 
