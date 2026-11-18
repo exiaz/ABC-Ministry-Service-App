@@ -70,7 +70,7 @@ export async function registerLocalService(server,{role,stop,env=process.env,roo
   catch(error){server.removeListener('request',mark);throw error;}
   return {close:()=>new Promise(resolve=>controller.close(resolve))};
 }
-const probes={api:['/api/admin/session',401,'test-foundation'],admin:['/admin-client.js',200,'authenticated-admin-emulator'],mentor:['/',200,'paired-local-fictional-roster']};
+const probes={api:['/api/admin/session',401,'test-foundation'],admin:['/admin-client.js',200,'authenticated-admin-emulator'],mentor:['/msa-brand.js',200,'paired-local-fictional-roster']};
 export async function inspectLocalService(port,role,{env=process.env,root=ROOT}={}){
   const address=servicePath(port,root),status=await serviceRequest(address,{command:'status'});
   if(status?.protocol!==1||status.port!==port||status.role!==role||!/^[a-f0-9-]{36}$/.test(status.instance??''))return {kind:'unknown',port};

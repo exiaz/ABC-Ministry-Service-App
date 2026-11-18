@@ -499,12 +499,7 @@ Mode mentor **4176** kini memuat roster dan status absensi dari API M2B.4A **417
 - Setiap load/save mengikat scope yang ditangkap sebelum request. Respons terlambat diabaikan setelah pilihan/izin berubah, termasuk ketika request pada kelompok lama selesai setelah pindah kelompok. Reload kembali ke pemilihan sekolah; pilih Jumat/kelompok yang sama untuk mengambil catatan tersimpan. Tidak ada data demo atau fallback lokal saat API gagal. Revoked/expired menutup alur dan membersihkan data yang tampil. Status API/roster tidak di-cache; service worker v11 tetap shell same-origin saja.
 - CORS opt-in hanya diperluas untuk `GET, PUT /api/attendance` dan `POST /api/attendance/finalize`, `/api/attendance/corrections`, pada origin loopback persis `ABC_MENTOR_ORIGIN` dengan header proof/Authorization/JSON yang sama. Preflight metode/header/origin lain ditolak, admin tetap tanpa CORS, tanpa wildcard/cookie credentials. Kontrak/perilaku transaksi API M2B.4A tidak diubah.
 
-Uji otomatis terarah, memakai Chrome terisolasi dan namespace/akun/roster fiktif sementara:
-
-```powershell
-$env:ABC_JAVA_TCP_FALLBACK='1'
-npm.cmd run test:attendance-ui
-```
+Uji browser absensi Mentor (simpan, koreksi, riwayat) kini ada di `tests/emulator/msa-a2-3-ui.mjs` (jalur akun Mentor); skrip `test:attendance-ui` dan PWA Mentor lama sudah dihapus. Uji API absensi: `npm.cmd run test:attendance`.
 
 JDK/runtime/dependency yang ada dipakai kembali; runner menyalakan/mematikan emulator dan menghapus namespace tes. Jangan jalankan bersamaan dengan emulator manual pada port yang sama. Tes controller/CORS: `node --test tests/mentor-attendance.test.mjs tests/mentor-ui.test.mjs`.
 
