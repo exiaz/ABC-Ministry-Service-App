@@ -3,6 +3,7 @@ import {hash,fail} from './msa-accounts.mjs';
 import {coreMutationInput,authProvider} from './msa-core.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {evaluate,hasOrganizationSource} from './msa-authz.mjs';
+import {expiredStatus} from './msa-invitations.mjs';
 
 // 2DR: direktori relawan per organisasi (satu profil per pasangan organisasi-akun) dengan kontak terpisah.
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
@@ -78,8 +79,13 @@ export function createMsaVolunteers({db,root,auth,core,assertLocal=()=>{},now=Da
     },
     async detail(actor,org,uid){enabled();return db.runTransaction(async tx=>{
       const at=now();await access(tx,actor,org,'volunteers:read',at);const r=await profile(tx,org,uid),assigned=await rows(tx,col('msaAssignments').where('uid','==',uid));
+      // 2E: read-only invitation summary (no message text, note or contact); "expired" is derived from the event start.
+      const invitations=[];for(const inv of (await rows(tx,col('msaInvitations').where('volunteerUid','==',uid))).filter(i=>i.organizationId===org).sort((a,b)=>b.updatedAt-a.updatedAt)){
+        const event=(await tx.get(col('msaServiceEvents').doc(inv.eventId))).data();
+        invitations.push({id:inv.id,eventId:inv.eventId,channel:inv.channel,messageStatus:inv.messageStatus,invitationStatus:event?expiredStatus(inv,event,at):inv.invitationStatus,updatedAt:inv.updatedAt});
+      }
       await access(tx,actor,org,'volunteers:read',at);
-      return {volunteer:{...listView(r),consent:{contact:r.consent.contact,note:r.consent.note,recordedAt:r.consent.recordedAt,recordedByReference:hash(r.consent.recordedBy).slice(0,16)},createdAt:r.createdAt},assignments:assigned.filter(a=>a.resource?.organizationId===org).sort((a,b)=>(b.validFrom??0)-(a.validFrom??0)).map(assignmentView),invitations:[]};
+      return {volunteer:{...listView(r),consent:{contact:r.consent.contact,note:r.consent.note,recordedAt:r.consent.recordedAt,recordedByReference:hash(r.consent.recordedBy).slice(0,16)},createdAt:r.createdAt},assignments:assigned.filter(a=>a.resource?.organizationId===org).sort((a,b)=>(b.validFrom??0)-(a.validFrom??0)).map(assignmentView),invitations};
     });},
     async candidates(actor,org,{q=''}={}){enabled();if(!text(q,2,120))fail(400,'Isi pencarian minimal dua karakter.');
       return db.runTransaction(async tx=>{

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createMsaCore} from '../backend/msa-core.mjs';
 import {createMsaVolunteers} from '../backend/msa-volunteers.mjs';
-import {evaluate} from '../backend/msa-authz.mjs';
+import {evaluate,permissionCatalog} from '../backend/msa-authz.mjs';
 
 const NOW=1800000000000;
 function fixture(t,{role='org-manager',category='staff',namespace='test-volunteers'}={}){
@@ -119,10 +119,12 @@ test('volunteers: permissions, tenant isolation, history, limits and gates',asyn
   await rejects(()=>a.list(u,'org-a',{x:'1'}),400);await rejects(()=>a.list(u,'org-a',{status:'x'}),400);
   const big=fixture(t);for(let i=0;i<201;i++)big.put('msaVolunteers','row'+i,{id:'row'+i,uid:'u'+i,organizationIds:['org-a'],status:'active',interests:[],displayName:'N'+i,consent:{}});
   await rejects(()=>big.api.list(big.actor,'org-a'),409);
-  // Superadmin absolut boleh; invitations:send tetap planned.
+  // Superadmin absolut boleh.
   const sup=fixture(t,{role:'platform-superadmin'});withVolunteer(sup);assert.equal((await sup.api.save(sup.actor,'org-a','v1',profile())).revision,1);
   const {loadSnapshot}=await import('../backend/msa-authz-store.mjs'),snap=await sup.db.runTransaction(tx=>loadSnapshot(tx,{root:sup.root,actor:sup.actor,organizationId:'org-a',subject:sup.core.authority.subject,now:()=>NOW}));
-  assert.equal(evaluate({...snap.input,permission:'invitations:send'}).allowed,false);
+  // 2E: lama "invitations:send tetap planned (ditolak)" -> baru: aktif untuk Superadmin; templates:* belum ada di katalog.
+  assert.equal(evaluate({...snap.input,permission:'invitations:send'}).allowed,true);
+  assert.equal(permissionCatalog['templates:read'],undefined);
   // Gerbang.
   process.env.ABC_MSA_AUTHZ_M3='0';await rejects(()=>a.list(u,'org-a'),503);
   const outside=fixture(t,{namespace:'bukan-uji'});await rejects(()=>outside.api.list(outside.actor,'org-a'),503);

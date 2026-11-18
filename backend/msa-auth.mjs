@@ -138,6 +138,10 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     let volunteers;
     const volunteersService=()=>volunteers??=import('./msa-volunteers.mjs').then(({createMsaVolunteers})=>createMsaVolunteers({db,root,auth,core:api.core,assertLocal,now}));
     api.volunteers=Object.fromEntries(['list','detail','candidates','save','contact','saveContact'].map(name=>[name,async(...args)=>(await volunteersService())[name](...args)]));
+    let invitations;
+    const invitationsService=()=>invitations??=import('./msa-invitations.mjs').then(({createMsaInvitations})=>createMsaInvitations({db,root,auth,core:api.core,assertLocal,now}));
+    api.invitations=Object.fromEntries(['list','candidates','preview','save','open'].map(name=>[name,async(...args)=>(await invitationsService())[name](...args)]));
+    api.invitations.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Undangan uji tidak aktif.');api.core.enabled();};
     api.volunteers.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Direktori relawan uji tidak aktif.');api.core.enabled();};
   }
   if(api.core&&process.env.ABC_MSA_STAGE9A==='1')api.events=createMsaEvents({db,root,auth,core:api.core,now});
