@@ -114,9 +114,19 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
           if(evaluate({...snap.base.input,resource:{...snap.base.input.resource,type:'program',id:g.scope.programId,program},permission:'assignments:manage'}).allowed){managesAssignments=true;break;}
         }
       }
-      if(!isSuper&&!allowed.length&&!managesAssignments)continue;
+      // 2E: an active program-pic assignment that evaluates events:read in its own program opens the events module (nothing else).
+      let programPic=false;
+      if(events&&process.env.ABC_MSA_AUTHZ_M3==='1'&&!allowed.includes('events:read')){
+        const input=snap.base.input,programIds=new Set(input.assignments.filter(a=>a.type==='program-pic'&&a.resource?.type==='program'&&a.resource.organizationId===organizationId&&id(a.resource.id)).map(a=>a.resource.id));
+        for(const programId of programIds){
+          const program=(await tx.get(col('msaCorePrograms').doc(programId))).data(),event={id:'_pending',organizationId,programId};
+          const decision=evaluate({...input,resource:{type:'event',id:event.id,organizationId,organization:input.resource.organization,event,programId,program},permission:'events:read'});
+          if(decision.allowed&&decision.reasons.some(r=>r.startsWith('Penugasan: ')&&input.assignments.some(a=>a.id===r.slice(11)&&a.type==='program-pic'))){programPic=true;break;}
+        }
+      }
+      if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic)continue;
       const modules=[];
-      if(events&&allowed.includes('events:read'))modules.push(eventModule);
+      if(events&&(allowed.includes('events:read')||programPic))modules.push(eventModule);
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&managesAssignments)modules.push({href:'/msa-assignments.html',label:'Penugasan'});
       if(allowed.includes('organization:read'))modules.push(coreModule);

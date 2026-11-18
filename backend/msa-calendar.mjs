@@ -48,16 +48,16 @@ export function createMsaCalendar({db,root,core,events,now=Date.now}){
     },
     async detail(actor,org,eventId){
       enabled();if(!id(eventId))fail(400,'ID pelayanan tidak valid.');return db.runTransaction(async tx=>{
-        const v=await access(tx,actor,org,readActions),row=(await tx.get(col('msaServiceEvents').doc(eventId))).data();if(!row||row.organizationId!==org||!['draft','published','cancelled'].includes(row.status)||row.status==='draft'&&!v.g.permissions.includes('events:read'))denied();
-        const program=row.programId===null?null:(await tx.get(col('msaCorePrograms').doc(row.programId))).data();await access(tx,actor,org,readActions);enabled();
+        const v=await access(tx,actor,org,readActions,{eventId}),row=(await tx.get(col('msaServiceEvents').doc(eventId))).data();if(!row||row.organizationId!==org||!['draft','published','cancelled'].includes(row.status)||row.status==='draft'&&!v.g.permissions.includes('events:read'))denied();
+        const program=row.programId===null?null:(await tx.get(col('msaCorePrograms').doc(row.programId))).data();await access(tx,actor,org,readActions,{eventId});enabled();
         // Calendar-only readers never receive previous draft versions or actors.
         return {event:{...view(row),organizationName:v.o.name,programName:program?.organizationId===org?program.name:null,picLabel:picLabel(row)},capabilities:{edit:!(row.seriesId&&row.startAt<=now())&&v.g.permissions.includes('events:read')&&v.g.permissions.includes('events:edit')&&row.status!=='cancelled'&&(row.status==='draft'||v.g.permissions.includes('events:publish')),publish:!(row.seriesId&&row.startAt<=now())&&row.status==='draft'&&v.g.permissions.includes('events:publish'),cancel:!(row.seriesId&&row.startAt<=now())&&row.status==='published'&&v.g.permissions.includes('events:cancel')}};
       });
     },
     async exportEvent(actor,org,eventId,value){
       enabled();if(!id(eventId))fail(400,'ID pelayanan tidak valid.');return db.runTransaction(async tx=>{
-        await access(tx,actor,org,readActions);const row=(await tx.get(col('msaServiceEvents').doc(eventId))).data();if(!row||row.id!==eventId||row.organizationId!==org)denied();
-        const result=manualCalendarExport({namespace:root.id,event:row,value,now:now()});await access(tx,actor,org,readActions);enabled();if(!await actor.check())denied();return result;
+        await access(tx,actor,org,readActions,{eventId});const row=(await tx.get(col('msaServiceEvents').doc(eventId))).data();if(!row||row.id!==eventId||row.organizationId!==org)denied();
+        const result=manualCalendarExport({namespace:root.id,event:row,value,now:now()});await access(tx,actor,org,readActions,{eventId});enabled();if(!await actor.check())denied();return result;
       });
     },
     async transition(actor,org,eventId,operation,value){

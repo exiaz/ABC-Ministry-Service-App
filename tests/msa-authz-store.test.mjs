@@ -347,3 +347,77 @@ test('inspector texts for new-model sources follow the 1D contract',async t=>{
   const denied=await row();
   assert.equal(denied.decision,'denied');assert.deepEqual(denied.reasons,[{kind:'restricted',text:'Dibatasi: Uji fiktif'}]);
 });
+
+// ---- 2E: PIC program membaca/membuat/mengubah pelayanan di programnya saja ----
+const picRow=(r,patch={})=>({id:'pic',uid:r.actor.uid,type:'program-pic',resource:{type:'program',id:'program-a',organizationId:r.org},scope:{type:'resource',resourceType:'program',id:'program-a',organizationId:r.org},status:'active',revision:1,accountRevision:2,identityRevision:3,validFrom:NOW-1000,validUntil:NOW+1000,authority:'superadmin',grantorUid:'fictional-superadmin',...patch});
+function picRuntime(t,values){
+  m3env(t,values);const r=withQueries(runtime()),db={runTransaction:async fn=>fn(r.tx)};
+  // Layanan dibangun ulang: koleksi event diambil saat konstruksi, sedangkan dukungan query baru dipasang setelah runtime().
+  r.core=createMsaCore({db,root:r.root,auth:r.auth,assertEnabled:()=>{},now:r.now});r.events=createMsaEvents({db,root:r.root,auth:r.auth,core:r.core,now:r.now});
+  // Akun hanya punya penugasan program-pic: tanpa keanggotaan atau pemberian event lama.
+  r.rows.delete('msaCoreMemberships/'+r.key);r.rows.delete('msaEventGrants/'+r.key);
+  for(const id of ['program-a','program-b'])put(r,'msaCorePrograms',id,{id,organizationId:r.org,name:'Program '+id.slice(-1).toUpperCase(),status:'active'});
+  for(const [id,programId] of [['event-a','program-a'],['event-b','program-b'],['event-none',null]])put(r,'msaServiceEvents',id,{id,organizationId:r.org,programId,name:'Pelayanan '+id,startDate:'2026-12-01',startAt:NOW,status:'draft',revision:1});
+  put(r,'msaAssignments','pic',picRow(r));
+  r.allowed=async(action,ctx)=>{try{await r.events.authority.access(r.tx,r.actor,r.org,action,ctx);return true;}catch(e){if(e.status!==403)throw e;return false;}};
+  return r;
+}
+
+test('2E access: program PIC passes only for its own program events; publish, cancel, assignments and other programs stay denied',async t=>{
+  const r=picRuntime(t),ok=r.allowed;
+  for(const action of ['events:read','events:edit'])assert.equal(await ok(action,{eventId:'event-a'}),true,action);
+  assert.equal(await ok(['events:read','events:calendar:read'],{eventId:'event-a'}),true,'OR-aksi kalender');
+  assert.equal(await ok('events:create',{eventId:'new-a',programId:'program-a',create:true}),true);
+  assert.equal(await ok('events:read'),false,'tanpa konteks tetap jalur organisasi');
+  for(const eventId of ['event-b','event-none','ghost'])assert.equal(await ok('events:read',{eventId}),false,eventId);
+  assert.equal(await ok('events:edit',{eventId:'event-none'}),false);
+  assert.equal(await ok('events:create',{eventId:'new-b',programId:'program-b',create:true}),false,'buat di program lain');
+  assert.equal(await ok('events:create',{eventId:'new-n',programId:null,create:true}),false,'buat tanpa program');
+  assert.equal(await ok('events:create',{eventId:'new-a',programId:'program-a'}),false,'event belum ada tanpa tanda buat');
+  assert.equal(await ok('events:edit',{programId:'program-b'}),false,'target pindah ke program lain');
+  assert.equal(await ok('events:edit',{programId:'program-a'}),true);
+  for(const action of ['events:publish','events:cancel','assignments:manage','events:calendar:read'])assert.equal(await ok(action,{eventId:'event-a'}),false,action);
+  assert.equal(await ok('events:read',{eventId:'event-a',programId:'program-b'}),true,'programId klien diabaikan untuk event yang ada');
+  const v=await r.events.authority.access(r.tx,r.actor,r.org,'events:read',{eventId:'event-a'});
+  assert.deepEqual(v.g.permissions,['events:read','events:create','events:edit']);
+});
+
+test('2E access: expiry, revocation, other organization, missing assignment, inactive program and switches fail closed',async t=>{
+  const r=picRuntime(t),ok=r.allowed,row=()=>r.rows.get('msaAssignments/pic'),read=()=>ok('events:read',{eventId:'event-a'});
+  assert.equal(await read(),true);
+  row().validUntil=NOW;assert.equal(await read(),false,'kedaluwarsa');
+  row().validUntil=NOW+1000;row().status='revoked';assert.equal(await read(),false,'dicabut');
+  row().status='active';row().accountRevision=1;assert.equal(await read(),false,'revisi akun basi');
+  row().accountRevision=2;row().resource.organizationId='other-org';assert.equal(await read(),false,'organisasi lain');
+  row().resource.organizationId=r.org;r.rows.get('msaCorePrograms/program-a').status='inactive';assert.equal(await read(),false,'program tidak aktif');
+  r.rows.get('msaCorePrograms/program-a').status='active';r.rows.get('msaServiceEvents/event-a').organizationId='other-org';assert.equal(await read(),false,'event organisasi lain');
+  r.rows.get('msaServiceEvents/event-a').organizationId=r.org;assert.equal(await read(),true);
+  r.rows.delete('msaAssignments/pic');assert.equal(await read(),false,'tanpa penugasan');
+  put(r,'msaAssignments','pic',picRow(r,{type:'event-pic',resource:{type:'event',id:'event-a',organizationId:r.org},scope:{type:'resource',resourceType:'event',id:'event-a',organizationId:r.org}}));
+  assert.equal(await read(),false,'penugasan event-pic tidak melebar lewat jalur program');
+  put(r,'msaAssignments','pic',picRow(r));assert.equal(await read(),true);
+  delete process.env.ABC_MSA_AUTHZ_M3;assert.equal(await read(),false,'saklar M3 mati');
+});
+
+test('2E list, options, catalog and detail show a program PIC only its own program',async t=>{
+  const r=picRuntime(t);
+  assert.deepEqual((await r.events.list(r.actor,r.org,{})).events.map(e=>e.id),['event-a']);
+  await assert.rejects(()=>r.events.list(r.actor,'other-org',{}),e=>e.status===403);
+  assert.deepEqual((await r.events.options(r.actor,r.org)).programs,[{id:'program-a',name:'Program A'}]);
+  assert.deepEqual((await r.events.catalog(r.actor)).organizations.map(o=>({id:o.id,permissions:o.permissions})),[{id:r.org,permissions:['events:read','events:create','events:edit']}]);
+  assert.equal((await r.events.detail(r.actor,r.org,'event-a')).event.id,'event-a');
+  for(const id of ['event-b','event-none'])await assert.rejects(()=>r.events.detail(r.actor,r.org,id),e=>e.status===403,id);
+  r.rows.get('msaAssignments/pic').validUntil=NOW;
+  await assert.rejects(()=>r.events.list(r.actor,r.org,{}),e=>e.status===403);
+  assert.deepEqual((await r.events.catalog(r.actor)).organizations,[]);
+});
+
+test('2E profile shows the events module for an active program PIC only',async t=>{
+  m3env(t);const r=accessRuntime(),access=createMsaAccess({db:{runTransaction:async fn=>fn(r.tx)},root:r.root,auth:{getUser:async uid=>({uid,disabled:false})},core:r.core,accounts:{authorizeManager:async()=>{throw Object.assign(Error('Ditolak'),{status:403});}},now:()=>NOW,events:true,calendar:true});
+  r.rows.delete('msaCoreMemberships/'+r.key);r.rows.delete('msaEventGrants/'+r.key);
+  put(r,'msaCorePrograms','program-a',{id:'program-a',organizationId:r.org,name:'Program A',status:'active'});
+  assert.deepEqual((await access.profile(r.actor)).organizations,[]);
+  put(r,'msaAssignments','pic',picRow(r));
+  assert.deepEqual((await access.profile(r.actor)).organizations.map(o=>[o.id,o.modules.map(m=>m.href)]),[[r.org,['/msa-events.html']]]);
+  r.rows.get('msaAssignments/pic').validUntil=NOW;assert.deepEqual((await access.profile(r.actor)).organizations,[]);
+});
