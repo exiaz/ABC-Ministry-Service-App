@@ -12,6 +12,7 @@ async function json(req){
 export async function partnersRoute({req,url,authorization,local,adminAuthentication,send}){
   if(await assignmentsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await volunteersRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await invitationsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   const kindPath='/api/stage9a/partner-kinds',base=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/partners(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/(contacts)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?)?$/;
   const kinds=url.pathname===kindPath||url.pathname.startsWith(kindPath+'/'),match=base.exec(url.pathname);
   if(!kinds&&!match)return false;
@@ -60,6 +61,25 @@ export async function volunteersRoute({req,url,authorization,local,adminAuthenti
   }
   if(req.method==='POST'&&key&&key!=='candidates'){filter([]);send(200,contact?await api.saveContact(actor,org,key,await json(req)):await api.save(actor,org,key,await json(req)));return true;}
   fail(405,'Metode relawan tidak diizinkan.');
+}
+
+export async function invitationsRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/events\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/invitations(?:\/([-\w]{1,128})(?:\/(preview|open))?)?$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org,eventId,key,sub]=match,a1=adminAuthentication?.a1,api=a1?.invitations;
+  if(!local||!api)fail(503,'Undangan uji tidak aktif.');
+  requireAdminOrigin(req);api.enabled();
+  const legacy=await adminAuthentication.authorize(authorization);let actor;
+  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
+  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const filter=allowed=>{if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Parameter undangan tidak valid.');return Object.fromEntries(url.searchParams);};
+  if(req.method==='GET'){
+    if(!key){filter([]);send(200,await api.list(actor,org,eventId));return true;}
+    if(key==='candidates'&&!sub){filter([]);send(200,await api.candidates(actor,org,eventId));return true;}
+    if(sub==='preview'&&key!=='candidates'){send(200,await api.preview(actor,org,eventId,key,filter(['channel'])));return true;}
+  }
+  if(req.method==='POST'&&key&&key!=='candidates'&&sub!=='preview'){filter([]);send(200,sub==='open'?await api.open(actor,org,eventId,key,await json(req)):await api.save(actor,org,eventId,key,await json(req)));return true;}
+  fail(405,'Metode undangan tidak diizinkan.');
 }
 
 export async function assignmentsRoute({req,url,authorization,local,adminAuthentication,send}){

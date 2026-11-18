@@ -10,7 +10,7 @@ const root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.PORT||4173);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.md':'text/plain; charset=utf-8','.woff2':'font/woff2','.ttf':'font/ttf','.txt':'text/plain; charset=utf-8'};
 // Hanya modul yang diimpor halaman terlayani (login Mentor, pratinjau absen); PWA lama sudah dihapus.
-const allowed=new Set(['data.js','student-data.js','dates.js','group-config.js','service-config.js','scheduling.js','service-ui.js','mentor-config.js','assignments.js','styles.css','icon.svg','assets/abc-movement-logo.png']);
+const allowed=new Set(['data.js','student-data.js','dates.js','group-config.js','service-config.js','scheduling.js','service-ui.js','mentor-config.js','assignments.js','icon.svg','assets/abc-movement-logo.png']);
 allowed.add('msa-brand.js');
 allowed.add('msa-session.js');
 // Pratinjau mandiri dengan data fiktif; tidak terhubung ke API absensi.

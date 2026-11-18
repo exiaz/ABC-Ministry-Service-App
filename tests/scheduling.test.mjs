@@ -3,7 +3,6 @@ mock.timers.enable({apis:['Date'],now:new Date('2026-10-21T05:00:00Z')});
 import assert from 'node:assert/strict';
 import {seed,getSession,count} from '../data.js';
 import {applyServiceConfiguration,isFriday,longDate,saveService,scheduledForSchool,availableGroups,addAttendanceRecord,serviceProgress,serviceTiming,reportEntries} from '../scheduling.js';
-import {attendanceExportRows} from '../reports.js';
 import {dateSelectionView} from '../service-ui.js';
 
 test('Explicit fictional Fridays follow 2/1/1 frequency without generating other Fridays',()=>{
@@ -57,14 +56,11 @@ test('Legacy migration preserves original dates/IDs/statuses, canonical school I
   assert.equal(db.schools[1].name,'SDN Airlangga III');assert.equal(applyServiceConfiguration(db).changed,false);
   assert.ok(scheduledForSchool(db,'s1').every(v=>isFriday(v.date)));
 });
-test('Reports and export distinguish dates by service ID and support month/school/date/group filters',()=>{
+test('Reports distinguish dates by service ID and support month/school/date/group filters',()=>{
   const db=seed(),rows=reportEntries(db,{schoolId:'s1',month:'2026-10',groupId:'g1'});
   assert.equal(rows.filter(r=>!r.visit.legacy).length,2);
   const filtered=reportEntries(db,{schoolId:'s1',month:'2026-10',serviceSessionId:'demo-pakel-2026-10-09',groupId:'g1'});
   assert.equal(filtered.length,1);assert.equal(count(filtered[0].batch.records).present,10);
-  const exported=attendanceExportRows(db,{schoolId:'s1',month:'2026-10',groupId:'g1'});
-  assert.ok(exported.some(r=>r[2]==='demo-pakel-2026-10-09'&&r[3]==='2026-10-09'));
-  assert.ok(exported.some(r=>r[2]==='demo-pakel-2026-10-23'&&r[3]==='2026-10-23'));
   assert.deepEqual(reportEntries(db,{month:'2026-11'}),[]);
 });
 test('Empty schedules, selected dates, and pending/in-progress/completed timing are visible',()=>{

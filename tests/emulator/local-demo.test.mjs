@@ -22,7 +22,7 @@ test('Launcher provisions/reuses fictional data, starts protected servers, handl
     assert.equal((await fetch('http://127.0.0.1:'+api+'/api/admin/devices')).status,401);
     const login=await fetch('http://127.0.0.1:'+admin+'/api/admin/login',{method:'POST',headers:{Origin:'http://127.0.0.1:'+admin,'Content-Type':'application/json'},body:JSON.stringify({email:f.email,password:f.password})});assert.equal(login.status,200);
     const {token}=await login.json(),metadata=await fetch('http://127.0.0.1:'+admin+'/api/admin/pairing-context',{headers:{Authorization:'Bearer '+token}});assert.equal(metadata.status,200);assert.equal((await metadata.json()).contexts.find(s=>s.groupId==='g13').mentorName,'Kak Louis');
-    const mentorPage=await fetch('http://127.0.0.1:'+mentor);assert.equal(mentorPage.headers.get('x-abc-mode'),'paired-local-fictional-roster');assert.match(await mentorPage.text(),new RegExp('127.0.0.1:'+api));
+    const mentorRoot=await fetch('http://127.0.0.1:'+mentor);await mentorRoot.body?.cancel();assert.equal(mentorRoot.status,404);const mentorPage=await fetch('http://127.0.0.1:'+mentor+'/msa-brand.js');await mentorPage.body?.cancel();assert.equal(mentorPage.status,200);assert.equal(mentorPage.headers.get('x-abc-mode'),'paired-local-fictional-roster');
     await runDemo(options);assert.equal(opened,2);
     const student=c.root.collection('students').doc('fictional-hagai');await student.update({schoolClass:'5B'});
     await c.root.collection('adminPairingPermissions').doc(f.uid).update({active:false});

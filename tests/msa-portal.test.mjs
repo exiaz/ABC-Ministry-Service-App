@@ -58,8 +58,8 @@ test('Devices portal serves the protected shell assets and grants its module onl
       for(const header of ['cache-control','content-security-policy','x-content-type-options','referrer-policy','x-abc-mode'])assert.equal(response.headers.get(header),reference.headers.get(header),file+' '+header);
       if(file.endsWith('.html'))assert.match(await response.text(),/<body data-msa-portal="true"/);
     }
-    assert.equal((await fetch(origin+'/username.html')).status,200);
-    assert.equal((await fetch(origin+'/index.html')).status,200);
+    assert.equal((await fetch(origin+'/username.html')).status,404);
+    assert.equal((await fetch(origin+'/index.html')).status,404);
     assert.equal((await fetch(origin+'/msa-devices.html?token=ignored')).status,404);
     assert.equal((await fetch(origin+'/msa-devices.html',{method:'POST'})).status,405);
     const head=await fetch(origin+'/msa-devices.html',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');

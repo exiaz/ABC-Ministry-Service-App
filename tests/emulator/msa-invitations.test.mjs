@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
+
+// 2E HTTP: undangan manual. Data fiktif, namespace test-*. MSA tidak mengirim pesan; hanya membuat tautan untuk perangkat staf.
+const control=(patch={})=>({requestId:randomUUID(),expectedRevision:0,reason:'Perubahan undangan fiktif',confirmed:true,...patch});
+const phone='08123450001',mail='fiktif@example.test';
+
+test('2E HTTP: invitation flow, separate statuses, contact only in the open link, isolation, idempotency and gates',async t=>{
+  const f=await authzFixture(t),manager=await f.account(),volunteer=await f.account(),session=await f.signIn(manager),vSession=await f.signIn(volunteer);
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
+  await f.putGrant('undang-manager',manager.uid,'org-manager',f.orgScope(coreOrgA));await f.putGrant('undang-member',volunteer.uid,'volunteer',f.orgScope(coreOrgA));
+  const saved=await f.request(f.eventBase(coreOrgA)+'/event-undang',f.draft({startDate:'2027-06-01',name:'Pelayanan Undangan Fiktif'}));assert.equal(saved.status,200);
+  const u=volunteer.uid;await f.root.collection('msaVolunteers').doc(u).set({id:u,uid:u,organizationIds:[coreOrgA],displayName:'Relawan Uji Satu',status:'active',interests:[],skills:[],preferredChannel:'whatsapp',consent:{contact:true,note:'',recordedAt:1,recordedBy:manager.uid},revision:1});
+  await f.root.collection('msaVolunteerContacts').doc(u).set({uid:u,whatsapp:phone,email:mail,revision:1});
+  const base='/api/stage9a/organizations/'+coreOrgA+'/events/event-undang/invitations',request=(path,v,token=session.token)=>f.request(path,v,token),seen=[];
+  const get=async path=>{const r=await request(path);const body=await r.json();seen.push(body);return {status:r.status,body};};
+  const post=async(path,v,token)=>{const r=await request(path,v,token);const body=await r.json();seen.push(body);return {status:r.status,body};};
+  assert.deepEqual((await get(base+'/candidates')).body.candidates.map(c=>[c.uid,c.eligible]),[[u,true]]);
+  const preview=await get(base+'/'+u+'/preview?channel=whatsapp');assert.equal(preview.status,200);assert.match(preview.body.text,/Pelayanan Undangan Fiktif/);
+  const v=control({action:'create',channel:'whatsapp'}),created=await post(base+'/'+u,v);assert.equal(created.status,200);assert.equal((await post(base+'/'+u,v)).status,200);
+  assert.equal((await post(base+'/'+u,{...v,channel:'email'})).status,409);assert.equal((await post(base+'/'+u,control({action:'create',channel:'whatsapp'}))).status,409);
+  const open=await request(base+'/'+u+'/open',control({expectedRevision:1})),opened=await open.json();assert.equal(open.status,200);assert.ok(opened.url.startsWith('https://wa.me/628123450001?text='));
+  assert.equal((await post(base+'/'+u,control({action:'mark-sent',expectedRevision:2}))).status,200);assert.equal((await post(base+'/'+u,control({action:'rsvp',expectedRevision:3,answer:'accepted',note:'Bisa hadir'}))).status,200);
+  const list=await get(base),row=list.body.invitations[0];assert.deepEqual([row.messageStatus,row.invitationStatus,row.assignment,row.attendance],['marked-sent','accepted',null,'not-recorded']);assert.equal((await f.root.collection('msaAssignments').get()).size,0,'RSVP tidak membuat penugasan');
+  const detail=await (await request('/api/stage9a/organizations/'+coreOrgA+'/volunteers/'+u)).json();seen.push(detail);assert.deepEqual(detail.invitations.map(i=>[i.eventId,i.invitationStatus]),[['event-undang','accepted']]);
+  // Privasi: nomor dan email hanya muncul pada tautan open; tidak di dokumen undangan, audit, tanda terima.
+  const stored=JSON.stringify(await Promise.all(['msaInvitations','msaInvitationAudit','msaInvitationReceipts'].map(async n=>(await f.root.collection(n).get()).docs.map(d=>d.data()))));
+  for(const n of [phone,'628123450001',mail]){assert.ok(!JSON.stringify(seen).includes(n),n);assert.ok(!stored.includes(n),n);}
+  assert.ok(!stored.includes('wa.me'));
+  // Izin, isolasi, parameter dan metode.
+  assert.equal((await get('/api/stage9a/organizations/'+coreOrgB+'/events/event-undang/invitations')).status,403);
+  assert.equal((await request(base,undefined,vSession.token)).status,403);assert.equal((await request(base+'/'+u,control({action:'create',channel:'whatsapp'}),vSession.token)).status,403);
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'volunteer'});assert.equal((await request(base)).status,403);await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
+  assert.equal((await request(base+'?x=1')).status,400);assert.equal((await request(base+'/'+u+'/preview?channel=a&channel=b')).status,400);assert.equal((await request(base+'/'+u+'/preview?channel=sms')).status,400);
+  assert.equal((await request(base+'/candidates',control())).status,405);assert.equal((await request(base+'/'+u+'/open')).status,405);assert.equal((await request(base+'/'+u+'/preview',control())).status,405);
+  // Portal dan gerbang.
+  const portal=await f.portalLogin(manager);assert.equal(portal.response.status,200);assert.equal((await f.portalGet(portal,base,{dispatch:true,organization:coreOrgA})).status,200);
+  const prior=process.env.ABC_MSA_AUTHZ_M3;process.env.ABC_MSA_AUTHZ_M3='0';try{assert.equal((await request(base)).status,503);}finally{process.env.ABC_MSA_AUTHZ_M3=prior;}
+});

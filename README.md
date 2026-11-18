@@ -14,7 +14,7 @@ Sesi portal diaktifkan hanya oleh launcher fiktif ini. Cookie berisi handle acak
 
 **Batas setup Windows:** dialog native WPF adalah bagian alur penyiapan lokal, bukan form password bootstrap HTTP. Endpoint hanya menerima pilihan dua akun fixture untuk membuka dialog; password, UID, role dan grant dari HTTP ditolak. Kata sandi masuk melalui kontrol `PasswordBox` dan anonymous pipe milik launcher, tanpa file, URL, clipboard atau log. Tidak ada kredensial persisten sehingga DPAPI/vault tidak diperlukan. Penyiapan memerlukan Windows PowerShell dan WPF; launcher tidak mengubah execution policy. Tutup dialog yang tidak Anda minta; bila status gagal, periksa ketersediaan PowerShell/WPF atau kebijakan skrip bersama operator. Komputer/pengguna Windows lokal harus tepercaya. Password baru mencabut sesi lama; masuk kembali. Sesudah Stop → Start, kedua akun memiliki UID fixture baru dan **wajib setup ulang**; password run sebelumnya tidak dipulihkan. Username tetap, UID operasional/grant/data lama tidak diubah. Pengujian CMD/ShellExecute dan WPF otomatis dibedakan dari klik/pengisian manual operator dalam PROJECT_STATUS.md.
 
-`npm.cmd run test:browser` menjalankan regresi akun Mentor dengan Auth/Firestore Emulator terisolasi, serta pengujian Chrome portal dengan respons sesi simulasi. Gunakan `node --test tests/msa-portal-browser.mjs` untuk login dan navigasi pada portal terpadu, atau `node --test tests/auth-pilot-browser.mjs` untuk onboarding dan aktivasi. Regresi penuh tersedia lewat **Test MSA.cmd** atau `npm.cmd run test:stage6`. Kalender demo, laporan, dan muat ulang offline PWA ABC Attendance lama diuji terpisah lewat `npm.cmd run test:browser:legacy`. Hasil aktual dan batas pengujian dicatat di [PROJECT_STATUS.md](PROJECT_STATUS.md).
+`npm.cmd run test:browser` menjalankan regresi akun Mentor dengan Auth/Firestore Emulator terisolasi, serta pengujian Chrome portal dengan respons sesi simulasi. Gunakan `node --test tests/msa-portal-browser.mjs` untuk login dan navigasi pada portal terpadu, atau `node --test tests/auth-pilot-browser.mjs` untuk onboarding dan aktivasi. Regresi penuh tersedia lewat **Test MSA.cmd** atau `npm.cmd run test:stage6`. Hasil aktual dan batas pengujian dicatat di [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ### Jika navigasi meminta login Admin lama
 
@@ -42,7 +42,7 @@ Pada mode terpadu, gunakan origin dari launcher, secara default `http://127.0.0.
 | `/identity-review.html` | Antrean tinjauan identitas sesuai kewenangan/delegasi |
 | `/account-recovery.html` | Antrean reviewer berwenang; permintaan recovery publik tetap terpisah |
 | `/migration-readiness.html` | Laporan kesiapan baca saja khusus Superadmin |
-| `/username.html` | Administrasi, aktivasi dan perangkat dengan scope Admin yang berlaku |
+| `/msa-devices.html` | Perangkat Mentor dan kode aktivasi dengan scope Admin yang berlaku |
 
 Daftar di atas bukan pemberian izin. Fixture Superadmin memperoleh tujuh modul; Admin terbatas memperoleh pelayanan, organisasi dan administrasi/perangkat saja. Halaman review yang tidak berizin tidak membuka data privat; API tetap menolak permintaan terlarang. Cookie tetap HttpOnly/SameSite Strict pada `/api/portal/`, maksimal 30 menit; token tidak dipindah ke URL/storage atau ke Mentor. Jangan membuka modul pengelolaan melalui origin Mentor 4276/API perangkat 4275 atau server Admin legacy 4177.
 
@@ -88,7 +88,7 @@ Untuk mencoba alur akun melalui browser, klik dua kali **`Start MSA.cmd`**. Pras
 1. Biarkan jendela launcher terbuka hingga **Pilot siap**; tidak ada password CMD. Di portal, buka **Bantuan akses lokal → Penyiapan akun / ubah kata sandi**, pilih **momor1n**, lalu isi password 12–128 karakter dua kali di dialog Windows. Username diikat ke UID owner fiktif melalui mekanisme trusted yang sudah ada.
 2. Bila perlu, siapkan **pic.pilot** lewat dialog yang sama dengan password berbeda. Masuk sekali melalui portal lalu pilih modul yang diizinkan. Panduan onboarding Mentor tersedia terpisah pada tautan di bawah.
 3. Di **Daftar Volunteer**, buat akun fiktif dengan username/kata sandi sendiri. Masuk portal sebagai `momor1n`, pilih **Tinjau identitas & perangkat akun**, lalu buka akun tersebut. Isi `s1` / `g1` / `fictional-a23-current`; pilih **Setujui identitas**, isi alasan dan referensi pemeriksaan fiktif, centang konfirmasi bukti, lalu tinjau dan simpan. Setelah itu pilih **Tautkan identitas Mentor**, isi `fictional-mentor`, cakupan yang sama, alasan dan bukti fiktif, lalu simpan. Kesamaan nama/HP tidak cukup sebagai bukti.
-4. Di **Masuk Mentor**, gunakan akun relawan tadi. Di tab **Admin / aktivasi**, gunakan sesi portal atau username peninjau dan kata sandi yang disiapkan di aplikasi, buka **Perangkat Mentor**, pilih SDN Pacarkeling V (data pilot fiktif), pelayanan hari ini dan **Hosea (g1)**, lalu terbitkan kode 48 jam. Masukkan kode di halaman Mentor dan konfirmasikan **Gunakan perangkat ini**. Login tidak menggantikan kode, proof atau izin perangkat; akses maksimal satu jam dan berakhir paling lambat akhir tanggal pelayanan WIB.
+4. Di **Masuk Mentor**, gunakan akun relawan tadi. Di portal (tab lain), gunakan sesi portal yang sama dan buka **Perangkat Mentor** (`/msa-devices.html`), pilih SDN Pacarkeling V (data pilot fiktif), pelayanan hari ini dan **Hosea (g1)**, lalu terbitkan kode 48 jam. Masukkan kode di halaman Mentor dan konfirmasikan **Gunakan perangkat ini**. Login tidak menggantikan kode, proof atau izin perangkat; akses maksimal satu jam dan berakhir paling lambat akhir tanggal pelayanan WIB.
 5. Coba absensi siswa fiktif. Untuk Stage 6, Admin membuka **Backup Mentor**, memilih pelayanan dan perangkat aktif tadi, memberi kelompok **Obaja (g2)** dengan alasan, lalu mengonfirmasi. Mentor memilih **Muat ulang izin kelompok**. Absensi utama/backup dan riwayat tetap terpisah. Panduan dalam browser juga menjelaskan percobaan akun menunggu, ditolak, belum tertaut dan penangguhan melalui pengelolaan akun A1.
 
 Pada halaman Mentor, periksa nama dan penugasan utama sebelum memasukkan kode. Jika perangkat berizin meminta konfirmasi, pilih **Gunakan perangkat ini**; absensi baru muncul setelah pemeriksaan berhasil. Kelompok utama dan backup ditampilkan terpisah, dan **Sedang dipilih** menandai konteks saat ini. Saat offline, akses absensi ditutup; sambungkan kembali dan periksa akses. Setelah halaman dimuat ulang atau sesi tidak berlaku, masuk kembali.
@@ -101,7 +101,7 @@ Pada halaman Mentor, periksa nama dan penugasan utama sebelum memasukkan kode. J
 | Panduan langkah demi langkah | `http://127.0.0.1:4276/pilot.html` |
 | Pendaftaran relawan | `http://127.0.0.1:4277/register.html` |
 | Tinjauan identitas | `http://127.0.0.1:4277/identity-review.html` |
-| Admin / penerbitan kode aktivasi | `http://127.0.0.1:4277/username.html` |
+| Perangkat Mentor / penerbitan kode aktivasi | `http://127.0.0.1:4277/msa-devices.html` (sesi portal) |
 | Pengelolaan akun uji / penangguhan | `http://127.0.0.1:4277/msa-users.html` (sesi portal) |
 
 **Isolasi:** pilot membuat Auth/Firestore Emulator miliknya sendiri pada port **9299/8280**, Hub **4480**, logging **4580**, websocket **9250**, API **4275**, Admin **4277**, Mentor **4276**. Semua listener hanya `127.0.0.1`. Namespace baru **`test-auth-pilot-<UUID>`** dibuat setiap startup; A1, username pilot, A2.2, A2.3, A2.4A, A2.4B dan A2.4C hanya diaktifkan di proses pilot. Konfigurasi cloud/produksi ditolak, dan setiap konflik port membatalkan startup tanpa mengambil alih proses lain. IPC Start/Stop terpisah dari demo reguler; klik Start kedua membuka kembali portal pada instance yang aktif. Stop hanya menutup server dan emulator yang dimiliki pilot.
@@ -220,7 +220,7 @@ Identitas aplikasi kini Ministry Service App; Goes to School tetap nama program.
 
 Jalankan `npm.cmd run test:msa-a2-1` untuk pilot terisolasi: runner memakai port/namespace `test-*` dan akun fiktif sementara, memeriksa pengikatan UID lama, login username berscope, A1 dan tampilan desktop/mobile. `npm.cmd run test:stage6` menjalankan regresi lengkap, termasuk absensi dan backup. Tidak memakai snapshot operasional.
 
-Pilot memerlukan **kedua** flag server `ABC_MSA_A1=1` dan `ABC_MSA_USERNAME_PILOT=1` serta namespace `test-*`. `/username.html` hanya tersedia di lingkungan tersebut dan tetap menyediakan **Masuk dengan email**; `/` tetap login email. Tidak ada form/endpoint untuk mengklaim username. Helper pengikatan hanya trusted dan memerlukan UID sesi sendiri, konfirmasi serta password ulang. `momor1n` hanya diuji pada Superadmin fiktif; akun dan registry operasional tidak diperiksa atau diubah. Jangan memakai fixture untuk mengikat akun nyata. Prosedur aman yang masih direncanakan ada di [kontrak A2.1](MSA_ACCOUNT_ARCHITECTURE.md#auth-a21--branding-dan-pilot-username-uid-lama); pengikatan nyata memerlukan lingkup tersendiri. Username belum menjadi login default.
+Pilot memerlukan **kedua** flag server `ABC_MSA_A1=1` dan `ABC_MSA_USERNAME_PILOT=1` serta namespace `test-*`. Halaman admin lama (`/`, `/index.html`, `/username.html`) sudah dipensiunkan; masuk lewat portal Start MSA dan halaman `msa-*`. Tidak ada form/endpoint untuk mengklaim username. Helper pengikatan hanya trusted dan memerlukan UID sesi sendiri, konfirmasi serta password ulang. `momor1n` hanya diuji pada Superadmin fiktif; akun dan registry operasional tidak diperiksa atau diubah. Jangan memakai fixture untuk mengikat akun nyata. Prosedur aman yang masih direncanakan ada di [kontrak A2.1](MSA_ACCOUNT_ARCHITECTURE.md#auth-a21--branding-dan-pilot-username-uid-lama); pengikatan nyata memerlukan lingkup tersendiri. Username belum menjadi login default.
 
 ## AUTH A1 — uji akun username terisolasi
 
@@ -232,7 +232,7 @@ Untuk pengembangan terisolasi, flag server `ABC_MSA_A1=1` membuka `/msa-users.ht
 
 ## Kompatibilitas demo legacy — operator dan regresi
 
-Bagian ini menjelaskan mode lama `local-demo.mjs`, bukan Start MSA. Untuk kebutuhan regresi/migrasi lokal, operator menjalankan `node local-demo.mjs start` dan `node local-demo.mjs stop`. Shortcut CMD lama dihapus setelah verifikasi; backend, snapshot dan data legacy tetap. Reset Admin Password.cmd hanya untuk mode legacy ini, bukan akun MSA sementara.
+Bagian ini menjelaskan mode lama `local-demo.mjs`, bukan Start MSA. Halaman admin lama (`admin.html`, port Admin 4177 di mode non-portal) sudah dipensiunkan: `/` kini 404 di mode ini; instruksi di bawah yang menyebut login/tab admin lama berlaku sebagai riwayat, gunakan Start MSA dan halaman `msa-*` (portal 4277). Untuk kebutuhan regresi/migrasi lokal, operator menjalankan `node local-demo.mjs start` dan `node local-demo.mjs stop`. Shortcut CMD lama dihapus setelah verifikasi; backend, snapshot dan data legacy tetap. Reset Admin Password.cmd hanya untuk mode legacy ini, bukan akun MSA sementara.
 
 1. Klik dua kali **`node local-demo.mjs start`** di folder proyek. Biarkan jendelanya terbuka. Peluncur memeriksa Node.js 22+, Java JDK 21+, dependensi dan cache emulator. Tunggu empat langkah persiapan sampai **Demo siap**; halaman **Admin 4177** dan **Mentor 4176** baru dibuka setelah emulator dan server diperiksa. Klik Start lagi membuka halaman instance yang sama.
 2. **Pertama kali:** jika akun belum ada, ketik password pilihan sendiri **12–128 karakter**, Enter, lalu ketik ulang. Tulisan/tanda bintang memang tidak muncul. Akun dan fixture disimpan sebelum halaman dibuka. **Berikutnya:** akun, data dan password yang sama digunakan kembali; tidak perlu setup ulang.
@@ -453,7 +453,7 @@ $env:ABC_ADMIN_UIDS='["UID_ADMIN_FIKTIF_YANG_SUDAH_ADA"]'
 4. Chrome **http://127.0.0.1:4177** → login akun fiktif → **Perangkat Mentor** → sekolah/Jumat/kelompok → terbitkan kode. Untuk SDN Pacarkeling V / Hagai gunakan scope **s1/g13** dengan ID sesi server yang memang diizinkan, bukan tanggal sebagai ID. Periksa subtitle mentor efektif. Bagikan kode secara privat ke mentor, jangan screenshot/log kode. Pada **http://127.0.0.1:4176**, masukkan kode ke alur aktivasi yang sudah ada. Penebusan kedua/kode kedaluwarsa harus ditolak.
 5. Kembali ke admin → **Muat ulang perangkat** → periksa cakupan/status → **Cabut akses perangkat** → Batal harus tidak mengubah data; ulangi dan konfirmasi. Pada mentor **Periksa izin** harus menutup akses. Uji logout admin, akun tanpa permission, dan API terputus: data/kode tidak boleh muncul lewat fallback. Reload admin memerlukan login baru.
 
-Tes otomatis terarah: `node --test tests/admin-devices.test.mjs tests/admin-client.test.mjs tests/admin-login.test.mjs` dan `npm.cmd run test:admin-devices`. Runner emulator memerlukan port bebas dan membuat akun/namespace fiktif sementara, termasuk seluruh mapping 3/16; membersihkannya setelah selesai. Jika emulator manual sudah aktif, gunakan environment demo/Auth/Firestore di atas (UID runner `[]`) lalu `node --test tests/emulator/device-management.test.mjs tests/emulator/device-management-ui.mjs`. Screenshot tanpa kode: `screenshots/admin-devices-mobile.png` dan `screenshots/admin-devices-desktop.png`.
+Tes otomatis terarah: `node --test tests/admin-devices.test.mjs tests/admin-client.test.mjs tests/admin-login.test.mjs` dan `node --test tests/emulator/device-management.test.mjs`. Runner emulator memerlukan port bebas dan membuat akun/namespace fiktif sementara, termasuk seluruh mapping 3/16; membersihkannya setelah selesai. Jika emulator manual sudah aktif, gunakan environment demo/Auth/Firestore di atas (UID runner `[]`) lalu `node --test tests/emulator/device-management.test.mjs`. UI perangkat lama (`device-management-ui.mjs`) dipensiunkan; lihat laporan status 2026-11-18 untuk pemetaan cakupan.
 
 Batas: khusus emulator/owner proses lokal tepercaya. Tidak ada produksi, provisioning permission UI, ubah grant perangkat aktif, refresh credential, offline sync, migrasi/CRUD/ekspor dashboard absensi atau daftar kode lama. Daftar perangkat/audit belum dipaginasi; skala lokal saja, maksimum 16 tuple permission yang sudah ditetapkan kontrak. Refresh status perangkat manual; server tetap menolak expiry/revocation setiap request. Pemeriksaan sesi periodik dapat menyembunyikan kode sebelum 5 menit. Android fisik/Safari/Firefox belum diuji. Bagian M2B.5A dan milestone lama di bawah adalah catatan tahap sebelumnya; perluasan route/fitur terkini dijelaskan di sini.
 
@@ -485,7 +485,7 @@ npm.cmd run start:admin
 
 `start:admin` memakai context backend sendiri pada 4177; bearer tidak dibagikan ke API 4175. API 4175 dan CORS mentor tetap seperti M2B.4B. Tidak memerlukan Firestore untuk login admin saja, dependency baru, SDK Firebase browser, produksi atau deployment.
 
-Tes terarah otomatis (port emulator harus bebas): `npm.cmd run test:admin-login`, memakai akun sementara fiktif dan Chrome terisolasi, lalu membersihkan akun/server/browser tes. Bila emulator manual sedang aktif, gunakan environment demo/Auth di atas lalu `node --test tests/emulator/admin-login.test.mjs tests/emulator/admin-login-ui.mjs` untuk memakai instance yang ada. Tes client/HTTP: `node --test tests/admin-client.test.mjs tests/admin-login.test.mjs`. Screenshot baru: `screenshots/admin-auth-mobile.png`, `screenshots/admin-auth-desktop.png`.
+Tes terarah otomatis (port emulator harus bebas): `npm.cmd run test:admin-login` menjalankan `tests/emulator/admin-login.test.mjs` pada emulator sementara fiktif. UI login admin lama (`admin.html`) dipensiunkan; UI portal diuji lewat `tests/msa-portal-browser.mjs`. Tes client/HTTP: `node --test tests/admin-client.test.mjs tests/admin-login.test.mjs`. Screenshot baru: `screenshots/admin-auth-mobile.png`, `screenshots/admin-auth-desktop.png`.
 
 Batas: khusus emulator/owner proses lokal tepercaya, bukan produksi. Belum ada full admin database migration, data/CRUD/ekspor admin server, pairing management UI, credential refresh, sesi persisten antar-reload, global logout seluruh akun/perangkat, audit login terpusat atau offline sync. Limiter hanya memori proses dan reset saat restart. Android fisik/Safari/Firefox belum diverifikasi. Siap untuk fondasi M2B.5B; fitur data demo tidak disalin ke mode secure.
 
@@ -499,12 +499,7 @@ Mode mentor **4176** kini memuat roster dan status absensi dari API M2B.4A **417
 - Setiap load/save mengikat scope yang ditangkap sebelum request. Respons terlambat diabaikan setelah pilihan/izin berubah, termasuk ketika request pada kelompok lama selesai setelah pindah kelompok. Reload kembali ke pemilihan sekolah; pilih Jumat/kelompok yang sama untuk mengambil catatan tersimpan. Tidak ada data demo atau fallback lokal saat API gagal. Revoked/expired menutup alur dan membersihkan data yang tampil. Status API/roster tidak di-cache; service worker v11 tetap shell same-origin saja.
 - CORS opt-in hanya diperluas untuk `GET, PUT /api/attendance` dan `POST /api/attendance/finalize`, `/api/attendance/corrections`, pada origin loopback persis `ABC_MENTOR_ORIGIN` dengan header proof/Authorization/JSON yang sama. Preflight metode/header/origin lain ditolak, admin tetap tanpa CORS, tanpa wildcard/cookie credentials. Kontrak/perilaku transaksi API M2B.4A tidak diubah.
 
-Uji otomatis terarah, memakai Chrome terisolasi dan namespace/akun/roster fiktif sementara:
-
-```powershell
-$env:ABC_JAVA_TCP_FALLBACK='1'
-npm.cmd run test:attendance-ui
-```
+Uji browser absensi Mentor (simpan, koreksi, riwayat) kini ada di `tests/emulator/msa-a2-3-ui.mjs` (jalur akun Mentor); skrip `test:attendance-ui` dan PWA Mentor lama sudah dihapus. Uji API absensi: `npm.cmd run test:attendance`.
 
 JDK/runtime/dependency yang ada dipakai kembali; runner menyalakan/mematikan emulator dan menghapus namespace tes. Jangan jalankan bersamaan dengan emulator manual pada port yang sama. Tes controller/CORS: `node --test tests/mentor-attendance.test.mjs tests/mentor-ui.test.mjs`.
 
@@ -557,7 +552,7 @@ $env:ABC_JAVA_TCP_FALLBACK='1' # bila Windows memerlukan fallback TCP Java
 npm.cmd run test:roster
 ```
 
-Perintah ini menguji metadata/roster bound credential dan suite browser pairing yang diperluas: grant sekolah/kelompok/sesi, snapshot dan kelas siswa, mentor historis/pengganti, loading/kosong, invalid/expired/revoked, reload, private-field exclusion, API 500/network error tanpa fallback serta pairing/storage yang sudah ada. Tes unit terarah: `node --test tests/roster-context.test.mjs tests/mentor-ui.test.mjs`. Regresi: `npm.cmd run check`, `npm.cmd test`, `npm.cmd run test:emulator`. Tidak memerlukan dependency baru. Screenshot `screenshots/mentor-roster-*.png` terpisah dari bukti M2B.3A sebelumnya.
+Perintah ini menguji metadata/roster API bound credential: grant sekolah/kelompok/sesi, snapshot dan kelas siswa, mentor historis/pengganti, invalid/expired/revoked, private-field exclusion, serta API 500/network error tanpa fallback. Tes unit terarah: `node --test tests/roster-context.test.mjs tests/mentor-ui.test.mjs`. Regresi: `npm.cmd run check`, `npm.cmd test`, `npm.cmd run test:emulator`. Tidak memerlukan dependency baru. Screenshot `screenshots/mentor-roster-*.png` terpisah dari bukti M2B.3A sebelumnya.
 
 Untuk uji manual:
 
@@ -580,14 +575,7 @@ Proof request mengikuti format M2B.2 persis: method/target/hash code atau token/
 
 Transport browser memerlukan **opt-in CORS yang sempit**: set `ABC_MENTOR_ORIGIN=http://127.0.0.1:4176` pada proses API atau parameter `mentorOrigin` pada `createRosterServer`. Hanya `/api/pairing/redeem` dan `/api/device/status` menerima origin persis ini, header proof/Authorization yang dibutuhkan dan preflight GET/POST terkait. Tidak ada wildcard, cookie/CORS credentials, akses CORS admin, atau akses roster CORS. Origin lain (termasuk demo port 4173) ditolak; opsi tidak diatur mempertahankan perilaku API tanpa CORS sebelumnya. Ini hanya izin transport: credential/proof, nonce, limiter, expiry dan revocation server tetap wajib. Frontend memakai CSP yang membatasi script ke origin sendiri dan koneksi ke origin sendiri/API loopback yang dikonfigurasi. Kedua server bind loopback saja. Tidak ada Firebase browser SDK/dependency baru.
 
-Uji otomatis lengkap layar pairing:
-
-```powershell
-$env:ABC_JAVA_TCP_FALLBACK='1'  # bila sandbox Windows memerlukan fallback TCP Java
-npm.cmd run test:pairing-ui
-```
-
-Runner memakai Auth/Firestore Emulator demo dan Chrome terisolasi, namespace/akun fiktif sementara, serta API issuance M2B.2 dengan token admin M2B.1 yang sah. Tidak menggunakan akun/data browser pengguna. Playwright memakai runtime yang sudah tersedia (opsional `ABC_PLAYWRIGHT_MODULE` untuk lokasi paket); Chrome dapat diatur lewat `CHROME_PATH`. Tidak memasang paket baru. Suite browser terpisah dari regresi biasa/emulator agar tidak menambah syarat Chrome pada suite tersebut. Screenshot aktivasi, aktif ponsel dan desktop tersimpan pada `screenshots/mentor-pairing-*.png` tanpa kode/token.
+Uji browser aktivasi perangkat Mentor kini ada di `tests/emulator/msa-a2-3-ui.mjs` (jalur akun Mentor); layar pairing PWA lama dan skrip `test:pairing-ui` sudah dihapus.
 
 Untuk menyiapkan **uji manual** setelah prasyarat operator terpenuhi:
 

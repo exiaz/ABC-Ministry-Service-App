@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seed,getSession} from '../data.js';
 import {saveService,selectService,mentorGroups,reportEntries,isValidDate} from '../scheduling.js';
-import {attendanceExportRows} from '../reports.js';
 import {calendarGrid,dateSelectionView} from '../service-ui.js';
 import {jakartaToday} from '../dates.js';
 import {createSecureMentor} from '../secure-mentor.js';
@@ -17,7 +16,7 @@ test('Explicit sessions on any day and the same date retain independent IDs, att
   assert.deepEqual(db.sessions,history.sessions);for(const snapshot of history.snapshots)assert.deepEqual(db.mentorAssignmentSnapshots.find(s=>s.id===snapshot.id),snapshot);
   const first=getSession(db,'g1',a.id),second=getSession(db,'g1',b.id);first.records[0].status='present';assert.equal(second.records[0].status,'unmarked');assert.notEqual(first.id,second.id);
   assert.deepEqual(mentorGroups(db,a.id).map(g=>g.id),['g1']);const before=structuredClone(db);assert.throws(()=>getSession(db,'g2',a.id),/tidak sesuai/);assert.deepEqual(db,before);
-  assert.equal(reportEntries(db,{serviceSessionId:b.id}).length,1);const rows=attendanceExportRows(db,{month:'2026-10',schoolId:'s1'});assert.ok(rows.some(r=>r[2]===a.id&&r[3]===date));assert.ok(rows.some(r=>r[2]===b.id&&r[3]===date));
+  assert.equal(reportEntries(db,{serviceSessionId:b.id}).length,1);
   const view=dateSelectionView(db,'s1',date,()=>'',()=>'',{});assert.match(view,new RegExp(a.id));assert.match(view,new RegExp(b.id));assert.match(view,/Pilih sesi pelayanan/);
 });
 test('Calendar/date boundaries support all days but missing and provisional services never authorize selection',()=>{

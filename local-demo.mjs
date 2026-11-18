@@ -44,7 +44,7 @@ export function controlRequest(address,command){
   return new Promise((resolve,reject)=>{
     const socket=net.createConnection(address);let raw='',done=false;
     const finish=(error,value)=>{if(done)return;done=true;socket.destroy();if(error)reject(error);else resolve(value);};
-    socket.setTimeout(command==='stop'?90000:2500,()=>finish(fail('Jendela demo tidak merespons. Periksa jendela ABC Attendance yang pertama.')));
+    socket.setTimeout(command==='stop'?90000:2500,()=>finish(fail('Jendela demo tidak merespons. Periksa jendela ABC MSA yang pertama.')));
     socket.once('connect',()=>socket.write(command+'\n'));
     socket.on('data',chunk=>{raw+=chunk;if(raw.length>1024)return finish(fail('Respons peluncur tidak valid.'));if(raw.includes('\n')){try{finish(null,JSON.parse(raw.trim()));}catch{finish(fail('Respons peluncur tidak valid.'));}}});
     socket.once('error',error=>['ENOENT','ECONNREFUSED',...(command==='status'?['EPIPE','ECONNRESET']:[])].includes(error.code)?finish(null,null):finish(error));
@@ -153,7 +153,7 @@ export async function prepareDemo(context,auth,{identity=DEMO_ADMIN,assertLocal,
 }
 export async function appsReady({servers}){
   const [api,admin,mentor]=servers.map(s=>'http://127.0.0.1:'+s.address().port);
-  for(const [url,status,mode] of [[api+'/api/admin/session',401,'test-foundation'],[admin+'/',200,'authenticated-admin-emulator'],[mentor+'/',200,'paired-local-fictional-roster']]){
+  for(const [url,status,mode] of [[api+'/api/admin/session',401,'test-foundation'],[admin+'/admin-client.js',200,'authenticated-admin-emulator'],[mentor+'/msa-brand.js',200,'paired-local-fictional-roster']]){
     const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(3000)});await response.body?.cancel();
     if(response.status!==status||response.headers.get('x-abc-mode')!==mode)throw fail('Aplikasi belum siap. Periksa jendela demo lalu coba Start kembali.');
   }
@@ -222,7 +222,7 @@ export async function runDemo({open=openPages,log=console.log,address=controller
   const previous=await controlRequest(address,'status');
   if(previous){
     if(previous.phase==='save-error')throw fail('Stop sebelumnya belum berhasil. Periksa pesan pada jendela pertama lalu ulangi Stop. Jika emulator sudah mati, minta operator meninjau snapshot sebelum menutup jendela tersebut dan menjalankan Start untuk pemulihan berkonfirmasi.');
-    if(previous.phase!=='ready'){log('Demo sedang dimulai/dihentikan. Gunakan jendela ABC Attendance yang pertama.');return;}
+    if(previous.phase!=='ready'){log('Demo sedang dimulai/dihentikan. Gunakan jendela ABC MSA yang pertama.');return;}
     let healthy=false;
     try{if(previous.signature===await serviceSignature(environment())&&previous.ports?.length===3){await appsReady({servers:previous.ports.map(port=>({address:()=>({port})}))});await checkHub();healthy=true;}}catch{}
     if(healthy){await open();log('Demo sudah berjalan dan terverifikasi. Halaman Admin dan Mentor dibuka.');return;}
@@ -343,7 +343,7 @@ export async function recoverAndRun({confirm=confirmRecovery,log=console.log,...
 export async function stopDemo({address=controllerPath(),log=console.log}={}){
   const status=await controlRequest(address,'stop');if(!status){log('Demo dari peluncur ini tidak sedang berjalan. Layanan manual tidak diubah.');return;}
   if(status.phase==='stopped'){log('Demo berhenti. Penyimpanan dan penghentian telah dikonfirmasi peluncur.');return;}
-  if(status.phase==='save-error')throw fail('Data belum tersimpan. Periksa jendela ABC Attendance lalu coba Stop lagi.');
+  if(status.phase==='save-error')throw fail('Data belum tersimpan. Periksa jendela ABC MSA lalu coba Stop lagi.');
   throw fail('Penghentian belum terkonfirmasi. Periksa jendela pertama; jangan tutup paksa.');
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
