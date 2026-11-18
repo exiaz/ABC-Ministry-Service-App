@@ -21,13 +21,13 @@ const active={
   'assignments:manage':['organization','program'],'attendance:summary:read':['organization','group'],
   'students:private:read':['organization','group'],'legacy:read':['organization'],
   'partners:read':['organization'],'partners:write':['organization'],'partner-contact:read':['organization','event'],
+  'volunteers:read':['organization'],'volunteer-contact:read':['organization'],'volunteers:write':['organization'],
   'team:read':['event'],'partners:kinds:manage':['platform'],'divisions:manage':['organization','program'],
   'tags:define':['platform'],'tags:assign':['organization'],
   ...Object.fromEntries(['issue','revoke','read'].map(p=>['devices:pairing:'+p,['group']]))
 };
 const planned={
   ...Object.fromEntries(['read','edit','publish'].map(p=>['rundown:'+p,['event']])),
-  'volunteers:read':['organization'],'volunteer-contact:read':['organization'],'volunteers:write':['organization'],
   'invitations:send':['organization','event'],'inventory:*':['organization','location'],'finance:*':['organization','location']
 };
 export const permissionCatalog=freeze(Object.fromEntries([
@@ -38,10 +38,10 @@ const role=(id,label,permissions,allowedScopes)=>({id,label,kind:'system',status
 export const systemRoles=freeze({
   'platform-superadmin':role('platform-superadmin','Superadmin',Object.keys(active),['platform']),
   'org-owner':role('org-owner','Pemilik organisasi',[...coreRoles.owner,'students:private:read'],['organization']),
-  'org-manager':role('org-manager','Pengelola',[...coreRoles.manager,'students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign'],['organization']),
+  'org-manager':role('org-manager','Pengelola',[...coreRoles.manager,'students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign','volunteers:read','volunteer-contact:read','volunteers:write'],['organization']),
   'org-viewer':role('org-viewer','Pembaca',coreRoles.viewer.slice(),['organization']),
-  supervisor:role('supervisor','Supervisor',[...Object.keys(active).filter(p=>p.startsWith('events:')),'programs:read','assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign'],['organization','program']),
-  staff:role('staff','Staf',['events:read','events:create','events:edit','students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage'],['organization','program']),
+  supervisor:role('supervisor','Supervisor',[...Object.keys(active).filter(p=>p.startsWith('events:')),'programs:read','assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign','volunteers:read','volunteer-contact:read','volunteers:write'],['organization','program']),
+  staff:role('staff','Staf',['events:read','events:create','events:edit','students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage','volunteers:read','volunteer-contact:read','volunteers:write'],['organization','program']),
   leader:role('leader','Pemimpin',['events:calendar:read','attendance:summary:read','students:private:read'],['organization']),
   volunteer:role('volunteer','Volunteer',[],['organization']),
   'legacy-admin-pic':role('legacy-admin-pic','Admin legacy (PIC)',Object.keys(active).filter(p=>p.startsWith('devices:pairing:')),['group'])
