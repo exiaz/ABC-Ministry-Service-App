@@ -7,7 +7,9 @@ import {createRosterServer} from '../backend/server.mjs';
 async function start(t,server){server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));return 'http://127.0.0.1:'+server.address().port;}
 test('Admin shell exposes only its own assets and protected API, without demo or service worker',async t=>{
   const base=await start(t,createAdminServer({adminAuthentication:{async authorize(){return {kind:'unauthenticated'};}}}));
-  const response=await fetch(base);assert.equal(response.status,200);assert.match(await response.text(),/data-admin-mode="authenticated-local"/);assert.equal(response.headers.get('cache-control'),'no-store');
+  // Halaman admin lama dipensiunkan (2026-11-18): mode non-portal tidak lagi menyajikan HTML admin.
+  for(const path of ['/','/index.html','/username.html','/admin.html','/secure-admin.js','/styles.css'])assert.equal((await fetch(base+path)).status,404,path);
+  const client=await fetch(base+'/admin-client.js');assert.equal(client.status,200);assert.equal(client.headers.get('cache-control'),'no-store');
   for(const path of ['/app.js','/data.js','/sw.js','/mentor.html','/backend/admin-auth.mjs','/api/admin/students','/api/attendance','/local-demo.mjs','/provision-demo.mjs','/Reset%20Admin%20Password.cmd','/api/admin/recover-password'])assert.equal((await fetch(base+path)).status,404);
   for(const path of ['/api/admin/pairing-codes','/api/admin/devices','/api/admin/pairing-context'])assert.equal((await fetch(base+path)).status,401);
   assert.equal((await fetch(base+'/api/admin/session')).status,401);

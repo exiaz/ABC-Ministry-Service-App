@@ -153,7 +153,7 @@ export async function prepareDemo(context,auth,{identity=DEMO_ADMIN,assertLocal,
 }
 export async function appsReady({servers}){
   const [api,admin,mentor]=servers.map(s=>'http://127.0.0.1:'+s.address().port);
-  for(const [url,status,mode] of [[api+'/api/admin/session',401,'test-foundation'],[admin+'/',200,'authenticated-admin-emulator'],[mentor+'/',200,'paired-local-fictional-roster']]){
+  for(const [url,status,mode] of [[api+'/api/admin/session',401,'test-foundation'],[admin+'/admin-client.js',200,'authenticated-admin-emulator'],[mentor+'/',200,'paired-local-fictional-roster']]){
     const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(3000)});await response.body?.cancel();
     if(response.status!==status||response.headers.get('x-abc-mode')!==mode)throw fail('Aplikasi belum siap. Periksa jendela demo lalu coba Start kembali.');
   }

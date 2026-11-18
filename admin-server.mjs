@@ -11,7 +11,7 @@ import {createPortalSessions} from './backend/msa-portal-session.mjs';
 import {visualPublicRoute} from './backend/msa-visual-public.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
-const assets=new Map([['/','admin.html'],['/index.html','admin.html'],['/admin-client.js','admin-client.js'],['/secure-admin.js','secure-admin.js'],['/styles.css','styles.css'],['/assets/abc-movement-logo.png','assets/abc-movement-logo.png'],['/icon.svg','icon.svg']]);
+const assets=new Map([['/admin-client.js','admin-client.js'],['/assets/abc-movement-logo.png','assets/abc-movement-logo.png'],['/icon.svg','icon.svg']]);
 assets.set('/admin-devices.js','admin-devices.js');
 assets.set('/admin-activation.js','admin-activation.js');
 assets.set('/admin-accounts.js','admin-accounts.js');
@@ -74,11 +74,9 @@ export function createAdminServer({adminAuthentication,pairing,portal=false}){
       if(url.pathname==='/mentor-account.css'){if(!portal||!adminAuthentication?.a1?.visual){send(404,'Tidak ditemukan.');return;}adminAuthentication.a1.visual.enabled();}
       if(['/msa-core.html','/msa-core.js'].includes(url.pathname)){if(!adminAuthentication?.a1?.core){send(404,'Tidak ditemukan.');return;}adminAuthentication.a1.core.enabled();}
       if(['/msa-events.html','/msa-events.js'].includes(url.pathname)){if(!adminAuthentication?.a1?.events){send(404,'Tidak ditemukan.');return;}adminAuthentication.a1.events.enabled();}
-      const usernamePilot=url.pathname==='/username.html';
       if(['/account-recovery.html','/account-recovery.js'].includes(url.pathname)){
         if(!adminAuthentication?.a1?.recovery){send(404,'Tidak ditemukan.');return;}adminAuthentication.a1.recovery.enabled();
       }
-      if(usernamePilot&&(!adminAuthentication?.a1?.legacyPilot||url.search||!['GET','HEAD'].includes(req.method))){send(404,'Tidak ditemukan.');return;}
       if(['/register.html','/identity-review.html','/msa-registration-ui.js','/msa-intake.css','/account-devices-ui.js','/account-devices.css'].includes(url.pathname)){
         if(!adminAuthentication?.a1?.registration||url.search||!['GET','HEAD'].includes(req.method)){send(404,'Tidak ditemukan.');return;}
         adminAuthentication.a1.registration.enabled();
@@ -91,7 +89,7 @@ export function createAdminServer({adminAuthentication,pairing,portal=false}){
       if(!['GET','HEAD'].includes(req.method)){send(405,'Metode tidak diizinkan.');return;}
       const portalAssets=new Set(['msa-portal.html','msa-portal.js','msa-session.js']);
       const candidate=url.pathname==='/'?'msa-portal.html':url.pathname.slice(1);
-      const file=url.pathname==='/mentor-account.css'?'mentor-account.css':portal&&portalAssets.has(candidate)?candidate:usernamePilot?'admin.html':assets.get(url.pathname);
+      const file=url.pathname==='/mentor-account.css'?'mentor-account.css':portal&&portalAssets.has(candidate)?candidate:assets.get(url.pathname);
       if(!file||url.search){send(404,'Tidak ditemukan.');return;}
       let content;try{content=await readFile(path.join(root,file));}catch(e){if(e.code==='ENOENT'){send(404,'Tidak ditemukan.');return;}throw e;}
       if(portal&&file.endsWith('.html'))content=content.toString().replace(/<body\b/, '<body data-msa-portal="true"');
@@ -99,8 +97,7 @@ export function createAdminServer({adminAuthentication,pairing,portal=false}){
       if(portal&&file.endsWith('.html'))content=content.toString().replace('</head>','<style>body[data-msa-portal] :is(#core-login,#event-login,#msa-login,#review-login,#migration-login,#recovery-login){display:none!important}</style></head>');
       if(portal&&file.endsWith('.html')&&file!=='msa-portal.html')content=content.toString().replace('</main>','<p><a class="btn" href="/">Beranda MSA</a></p></main>');
       if(file==='account-recovery.html')content=content.toString('utf8').replace('__RECOVERY_API__','');
-      if(usernamePilot)content=content.toString('utf8').replace('data-admin-mode="authenticated-local"','data-admin-mode="authenticated-local" data-username-pilot="true"');
-      if(adminAuthentication?.a1?.recovery&&['admin.html','identity-review.html','msa-users.html'].includes(file))content=content.toString('utf8').replace('</main>','<p><a class="btn" href="/account-recovery.html">Lupa kata sandi? / Tinjau pemulihan</a></p></main>');
+      if(adminAuthentication?.a1?.recovery&&['identity-review.html','msa-users.html'].includes(file))content=content.toString('utf8').replace('</main>','<p><a class="btn" href="/account-recovery.html">Lupa kata sandi? / Tinjau pemulihan</a></p></main>');
       const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':file.endsWith('.woff2')?'font/woff2':file.endsWith('.png')?'image/png':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.json')?'application/json; charset=utf-8':'image/svg+xml';
       res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','X-ABC-Mode':'authenticated-admin-emulator','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; "+(file==='visual-studio.html'?"img-src 'self' blob:; ":'')+"script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"});
       res.end(req.method==='HEAD'?undefined:content);
