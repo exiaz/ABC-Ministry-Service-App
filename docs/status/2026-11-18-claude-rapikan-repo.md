@@ -49,8 +49,21 @@ Usulan urutan paket legacy: (1) hapus salinan skill root dan modul yang hanya di
 - Dipertahankan karena masih jalur aktif: rantai Mentor (`mentor-account.*`, `secure-mentor.js`, `data.js`, `scheduling.js`, dll.) dan `admin.html`/`secure-admin.js`/`styles.css` (dilayani `admin-server.mjs` di `/`, terverifikasi baris 14). Pensiun keduanya = paket Codex terpisah (ubah server + suite emulator).
 - Tag arsip remote: `archive/remote/<branch>` untuk 8 branch remote yang belum merge (lokal; perlu di-push sebelum branch remote dihapus).
 
+## Ganti nama ke MSA (worker Haiku, ditinjau orkestrator)
+- `package.json`/`package-lock.json` (baris 2 dan 8): `abc-goes-to-school-prototype` -> `abc-ministry-service-app`.
+- Judul `PROJECT_STATUS.md` dan `.agents/skills/no-ai-slop/SKILL.md`: "ABC Attendance" -> "ABC Ministry Service App (MSA)".
+- `local-demo.mjs`: pesan "jendela ABC Attendance" -> "jendela ABC MSA" (tidak dipakai assertion tes).
+- `README.md`: hapus kalimat yang menyuruh `npm.cmd run test:browser:legacy` (skrip tidak ada, PWA lama sudah dihapus).
+- Tidak diganti (identitas data): `demo-abc-attendance`, `@abc-attendance.test`, nama pipe `abc-attendance-`. Judul tes `tests/roster-api.test.mjs` "PWA ABC Attendance lama sudah dihapus..." dipertahankan karena memang menguji penghapusan itu.
+- Verifikasi: `npm.cmd run check` 286 berkas lulus; tes unit 414/414.
+
+## Admin lama: tidak terpakai, pembersihan ditunda
+- Dengan Start MSA (mode portal) `/` menyajikan `msa-portal.html` (`admin-server.mjs` baris `candidate`); modul portal (`backend/msa-portal-session.mjs:36-43`) tidak menaut `admin.html`/`/username.html`. Fitur perangkat, aktivasi, akun, cadangan, jadwal sudah di halaman `msa-*`.
+- `admin.html`/`secure-admin.js`/`styles.css` hanya tersisa di mode lama: `admin-server.mjs` non-portal (`/`, `/index.html`), pilot `/username.html`, `local-demo.mjs`, tautan pilot non-terpadu di `local-auth-pilot-ui.mjs`.
+- Ditunda karena pembersihan perlu mengubah `tests/stage3.mjs` (daftar tes browser) yang sedang diubah tugas 2E dan belum di-commit. Paket berikutnya (Sonnet medium, setelah 2E di-commit): hapus tiga berkas, ubah rute non-portal `admin-server.mjs`, hapus `tests/emulator/{admin-login-ui,admin-accounts-ui,device-management-ui,backup-ui}.mjs` atau arahkan ke `msa-*`, sesuaikan `msa-a2-1-ui.mjs`, `msa-a2-1.test.mjs`, `msa-portal.test.mjs`, `msa-branding.test.mjs`, `auth-pilot-browser.mjs`, `tests/stage3.mjs`, `tests/emulator/run.mjs`; jalankan suite emulator.
+
 ## Kontrak yang berubah
-Launcher `Test ABC Attendance.cmd` hilang; gunakan `Test MSA.cmd`. Ekspor `groupManagementRows`, `mentorSelectionLabel`, `groupsWithAssignmentsView`, `assignmentControls`, `birthdayOverview`, `birthdayInYear`, `ageOn`, `studentExportData`, `attendanceExportData`, `attendanceExportRows`, `planStudentImport`, `commitStudentImport`, `importBirthdate` hilang bersama berkasnya. Tidak ada halaman, endpoint, `id`/`data-*` atau teks UI yang berubah.
+Nama paket npm: `abc-goes-to-school-prototype` -> `abc-ministry-service-app`. Launcher `Test ABC Attendance.cmd` hilang; gunakan `Test MSA.cmd`. Ekspor `groupManagementRows`, `mentorSelectionLabel`, `groupsWithAssignmentsView`, `assignmentControls`, `birthdayOverview`, `birthdayInYear`, `ageOn`, `studentExportData`, `attendanceExportData`, `attendanceExportRows`, `planStudentImport`, `commitStudentImport`, `importBirthdate` hilang bersama berkasnya. Tidak ada halaman, endpoint, `id`/`data-*` atau teks UI yang berubah.
 
 ## Kebutuhan integrasi
 - Versi cache `sw.js`: tidak

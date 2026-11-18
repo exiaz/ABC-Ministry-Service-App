@@ -1,4 +1,4 @@
-# ABC Attendance — status revisi
+# ABC Ministry Service App (MSA) — status revisi
 
 ## 16 November 2026 — 1C-M2 `msa-authz` dipasang di balik flag
 

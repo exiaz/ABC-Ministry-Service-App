@@ -5,7 +5,7 @@ description: Edit or audit writing on explicit request, or substantially rewrite
 
 # No AI slop
 
-## Penerapan di ABC Attendance
+## Penerapan di ABC Ministry Service App (MSA)
 
 Gunakan hanya pada kondisi dalam deskripsi; batas aktivasi proyek ada di [AGENTS.md](../../../AGENTS.md). Acuan tetap: [MASTER_BRIEF.md](../../../MASTER_BRIEF.md) untuk aturan aplikasi, [PROJECT_STATUS.md](../../../PROJECT_STATUS.md) untuk status/bukti tes, dan [README.md](../../../README.md) untuk petunjuk operasional. Baca hanya bagian yang diperlukan.
 
