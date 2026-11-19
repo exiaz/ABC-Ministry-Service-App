@@ -1,0 +1,798 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Mockup Akses Organisasi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<style>
+/* Tata letak: bilah kontrol di atas, panggung berisi bingkai perangkat (360/768/1365) yang diskalakan agar muat, lalu alasan desain dan daftar risiko. Gaya "Pil", sengaja satu tema terang. */
+:root{
+  --bg:#ffffff; --fg:#231f20; --muted:#5c5350; --red:#c81e1e; --red-h:#a31717;
+  --yel:#f8ed32; --blue:#64a4d9; --blue-t:#1d5f99; --line:#e8eaec; --ctl:#857a76;
+  --pale:#dae9f6; --soft:#f6f6f6; --float:0 8px 24px rgba(35,31,32,.18);
+  --f-display:"Baloo 2","Nunito Sans",system-ui,sans-serif;
+  --f-body:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--soft);color:var(--fg);font:400 16px/24px var(--f-body);margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue-t);outline-offset:2px}
+.d{font-family:var(--f-display);letter-spacing:0}
+.hero{font:800 48px/52px var(--f-display)}
+.h1{font:800 28px/32px var(--f-display);margin:0;text-wrap:balance}
+.h2{font:700 20px/24px var(--f-display);margin:0;text-wrap:balance}
+.cap{font:600 14px/20px var(--f-body)}
+.lbl{font:700 12px/16px var(--f-body);letter-spacing:.04em}
+.muted{color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- halaman luar ---------- */
+.page{max-width:1480px;margin:0 auto;padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:24px}
+.ptop{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.ptop p{margin:4px 0 0;max-width:68ch}
+.controls{background:var(--bg);border:1px solid var(--line);border-radius:32px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.crow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.crow>.lbl{min-width:72px;color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:48px;padding:0 18px;border:0;border-radius:999px;background:var(--soft);font:800 14px/20px var(--f-body);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--fg);color:#fff}
+.seg button:hover{background:#ebebeb}
+.seg button[aria-pressed="true"]:hover{background:#000}
+.switch{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 18px 0 8px;border-radius:999px;background:var(--soft);border:0;cursor:pointer;font:800 14px/20px var(--f-body)}
+.switch .knob{width:48px;height:32px;border-radius:999px;background:#fff;border:1.5px solid var(--ctl);position:relative;flex:none}
+.switch .knob::after{content:"";position:absolute;top:3px;left:3px;width:23px;height:23px;border-radius:999px;background:var(--ctl);transition:left .15s}
+.switch[aria-checked="true"] .knob{background:var(--fg);border-color:var(--fg)}
+.switch[aria-checked="true"] .knob::after{left:19px;background:var(--yel)}
+.stagewrap{background:var(--bg);border:1px solid var(--line);border-radius:40px;padding:24px 16px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.stagecap{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;width:100%;max-width:1365px;align-items:center}
+.stage{width:100%;display:flex;justify-content:center;overflow:hidden}
+.scaler{transform-origin:top left}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.note{background:var(--bg);border:1px solid var(--line);border-radius:32px;padding:24px;min-width:0}
+.note h3{margin:0 0 8px}
+.note p{margin:0 0 8px}
+.risk ol{margin:12px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:10px}
+.risk li{padding-left:4px}
+.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border-radius:999px;font:700 12px/16px var(--f-body);background:var(--soft);vertical-align:2px}
+
+/* ---------- bingkai perangkat ---------- */
+.frame{position:relative;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:32px;display:flex;flex-direction:column;container-type:inline-size}
+.frame.d{border-radius:20px}
+.banner{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 4px 0 16px;background:var(--blue);color:var(--fg);font:700 14px/20px var(--f-body)}
+.banner span{flex:1}
+.ib{width:48px;height:48px;flex:none;border:0;border-radius:999px;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:inherit}
+.ib.soft{background:var(--soft)}
+.ib:hover{background:rgba(35,31,32,.08)}
+.body{flex:1;min-height:0;display:flex;position:relative}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.pad{padding:16px 16px 120px;display:flex;flex-direction:column;gap:16px}
+.t .pad{padding:24px 32px 132px}
+.d .pad{padding:32px 40px 48px;gap:24px}
+
+/* atas ponsel */
+.mtop{flex:none;position:relative;z-index:6;display:flex;align-items:center;gap:8px;padding:12px 16px 8px;background:var(--bg)}
+.t .mtop{padding:16px 32px 8px}
+.mtop .grow{flex:1;min-width:0}
+.av{width:48px;height:48px;flex:none;border-radius:999px;display:flex;align-items:center;justify-content:center;font:800 16px/20px var(--f-body);background:var(--soft)}
+.av.s{width:40px;height:40px;font-size:14px}
+.av.xs{width:32px;height:32px;font-size:12px}
+.av.y{background:var(--yel)}.av.b{background:var(--blue)}.av.p{background:var(--pale)}.av.k{background:var(--fg);color:#fff}
+
+/* chip organisasi */
+.orgchip{display:inline-flex;align-items:center;gap:8px;min-height:48px;max-width:100%;padding:4px 14px 4px 4px;border:1.5px solid var(--ctl);border-radius:999px;background:var(--bg);cursor:pointer;font:800 16px/20px var(--f-body);text-align:left}
+.orgchip:hover{background:var(--soft)}
+.orgchip .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.orgchip[disabled]{cursor:default;color:var(--muted);background:var(--soft);border-color:var(--soft)}
+.orglabel{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:4px 16px 4px 4px;border-radius:999px;background:var(--soft);font:800 16px/20px var(--f-body);max-width:100%}
+.orglabel .k{font:700 12px/16px var(--f-body);color:var(--muted);display:block}
+.subadge{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 10px;border-radius:999px;background:var(--fg);color:#fff;font:800 12px/16px var(--f-body);white-space:nowrap}
+.subadge svg{color:var(--yel)}
+.surow{flex:none;padding:0 16px 8px;background:var(--bg)}
+.t .surow{padding:0 32px 8px}
+
+/* navigasi pil */
+.pillnav{position:absolute;left:16px;right:16px;bottom:16px;z-index:8;height:72px;border-radius:999px;background:var(--bg);border:1px solid var(--line);box-shadow:var(--float);display:flex;align-items:center;padding:0 8px;gap:2px}
+.t .pillnav{left:50%;right:auto;width:480px;transform:translateX(-50%)}
+.tab{flex:1;min-width:0;height:56px;border:0;border-radius:999px;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 12px/16px var(--f-body);cursor:pointer}
+.tab[aria-current="page"]{background:var(--yel);color:var(--fg);font-weight:800}
+.fab{flex:none;width:56px;height:56px;margin:0 4px;border:0;border-radius:999px;background:var(--fg);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font:800 14px/16px var(--f-body)}
+.fab:hover{background:#000}
+
+/* sidebar desktop */
+.side{width:272px;flex:none;border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:12px;background:var(--bg);overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px}
+.brand .mk{width:40px;height:40px;border-radius:999px;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font:800 14px/16px var(--f-display)}
+.brand b{font:800 16px/18px var(--f-display);display:block}
+.brand small{font:700 12px/16px var(--f-body);color:var(--muted)}
+.snav{display:flex;flex-direction:column;gap:4px}
+.sitem{min-height:52px;padding:0 18px;border-radius:999px;display:flex;align-items:center;gap:14px;font:700 16px/20px var(--f-body);color:var(--muted);text-decoration:none;border:0;background:transparent;cursor:pointer;width:100%;text-align:left}
+.sitem[aria-current="page"]{background:var(--yel);color:var(--fg);font-weight:800}
+.sitem:hover{background:var(--soft)}
+.sitem[aria-current="page"]:hover{background:var(--yel)}
+.suser{margin-top:auto;display:flex;align-items:center;gap:12px;padding:10px;border-radius:999px;background:var(--soft)}
+.suser b{display:block;font:800 14px/18px var(--f-body)}
+.dhead{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 40px;border-bottom:1px solid var(--line);position:relative;z-index:6;background:var(--bg)}
+.dhead-r{display:flex;align-items:center;gap:12px;position:relative}
+
+/* kartu, panel */
+.card{background:var(--soft);border-radius:32px;padding:20px}
+.panel{border-radius:40px;padding:24px;position:relative;overflow:hidden}
+.panel.red{background:var(--red);color:#fff}
+.panel.ink{background:var(--fg);color:#fff}
+.chipw{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 14px;border-radius:999px;background:#fff;color:var(--fg);font:800 12px/16px var(--f-body)}
+.row{display:flex;align-items:center;gap:12px}
+.mrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 12px 8px 8px;border-radius:999px;background:var(--soft)}
+.mrow .ico{width:48px;height:48px;border-radius:999px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.mrow .tx{flex:1;min-width:0}
+.mrow .tx b{display:block;font:800 16px/20px var(--f-body)}
+.grid3{display:grid;gap:12px}
+.d .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.t .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
+.homegrid{display:grid;gap:16px}
+.d .homegrid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+/* tombol */
+.btn{min-height:60px;padding:0 28px;border:0;border-radius:999px;font:800 16px/20px var(--f-body);display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.btn.pri{background:var(--red);color:#fff}
+.btn.pri:hover{background:var(--red-h)}
+.btn.sec{background:var(--soft);color:var(--fg)}
+.btn.sec:hover{background:#ebebeb}
+.btn.sm{min-height:48px;padding:0 20px}
+.btn.full{width:100%}
+.linkbtn{min-height:48px;padding:0 4px;border:0;background:transparent;color:var(--red);font:800 14px/20px var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.dis{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 6px 0 16px;border-radius:999px;background:var(--soft);color:var(--muted);font:800 14px/20px var(--f-body);cursor:not-allowed}
+.dis .tag{background:#fff}
+
+/* isian */
+.field label{display:block;font:700 14px/20px var(--f-body);margin-bottom:6px}
+.inp{display:flex;align-items:center;gap:10px;height:56px;padding:0 18px;border:1.5px solid var(--ctl);border-radius:999px;background:var(--bg)}
+.inp input,.inp select{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;font-size:16px}
+.inp:focus-within{outline:3px solid var(--blue-t);outline-offset:2px}
+.inp.disabled{background:var(--soft);border-color:var(--soft);color:var(--muted)}
+select.native{appearance:none;-webkit-appearance:none;cursor:pointer}
+.inp .chev{pointer-events:none;flex:none}
+
+/* daftar organisasi */
+.olist{display:flex;flex-direction:column;gap:8px}
+.orow{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 12px 8px 8px;border-radius:999px;border:0;background:var(--soft);text-align:left;cursor:pointer}
+.orow:hover{background:#ededed}
+.orow[aria-checked="true"]{background:var(--pale)}
+.orow .tx{flex:1;min-width:0}
+.orow .tx b{display:block;font:800 16px/20px var(--f-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.orow .tx span{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font:600 14px/20px var(--f-body);color:var(--muted)}
+.radio{width:28px;height:28px;flex:none;border-radius:999px;border:2px solid var(--ctl);background:#fff;display:flex;align-items:center;justify-content:center}
+.orow[aria-checked="true"] .radio{background:var(--fg);border-color:var(--fg);color:#fff}
+.st{display:inline-flex;align-items:center;gap:4px;font:700 12px/16px var(--f-body);color:var(--fg)}
+.st.off{color:var(--muted)}
+
+/* kartu gerbang A2 */
+.ocards{display:grid;gap:12px}
+.t .ocards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.d .ocards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ocard{display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:32px;border:1.5px solid var(--line);background:var(--bg);text-align:left;cursor:pointer;width:100%}
+.ocard:hover{border-color:var(--ctl)}
+.ocard .top{display:flex;align-items:center;gap:12px}
+.ocard .top b{font:800 20px/24px var(--f-display);display:block}
+.mods{display:flex;flex-wrap:wrap;gap:6px}
+.mod{display:inline-flex;align-items:center;min-height:28px;padding:0 12px;border-radius:999px;background:var(--pale);font:700 12px/16px var(--f-body)}
+.ctxbar{flex:none;margin:0 16px 8px;display:flex;align-items:center;gap:10px;min-height:60px;padding:6px 6px 6px 16px;border-radius:999px;background:var(--yel)}
+.t .ctxbar{margin:0 32px 8px}
+.d .ctxbar{margin:0}
+.ctxbar .tx{flex:1;min-width:0}
+.ctxbar .tx b{display:block;font:800 16px/20px var(--f-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctxbar .ganti{min-height:48px;padding:0 18px;border:0;border-radius:999px;background:#fff;font:800 14px/20px var(--f-body);cursor:pointer}
+
+/* lembar bawah, menu */
+.ovl{position:absolute;inset:0;z-index:20;background:rgba(35,31,32,.55)}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:21;max-height:86%;overflow:auto;background:var(--bg);border-radius:40px 40px 0 0;box-shadow:var(--float);padding:12px 16px 24px;display:flex;flex-direction:column;gap:12px}
+.grip{width:40px;height:4px;border-radius:999px;background:var(--line);margin:0 auto}
+.pop{position:absolute;z-index:22;background:var(--bg);border:1px solid var(--line);border-radius:32px;box-shadow:var(--float);padding:16px;display:flex;flex-direction:column;gap:12px;width:380px;max-height:520px;overflow:auto}
+.pop.navmenu{left:16px;right:16px;width:auto;bottom:104px;max-height:70%}
+.t .pop.navmenu{left:50%;right:auto;width:480px;transform:translateX(-50%)}
+
+/* peringatan */
+.alertbox{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:32px;border:2px solid var(--red);background:var(--bg)}
+.alertbox svg{color:var(--red);flex:none;margin-top:2px}
+.alertbox b{display:block;font:800 16px/20px var(--f-body)}
+.state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:32px 20px;border-radius:40px;background:var(--soft)}
+.state .big{width:72px;height:72px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+.state p{margin:0;max-width:44ch}
+.skel{background:#ececec;border-radius:999px}
+.skel.card{border-radius:32px}
+@keyframes pulse{50%{opacity:.55}}
+.skel{animation:pulse 1.4s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite}
+@media (prefers-reduced-motion:reduce){.skel,.spin{animation:none}.switch .knob::after{transition:none}}
+
+/* ---------- Layar B ---------- */
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.step{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 6px;border-radius:999px;background:var(--soft);font:800 14px/20px var(--f-body);color:var(--muted)}
+.step i{font-style:normal;width:28px;height:28px;border-radius:999px;background:#fff;display:flex;align-items:center;justify-content:center;font:800 12px/16px var(--f-body);color:var(--fg)}
+.step.on{background:var(--fg);color:#fff}
+.step.on i{background:var(--yel)}
+.step.done{color:var(--fg)}
+.step.done i{background:var(--pale)}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}
+.fchip{min-height:48px;padding:0 16px;border:0;border-radius:999px;background:var(--soft);font:800 14px/20px var(--f-body);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.fchip[aria-pressed="true"]{background:var(--fg);color:#fff}
+.alist{display:flex;flex-direction:column;gap:8px}
+.arow{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 12px 8px 8px;border-radius:999px;border:0;background:var(--soft);text-align:left;cursor:pointer}
+.arow[aria-pressed="true"]{background:var(--pale)}
+.arow .tx{flex:1;min-width:0}
+.arow .tx b{display:block;font:800 16px/20px var(--f-body)}
+.arow .tx span{font:600 14px/20px var(--f-body);color:var(--muted)}
+.accsum{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 12px 12px 12px;border-radius:32px;background:var(--soft)}
+.accsum .tx{flex:1;min-width:160px}
+.accsum .tx b{display:block;font:800 16px/20px var(--f-body)}
+.counts{display:flex;flex-wrap:wrap;gap:6px}
+.dec{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 8px;border-radius:999px;font:800 14px/20px var(--f-body);white-space:nowrap}
+.dec.ok{background:var(--pale);color:var(--blue-t)}
+.dec.no{background:var(--bg);color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red)}
+.cat{border-radius:32px;background:var(--soft)}
+.cat>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px 8px 20px;cursor:pointer;border-radius:32px}
+.cat>summary::-webkit-details-marker{display:none}
+.cat>summary .tx{flex:1;min-width:0}
+.cat>summary .tx b{display:block;font:700 20px/24px var(--f-display)}
+.cat>summary .chev{transition:transform .15s;flex:none}
+.cat[open]>summary .chev{transform:rotate(180deg)}
+.cat .rows{display:flex;flex-direction:column;gap:8px;padding:0 8px 8px}
+.prow{background:var(--bg);border-radius:24px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start}
+.pname{font:800 16px/20px var(--f-body)}
+.pcode{font:600 12px/16px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);word-break:break-all}
+.why{grid-column:1/-1}
+.why>summary{list-style:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 0;cursor:pointer;font:600 14px/20px var(--f-body)}
+.why>summary::-webkit-details-marker{display:none}
+.why>summary .chev{flex:none;transition:transform .15s;color:var(--muted)}
+.why[open]>summary .chev{transform:rotate(90deg)}
+.why>summary u{text-decoration:none;border-bottom:1px dotted var(--ctl)}
+.why>div{margin:2px 0 4px 22px;padding:10px 14px;border-radius:20px;background:var(--soft);font:400 14px/20px var(--f-body)}
+.supnote{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-radius:32px;background:var(--fg);color:#fff}
+.supnote svg{color:var(--yel);flex:none;margin-top:2px}
+@media (prefers-reduced-motion:reduce){.cat>summary .chev,.why>summary .chev{transition:none}}
+/* tabel B2 */
+.tblwrap{overflow-x:auto;border-radius:32px;border:1px solid var(--line)}
+table.perm{width:100%;border-collapse:collapse;font:400 14px/20px var(--f-body)}
+table.perm th{text-align:left;font:700 12px/16px var(--f-body);letter-spacing:.04em;color:var(--muted);padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+table.perm td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+table.perm tr.grp td{background:var(--soft);font:700 16px/20px var(--f-display);padding:10px 16px}
+table.perm tr.grp td span{font:600 12px/16px var(--f-body);color:var(--muted);margin-left:8px}
+table.perm tr:last-child td{border-bottom:0}
+.why.tbl>summary{min-height:32px}
+.why.tbl>div{margin-left:0}
+.fbar{display:grid;gap:12px}
+.d .fbar{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:end}
+.t .fbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.mlist .grph{display:flex;align-items:baseline;gap:8px;padding:8px 4px 0}
+/* B3 */
+.cattiles{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.d .cattiles,.t .cattiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ctile{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:32px;border:0;background:var(--soft);text-align:left;cursor:pointer;min-width:0}
+.ctile[aria-pressed="true"]{background:var(--fg);color:#fff}
+.ctile b{font:700 16px/20px var(--f-display)}
+.bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#fff;gap:2px}
+.bar i{display:block;height:100%}
+.bar .a{background:var(--blue)}
+.bar .n{background:repeating-linear-gradient(45deg,var(--red) 0 3px,#fff 3px 6px)}
+.ctile[aria-pressed="true"] .bar{background:#fff}
+.ctile .nums{font:700 12px/16px var(--f-body)}
+.reasons{display:flex;flex-direction:column;gap:8px}
+.rgrp{border-radius:32px;background:var(--soft)}
+.rgrp>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 16px;cursor:pointer;border-radius:32px}
+.rgrp>summary::-webkit-details-marker{display:none}
+.rgrp>summary .n{width:32px;height:32px;border-radius:999px;background:#fff;color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red);display:flex;align-items:center;justify-content:center;font:800 14px/16px var(--f-body);flex:none}
+.rgrp>summary .tx{flex:1;min-width:0;font:700 14px/20px var(--f-body)}
+.rgrp ul{margin:0;padding:0 16px 14px 60px;display:flex;flex-direction:column;gap:6px;font:600 14px/20px var(--f-body)}
+.b3grid{display:grid;gap:16px}
+.d .b3grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+.b1grid{display:grid;gap:16px}
+.d .b1grid{grid-template-columns:400px minmax(0,1fr);align-items:start}
+.box{border:1px solid var(--line);border-radius:32px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+</style>
+
+<div class="page">
+  <header class="ptop">
+    <div>
+      <div class="lbl muted">ABC MINISTRY SERVICE APP · MOCKUP UNTUK DIPILIH</div>
+      <h1 class="h1" style="font-size:32px;line-height:36px">Akses organisasi</h1>
+      <p class="muted">Layar A: pemilih organisasi di kerangka portal. Layar B: inspektor akses efektif khusus Superadmin, baca saja. Semua nama dan organisasi fiktif, tanpa data anak.</p>
+    </div>
+  </header>
+
+  <section class="controls" aria-label="Pengaturan mockup">
+    <div class="crow"><span class="lbl">LAYAR</span><div class="seg" id="c-screen"></div></div>
+    <div class="crow"><span class="lbl">VARIAN</span><div class="seg" id="c-var"></div></div>
+    <div class="crow"><span class="lbl">LEBAR</span><div class="seg" id="c-width"></div></div>
+    <div class="crow"><span class="lbl">KEADAAN</span><div class="seg" id="c-state"></div></div>
+    <div class="crow" id="c-su-row"><span class="lbl">MODE</span><button type="button" class="switch" id="c-su" role="switch" aria-checked="false"><span class="knob"></span>Superadmin melihat semua organisasi</button></div>
+  </section>
+
+  <section class="stagewrap" aria-label="Pratinjau">
+    <div class="stagecap"><span class="h2" id="cap-title"></span><span class="cap muted" id="cap-meta"></span></div>
+    <div class="stage" id="stage"><div class="scaler" id="scaler"></div></div>
+  </section>
+
+  <section class="notes" id="notes"></section>
+
+  <section class="note risk">
+    <h2 class="h2">Bagian yang berisiko menyiratkan izin yang tidak didukung data</h2>
+    <ol>
+      <li><b>Daftar modul di Beranda (Layar A).</b> Data hanya menyebut modul aktif per organisasi, bukan apakah orang ini boleh membukanya. Label dibuat "Modul aktif di organisasi ini", dan halaman modul tetap harus memeriksa izin sendiri.</li>
+      <li><b>Tombol tengah navigasi.</b> Di mockup dipakai untuk "Cari" (A1, A2) atau ganti organisasi (A3). Jangan diganti "Buat" atau "Tambah" karena itu menyiratkan izin membuat yang tidak tercantum di data.</li>
+      <li><b>Kartu penugasan.</b> Label tugas dan tanggal berakhir tersedia, tetapi tautan ke aksi turunan (misalnya "Kelola pelayanan Natal") tidak boleh ditambahkan tanpa data izin.</li>
+      <li><b>Status "Nonaktif" dan organisasi di luar keanggotaan.</b> Hanya tampil di mode Superadmin. Di mode biasa daftar hanya berisi organisasi yang dikirim server.</li>
+      <li><b>Teks rinci alasan di Layar B.</b> Kalimat seperti "pembatasan aktif menolak izin ini" dan nama sumber kedaluwarsa (Penugasan PIC Paskah) adalah contoh. Teks rinci harus berasal dari server, bukan disusun di klien.</li>
+      <li><b>Hitungan "7 dari 15".</b> Hanya benar jika server mengirim seluruh katalog izin, termasuk yang ditolak. Jika server hanya mengirim izin yang dievaluasi, hitungan dan ubin kategori menyesatkan.</li>
+      <li><b>Tautan nonaktif "Lihat riwayat perubahan".</b> Meski berlabel "Belum tersedia", keberadaannya bisa dibaca sebagai janji bahwa riwayat sedang dicatat.</li>
+      <li><b>"Pilih akun lain" di Layar B.</b> Label sengaja tidak memakai "Ubah" agar tidak terbaca sebagai mengubah izin. Hindari ikon pensil di mana pun di Layar B.</li>
+      <li><b>Sesi berakhir dan akses dicabut.</b> Layar tidak boleh menampilkan data tersimpan dari organisasi yang dicabut. Mockup mengosongkan isi, tetapi implementasi harus juga membersihkan cache.</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* ---------- ikon (garis 2px, ujung bulat) ---------- */
+var I={
+ info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+ x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ chev:'<path d="m6 9 6 6 6-6"/>',
+ chevR:'<path d="m9 18 6-6-6-6"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
+ checkC:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+ xC:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+ home:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ clip:'<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+ cal:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+ grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+ wifiOff:'<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+ lock:'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ eye:'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+ shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+ bldg:'<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+ brief:'<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+ refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+ login:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
+ pause:'<circle cx="12" cy="12" r="10"/><path d="M10 15V9"/><path d="M14 15V9"/>',
+ history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+ loader:'<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+ layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+ chart:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+ key:'<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>'
+};
+function ic(n,s,w){s=s||20;w=w||2;return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>';}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+/* ---------- data fiktif ---------- */
+var MOD={pk:'Beranda pelayanan & kalender',og:'Organisasi, program & keanggotaan',dk:'Dasbor kehadiran'};
+var MODIC={pk:'cal',og:'users',dk:'chart'};
+var ORGS=[
+ {id:'yc',nama:'Yayasan Contoh',ini:'YC',av:'y',aktif:true,mod:['pk','og','dk']},
+ {id:'abc',nama:'ABC Contoh',ini:'AC',av:'b',aktif:true,mod:['pk','dk']},
+ {id:'gbi',nama:'GBI Contoh',ini:'GC',av:'p',aktif:true,mod:['pk']}
+];
+var ORGS_SU=ORGS.concat([
+ {id:'pc',nama:'Persekutuan Contoh',ini:'PC',av:'',aktif:true,mod:['pk']},
+ {id:'ycs',nama:'Yayasan Contoh Selatan',ini:'YS',av:'',aktif:true,mod:['pk','og']},
+ {id:'gct',nama:'Gereja Contoh Timur',ini:'GT',av:'',aktif:false,mod:[]}
+]);
+var TUGAS=[{org:'gbi',label:'PIC Pelayanan Natal GBI Contoh, sampai 22 Des'}];
+var ACC=[
+ {u:'rafael.s',n:'Rafael Santoso',k:'Volunteer',ini:'RS'},
+ {u:'rafaela.m',n:'Rafaela Martha',k:'Staf',ini:'RM'},
+ {u:'raf.wijaya',n:'Rafi Wijaya',k:'Supervisor',ini:'RW'}
+];
+var ACC_TAMU={u:'tamu.uji',n:'Tamu Uji',k:'Volunteer',ini:'TU'};
+var ACC_SU={u:'sinta.h',n:'Sinta Hartono',k:'Staf',ini:'SH'};
+var CATS=[
+ {id:'sis',n:'Sistem'},{id:'org',n:'Organisasi'},{id:'pel',n:'Pelayanan'},
+ {id:'pen',n:'Penugasan'},{id:'keh',n:'Kehadiran & data anak'},{id:'per',n:'Perangkat'}
+];
+var R={
+ pemberian:{s:'Pemberian: Pengelola · organisasi Yayasan Contoh',d:'Akun menerima pemberian Pengelola di Yayasan Contoh. Pemberian ini masih berlaku.'},
+ penugasan:{s:'Penugasan: PIC Pelayanan Natal · berakhir 22 Des',d:'Izin ikut penugasan PIC Pelayanan Natal dan berhenti otomatis setelah 22 Des.'},
+ lama:{s:'Sumber lama: keanggotaan Stage 8',d:'Berasal dari keanggotaan Stage 8 di sistem lama.'},
+ nosrc:{s:'Tidak ada sumber',d:'Tidak ada pemberian, penugasan, atau sumber lama yang memberi izin ini.'},
+ dibatasi:{s:'Dibatasi: pembatasan aktif',d:'Pembatasan aktif pada akun ini menolak izin ini.'},
+ kategori:{s:'Kategori akun tidak boleh membaca data privat anak',d:'Akun berkategori Volunteer tidak boleh membaca data privat anak, apa pun sumbernya.'},
+ kedaluwarsa:{s:'Sumber kedaluwarsa',d:'Sumber terakhir sudah berakhir: Penugasan PIC Pelayanan Paskah, berakhir 20 Apr.'},
+ revisi:{s:'Revisi akun berubah, perlu diberikan ulang',d:'Revisi akun berubah setelah izin diberikan. Izin ini perlu diberikan ulang.'},
+ delegasi:{s:'Pemberi delegasi kehilangan hak, perlu ditugaskan ulang',d:'Orang yang mendelegasikan izin ini tidak lagi punya hak tersebut. Akun perlu ditugaskan ulang.'},
+ belum:{s:'Izin belum tersedia',d:'Izin ini sudah dirancang tetapi belum tersedia di aplikasi.'},
+ super:{s:'Superadmin absolut; pembatasan tidak berlaku',d:'Akun ini Superadmin. Semua izin diizinkan dan pembatasan tidak berlaku.'}
+};
+var PERMS=[
+ {c:'sis',n:'Kelola akun pengguna',k:'sistem.akun.kelola',ok:false,r:'nosrc'},
+ {c:'sis',n:'Lihat log audit',k:'sistem.audit.lihat',ok:false,r:'belum'},
+ {c:'org',n:'Lihat profil organisasi',k:'organisasi.profil.lihat',ok:true,r:'pemberian'},
+ {c:'org',n:'Kelola program',k:'organisasi.program.kelola',ok:true,r:'pemberian'},
+ {c:'org',n:'Kelola keanggotaan',k:'organisasi.anggota.kelola',ok:false,r:'dibatasi'},
+ {c:'pel',n:'Lihat jadwal pelayanan',k:'pelayanan.jadwal.lihat',ok:true,r:'lama'},
+ {c:'pel',n:'Buat pelayanan',k:'pelayanan.buat',ok:true,r:'penugasan'},
+ {c:'pel',n:'Terbitkan pelayanan',k:'pelayanan.terbitkan',ok:false,r:'kedaluwarsa'},
+ {c:'pen',n:'Lihat penugasan',k:'penugasan.lihat',ok:true,r:'penugasan'},
+ {c:'pen',n:'Tugaskan Volunteer',k:'penugasan.tugaskan',ok:false,r:'delegasi'},
+ {c:'keh',n:'Catat kehadiran',k:'kehadiran.catat',ok:true,r:'penugasan'},
+ {c:'keh',n:'Ekspor rekap kehadiran',k:'kehadiran.ekspor',ok:false,r:'revisi'},
+ {c:'keh',n:'Baca data privat anak',k:'anak.privat.baca',ok:false,r:'kategori'},
+ {c:'per',n:'Lihat perangkat terdaftar',k:'perangkat.lihat',ok:true,r:'pemberian'},
+ {c:'per',n:'Aktifkan perangkat absensi',k:'perangkat.aktifkan',ok:false,r:'nosrc'}
+];
+
+/* ---------- keadaan mockup ---------- */
+var S={screen:'A',v:1,w:360,stA:'banyak',stB:'hasil',su:false,banner:true,picker:true,cur:'yc',filter:'semua',cat:'pel'};
+var STA=[['satu','Satu organisasi'],['banyak','Banyak organisasi'],['memuat','Memuat'],['galat','Galat jaringan'],['sesi','Sesi berakhir'],['dicabut','Organisasi dicabut']];
+var STB=[['kosong','Belum memilih akun'],['hasil','Hasil campuran'],['tanpa','Akun tanpa akses'],['super','Akun Superadmin'],['memuat','Memuat'],['galat','Galat'],['bukan','Dibuka bukan Superadmin']];
+var VN={A:['Kapsul header + lembar bawah','Gerbang pemilih + bilah konteks','Pemilih di navigasi'],B:['Alur bertahap','Tabel padat','Ringkasan dulu']};
+var NOTES={
+ A:[
+  {a:'Organisasi aktif selalu ada di kapsul paling atas, jadi pengguna melihatnya sebelum membaca isi apa pun. Di 360 px pemilih muncul sebagai lembar bawah yang mudah dijangkau ibu jari, di desktop sebagai menu di header kanan, mengikuti pola umum pemilih ruang kerja.',k:'Kapsul memakan lebar header di 360 px, sehingga nama organisasi panjang terpotong dengan elipsis. Lembar bawah menutupi isi, jadi pengguna kehilangan konteks halaman saat memilih.'},
+  {a:'Pengguna dengan beberapa organisasi memilih dulu di halaman gerbang yang memuat modul aktif dan penugasan, jadi pilihan dibuat dengan informasi lengkap. Setelah itu bilah kuning di atas isi menegaskan konteks di setiap halaman dan menyediakan tombol "Ganti".',k:'Menambah satu langkah setiap kali masuk bagi yang punya banyak organisasi. Bilah kuning permanen memakan sekitar 70 px tinggi layar ponsel dan bersaing dengan kuning tab aktif.'},
+  {a:'Pemilih ditempatkan di navigasi itu sendiri: tombol tengah hitam di ponsel menampilkan inisial organisasi, dan blok teratas sidebar di desktop. Judul halaman ponsel menulis "di Yayasan Contoh", jadi konteks tetap terbaca tanpa kapsul tambahan.',k:'Tombol tengah tidak lagi tersedia untuk aksi lain, dan inisial seperti "YC" dan "YS" mudah tertukar. Pengguna baru mungkin tidak menduga tombol navigasi berfungsi sebagai pemilih.'}
+ ],
+ B:[
+  {a:'Tiga langkah bernomor (akun, organisasi, akses) mengikuti urutan kerja yang sebenarnya, jadi Superadmin tidak bisa melihat hasil sebelum dua konteksnya jelas. Kategori dibuka satu per satu dan alasan disembunyikan di balik baris yang bisa dibuka agar layar ponsel tetap terbaca.',k:'Perbandingan antarkategori sulit karena isinya terlipat. Untuk audit cepat banyak akun, langkah bertahap terasa lambat.'},
+  {a:'Semua izin tampil dalam satu tabel dengan filter keputusan, jadi Superadmin bisa memindai 15 baris sekaligus di desktop dan menyaring hanya yang ditolak. Di ponsel tabel berubah menjadi daftar baris agar tidak perlu gulir ke samping.',k:'Padat dan terasa teknis bagi Superadmin yang jarang memakai alat ini. Kode teknis di setiap baris menambah kebisingan visual.'},
+  {a:'Hasil dibuka dengan ringkasan: jumlah diizinkan, ubin per kategori, dan pengelompokan alasan penolakan. Pertanyaan yang paling sering ("mengapa orang ini tidak bisa X?") terjawab dari kelompok alasan tanpa membaca semua baris.',k:'Angka besar di panel merah bisa terbaca seperti skor atau penilaian akun. Ringkasan bergantung pada server mengirim seluruh katalog izin; tanpa itu jumlahnya menyesatkan.'}
+ ]
+};
+
+/* ---------- potongan kerangka ---------- */
+function bp(){return S.w===1365?'d':(S.w===768?'t':'m');}
+function frameH(){return S.w===1365?860:(S.w===768?980:760);}
+function banner(){return S.banner?'<div class="banner" role="note">'+ic('info',18)+'<span>Pilot lokal · data fiktif</span><button type="button" class="ib" data-act="banner" aria-label="Tutup banner">'+ic('x',18)+'</button></div>':'';}
+function suBadge(){return '<span class="subadge">'+ic('eye',16)+'Melihat sebagai Superadmin</span>';}
+function av(o,cls){return '<span class="av '+(cls||'')+' '+(o.av||'')+'" aria-hidden="true">'+o.ini+'</span>';}
+function pillNav(active,center){
+ var tabs=[['beranda','Beranda','home'],['pelayanan','Pelayanan','clip'],null,['kalender','Kalender','cal'],['modul','Modul','grid']];
+ var h='<nav class="pillnav" aria-label="Navigasi utama">';
+ tabs.forEach(function(t){
+  if(!t){h+=center||'<button type="button" class="fab" aria-label="Cari">'+ic('search',24,2.25)+'</button>';return;}
+  h+='<button type="button" class="tab"'+(t[0]===active?' aria-current="page"':'')+'>'+ic(t[2],22)+t[1]+'</button>';
+ });
+ return h+'</nav>';
+}
+function sidebar(active,top,user){
+ user=user||['D','Dita Pratama','dita.p'];
+ var it=[['beranda','Beranda','home'],['pelayanan','Pelayanan','clip'],['kalender','Kalender','cal'],['modul','Modul','grid']];
+ var h='<aside class="side" aria-label="Sidebar"><div class="brand"><span class="mk">ABC</span><span><b>Ministry Service App</b><small>Pilot lokal</small></span></div>'+(top||'')+'<nav class="snav" aria-label="Navigasi utama">';
+ it.forEach(function(t){h+='<button type="button" class="sitem"'+(t[0]===active?' aria-current="page"':'')+'>'+ic(t[2],22)+t[1]+'</button>';});
+ return h+'</nav><div class="suser"><span class="av s k" aria-hidden="true">'+user[0]+'</span><span><b>'+user[1]+'</b><span class="cap muted">'+user[2]+'</span></span></div></aside>';
+}
+function orgsList(){return S.su?ORGS_SU:(S.stA==='satu'?[ORGS[0]]:ORGS);}
+function findOrg(id){var l=ORGS_SU;for(var i=0;i<l.length;i++)if(l[i].id===id)return l[i];return null;}
+function curOrg(){if(S.stA==='dicabut')return null;var o=findOrg(S.cur);return o||ORGS[0];}
+function stPill(o){return o.aktif?'<span class="st">'+ic('checkC',14)+'Aktif</span>':'<span class="st off">'+ic('pause',14)+'Nonaktif</span>';}
+function modCount(o){return o.mod.length?o.mod.length+' modul aktif':'Tanpa modul aktif';}
+
+/* chip organisasi (A1) */
+function orgChip(){
+ var st=S.stA;
+ if(st==='memuat')return '<button type="button" class="orgchip" disabled aria-busy="true"><span class="av xs" aria-hidden="true">'+ic('loader',16,2.5).replace('<svg','<svg class="spin"')+'</span><span class="nm">Memuat organisasi…</span></button>';
+ if(st==='galat')return '<button type="button" class="orgchip" disabled><span class="av xs" style="color:var(--red)" aria-hidden="true">'+ic('alert',16)+'</span><span class="nm">Organisasi belum termuat</span></button>';
+ if(st==='satu'&&!S.su){var o=ORGS[0];return '<div class="orglabel">'+av(o,'xs')+'<span><span class="k">Organisasi</span>'+o.nama+'</span></div>';}
+ var c=curOrg();
+ var nm=c?c.nama:'Pilih organisasi';
+ return '<button type="button" class="orgchip" data-act="picker" aria-haspopup="dialog" aria-expanded="'+(S.picker?'true':'false')+'">'+(c?av(c,'xs'):'<span class="av xs" aria-hidden="true">'+ic('bldg',16)+'</span>')+'<span class="nm">'+nm+'</span>'+ic('chev',18,2.5)+'</button>';
+}
+function pickerBody(opts){
+ opts=opts||{};
+ var list=orgsList().filter(function(o){return !(S.stA==='dicabut'&&o.id==='yc');});
+ var h='';
+ if(S.stA==='dicabut')h+='<div class="alertbox" role="alert">'+ic('alert',22,2.25)+'<div><b>Akses ke Yayasan Contoh berakhir. Pilih organisasi lain.</b><span class="cap muted">Halaman yang tadi terbuka sudah ditutup.</span></div></div>';
+ if(S.su)h+='<div class="field"><label for="osearch">Cari organisasi</label><div class="inp">'+ic('search',20)+'<input id="osearch" type="search" placeholder="Nama organisasi" autocomplete="off"></div></div><div class="cap muted">Semua organisasi · '+list.length+'</div>';
+ h+='<div class="olist" role="radiogroup" aria-label="Organisasi">';
+ list.forEach(function(o){
+  var sel=S.stA!=='dicabut'&&o.id===S.cur;
+  h+='<button type="button" class="orow" role="radio" aria-checked="'+sel+'" data-act="org" data-id="'+o.id+'">'+av(o,'s')+'<span class="tx"><b>'+o.nama+'</b><span>'+stPill(o)+'<span>'+modCount(o)+'</span></span></span><span class="radio" aria-hidden="true">'+(sel?ic('check',16,3):'')+'</span></button>';
+ });
+ return h+'</div>';
+}
+function sheet(){
+ return '<div class="ovl" data-act="closepicker"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Pilih organisasi"><div class="grip"></div><div class="sechead"><h2 class="h2">Pilih organisasi</h2><button type="button" class="ib soft" data-act="closepicker" aria-label="Tutup">'+ic('x',22,2.5)+'</button></div>'+pickerBody()+'<p class="cap muted" style="margin:0">Organisasi aktif tampil di bagian atas setiap halaman.</p></div>';
+}
+function popover(style,extra){
+ return '<div class="pop '+(extra||'')+'" role="dialog" aria-label="Pilih organisasi" style="'+style+'"><div class="sechead"><h2 class="h2">Pilih organisasi</h2><button type="button" class="ib soft" data-act="closepicker" aria-label="Tutup">'+ic('x',22,2.5)+'</button></div>'+pickerBody()+'</div>';
+}
+
+/* isi Beranda Layar A */
+function homeA(){
+ var st=S.stA;
+ if(st==='memuat')return '<div class="skel" style="height:32px;width:60%"></div><div class="skel card" style="height:168px"></div><div class="skel" style="height:64px"></div><div class="skel" style="height:64px"></div><div class="skel" style="height:64px"></div>';
+ if(st==='galat')return '<div class="state" role="alert"><span class="big" style="background:#fff;color:var(--red)">'+ic('wifiOff',32)+'</span><h2 class="h2">Daftar organisasi gagal dimuat</h2><p class="cap muted">Periksa sambungan internet, lalu coba lagi. Tidak ada data yang berubah.</p><button type="button" class="btn pri" data-act="retry">'+ic('refresh',20,2.25)+'Coba lagi</button></div>';
+ if(st==='dicabut')return '<div class="state"><span class="big" style="background:#fff">'+ic('bldg',32)+'</span><h2 class="h2">Belum ada organisasi aktif</h2><p class="cap muted">Pilih organisasi untuk melihat pelayanan dan kalendernya.</p></div>';
+ var o=curOrg();
+ var mods='';
+ o.mod.forEach(function(m){mods+='<div class="mrow"><span class="ico">'+ic(MODIC[m],22)+'</span><span class="tx"><b>'+MOD[m]+'</b></span>'+ic('chevR',20,2.25)+'</div>';});
+ if(!o.mod.length)mods='<div class="card cap muted">Organisasi ini belum mengaktifkan modul apa pun.</div>';
+ var tug='';
+ TUGAS.forEach(function(t){tug+='<div class="row">'+'<span class="av s" style="background:#fff">'+ic('brief',20)+'</span><span class="cap" style="font-weight:700">'+t.label+'</span></div>';});
+ var hero='<section class="panel red" aria-label="Organisasi aktif"><svg width="220" height="220" viewBox="0 0 220 220" aria-hidden="true" style="position:absolute;right:-60px;top:-60px"><g fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"><circle cx="110" cy="110" r="50"/><circle cx="110" cy="110" r="80"/><circle cx="110" cy="110" r="108"/></g></svg><span class="chipw">'+ic('bldg',14)+'Organisasi aktif</span><div class="h1" style="margin-top:12px;color:#fff">'+o.nama+'</div><div class="cap" style="margin-top:4px">'+(o.aktif?'Aktif':'Nonaktif')+' · '+modCount(o)+'</div></section>';
+ var h='<div><h1 class="h1">Halo, Kak Dita</h1><div class="cap muted">Minggu, 15 November 2026</div></div>';
+ h+='<div class="homegrid">'+hero+'<section class="card" aria-label="Penugasan aktif" style="display:flex;flex-direction:column;gap:12px"><h2 class="h2">Penugasan aktif</h2>'+tug+'</section></div>';
+ h+='<section style="display:flex;flex-direction:column;gap:10px"><div class="sechead"><h2 class="h2">Modul aktif di organisasi ini</h2></div><div class="grid3">'+mods+'</div></section>';
+ return h;
+}
+function sessionOver(){
+ return '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding:24px"><div class="state" style="max-width:420px;width:100%;background:var(--bg);border:1px solid var(--line)" role="alertdialog" aria-label="Sesi berakhir"><span class="big" style="background:var(--yel)">'+ic('lock',32)+'</span><h1 class="h1">Sesi berakhir</h1><p class="muted">Demi keamanan, Anda perlu masuk lagi. Organisasi dan data terakhir disembunyikan sampai Anda masuk.</p><button type="button" class="btn pri full">'+ic('login',20,2.25)+'Masuk lagi</button></div></div>';
+}
+
+/* ---------- Layar A: tiga varian ---------- */
+function screenA(){
+ var b=bp(),v=S.v,st=S.stA;
+ if(st==='sesi')return banner()+'<div class="body">'+sessionOver()+'</div>';
+ var many=(st==='banyak'||st==='dicabut'||S.su)&&st!=='memuat'&&st!=='galat';
+ var open=many&&S.picker;
+ if(st==='dicabut')open=true;
+ var su=S.su?suBadge():'';
+ if(v===1){
+  if(b==='d'){
+   var pop=open?popover('right:0;top:calc(100% + 8px)'):'';
+   return banner()+'<div class="body">'+sidebar('beranda')+'<div class="col"><header class="dhead"><div><div class="lbl muted">PORTAL</div><div class="h2">Beranda</div></div><div class="dhead-r">'+su+orgChip()+pop+'</div></header><div class="scroll"><div class="pad">'+homeA()+'</div></div></div></div>';
+  }
+  var top='<header class="mtop"><div class="grow">'+orgChip()+'</div><span class="av k" aria-label="Akun Dita">D</span>'+(b==='t'&&open?popover('left:32px;top:calc(100% + 4px)'):'')+'</header>'+(S.su?'<div class="surow">'+su+'</div>':'');
+  return banner()+'<div class="body"><div class="col">'+top+'<div class="scroll"><div class="pad">'+homeA()+'</div></div>'+pillNav('beranda')+(b==='m'&&open?sheet():'')+'</div></div>';
+ }
+ if(v===2){
+  var gate=open;
+  var c=curOrg();
+  var ctx='';
+  if(st==='memuat')ctx='<div class="ctxbar" style="background:var(--soft)"><span class="av xs" aria-hidden="true">'+ic('loader',16,2.5).replace('<svg','<svg class="spin"')+'</span><span class="tx"><b>Memuat organisasi…</b></span></div>';
+  else if(st==='galat')ctx='<div class="ctxbar" style="background:var(--soft)"><span class="av xs" style="background:#fff;color:var(--red)" aria-hidden="true">'+ic('alert',16)+'</span><span class="tx"><b>Organisasi belum termuat</b></span></div>';
+  else if(c&&!gate)ctx='<div class="ctxbar" role="status">'+av(c,'xs')+'<span class="tx"><span class="lbl">ORGANISASI AKTIF</span><b>'+c.nama+'</b></span>'+(many?'<button type="button" class="ganti" data-act="picker">Ganti</button>':'')+'</div>';
+  var body=gate?gateA():homeA();
+  if(b==='d'){
+   return banner()+'<div class="body">'+sidebar('beranda')+'<div class="col"><header class="dhead"><div><div class="lbl muted">PORTAL</div><div class="h2">'+(gate?'Pilih organisasi':'Beranda')+'</div></div><div class="dhead-r">'+su+'<span class="av k" aria-label="Akun Dita">D</span></div></header><div class="scroll"><div class="pad">'+(ctx?ctx:'')+body+'</div></div></div></div>';
+  }
+  var top2='<header class="mtop"><div class="grow brand" style="padding:0"><span class="mk">ABC</span><span><b>Ministry Service App</b></span></div><span class="av k" aria-label="Akun Dita">D</span></header>'+(S.su?'<div class="surow">'+su+'</div>':'')+ctx;
+  return banner()+'<div class="body"><div class="col">'+top2+'<div class="scroll"><div class="pad">'+body+'</div></div>'+(gate?'':pillNav('beranda'))+'</div></div>';
+ }
+ /* v3 */
+ var c3=curOrg();
+ if(b==='d'){
+  var blk;
+  if(st==='memuat')blk='<div class="orglabel" aria-busy="true"><span class="av xs" aria-hidden="true">'+ic('loader',16,2.5).replace('<svg','<svg class="spin"')+'</span>Memuat organisasi…</div>';
+  else if(st==='galat')blk='<div class="orglabel"><span class="av xs" style="background:#fff;color:var(--red)" aria-hidden="true">'+ic('alert',16)+'</span>Belum termuat</div>';
+  else if(!many)blk='<div class="orglabel">'+av(ORGS[0],'xs')+'<span><span class="k">Organisasi</span>'+ORGS[0].nama+'</span></div>';
+  else blk='<button type="button" class="orgchip" style="width:100%;justify-content:space-between" data-act="picker" aria-expanded="'+open+'">'+(c3?av(c3,'xs'):'<span class="av xs" aria-hidden="true">'+ic('bldg',16)+'</span>')+'<span class="nm" style="flex:1">'+(c3?c3.nama:'Pilih organisasi')+'</span>'+ic('chev',18,2.5)+'</button>'+(open?'<div style="display:flex;flex-direction:column;gap:10px;padding:8px 0 4px">'+pickerBody()+'</div>':'');
+  return banner()+'<div class="body">'+sidebar('beranda','<div style="display:flex;flex-direction:column;gap:8px;padding:4px 0 8px;border-bottom:1px solid var(--line)">'+(S.su?suBadge():'')+blk+'</div>')+'<div class="col"><header class="dhead"><div><div class="lbl muted">'+(c3?'DI '+c3.nama.toUpperCase():'PORTAL')+'</div><div class="h2">Beranda</div></div><div class="dhead-r"><span class="av k" aria-label="Akun Dita">D</span></div></header><div class="scroll"><div class="pad">'+homeA()+'</div></div></div></div>';
+ }
+ var sub;
+ if(st==='memuat')sub='<span class="cap muted">Memuat organisasi…</span>';
+ else if(st==='galat')sub='<span class="cap" style="color:var(--red)">Organisasi belum termuat</span>';
+ else sub='<span class="cap muted" style="display:inline-flex;align-items:center;gap:6px">'+ic('bldg',16)+(c3?'di '+c3.nama:'Belum ada organisasi aktif')+'</span>';
+ var top3='<header class="mtop"><div class="grow"><div class="h1">Beranda</div>'+sub+'</div>'+(S.su?suBadge():'<span class="av k" aria-label="Akun Dita">D</span>')+'</header>';
+ var center=null;
+ if(many){center='<button type="button" class="fab" data-act="picker" aria-expanded="'+open+'" aria-label="Ganti organisasi'+(c3?', sekarang '+c3.nama:'')+'" style="'+(open?'background:#fff;color:var(--fg);box-shadow:inset 0 0 0 2px var(--fg)':'')+'">'+(open?ic('x',24,2.5):(c3?c3.ini:ic('bldg',22)))+'</button>';}
+ var menu=open?popover('','navmenu'):'';
+ return banner()+'<div class="body"><div class="col">'+top3+'<div class="scroll"><div class="pad">'+homeA()+'</div></div>'+menu+pillNav('beranda',center)+'</div></div>';
+}
+function gateA(){
+ var list=orgsList().filter(function(o){return !(S.stA==='dicabut'&&o.id==='yc');});
+ var h='';
+ if(S.stA==='dicabut')h+='<div class="alertbox" role="alert">'+ic('alert',22,2.25)+'<div><b>Akses ke Yayasan Contoh berakhir. Pilih organisasi lain.</b><span class="cap muted">Halaman yang tadi terbuka sudah ditutup.</span></div></div>';
+ h+='<div><h1 class="h1">Pilih organisasi</h1><p class="cap muted" style="margin:4px 0 0">'+(S.su?'Sebagai Superadmin Anda bisa membuka semua organisasi ('+list.length+').':'Anda punya akses ke '+list.length+' organisasi. Pilihan ini bisa diganti kapan saja.')+'</p></div>';
+ if(S.su)h+='<div class="field"><label for="gsearch">Cari organisasi</label><div class="inp">'+ic('search',20)+'<input id="gsearch" type="search" placeholder="Nama organisasi" autocomplete="off"></div></div>';
+ h+='<div class="ocards">';
+ list.forEach(function(o){
+  var mods='';o.mod.forEach(function(m){mods+='<span class="mod">'+MOD[m]+'</span>';});
+  var t='';TUGAS.forEach(function(x){if(x.org===o.id)t='<span class="cap" style="display:flex;gap:8px;align-items:flex-start">'+ic('brief',18)+x.label+'</span>';});
+  h+='<button type="button" class="ocard" data-act="org" data-id="'+o.id+'"><span class="top">'+av(o)+'<span style="flex:1;min-width:0"><b>'+o.nama+'</b>'+stPill(o)+'</span>'+(o.id==='yc'&&S.stA!=='dicabut'?'<span class="tag">Terakhir dipakai</span>':'')+'</span><span class="mods">'+(mods||'<span class="cap muted">Tanpa modul aktif</span>')+'</span>'+t+'</button>';
+ });
+ return h+'</div>';
+}
+
+/* ---------- Layar B ---------- */
+function decPill(ok){return ok?'<span class="dec ok">'+ic('checkC',18)+'Diizinkan</span>':'<span class="dec no">'+ic('xC',18)+'Ditolak</span>';}
+function permsFor(){
+ if(S.stB==='super')return PERMS.map(function(p){return {c:p.c,n:p.n,k:p.k,ok:true,r:'super'};});
+ if(S.stB==='tanpa')return PERMS.map(function(p){return {c:p.c,n:p.n,k:p.k,ok:false,r:'nosrc'};});
+ return PERMS;
+}
+function acc(){return S.stB==='super'?ACC_SU:(S.stB==='tanpa'?ACC_TAMU:ACC[0]);}
+function cnt(list){var a=0;list.forEach(function(p){if(p.ok)a++;});return {a:a,n:list.length-a,t:list.length};}
+function why(p,cls){var r=R[p.r];return '<details class="why '+(cls||'')+'"><summary>'+ic('chevR',16,2.5).replace('<svg','<svg class="chev"')+'<u>'+r.s+'</u></summary><div>'+r.d+'</div></details>';}
+function prow(p){return '<div class="prow"><div><div class="pname">'+p.n+'</div><div class="pcode">'+p.k+'</div></div>'+decPill(p.ok)+why(p)+'</div>';}
+function histLink(){return '<span class="dis" role="link" aria-disabled="true">'+ic('history',18)+'Lihat riwayat perubahan<span class="tag">Belum tersedia</span></span>';}
+function accSummary(compact){
+ var a=acc(),c=cnt(permsFor());
+ return '<div class="accsum"><span class="av s y" aria-hidden="true">'+a.ini+'</span><span class="tx"><b>'+a.n+'</b><span class="cap muted">@'+a.u+' · '+a.k+(a===ACC_SU?' · Superadmin':'')+' · di Yayasan Contoh</span></span>'+(compact?'':'<span class="counts"><span class="dec ok">'+ic('checkC',16)+c.a+' diizinkan</span><span class="dec no">'+ic('xC',16)+c.n+' ditolak</span></span>')+'<button type="button" class="linkbtn">Pilih akun lain</button></div>';
+}
+function searchBlock(filled){
+ var h='<div class="field"><label for="asearch">Cari akun</label><div class="inp">'+ic('search',20)+'<input id="asearch" type="search" placeholder="Username atau nama tampilan" autocomplete="off" value="'+(filled?'rafa':'')+'"></div></div>';
+ h+='<div class="fchips" role="group" aria-label="Kategori akun">';
+ ['Semua','Staf','Supervisor','Pemimpin','Volunteer'].forEach(function(k,i){h+='<button type="button" class="fchip" aria-pressed="'+(i===0)+'">'+k+'</button>';});
+ h+='</div>';
+ if(filled){
+  h+='<div class="cap muted">3 akun cocok</div><div class="alist">';
+  ACC.forEach(function(a,i){h+='<button type="button" class="arow" aria-pressed="'+(i===0)+'"><span class="av s '+(i===0?'y':'')+'" aria-hidden="true">'+a.ini+'</span><span class="tx"><b>'+a.n+'</b><span>@'+a.u+' · '+a.k+'</span></span>'+(i===0?'<span class="radio" style="background:var(--fg);border-color:var(--fg);color:#fff" aria-hidden="true">'+ic('check',16,3)+'</span>':'')+'</button>';});
+  h+='</div>';
+ } else h+='<p class="cap muted" style="margin:0">Ketik minimal 2 huruf. Pencarian memakai username, nama tampilan, dan kategori akun.</p>';
+ return h;
+}
+function orgSelect(disabled){
+ var o='';ORGS.forEach(function(x){o+='<option'+(x.id==='yc'?' selected':'')+'>'+x.nama+'</option>';});
+ return '<div class="field"><label for="osel">Organisasi</label><div class="inp'+(disabled?' disabled':'')+'">'+ic('bldg',20)+'<select id="osel" class="native"'+(disabled?' disabled':'')+'>'+(disabled?'<option>Pilih akun dulu</option>':o)+'</select>'+ic('chev',18,2.5).replace('<svg','<svg class="chev"')+'</div></div>';
+}
+function catGroups(list,openAll){
+ var h='';
+ CATS.forEach(function(cat,i){
+  var rows=list.filter(function(p){return p.c===cat.id;});var c=cnt(rows);
+  var r='';rows.forEach(function(p){r+=prow(p);});
+  var op=openAll===true||(openAll==null&&i<2);
+  h+='<details class="cat"'+(op?' open':'')+'><summary><span class="tx"><b>'+cat.n+'</b><span class="cap muted">'+c.a+' diizinkan · '+c.n+' ditolak</span></span>'+ic('chev',20,2.5).replace('<svg','<svg class="chev"')+'</summary><div class="rows">'+r+'</div></details>';
+ });
+ return h;
+}
+function bState(){
+ var st=S.stB;
+ if(st==='memuat')return '<div class="skel card" style="height:80px"></div><div class="skel card" style="height:64px"></div><div class="skel card" style="height:64px"></div><div class="skel card" style="height:64px"></div><p class="cap muted" style="margin:0">Menghitung akses efektif…</p>';
+ if(st==='galat')return '<div class="state" role="alert"><span class="big" style="background:#fff;color:var(--red)">'+ic('wifiOff',32)+'</span><h2 class="h2">Akses efektif gagal dimuat</h2><p class="cap muted">Server tidak menjawab. Tidak ada yang berubah pada akun ini. Coba lagi sebentar lagi.</p><button type="button" class="btn pri" data-act="retry">'+ic('refresh',20,2.25)+'Coba lagi</button></div>';
+ return null;
+}
+function emptyResult(){return '<div class="state"><span class="big" style="background:#fff">'+ic('key',32)+'</span><h2 class="h2">Pilih akun untuk mulai</h2><p class="cap muted">Hasil akses efektif tampil setelah akun dan organisasi dipilih. Halaman ini hanya untuk dibaca.</p></div>';}
+function noneNote(){return '<div class="alertbox" style="border-color:var(--ctl)">'+ic('info',22,2.25).replace('<svg','<svg style="color:var(--fg)"')+'<div><b>Akun ini tidak punya akses di Yayasan Contoh.</b><span class="cap muted">Semua 15 izin ditolak karena tidak ada sumber: tidak ada pemberian, penugasan, atau sumber lama.</span></div></div>';}
+function superNote(){return '<div class="supnote">'+ic('shield',22,2.25)+'<div><b style="display:block;font:800 16px/20px var(--f-body)">Superadmin absolut; pembatasan tidak berlaku.</b><span class="cap">Semua izin diizinkan untuk akun ini di setiap organisasi.</span></div></div>';}
+function denied(){
+ return '<div class="state" style="background:var(--bg);border:1px solid var(--line)" role="alert"><span class="big" style="background:var(--soft)">'+ic('lock',32)+'</span><h1 class="h1">Halaman ini khusus Superadmin</h1><p class="muted">Akun Anda tidak bisa membuka halaman ini. Tidak ada data akun yang ditampilkan.</p><button type="button" class="btn pri">'+ic('home',20,2.25)+'Kembali ke Beranda</button></div>';
+}
+function bResults(variant){
+ var st=S.stB,list=permsFor();
+ var s=bState();if(s)return s;
+ if(st==='kosong')return emptyResult();
+ var pre=st==='tanpa'?noneNote():(st==='super'?superNote():'');
+ if(variant===1)return accSummary()+pre+catGroups(list,st==='hasil'?null:false);
+ if(variant===2)return pre+table2(list);
+ return pre+summary3(list);
+}
+function table2(list){
+ var b=bp();
+ var f=S.filter;
+ var fl=list.filter(function(p){return f==='semua'||(f==='ok'?p.ok:!p.ok);});
+ var c=cnt(list);
+ var h='<div class="fchips" role="group" aria-label="Saring keputusan"><button type="button" class="fchip" data-act="filter" data-id="semua" aria-pressed="'+(f==='semua')+'">Semua '+c.t+'</button><button type="button" class="fchip" data-act="filter" data-id="ok" aria-pressed="'+(f==='ok')+'">'+ic('checkC',18)+'Diizinkan '+c.a+'</button><button type="button" class="fchip" data-act="filter" data-id="no" aria-pressed="'+(f==='no')+'">'+ic('xC',18)+'Ditolak '+c.n+'</button></div>';
+ if(!fl.length)return h+'<div class="state"><p class="cap muted">Tidak ada izin dengan keputusan ini.</p></div>';
+ if(b==='d'){
+  h+='<div class="tblwrap"><table class="perm"><thead><tr><th scope="col" style="width:34%">IZIN</th><th scope="col" style="width:16%">KEPUTUSAN</th><th scope="col">ALASAN</th></tr></thead><tbody>';
+  CATS.forEach(function(cat){
+   var rows=fl.filter(function(p){return p.c===cat.id;});if(!rows.length)return;
+   var cc=cnt(rows);
+   h+='<tr class="grp"><td colspan="3">'+cat.n+'<span>'+rows.length+' izin</span></td></tr>';
+   rows.forEach(function(p){h+='<tr><td><div class="pname">'+p.n+'</div><div class="pcode">'+p.k+'</div></td><td>'+decPill(p.ok)+'</td><td>'+why(p,'tbl')+'</td></tr>';});
+  });
+  return h+'</tbody></table></div>';
+ }
+ h+='<div class="mlist" style="display:flex;flex-direction:column;gap:8px">';
+ CATS.forEach(function(cat){
+  var rows=fl.filter(function(p){return p.c===cat.id;});if(!rows.length)return;
+  h+='<div class="grph"><span class="h2" style="font-size:16px;line-height:20px">'+cat.n+'</span><span class="cap muted">'+rows.length+' izin</span></div>';
+  rows.forEach(function(p){h+='<div class="prow" style="background:var(--soft)">'+'<div><div class="pname">'+p.n+'</div><div class="pcode">'+p.k+'</div></div>'+decPill(p.ok)+why(p)+'</div>';});
+ });
+ return h+'</div>';
+}
+function summary3(list){
+ var c=cnt(list),a=acc();
+ var hero='<section class="panel red"><svg width="240" height="240" viewBox="0 0 240 240" aria-hidden="true" style="position:absolute;right:-70px;top:-70px"><g fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"><circle cx="120" cy="120" r="56"/><circle cx="120" cy="120" r="88"/><circle cx="120" cy="120" r="118"/></g></svg><span class="chipw">'+a.n+' · Yayasan Contoh</span><div style="margin-top:12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="hero">'+c.a+' dari '+c.t+'</span><span class="cap" style="font-weight:800">izin diizinkan</span></div><div class="cap" style="margin-top:4px">'+c.n+' ditolak · @'+a.u+' · '+a.k+'</div></section>';
+ var tiles='<div class="cattiles">';
+ CATS.forEach(function(cat){
+  var rows=list.filter(function(p){return p.c===cat.id;});var cc=cnt(rows);
+  tiles+='<button type="button" class="ctile" data-act="cat" data-id="'+cat.id+'" aria-pressed="'+(S.cat===cat.id)+'"><b>'+cat.n+'</b><span class="bar" aria-hidden="true">'+(cc.a?'<i class="a" style="flex:'+cc.a+'"></i>':'')+(cc.n?'<i class="n" style="flex:'+cc.n+'"></i>':'')+'</span><span class="nums">'+cc.a+' diizinkan · '+cc.n+' ditolak</span></button>';
+ });
+ tiles+='</div>';
+ var sel=CATS.filter(function(x){return x.id===S.cat;})[0]||CATS[0];
+ var rows='';list.filter(function(p){return p.c===sel.id;}).forEach(function(p){rows+=prow(p).replace('class="prow"','class="prow" style="background:var(--soft)"');});
+ var detail='<section style="display:flex;flex-direction:column;gap:8px"><div class="sechead"><h2 class="h2">'+sel.n+'</h2><span class="cap muted">Pilih ubin lain untuk berganti kategori</span></div>'+rows+'</section>';
+ var groups={};list.forEach(function(p){if(!p.ok){(groups[p.r]=groups[p.r]||[]).push(p);}});
+ var keys=Object.keys(groups);
+ var rs='<section class="reasons" aria-label="Alasan penolakan"><h2 class="h2">Mengapa ditolak</h2>';
+ if(!keys.length)rs+='<div class="card cap muted">Tidak ada izin yang ditolak.</div>';
+ keys.forEach(function(k,i){var g=groups[k];var li='';g.forEach(function(p){li+='<li>'+p.n+' <span class="pcode">'+p.k+'</span></li>';});rs+='<details class="rgrp"'+(i===0?' open':'')+'><summary><span class="n">'+g.length+'</span><span class="tx">'+R[k].s+'</span>'+ic('chev',18,2.5)+'</summary><ul>'+li+'</ul></details>';});
+ rs+='</section>';
+ return '<div class="b3grid"><div style="display:flex;flex-direction:column;gap:16px;min-width:0">'+hero+tiles+detail+'</div>'+rs+'</div>';
+}
+function screenB(){
+ var b=bp(),v=S.v,st=S.stB;
+ var notSu=st==='bukan';
+ var head='<div class="h1">Akses efektif</div><span class="cap muted">'+(notSu?'Portal':'Baca saja · khusus Superadmin')+'</span>';
+ var content;
+ if(notSu)content=denied();
+ else if(v===1){
+  var filled=st!=='kosong';
+  var steps='<div class="steps" aria-label="Langkah"><span class="step '+(filled?'done':'on')+'"><i>1</i>Akun</span><span class="step '+(filled?'done':'')+'"><i>2</i>Organisasi</span><span class="step '+(filled?'on':'')+'"><i>3</i>Akses</span></div>';
+  if(b==='d')content='<div class="b1grid"><div class="box"><h2 class="h2">1 · Akun</h2>'+searchBlock(filled)+'<h2 class="h2" style="margin-top:8px">2 · Organisasi</h2>'+orgSelect(!filled)+'</div><div style="display:flex;flex-direction:column;gap:12px;min-width:0"><h2 class="h2">3 · Akses</h2>'+bResults(1)+'</div></div>';
+  else content=steps+(filled?bResults(1):searchBlock(false)+orgSelect(true));
+ } else if(v===2){
+  var filled2=st!=='kosong';
+  var a2=acc();
+  var fbar='<div class="fbar"><div class="field"><label for="acombo">Akun</label><div class="inp">'+ic('search',20)+'<input id="acombo" type="search" autocomplete="off" placeholder="Username atau nama tampilan" value="'+(filled2?a2.n+' (@'+a2.u+')':'')+'"></div></div>'+orgSelect(!filled2)+(b==='d'?histLink():'')+'</div>';
+  content=fbar+(filled2?(st==='hasil'||st==='tanpa'||st==='super'?'<div class="cap muted">'+a2.k+(a2===ACC_SU?' · Superadmin':'')+' · di Yayasan Contoh</div>':''):'')+bResults(2);
+ } else {
+  var filled3=st!=='kosong';
+  if(!filled3)content='<div class="box">'+searchBlock(false)+orgSelect(true)+'</div>'+emptyResult();
+  else {var a3=acc();content='<div class="accsum"><span class="av s y" aria-hidden="true">'+a3.ini+'</span><span class="tx"><b>'+a3.n+'</b><span class="cap muted">@'+a3.u+' · '+a3.k+'</span></span><button type="button" class="linkbtn">Pilih akun lain</button></div>'+bResults(3);}
+ }
+ var hist=(!notSu&&!(v===2&&b==='d'))?histLink():'';
+ if(b==='d'){
+  return banner()+'<div class="body">'+sidebar('modul',null,notSu?null:['L','Lia Kurnia','lia.k'])+'<div class="col"><header class="dhead"><div>'+head+'</div><div class="dhead-r">'+(notSu?'':suBadge())+'<span class="av k" aria-label="Akun Anda">'+(notSu?'D':'L')+'</span></div></header><div class="scroll"><div class="pad">'+content+(hist?'<div>'+hist+'</div>':'')+'</div></div></div></div>';
+ }
+ var top='<header class="mtop"><div class="grow">'+head+'</div><span class="av k" aria-label="Akun Anda">'+(notSu?'D':'L')+'</span></header>'+(notSu?'':'<div class="surow">'+suBadge()+'</div>');
+ return banner()+'<div class="body"><div class="col">'+top+'<div class="scroll"><div class="pad">'+content+(hist?'<div>'+hist+'</div>':'')+'</div></div>'+pillNav('modul')+'</div></div>';
+}
+
+/* ---------- kontrol & render ---------- */
+var $=function(id){return document.getElementById(id);};
+function segBtns(el,items,cur,key){
+ el.innerHTML=items.map(function(it){return '<button type="button" data-k="'+key+'" data-v="'+it[0]+'" aria-pressed="'+(String(it[0])===String(cur))+'">'+it[1]+'</button>';}).join('');
+}
+function renderControls(){
+ segBtns($('c-screen'),[['A','A · Pemilih organisasi'],['B','B · Akses efektif']],S.screen,'screen');
+ segBtns($('c-var'),VN[S.screen].map(function(n,i){return [i+1,(i+1)+' · '+n];}),S.v,'v');
+ segBtns($('c-width'),[[360,'360 px'],[768,'768 px'],[1365,'1365 px']],S.w,'w');
+ segBtns($('c-state'),S.screen==='A'?STA:STB,S.screen==='A'?S.stA:S.stB,S.screen==='A'?'stA':'stB');
+ $('c-su-row').hidden=S.screen!=='A';
+ $('c-su').setAttribute('aria-checked',S.su?'true':'false');
+}
+function renderNotes(){
+ var n=NOTES[S.screen][S.v-1];
+ $('notes').innerHTML='<article class="note"><div class="lbl muted">ALASAN DESAIN · '+S.screen+S.v+'</div><h3 class="h2">'+VN[S.screen][S.v-1]+'</h3><p>'+n.a+'</p></article><article class="note"><div class="lbl muted">KELEMAHAN</div><h3 class="h2">Yang dikorbankan</h3><p>'+n.k+'</p></article>';
+}
+function render(){
+ renderControls();renderNotes();
+ var st=S.screen==='A'?STA.filter(function(x){return x[0]===S.stA;})[0][1]:STB.filter(function(x){return x[0]===S.stB;})[0][1];
+ $('cap-title').textContent='Layar '+S.screen+' · Varian '+S.v+' · '+VN[S.screen][S.v-1];
+ $('cap-meta').textContent=S.w+' px · '+st+(S.screen==='A'&&S.su?' · mode Superadmin':'');
+ var f='<div class="frame '+bp()+'" style="width:'+S.w+'px;height:'+frameH()+'px">'+(S.screen==='A'?screenA():screenB())+'</div>';
+ $('scaler').innerHTML=f;
+ fit();
+}
+function fit(){
+ var st=$('stage'),sc=$('scaler');
+ var avail=st.clientWidth,W=S.w,H=frameH();
+ var k=Math.min(1,avail/W);
+ sc.style.transform=k<1?'scale('+k+')':'none';
+ sc.style.width=W+'px';
+ st.style.height=Math.ceil(H*k)+'px';
+ sc.style.marginLeft=k<1?'0':'';
+ st.style.justifyContent=k<1?'flex-start':'center';
+}
+document.addEventListener('click',function(e){
+ var c=e.target.closest('[data-k]');
+ if(c&&c.closest('.controls')){
+  var k=c.getAttribute('data-k'),v=c.getAttribute('data-v');
+  if(k==='screen'){S.screen=v;S.v=1;}
+  else if(k==='v')S.v=+v;
+  else if(k==='w')S.w=+v;
+  else if(k==='stA'){S.stA=v;S.picker=true;if(v!=='dicabut'&&S.cur==='')S.cur='yc';}
+  else if(k==='stB')S.stB=v;
+  render();return;
+ }
+ if(e.target.closest('#c-su')){S.su=!S.su;S.picker=true;render();return;}
+ var a=e.target.closest('[data-act]');
+ if(!a||!a.closest('.frame'))return;
+ var act=a.getAttribute('data-act');
+ if(act==='banner')S.banner=false;
+ else if(act==='picker')S.picker=!S.picker;
+ else if(act==='closepicker')S.picker=false;
+ else if(act==='org'){S.cur=a.getAttribute('data-id');S.picker=false;if(S.stA==='dicabut')S.stA='banyak';}
+ else if(act==='retry'){if(S.screen==='A')S.stA='banyak';else S.stB='hasil';}
+ else if(act==='filter')S.filter=a.getAttribute('data-id');
+ else if(act==='cat')S.cat=a.getAttribute('data-id');
+ else return;
+ render();
+ var again=document.querySelector('.frame [data-act="'+act+'"]'+(a.getAttribute('data-id')?'[data-id="'+a.getAttribute('data-id')+'"]':''));
+ if(again&&act!=='org'&&act!=='banner')again.focus();
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.screen==='A'&&S.picker&&S.stA!=='dicabut'){S.picker=false;render();}});
+if(window.ResizeObserver)new ResizeObserver(fit).observe($('stage'));else window.addEventListener('resize',fit);
+render();
+})();
+</script>
+
+</body></html>

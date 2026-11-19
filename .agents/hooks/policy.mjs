@@ -85,7 +85,11 @@ function classifyGit(args, ctx) {
   if (GIT_DENY.has(sub)) return 'deny';
   if (GIT_READ.has(sub)) return 'read';
   if (sub === 'branch') return rest.some(a => /^(-[dDmMcC]|--(delete|move|copy|set-upstream-to|unset-upstream|edit-description))/.test(a)) ? 'deny' : rest.some(a => !a.startsWith('-') && !a.startsWith('--list')) && !rest.some(a => /^(-l|--list|-a|-r|-v|-vv|--show-current|--contains|--merged|--no-merged)/.test(a)) ? 'deny' : 'read';
-  if (sub === 'worktree') return (rest[0] ?? 'list') === 'list' ? 'read' : 'deny';
+  if (sub === 'worktree') {
+    if ((rest[0] ?? 'list') === 'list') return 'read';
+    if (ctx.allowWorktreeRemove && i === 0 && rest[0] === 'remove' && rest.length === 2 && !rest[1].startsWith('-')) return 'write';
+    return 'deny';
+  }
   if (sub === 'tag') return rest.some(a => /^(-d|--delete|-f|--force)/.test(a)) ? 'deny' : rest.every(a => a.startsWith('-')) ? 'read' : 'write';
   if (sub === 'remote') return rest.length === 0 || ['-v', 'show', 'get-url'].includes(rest[0]) ? 'read' : 'deny';
   if (sub === 'config') return rest.some(a => /^(--get|--get-all|--list|-l|--get-regexp)/.test(a)) ? 'read' : 'write';
