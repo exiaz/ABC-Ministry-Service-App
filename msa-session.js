@@ -45,11 +45,28 @@ export async function msaFetch(path,options={}){
   if(url.pathname==='/api/a1/login'&&response.ok){const profile=await response.json();return new Response(JSON.stringify({...profile,token:portalMarker}),{status:200,headers:{'Content-Type':'application/json'}});}
   return response;
 }
+// Kapsul sementara selama daftar organisasi dimuat; hanya bila sesi ini pernah memilih organisasi (petunjuk di sessionStorage). Dilepas removeShell saat shell terpasang.
+const orgHint=()=>{try{return Object.keys(sessionStorage).some(k=>k.startsWith('msa-org:'));}catch{return false;}};
+function orgPlaceholder(failed){
+  document.getElementById('msa-org')?.remove();
+  const root=document.createElement('div');root.id='msa-org';root.className='msa-org';
+  const trigger=document.createElement('div');trigger.className='msa-org-trigger';
+  trigger.innerHTML='<span class="msa-org-initial" aria-hidden="true">'+(failed?'!':'…')+'</span><span class="msa-org-name">'+(failed?'Daftar organisasi gagal dimuat':'Memuat organisasi…')+'</span>';
+  if(failed){
+    const box=document.createElement('div'),text=document.createElement('p'),retry=document.createElement('button');
+    box.className='msa-org-sheet';box.id='msa-org-error';text.className='msa-org-note';text.setAttribute('role','alert');text.textContent='Periksa sambungan internet, lalu coba lagi. Tidak ada data yang berubah.';
+    retry.type='button';retry.className='ui-btn ui-btn--secondary';retry.textContent='Coba lagi';retry.onclick=()=>location.reload();box.append(text,retry);root.append(trigger,box);
+  }else{trigger.setAttribute('aria-busy','true');trigger.setAttribute('role','status');root.append(trigger);}
+  document.body.prepend(root);void ensureUiStyles();
+}
 // options.onDenied: halaman yang menampilkan keadaan "ditolak" sendiri (tanpa permintaan data) alih-alih kembali ke Beranda.
 export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
   if(!isMsaPortal())return;
+  const hinted=orgHint();if(hinted)orgPlaceholder(false);
+  let reachable=false;
   try{
     const response=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});
+    reachable=response.status<500;
     if(!response.ok)throw Error();
     const profile=await response.json();setMsaOrganizations(profile);
     if(location.pathname!=='/'&&!profilePaths(profile).includes(location.pathname)){
@@ -64,7 +81,11 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
     };
     window.addEventListener('focus',verify);
     window.addEventListener('pageshow',e=>{if(e.persisted){document.querySelector('main').hidden=true;location.reload();}});
-  }catch{if(redirect)location.replace('/');}
+  }catch{
+    // Galat jaringan/server (bukan 401/403): tampilkan keadaan galat dengan "Coba lagi" alih-alih kembali ke Beranda.
+    if(hinted&&!reachable){orgPlaceholder(true);return;}
+    document.getElementById('msa-org')?.remove();if(redirect)location.replace('/');
+  }
 }
 
 

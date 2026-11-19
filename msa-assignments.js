@@ -195,6 +195,11 @@ const loaders={pelayanan:tabPelayanan,program:tabProgram,mentor:tabMentor,divisi
 const field=(id,label,control,hint)=>'<div class="ui-field"><label class="ui-field__label" for="'+id+'">'+label+'</label>'+control+(hint?'<p class="ui-field__hint" id="'+id+'-hint">'+hint+'</p>':'')+'</div>';
 const reasonField=()=>field('asg-reason','Alasan','<textarea id="asg-reason" class="ui-textarea" required minlength="5" maxlength="300" aria-describedby="asg-reason-hint"></textarea>','Wajib diisi. Alasan dicatat pada jejak perubahan.');
 const selectField=(id,label,options,value,hint)=>field(id,label,'<select id="asg-'+id.replace(/^asg-/,'')+'" class="ui-select">'+options.map(([v,l])=>'<option value="'+uiEsc(v)+'"'+(v===value?' selected':'')+'>'+uiEsc(l)+'</option>').join('')+'</select>',hint);
+// Urutan: angka tetap ada; tombol naik/turun hanya mengubah angka itu (naik = angka lebih kecil, tampil lebih dulu).
+const orderField=value=>field('asg-order','Urutan','<div class="asg-order"><input id="asg-order" class="ui-input" type="number" min="0" step="1" inputmode="numeric" value="'+Number(value)+'" aria-describedby="asg-order-hint"><button type="button" class="ui-btn ui-btn--secondary" data-order="-1" aria-label="Naikkan urutan: angka urutan dikurangi satu"><span aria-hidden="true">↑</span> Naik</button><button type="button" class="ui-btn ui-btn--secondary" data-order="1" aria-label="Turunkan urutan: angka urutan ditambah satu"><span aria-hidden="true">↓</span> Turun</button></div>','Angka lebih kecil tampil lebih dulu.');
+function wireOrder(){
+  $('asg-form').querySelectorAll('[data-order]').forEach(b=>b.addEventListener('click',()=>{const i=$('asg-order'),n=Number(i.value);i.value=Math.max(0,(Number.isSafeInteger(n)?n:0)+Number(b.dataset.order));}));
+}
 function closeDialog(){if(dlg.open)dlg.close();}
 dlg.addEventListener('close',()=>{opener?.focus?.();opener=undefined;});
 dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))closeDialog();});
@@ -252,7 +257,9 @@ function assignDialog({type,resourceType,resources,resourceId,title,divisions=[]
       }
       $('asg-q').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>void search(),300);});
       $('asg-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);void search();}});
-      $('asg-cands').addEventListener('click',e=>{const b=e.target.closest('.asg-cand');if(!b)return;
+      $('asg-cands').addEventListener('click',e=>{
+        if(e.target.closest('[data-act=retry]')){void search();return;}
+        const b=e.target.closest('.asg-cand');if(!b)return;
         $('asg-cands').querySelectorAll('.asg-cand').forEach(n=>n.setAttribute('aria-checked',String(n===b)));
         pick={uid:b.dataset.uid,displayName:b.dataset.name};untilTouched=false;void preview();});
       $('asg-until').addEventListener('change',()=>{untilTouched=true;void preview();});
@@ -281,8 +288,9 @@ function divisionDialog(d){
   openDialog({title:d?'Ubah divisi':'Tambah divisi',submit:'Simpan',
     fields:field('asg-label','Nama divisi','<input id="asg-label" class="ui-input" maxlength="80" required value="'+uiEsc(d?.label??'')+'">')
       +(d?'':selectField('asg-prog','Program',programs,st.programFilter,'Program tidak dapat dipindah setelah dibuat.'))
-      +field('asg-order','Urutan','<input id="asg-order" class="ui-input" type="number" min="0" step="1" inputmode="numeric" value="'+Number(d?.order??(st.divisionsData?.divisions.length??0))+'">')
+      +orderField(d?.order??(st.divisionsData?.divisions.length??0))
       +(d?selectField('asg-status','Status',[['active','Aktif'],['archived','Diarsipkan']],d.status):'')+reasonField(),
+    onOpen:wireOrder,
     async onSubmit(){
       const label=$('asg-label').value.trim(),order=Number($('asg-order').value);
       if(!label)return {error:'Nama divisi wajib diisi.'};if(!Number.isSafeInteger(order)||order<0)return {error:'Urutan harus bilangan bulat 0 atau lebih.'};
@@ -297,9 +305,9 @@ function tagDialog(t){
       +field('asg-desc','Deskripsi (opsional)','<input id="asg-desc" class="ui-input" maxlength="300" value="'+uiEsc(t?.description??'')+'">')
       +'<fieldset class="asg-fieldset"><legend>Warna</legend><div class="ui-chip-row" id="asg-colors" role="group" aria-label="Warna tag">'+COLORS.map(([v,l])=>'<button type="button" class="ui-chip" data-color="'+v+'" aria-pressed="'+(v===color)+'"><span class="asg-tag asg-tag--'+v+'">'+l+'</span></button>').join('')+'</div></fieldset>'
       +selectField('asg-level','Dapat dipasang oleh',Object.entries(LEVELS),t?.assignableBy??'supervisor')
-      +field('asg-order','Urutan','<input id="asg-order" class="ui-input" type="number" min="0" step="1" inputmode="numeric" value="'+Number(t?.order??(st.tagData?.tags.length??0))+'">')
+      +orderField(t?.order??(st.tagData?.tags.length??0))
       +selectField('asg-status','Status',[['active','Aktif'],['archived','Diarsipkan']],t?.status??'active')+reasonField(),
-    onOpen(){$('asg-colors').addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(!b)return;color=b.dataset.color;$('asg-colors').querySelectorAll('[data-color]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));});},
+    onOpen(){wireOrder();$('asg-colors').addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(!b)return;color=b.dataset.color;$('asg-colors').querySelectorAll('[data-color]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));});},
     async onSubmit(){
       const label=$('asg-label').value.trim(),order=Number($('asg-order').value);
       if(!label)return {error:'Nama tag wajib diisi.'};if(!Number.isSafeInteger(order)||order<0)return {error:'Urutan harus bilangan bulat 0 atau lebih.'};

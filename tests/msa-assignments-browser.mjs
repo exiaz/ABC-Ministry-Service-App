@@ -53,7 +53,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
 
     // ---- API palsu (data fiktif) ----
     const now=Date.now(),DAY=86400000;
-    const S={mode:'ok',canManageDivisions:true,posts:[],
+    const S={mode:'ok',candidatesFail:false,canManageDivisions:true,posts:[],
       programs:[{id:'pg-uji',name:'Program Uji Fiktif'}],events:[{id:'ev-uji',name:'Kebaktian Anak Uji',programId:'pg-uji',startAt:now+3*DAY}],
       assignments:[],divisions:[{id:'dv-musik',programId:null,label:'Musik',order:0,status:'active',revision:1},{id:'dv-sambut',programId:null,label:'Penyambutan',order:1,status:'active',revision:1}],
       tags:[{id:'fulltimer',label:'Fulltimer',color:'blue',description:'Staf penuh waktu',assignableBy:'supervisor',order:0,status:'active',revision:1,canAssign:true}],accountTags:[],canDefineTags:true,
@@ -68,6 +68,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
       if(S.mode==='error')return json(route,500,{error:'Galat uji dari server.'});
       if(sub==='/assignments/catalog')return json(route,200,{programs:S.programs,events:S.events});
       if(sub==='/assignments'&&!post){const rid=url.searchParams.get('resourceId'),rows=S.assignments.filter(a=>a.resource.id===rid);return json(route,200,{assignments:rows,teamSize:new Set(rows.filter(a=>a.statusLabel==='Aktif'&&a.type.startsWith('event-')).map(a=>a.uid)).size});}
+      if(sub==='/assignments/candidates'&&S.candidatesFail)return json(route,500,{error:'Galat uji kandidat.'});
       if(sub==='/assignments/candidates'){const q=url.searchParams.get('q').toLowerCase();return json(route,200,{accounts:[...S.candidates,{uid:meUid,displayName:'Saya Sendiri',username:'saya',accountRevision:1}].filter(c=>c.displayName.toLowerCase().includes(q))});}
       if(sub==='/assignments/preview'){if(post.uid==='u-tolak')return json(route,403,{error:'Penerima belum mempunyai sumber aktif di organisasi ini.'});return json(route,200,{validFrom:now,maxValidUntil:now+7*DAY,limitText:'Paling lambat tujuh hari dari sekarang karena batas kewenangan Anda.',impact:['Melihat pelayanan ini','Melihat tim pelayanan ini']});}
       if(sub==='/assignments/mentors')return json(route,200,{groups:[{id:'g1',schoolId:'s1',name:'Kelompok Uji A',mentor:{name:'Mentor Uji',effectiveFrom:'2026-08-01'},history:[{id:'h1',mentorId:'m1',effectiveFrom:'2026-08-01',disabledFrom:null}]}],canChange:false,notice:'Penggantian Mentor belum tersedia melalui API aman. Gunakan jalur pengelolaan yang sudah ada.'});
@@ -123,6 +124,12 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     await page.waitForFunction(()=>document.querySelector('#asg-limit').classList.contains('is-error'));
     assert.equal(await page.locator('#asg-limit').textContent(),'Penerima belum mempunyai sumber aktif di organisasi ini.');
     await page.locator('#asg-reason').fill('Mencoba menugaskan.');assert.equal(await page.locator('#asg-submit').isDisabled(),true);
+    // 3b. Kandidat gagal dimuat: galat server tampil dengan "Coba lagi" di dalam dialog; coba lagi memuat ulang daftar.
+    S.candidatesFail=true;await page.locator('#asg-q').fill('Budi');await page.waitForSelector('#asg-cands [data-act=retry]');
+    assert.match(await page.locator('#asg-cands').innerText(),/Galat uji kandidat\./);assert.equal(await page.locator('#asg-cands [role=alert]').count(),1);
+    assert.ok((await page.locator('#asg-cands [data-act=retry]').boundingBox()).height>=47.5,'Coba lagi kandidat <48 px');
+    S.candidatesFail=false;await page.locator('#asg-cands [data-act=retry]').click();await page.waitForSelector('#asg-cands .asg-cand');
+    assert.match(await page.locator('#asg-cands').innerText(),/Budi Uji/);assert.equal(await page.locator('#asg-dialog[open]').count(),1,'dialog tetap terbuka');
     await page.locator('#asg-dialog [data-close]').click();await dialog.waitFor({state:'hidden'});
 
     // 4. Pindahkan ke divisi lain dan akhiri penugasan (menu per orang).
@@ -157,8 +164,16 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     // 8. Divisi: diizinkan (tambah) lalu ditolak (baca-saja).
     await open('#divisi');await page.waitForSelector('#asg-panel .asg-list');
     await page.getByRole('button',{name:'Tambah divisi'}).click();await dialog.waitFor({state:'visible'});
-    await page.locator('#asg-label').fill('Dokumentasi');await page.locator('#asg-reason').fill('Divisi baru.');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
-    assert.equal(lastPost('/divisions/').label,'Dokumentasi');assert.equal(lastPost('/divisions/').expectedRevision,0);assert.equal(lastPost('/divisions/').programId,null);
+    await page.locator('#asg-label').fill('Dokumentasi');await page.locator('#asg-reason').fill('Divisi baru.');
+    // Urutan: angka tetap ada; tombol Naik/Turun (>=48 px, aria-label) hanya mengubah angka itu dan tidak turun di bawah 0.
+    assert.equal(await page.locator('#asg-order').inputValue(),'2');
+    for(const b of await page.locator('#asg-form [data-order]').all()){assert.ok((await b.boundingBox()).height>=47.5,'tombol urutan <48 px');assert.ok((await b.getAttribute('aria-label')).length>10);}
+    await page.locator('#asg-form [data-order="-1"]').click();assert.equal(await page.locator('#asg-order').inputValue(),'1');
+    await page.locator('#asg-form [data-order="1"]').click();await page.locator('#asg-form [data-order="1"]').click();assert.equal(await page.locator('#asg-order').inputValue(),'3');
+    await page.locator('#asg-order').fill('0');await page.locator('#asg-form [data-order="-1"]').click();assert.equal(await page.locator('#asg-order').inputValue(),'0');
+    await page.locator('#asg-form [data-order="1"]').click();
+    await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(lastPost('/divisions/').order,1);assert.equal(lastPost('/divisions/').label,'Dokumentasi');assert.equal(lastPost('/divisions/').expectedRevision,0);assert.equal(lastPost('/divisions/').programId,null);
     await page.waitForFunction(()=>document.querySelector('#asg-panel').innerText.includes('Dokumentasi'));await capture('penugasan-divisi');
     S.canManageDivisions=false;await open('#divisi');await page.waitForSelector('#asg-panel .asg-pill');
     assert.match(await page.locator('#asg-panel .asg-pill').textContent(),/Dikelola staf fulltimer/);assert.equal(await page.getByRole('button',{name:/Tambah divisi|Ubah/}).count(),0);
@@ -166,8 +181,9 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     // 9. Tag: tambah katalog (Superadmin), pasang tag, diri sendiri tidak dapat dipilih, penolakan server.
     await open('#tag');await page.waitForSelector('#asg-h-tags');
     await page.getByRole('button',{name:'Tambah tag'}).click();await dialog.waitFor({state:'visible'});
-    await page.locator('#asg-label').fill('Pelatih');await page.locator('[data-color=yellow]').click();await page.locator('#asg-level').selectOption('manager');await page.locator('#asg-reason').fill('Tag baru.');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
-    assert.equal(lastPost('/tags/').color,'yellow');assert.equal(lastPost('/tags/').assignableBy,'manager');
+    await page.locator('#asg-label').fill('Pelatih');await page.locator('[data-color=yellow]').click();await page.locator('#asg-level').selectOption('manager');await page.locator('#asg-reason').fill('Tag baru.');
+    assert.equal(await page.locator('#asg-order').inputValue(),'1');await page.locator('#asg-form [data-order="1"]').click();assert.equal(await page.locator('#asg-order').inputValue(),'2');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(lastPost('/tags/').color,'yellow');assert.equal(lastPost('/tags/').order,2);assert.equal(lastPost('/tags/').assignableBy,'manager');
     await page.waitForFunction(()=>document.querySelector('#asg-panel').innerText.includes('Pelatih'));
     await page.locator('#asg-tag-q').fill('Sa');await page.locator('#asg-tag-search button[type=submit]').click();await page.waitForSelector('#asg-tag-people .asg-empty');
     assert.equal(await page.locator('[data-tag-person="'+meUid+'"]').count(),0,'diri sendiri tidak boleh dipilih');

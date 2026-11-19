@@ -142,6 +142,22 @@ test('M1 UI: kapsul organisasi, lembar pilih, header konteks, organisasi dicabut
     assert.match(await page.locator('.acc-denied').innerText(),/Halaman ini khusus Superadmin/);assert.match(await page.locator('.acc-denied').innerText(),/Tidak ada data akun yang ditampilkan/);assert.equal(accessRequests.length,0);assert.equal(await page.locator('#acc-search').count(),0);
     assert.equal((await api('/api/portal/access/accounts?q=ab')).status,403);
     await capture('access-ditolak');
+
+    // 7. Kapsul saat daftar organisasi dimuat dan saat jaringan gagal. Hanya halaman yang memakai resumeMsaSession (bukan '/'); petunjuk organisasi ada di sessionStorage sesi ini.
+    const sessionUrl='**/api/portal/session';let hold;const gate=new Promise(r=>{hold=r;});
+    await page.route(sessionUrl,async route=>{await gate;await route.continue();});
+    await page.goto(origin+'/msa-access.html',{waitUntil:'domcontentloaded'});await page.waitForSelector('#msa-org [aria-busy=true]');
+    assert.equal((await page.locator('#msa-org .msa-org-name').textContent()).trim(),'Memuat organisasi…');assert.equal(await page.locator('#msa-org [role=status]').count(),1);
+    hold();await page.waitForSelector('#msa-org .msa-org-trigger:not([aria-busy])');assert.equal(await page.locator('#msa-org [aria-busy=true]').count(),0);
+    await page.unroute(sessionUrl);
+    await page.route(sessionUrl,route=>route.abort());
+    await page.goto(origin+'/msa-access.html',{waitUntil:'domcontentloaded'});await page.waitForSelector('#msa-org [role=alert]');
+    assert.equal((await page.locator('#msa-org .msa-org-name').textContent()).trim(),'Daftar organisasi gagal dimuat');
+    assert.match(await page.locator('#msa-org [role=alert]').textContent(),/Periksa sambungan internet, lalu coba lagi\. Tidak ada data yang berubah\./);
+    assert.equal(new URL(page.url()).pathname,'/msa-access.html','galat jaringan tidak mengalihkan halaman');
+    const retry=page.locator('#msa-org button',{hasText:'Coba lagi'});assert.ok((await retry.boundingBox()).height>=47.5,'Coba lagi <48 px');
+    await capture('org-galat-jaringan');
+    await page.unroute(sessionUrl);await retry.click();await page.waitForSelector('#msa-org-error',{state:'detached'});await page.waitForSelector('#msa-org .msa-org-trigger');assert.equal(await page.locator('#msa-org-error').count(),0);await page.waitForLoadState('networkidle');
     assert.deepEqual(errors,[]);
     console.log('PASS M1 UI screenshots: '+screenshots);
   }finally{
