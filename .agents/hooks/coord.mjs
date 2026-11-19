@@ -47,7 +47,7 @@ export function createCoord(cwd) {
     try {
       let state = {version: 2, tasks: {}};
       if (existsSync(stateFile)) { state = JSON.parse(readFileSync(stateFile, 'utf8')); if (state.version !== 2) throw new CoordError('STATE_VERSION', 'State koordinasi tidak kompatibel.'); }
-      state.sessions ??= {}; state.grants ??= {};
+      state.sessions ??= {}; state.grants ??= {}; state.pending ??= [];
       reap(state);
       const result = run(state), tmp = path.join(dir, randomUUID() + '.tmp');
       writeFileSync(tmp, JSON.stringify(state)); renameSync(tmp, stateFile);
@@ -56,13 +56,14 @@ export function createCoord(cwd) {
   }
   function reap(state) {
     const now = Date.now();
+    state.pending = state.pending.filter(p => p.until > now);
     for (const [id, g] of Object.entries(state.grants)) if (g.until < now) { delete state.grants[id]; audit('grant-expired', {task: id}); }
     for (const [id, t] of Object.entries(state.tasks)) if (t.leaseUntil < now && !alive(t.pid) && !children(state, id).length && !state.grants[id]) { delete state.tasks[id]; audit('reaped', {task: id}); }
   }
   const children = (state, id) => Object.values(state.tasks).filter(t => t.parent === id);
-  // shell=true: shell tak dikenal tidak bentrok dengan peer ber-grant orchestrator (lingkup peer tetap dijaga untuk tool penyunting).
   const conflict = (state, id, worktree, scopes, shell = false) => {
     for (const t of Object.values(state.tasks)) {
+      // shell=true: shell tak dikenal tidak bentrok dengan peer ber-grant orchestrator (lingkup peer tetap dijaga untuk tool penyunting).
       if (t.id === id || t.worktree !== worktree || (shell && t.peer)) continue;
       const mine = [...t.scopes, ...Object.values(t.ephemeral).flat()];
       for (const s of scopes) { const hit = mine.find(m => overlaps(m, s)); if (hit) return {task: t.id, scope: hit, wanted: s}; }
@@ -70,6 +71,12 @@ export function createCoord(cwd) {
     return null;
   };
   const applyGrant = (t, g) => { t.fixed = true; t.peer = true; t.scopes = [...new Set([...t.scopes, ...g.scopes])]; };
+  const makeGrant = (state, id, agent, worktree, scopes, by, hours) => {
+    const g = state.grants[id] = {scopes, by, worktree, until: Date.now() + hours * 3600e3};
+    const t = state.tasks[id] ??= {id, parent: null, agent, role: 'implicit', mode: 'write', worktree, scopes: [], ephemeral: {}, fixed: false, baseline: null, pid: 0, leaseUntil: 0, created: new Date().toISOString()};
+    applyGrant(t, g); t.leaseUntil = g.until; audit('grant', {task: id, by, scopes});
+    return t;
+  };
   const touch = (t, pid) => { t.leaseUntil = Date.now() + LEASE_MS; if (pid) t.pid = pid; };
   const authorizeParent = (state, identity) => {
     const {session, agent, parent, worktree} = identity ?? {};
@@ -87,25 +94,28 @@ export function createCoord(cwd) {
     session({session, agent, worktree, delegated = false}) {
       if (typeof session !== 'string' || !/^[A-Za-z0-9._:-]+$/.test(session)) throw new CoordError('MISSING_ID', 'session_id native tidak valid.');
       return tx(state => {
-        const taskId = sessionTaskId(agent, session);
+        const taskId = sessionTaskId(agent, session), fresh = !state.sessions[taskId];
         state.sessions[taskId] = {session, taskId, agent, worktree, delegated, leaseUntil: Date.now() + LEASE_MS};
+        // Sesi baru mengambil grant "berikutnya" dari orchestrator secara otomatis (tanpa worker meminta izin).
+        const k = fresh && !delegated ? state.pending.findIndex(p => p.worktree === worktree && (!p.agent || p.agent === agent)) : -1;
+        if (k >= 0) { const [p] = state.pending.splice(k, 1); makeGrant(state, taskId, agent, worktree, p.scopes, p.by, p.hours); }
         return state.sessions[taskId];
       });
     },
     endSession(agent, session) { return tx(state => { const id = sessionTaskId(agent, session); delete state.sessions[id]; delete state.grants[id]; }); },
     // Orchestrator (sesi native non-terdelegasi) mengizinkan sesi peer bekerja bersamaan pada scope eksplisit yang tidak beririsan.
-    grant({identity, id, worktree, scopes, hours = 12}) {
+    // id === 'next': grant menunggu sesi native baru berikutnya (agent opsional) dan diambil otomatis saat sesi itu mulai (maks 15 menit).
+    grant({identity, id, worktree, scopes, hours = 12, agent = null}) {
       return tx(state => {
         const by = authorizeParent(state, identity);
         if (id === by) throw new CoordError('GRANT_SELF', 'Orchestrator tidak boleh memberi grant kepada sesinya sendiri.');
         if (!scopes.length || scopes.includes('.')) throw new CoordError('GRANT_SCOPE', 'Grant memerlukan path eksplisit, bukan seluruh worktree.');
-        let t = state.tasks[id];
-        const all = [...new Set([...(t?.scopes ?? []), ...scopes])], c = conflict(state, id, worktree, all);
+        const all = [...new Set([...(state.tasks[id]?.scopes ?? []), ...scopes])], c = conflict(state, id, worktree, all);
         if (c) throw new CoordError('SCOPE_CONFLICT', `Lingkup ${c.wanted} bertabrakan dengan tugas ${c.task} (${c.scope}).`);
-        const g = state.grants[id] = {scopes: all, by, worktree, until: Date.now() + hours * 3600e3};
-        t ??= state.tasks[id] = {id, parent: null, agent: id.split('-')[0], role: 'implicit', mode: 'write', worktree, scopes: [], ephemeral: {}, fixed: false, baseline: null, pid: 0, leaseUntil: 0, created: new Date().toISOString()};
-        applyGrant(t, g); t.leaseUntil = g.until; audit('grant', {task: id, by, scopes: all});
-        return t;
+        const pend = state.pending.find(p => p.worktree === worktree && p.scopes.some(s => scopes.some(x => overlaps(s, x))));
+        if (pend) throw new CoordError('SCOPE_CONFLICT', `Lingkup bertabrakan dengan grant yang masih menunggu (${pend.scopes.join(', ')}).`);
+        if (id === 'next') { state.pending.push({scopes, agent, by, hours, worktree, until: Date.now() + 15 * 60e3}); audit('grant-pending', {by, scopes, agent}); return {pending: true, scopes}; }
+        return makeGrant(state, id, id.split('-')[0], worktree, all, by, hours);
       });
     },
     revoke(id) { return tx(state => { delete state.grants[id]; const t = state.tasks[id]; if (t) t.fixed = t.peer = false; audit('revoke', {task: id}); return {revoked: true}; }); },

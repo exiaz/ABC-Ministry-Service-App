@@ -155,6 +155,26 @@ test('orchestrator grant lets a peer session work concurrently on disjoint scope
   stop('grant-peer');
 });
 
+test('grant "next" is adopted automatically by the next new session and expires if unused', () => {
+  const coord = createCoord(repo), worktree = canonical(repo);
+  coord.session({session: 'next-orch', agent: 'claude', worktree});
+  const identity = {session: 'next-orch', agent: 'claude', worktree};
+  assert.deepEqual(coord.grant({identity, id: 'next', worktree, scopes: ['a.txt'], agent: 'claude'}), {pending: true, scopes: ['a.txt']});
+  assert.throws(() => coord.grant({identity, id: 'next', worktree, scopes: ['a.txt']}), {code: 'SCOPE_CONFLICT'}); // pending tidak boleh beririsan
+  assert.equal(pre('next-worker', 'Write', {file_path: file('a.txt')}).denied, false); // tanpa meminta izin
+  assert.match(pre('next-worker', 'Write', {file_path: file('b.txt')}).reason, /OUT_OF_SCOPE/);
+  assert.equal(sh('next-other', 'node x.mjs').denied, false); // shell sesi lain tidak bentrok
+  assert.equal(coord.get(sessionTaskId('claude', 'next-worker')).peer, true);
+  stop('next-worker'); stop('next-other');
+  coord.revoke(sessionTaskId('claude', 'next-worker')); coord.release(sessionTaskId('claude', 'next-worker'));
+  coord.grant({identity, id: 'next', worktree, scopes: ['b.txt']});
+  const s = JSON.parse(readFileSync(path.join(repo, '.git', 'msa-coord', 'state.json'), 'utf8'));
+  s.pending.forEach(p => { p.until = Date.now() - 1; }); writeFileSync(path.join(repo, '.git', 'msa-coord', 'state.json'), JSON.stringify(s));
+  assert.equal(pre('late-worker', 'Write', {file_path: file('a.txt')}).denied, false); // pending kedaluwarsa: sesi biasa
+  assert.equal(coord.get(sessionTaskId('claude', 'late-worker')).peer, undefined);
+  stop('late-worker');
+});
+
 test('ordinary planner push forms use reservations; workers cannot push', () => {
   for (const command of ['git push', 'git -C . push origin main', 'git push -u origin HEAD', 'git push --dry-run origin main:main', 'git status; git push', 'powershell -Command "git push origin main"']) {
     const r = sh('push-planner', command);
