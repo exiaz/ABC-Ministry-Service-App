@@ -194,3 +194,7 @@ body[data-screen=attendance] :is(#account-profile,#account-device,#account-manag
   body[data-screen=attendance].account-signed-in{padding-bottom:calc(144px + var(--safe-bottom))}
   body[data-screen=attendance] .ui-mentor .mentor-cta{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:var(--space-3) var(--space-4) calc(var(--space-3) + var(--safe-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0;background:var(--surface-100);box-shadow:0 -8px 24px rgba(35,31,32,.16)}
 }
+
+/* Ikon umpan balik Masuk Mentor: CSP Mentor (default-src 'self') memblokir mask data: di ui/msa-auth.css, jadi ikon digambar dengan CSS murni (lingkaran + glyph). */
+html body.mentor-account:has(#account-login:not([hidden])) #account-feedback:not(:empty)::before{content:"i";display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;border:2.2px solid var(--accent-3-text);border-radius:50%;background:none;-webkit-mask:none;mask:none;color:var(--accent-3-text);font:800 14px/1 inherit;font-family:inherit}
+html body.mentor-account:has(#account-login:not([hidden])) #account-feedback[data-tone=error]:not(:empty)::before{content:"!";border-color:var(--primary);color:var(--primary);background:none;-webkit-mask:none;mask:none}
