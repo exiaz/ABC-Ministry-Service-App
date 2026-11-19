@@ -141,6 +141,32 @@ test('ordinary planner push forms use reservations; workers cannot push', () => 
   stop('push-planner'); stop('push-other');
 });
 
+test('planner removes only a clean, integrated, unclaimed linked worktree', () => {
+  const target = mkdtempSync(path.join(tmpdir(), 'msa-remove-fixture-'));
+  const command = 'git worktree remove "' + target.replaceAll('\\', '/') + '"';
+  const coord = createCoord(repo);
+  try {
+    g('worktree', 'add', '-q', '--detach', target, 'HEAD');
+    assert.match(sh('remove-planner', command, {env: {MSA_DELEGATED: '1'}}).reason, /DESTRUCTIVE_GIT/);
+    assert.match(sh('remove-planner', command.replace('remove ', 'remove --force ')).reason, /DESTRUCTIVE_GIT/);
+    writeFileSync(path.join(target, 'dirty.txt'), 'keep');
+    assert.match(sh('remove-planner', command).reason, /UNSAFE_WORKTREE/);
+    rmSync(path.join(target, 'dirty.txt'));
+    coord.open({id: 'remove-blocker', agent: 'test', worktree: canonical(target), mode: 'read'});
+    assert.match(sh('remove-planner', command).reason, /WORKTREE_IN_USE/);
+    coord.release('remove-blocker');
+    const permitted = sh('remove-planner', command);
+    assert.equal(permitted.denied, false, permitted.reason);
+    g('worktree', 'remove', target);
+    post('remove-planner', permitted.id, 'Bash', {command});
+    assert.equal(existsSync(target), false);
+  } finally {
+    coord.release('remove-blocker');
+    stop('remove-planner');
+    if (existsSync(target)) g('worktree', 'remove', '--force', target);
+  }
+});
+
 test('8b. shell penulis tak dikenal memegang klaim hanya selama tool berjalan', () => {
   const r = sh('X1', 'npm install'); assert.equal(r.denied, false);
   assert.equal(pre('X2', 'Write', {file_path: file('b.txt')}).denied, true);

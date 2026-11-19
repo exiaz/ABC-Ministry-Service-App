@@ -51,7 +51,8 @@ const deny = (code, reason) => {
   out(ag ? JSON.stringify({decision: 'deny', reason: text}) : JSON.stringify({hookSpecificOutput: {hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: text}}));
   process.exit(0);
 };
-const ctx = {allowCommit: !delegated, allowPush: !delegated, isSelfScript: s => within(canonical(path.resolve(n.cwd, s)), root + '/.agents')};
+const removal = command?.trim().match(/^git(?:\.exe)? +worktree +remove +(?:"([^"$`%&|<>;\r\n]+)"|'([^'$\x60%&|<>;\r\n]+)'|([\w./:\\-]+))$/i);
+const ctx = {allowCommit: !delegated, allowPush: !delegated, allowWorktreeRemove: !delegated && !!removal, isSelfScript: s => within(canonical(path.resolve(n.cwd, s)), root + '/.agents')};
 const finish = () => process.exit(0);
 const needIds = () => { if (typeof n.session !== 'string' || !n.session || typeof n.toolId !== 'string' || !n.toolId || n.toolId.endsWith(':undefined')) deny('MISSING_ID', 'session_id/tool_use_id diperlukan sebelum penulisan.'); };
 
@@ -96,7 +97,20 @@ try {
     if (readOnly) deny('READ_ONLY_WORKER', 'Pekerja read-only tidak boleh menjalankan perintah yang dapat menulis.');
     if (problem) deny('WORKSPACE', problem);
     needIds();
-    createCoord(top).claim(taskId, meta, root, ['.'], n.toolId, true);
+    const coord = createCoord(top);
+    if (ctx.allowWorktreeRemove) {
+      const target = canonical(path.resolve(n.cwd, removal[1] ?? removal[2] ?? removal[3]));
+      const registered = git(top, 'worktree', 'list', '--porcelain', '-z')?.split('\0')
+        .some(field => field.startsWith('worktree ') && canonical(field.slice(9)) === target);
+      const targetHead = registered && target !== root && git(target, 'rev-parse', '--verify', 'HEAD');
+      if (!targetHead || git(top, 'merge-base', targetHead, 'HEAD') !== targetHead)
+        deny('UNSAFE_WORKTREE', 'Worktree harus terdaftar, berbeda dari checkout aktif, dan sudah terintegrasi ke HEAD.');
+      if (within(target, root) || git(target, 'status', '--porcelain', '--untracked-files=all', '--ignored') !== '')
+        deny('UNSAFE_WORKTREE', 'Gunakan worktree terpisah yang bersih, termasuk dari berkas ignored.');
+      if (coord.list().some(task => task.worktree === target))
+        deny('WORKTREE_IN_USE', 'Worktree masih memiliki tugas aktif.');
+    }
+    coord.claim(taskId, meta, root, ['.'], n.toolId, true);
     allow();
   }
 
