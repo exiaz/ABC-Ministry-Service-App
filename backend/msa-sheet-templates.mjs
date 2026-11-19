@@ -6,6 +6,10 @@ export const historyHeaders=['Tanggal','Jam mulai','Organisasi','Program','Perio
 export const organizations=['ABC Movement','Yayasan Anak Bintang Cemerlang'];
 export const programs=['Goes to School','Pojok Ceria','Natal','Bangkit Indonesia','Mission Trip','Pelayanan Khusus'];
 export const locations=['Pacar Keling','Airlangga','Kertajaya','Pojok Ceria Bulak'];
+// Editable starting points from the user-selected MASTER tabs, not mandatory program rules.
+const gtsAgenda=['Persiapan Tim','Welcoming','PAW','Activity','Firman Tuhan','Mentoring','Ayat Hafalan','Birthday Party','Penutup'];
+const gtsMinutes=[30,15,10,15,20,15,5,5,5];
+const pokcerAgenda=['Persiapan Tim','Welcoming','PAW','Senam Bersama','Ice Breaker','Activity','Firman Tuhan','Bagi Kelas Kecil','Mentoring','Ayat Hafalan','Birthday Party','Absen & Bagi Milo','Penutup'];
 const last=1001,childLast=305,sessionFirst=8,sessionLast=111;
 export const columnName=index=>{let s='';for(index++;index;index=Math.floor((index-1)/26))s=String.fromCharCode(65+(index-1)%26)+s;return s;};
 const formula=(value,format)=>({formula:value,...format?{format}:{}});
@@ -17,11 +21,19 @@ const number=(s,range)=>validation(s,range,'decimal',['0','1E+12']);
 const integer=(s,range)=>validation(s,range,'whole',['0','1000000000']);
 const date=(s,range)=>{validation(s,range,'date',['1','2958465']);s.formats.push({range,format:'date'});};
 const time=(s,range)=>{validation(s,range,'decimal',['0','0.999999999']);s.formats.push({range,format:'time'});};
-function lists(){
+function lists(planning=false){
   const cols=[['Segmen rundown','Persiapan','Doa','Welcoming','Gerak & Lagu','PAW','Ice Breaker','Aktivitas','Firman Tuhan','Mentoring','Kelas Besar','Games','Birthday Party','Makan','Foto Bersama'],['Program',...programs],['Organisasi',...organizations],['Status pelayanan','DRAF','FINAL'],['Status butir','Perlu diperiksa','Siap'],['Konfirmasi tim','Belum dihubungi','Menunggu','Ya','Tidak'],['Sumber kebutuhan','Inventaris','Beli','Pinjam','Donasi'],['Status kebutuhan','Belum','Disiapkan','Dibawa','Kembali'],['Status anak','Aktif','Tidak aktif']];
   const s=sheet('DAFTAR',1,cols.map(c=>c[0]),Array(9).fill(25));s.hidden=true;
   cols.forEach((col,j)=>col.forEach((v,i)=>at(s,i+1,j+1,[v])));
   at(s,1,11,historyHeaders);
+  if(planning){
+  const agenda=[...new Set([...gtsAgenda,...pokcerAgenda,...cols[0].slice(1)])];
+  agenda.forEach((v,i)=>at(s,i+2,1,[v]));
+  ['Draf','Disetujui','Dilewati'].forEach((v,i)=>at(s,i+4,5,[v]));
+  at(s,1,34,['Agenda Goes to School','Menit contoh GtS','Agenda Pojok Ceria']);
+  gtsAgenda.forEach((v,i)=>at(s,i+2,34,[v,gtsMinutes[i]]));
+  pokcerAgenda.forEach((v,i)=>at(s,i+2,36,[v]));
+  }
   return s;
 }
 const names={Segments:"'DAFTAR'!$A$2:$A$1000",Programs:"'DAFTAR'!$B$2:$B$1000",Organizations:"'DAFTAR'!$C$2:$C$1000",EventStatus:"'DAFTAR'!$D$2:$D$1000",ItemStatus:"'DAFTAR'!$E$2:$E$1000",Confirmation:"'DAFTAR'!$F$2:$F$1000",Sources:"'DAFTAR'!$G$2:$G$1000",RequirementStatus:"'DAFTAR'!$H$2:$H$1000",ChildStatus:"'DAFTAR'!$I$2:$I$1000"};
@@ -41,35 +53,62 @@ function sessions(){
 function planning(){
   const start=intro('Perencanaan',[
     'Buat salinan per event. Daftarkan ID event literal unik di Riwayat, lalu salin ke RINGKASAN B26. Reschedule tidak mengganti ID.',
-    'Isi RINGKASAN, Detail program, TIM, KEBUTUHAN dan RUNDOWN. Contoh fiktif: 09:00 + 15 menit → 09:15. Hapus contoh sebelum digunakan.',
+    'Pilih Program di RINGKASAN B6 sebelum mengisi rundown. Agenda Goes to School/Pojok Ceria muncul dari DAFTAR. Agenda dan menit contoh GtS dapat ditimpa; periksa kembali jika mengganti program setelah menyunting.',
     'Periode dihitung dari program/tanggal: Natal Des–Jan; GtS Juli–Juni; lainnya tahun kalender. Natal di bulan lain perlu diperiksa.',
     'Isi URL workbook sekali di RINGKASAN B39 bila diperlukan; ID event tetap pengait utama. Tidak perlu Apps Script.',
     'Setelah pelayanan, isi REKAP. Salin A18:W18 sebagai nilai ke Riwayat v2 A:W; tempel header Riwayat v2 ke REKAP A21:W21 untuk pemeriksaan otomatis.',
-    'FIELD: pilih A1:E sampai butir terakhir → File > Cetak > Sel terpilih > A4 > Lanskap > Sesuaikan lebar > ulangi 6 baris dibekukan. XLSX: area awal A1:E40 (34 baris kegiatan), perluas area cetak sesuai isi. Periksa pratinjau.',
-    'Tersedia 1.000 butir (baris 5–1004). Untuk lebih banyak, salin baris terakhir lengkap beserta rumus/validasi, lalu perluas area cetak XLSX. Tambah pilihan di DAFTAR (Tampilan > Sheet tersembunyi).',
+    'FIELD: tujuh kolom seperti referensi. Pilih A1:G sampai butir terakhir → Cetak > Sel terpilih > A4 > Lanskap > Sesuaikan lebar > ulangi 7 baris dibekukan. XLSX: area awal A1:G41 (34 agenda), perluas sesuai isi.',
+    'Tersedia 1.000 agenda (baris 9–1008). Untuk lebih banyak, salin baris terakhir beserta rumus/validasi dan perluas rentang serta area cetak. Tambah pilihan di DAFTAR (Tampilan > Sheet tersembunyi).',
     'Daftarkan ID sesi di SESI pada workbook Absensi. Salin satu ID sesi utama ke B41; untuk beberapa sesi gunakan SESI, jangan gandakan baris event.',
-    'Contoh visual fiktif: RUNDOWN [15 | Persiapan | Doa tim] → FIELD [09:00–09:15 | Persiapan | Doa tim]. ID butir di kolom N diisi sekali.'
+    'Ubah URUT, bukan ID butir (kolom O). Dilewati = Skip: tidak masuk waktu/FIELD. Persiapan Tim memakai Jam berangkat B22 dan tidak menggeser Mulai pelayanan B10. Isi PIC, brief, support dan cue; periksa panel rapat.',
+    'KELOMPOK: isi mentor dan aktivitas kelas. Pojok Ceria menyiapkan Orang Tua, PG/TK/Kelas 1, Kelas 2–3 SD, Kelas 4–6 SD. Kelas berjalan paralel; menit Mentoring diisi sekali, ringkasan kelas muncul di FIELD.'
   ]);
   const summary=sheet('RINGKASAN',4,['Data pelayanan','Isi'],[48,80]);
   at(summary,1,1,['Perencanaan Pelayanan']);at(summary,2,1,['Isi sel putih/kuning; rumus abu-abu. ID literal tidak berubah saat reschedule.']);summary.merges=['A1:B1','A2:B2'];
   const labels=['Organisasi','Program','Periode','Nama pelayanan','Tanggal','Jam mulai','Mitra (gereja, sekolah, komunitas)','PIC mitra (kontak; berizin)','Lokasi (bila berbeda dari mitra)','PIC pelayanan','Timekeeper','Dokumentasi','Tema','Sub-tema','Ayat','Tujuan','Berangkat dari','Jam berangkat','Target peserta anak','Target peserta dewasa','Status','ID event MSA'];
-  labels.forEach((v,i)=>at(summary,i+5,1,[v]));at(summary,25,2,['DRAF']);
+  labels.forEach((v,i)=>at(summary,i+5,1,[v]));at(summary,5,2,['ABC Movement']);at(summary,6,2,['Goes to School']);at(summary,25,2,['DRAF']);
   at(summary,7,2,[formula('IF(B9="","",IF(B6="Natal",IF(OR(MONTH(B9)=12,MONTH(B9)=1),"Natal "&(YEAR(B9)-IF(MONTH(B9)=1,1,0)),"Perlu diperiksa: musim Natal"),IF(B6="Goes to School","TA "&(YEAR(B9)-IF(MONTH(B9)<7,1,0))&"/"&(YEAR(B9)+IF(MONTH(B9)>=7,1,0)),TEXT(B9,"yyyy"))))')]);
-  ['Terhitung otomatis','Total durasi rundown (menit)','Jam selesai','Butir rundown perlu diperiksa','Jumlah anggota tim','Anggaran estimasi (Rp)','Anggaran realisasi (Rp)'].forEach((v,i)=>at(summary,i+28,1,[v]));
-  [[29,'SUM(RUNDOWN!D5:D1004)'],[30,'IF(B10="","",B10+B29/1440)'],[31,'COUNTIF(RUNDOWN!K5:K1004,"Perlu diperiksa")'],[32,'COUNTA(TIM!B4:B1003)'],[33,'SUM(ANGGARAN!C4:C1003)'],[34,'SUM(ANGGARAN!D4:D1003)']].forEach(([r,f])=>at(summary,r,2,[formula(f,r===30?'time':undefined)]));
+  ['Terhitung otomatis','Durasi pelayanan tanpa persiapan (menit)','Jam selesai pelayanan','Agenda perlu diperiksa','Jumlah anggota tim','Anggaran estimasi (Rp)','Anggaran realisasi (Rp)'].forEach((v,i)=>at(summary,i+28,1,[v]));
+  [[29,'SUMIFS(RUNDOWN!F9:F1008,RUNDOWN!R9:R1008,">0",RUNDOWN!B9:B1008,"<>Persiapan Tim")'],[30,'IF(B10="","",B10+B29/1440)'],[31,'SUMPRODUCT(--(LEN(RUNDOWN!B9:B1008)>0),--(RUNDOWN!M9:M1008<>"OK"),--(RUNDOWN!N9:N1008<>"Dilewati"))'],[32,'COUNTA(TIM!B4:B1003)'],[33,'SUM(ANGGARAN!C4:C1003)'],[34,'SUM(ANGGARAN!D4:D1003)']].forEach(([r,f])=>at(summary,r,2,[formula(f,r===30?'time':undefined)]));
   ['Detail program (semua program)','Cerita panggung boneka','Jenis kegiatan','Tautan workbook','Keterangan jam','ID sesi utama (opsional)','Zona waktu','Nama gereja / mitra (dari B11)','PIC gereja / mitra (dari B12)'].forEach((v,i)=>at(summary,36+i,1,[v]));
   at(summary,42,2,['Asia/Jakarta']);at(summary,43,2,[formula('B11&""')]);at(summary,44,2,[formula('B12&""')]);
   list(summary,'B5','Organizations');list(summary,'B6','Programs');list(summary,'B25','EventStatus');date(summary,'B9');time(summary,'B10');time(summary,'B22');integer(summary,'B23:B24');
-  const rundown=sheet('RUNDOWN',4,['No','Mulai','Selesai','Durasi (menit)','Segmen','Kegiatan / detail','Lokasi','Kebutuhan','PIC','Catatan','Status butir','Evaluasi','Solusi','ID butir'],[7,12,12,14,22,48,24,32,24,35,22,35,35,26]);
-  at(rundown,1,1,['Rundown Master']);at(rundown,2,1,['Isi kegiatan dan durasi; waktu dihitung. ID butir tetap saat urutan berubah.']);rundown.merges=['A1:N1','A2:N2'];
-  for(let r=5;r<=1004;r++)at(rundown,r,1,[formula(`IF(F${r}="","",COUNTA(F$5:F${r}))`),formula(`IF(OR(F${r}="",D${r}="",RINGKASAN!$B$10=""),"",RINGKASAN!$B$10+SUM(D$4:D${r-1})/1440)`,'time'),formula(`IF(B${r}="","",B${r}+D${r}/1440)`,'time')]);
-  number(rundown,'D5:D1004');list(rundown,'E5:E1004','Segments');list(rundown,'K5:K1004','ItemStatus');
-  const field=sheet('FIELD',6,['Waktu','Segmen','Kegiatan','PIC','Kebutuhan'],[19,22,48,25,35]);
-  at(field,1,1,[formula('"FIELD RUNDOWN: "&RINGKASAN!B8')]);at(field,2,1,['Tanggal',formula('IF(RINGKASAN!B9="","",RINGKASAN!B9)','date'),'Mulai',formula('IF(RINGKASAN!B10="","",RINGKASAN!B10)','time')]);
-  at(field,3,1,['Tema',formula('RINGKASAN!B17&""'),'PIC',formula('RINGKASAN!B14&""')]);at(field,4,1,['Lokasi',formula('RINGKASAN!B13&""'),'Timekeeper',formula('RINGKASAN!B15&""')]);field.merges=['A1:E1'];
-  for(let r=7;r<=1006;r++){const q=r-2;at(field,r,1,[formula(`IF(RUNDOWN!F${q}="","",IF(RUNDOWN!B${q}="","Jam belum diisi",TEXT(RUNDOWN!B${q},"hh:mm")&"–"&TEXT(RUNDOWN!C${q},"hh:mm")))`),...[['E'],['F'],['I'],['H']].map(([c])=>formula(`IF(RUNDOWN!F${q}="","",RUNDOWN!${c}${q}&"")`))]);}
+  const groups=sheet('KELOMPOK',3,['No','Kelas / kelompok','Mentor / PIC','Aktivitas / catatan','Ringkasan FIELD'],[7,32,30,55,65]);groups.hiddenColumns=[4];
+  at(groups,1,1,['Pembagian kelompok / kelas kecil']);groups.merges=['A1:E1'];
+  ['Orang Tua','PG / TK / Kelas 1','Kelas 2–3 SD','Kelas 4–6 SD'].forEach((label,i)=>at(groups,i+4,2,[formula(`IF(RINGKASAN!$B$6="Pojok Ceria","${label}","")`)]));
+  for(let r=4;r<=103;r++){at(groups,r,1,[formula(`IF(B${r}="","",ROW()-3)`)]);at(groups,r,5,[formula(`IF(B${r}="","",B${r}&": "&IF(C${r}="","Mentor belum ditentukan",C${r})&IF(D${r}="",""," — "&D${r}))`)]);}
+  const rundown=sheet('RUNDOWN',8,['URUT','AGENDA','BREAKDOWN / INSTRUKSI DETAIL','PIC','SUPPORT','MENIT','NEEDS / PERLENGKAPAN','FIELD CUE / TRANSISI','MULAI AUTO','SELESAI AUTO','BRIEF SESI','LOKASI','CEK PER SESI','STATUS','ID BUTIR','EVALUASI','SOLUSI','URUT FIELD'],[8,24,55,26,30,12,38,38,14,14,55,25,32,22,27,35,35,15]);rundown.hiddenColumns=[17];
+  at(rundown,1,1,[formula('RINGKASAN!B5&" • "&RINGKASAN!B6')]);at(rundown,2,1,[formula('"MASTER RUNDOWN | "&RINGKASAN!B8')]);
+  at(rundown,3,1,['Tanggal',formula('IF(RINGKASAN!B9="","",RINGKASAN!B9)','date')]);at(rundown,3,4,['Mitra / lokasi',formula('RINGKASAN!B11&IF(RINGKASAN!B13="",""," — "&RINGKASAN!B13)')]);at(rundown,3,8,['Status',formula('RINGKASAN!B25&""')]);
+  at(rundown,4,1,['Tema',formula('RINGKASAN!B17&""')]);at(rundown,4,4,['Ayat / nilai',formula('RINGKASAN!B19&""')]);
+  at(rundown,5,1,['Mulai pelayanan',formula('IF(RINGKASAN!B10="","",RINGKASAN!B10)','time')]);at(rundown,5,4,['Timekeeper',formula('RINGKASAN!B15&""')]);
+  at(rundown,6,1,['Berangkat',formula('IF(RINGKASAN!B22="","",RINGKASAN!B22)','time')]);at(rundown,6,4,['Dari',formula('RINGKASAN!B21&""')]);
+  at(rundown,7,1,['PIC',formula('RINGKASAN!B14&""')]);at(rundown,7,4,['Dokumentasi',formula('RINGKASAN!B16&""')]);at(rundown,7,8,['Anggota tim',formula('TEXTJOIN(", ",TRUE,TIM!B4:B1003)')]);
+  at(rundown,2,13,['PANEL RAPAT']);at(rundown,3,13,[formula('RINGKASAN!B31&" agenda perlu diperiksa"')]);at(rundown,4,13,[formula('"Pelayanan: "&RINGKASAN!B29&" menit | Selesai: "&IF(RINGKASAN!B30="","—",TEXT(RINGKASAN!B30,"hh:mm"))')]);at(rundown,5,13,[formula('"Belum disetujui: "&SUMPRODUCT(--(LEN(B9:B1008)>0),--(N9:N1008<>"Disetujui"),--(N9:N1008<>"Siap"),--(N9:N1008<>"Dilewati"))')]);
+  rundown.merges=['A1:K1','A2:K2','M2:Q2','M3:Q3','M4:Q4','M5:Q5'];
+  for(let r=9;r<=1008;r++){
+    at(rundown,r,1,[formula(`IF(B${r}="","",ROW()-8)`),formula(`IF(RINGKASAN!$B$6="Goes to School",IF(INDEX(DAFTAR!$AH$2:$AH$1001,ROW()-8)="","",INDEX(DAFTAR!$AH$2:$AH$1001,ROW()-8)),IF(RINGKASAN!$B$6="Pojok Ceria",IF(INDEX(DAFTAR!$AJ$2:$AJ$1001,ROW()-8)="","",INDEX(DAFTAR!$AJ$2:$AJ$1001,ROW()-8)),""))`)]);
+    at(rundown,r,6,[formula(`IF(AND(RINGKASAN!$B$6="Goes to School",ROW()-8<=9),INDEX(DAFTAR!$AI$2:$AI$10,ROW()-8),"")`)]);
+    const prior=`$A$9:$A$1008,"<"&A${r},$R$9:$R$1008,">0"`;
+    at(rundown,r,9,[formula(`IF(OR(A${r}="",NOT(ISNUMBER(A${r})),A${r}<=0,B${r}="",F${r}="",NOT(ISNUMBER(F${r})),F${r}<0,N${r}="Dilewati",IF(B${r}="Persiapan Tim",RINGKASAN!$B$22,RINGKASAN!$B$10)=""),"",IF(B${r}="Persiapan Tim",RINGKASAN!$B$22+SUMIFS($F$9:$F$1008,${prior},$B$9:$B$1008,"Persiapan Tim")/1440,RINGKASAN!$B$10+SUMIFS($F$9:$F$1008,${prior},$B$9:$B$1008,"<>Persiapan Tim")/1440))`,'time'),formula(`IF(I${r}="","",I${r}+F${r}/1440)`,'time'),formula(`IF(B${r}="Mentoring",TEXTJOIN(CHAR(10),TRUE,KELOMPOK!$E$4:$E$103),"")`)]);
+    at(rundown,r,13,[formula(`IF(B${r}="","",IF(N${r}="Dilewati","Dilewati",IF(OR(A${r}="",NOT(ISNUMBER(A${r})),A${r}<=0),"Urutan kosong / tidak valid",IF(OR(F${r}="",NOT(ISNUMBER(F${r})),F${r}<0),"Durasi kosong / tidak valid",IF(COUNTIFS($A$9:$A$1008,A${r},$R$9:$R$1008,">0")>1,"Urutan ganda",IF(D${r}="","PIC belum diisi",IF(AND(RINGKASAN!$B$25="FINAL",O${r}=""),"ID butir belum diisi",IF(I${r}="","Jam belum diisi","OK"))))))))`)]);
+    at(rundown,r,18,[formula(`IF(OR(B${r}="",NOT(ISNUMBER(A${r})),A${r}<=0,N${r}="Dilewati"),"",A${r}+ROW()/1000000)`)]);
+    at(rundown,r,14,[formula(`IF(B${r}="","","Draf")`)]);
+  }
+  integer(rundown,'A9:A1008');number(rundown,'F9:F1008');list(rundown,'B9:B1008','Segments');list(rundown,'N9:N1008','ItemStatus');
+  const field=sheet('FIELD',7,['MULAI','SELESAI','MENIT','AGENDA','BRIEF SESI / DETAILS & TOOLS','PIC','CUE / TRANSISI'],[14,14,10,24,70,28,42,12]);field.hiddenColumns=[7];
+  at(field,7,5,[formula('IF(RINGKASAN!B6="Pojok Ceria","DETAILS / TOOLS","BRIEF SESI")')]);
+  at(field,1,1,[formula('RINGKASAN!B5&" • "&RINGKASAN!B6')]);at(field,2,1,[formula('"FIELD RUNDOWN | "&RINGKASAN!B8')]);
+  at(field,3,1,[formula('"Tanggal: "&IF(RINGKASAN!B9="","Belum diisi",TEXT(RINGKASAN!B9,"dd/mm/yyyy"))&" | Lokasi: "&RINGKASAN!B13')]);
+  at(field,4,1,[formula('"Tema: "&RINGKASAN!B17&" | Ayat / nilai: "&RINGKASAN!B19')]);at(field,5,1,[formula('"Mulai: "&IF(RINGKASAN!B10="","—",TEXT(RINGKASAN!B10,"hh:mm"))&" | Selesai: "&IF(RINGKASAN!B30="","—",TEXT(RINGKASAN!B30,"hh:mm"))&" | Berangkat: "&IF(RINGKASAN!B22="","—",TEXT(RINGKASAN!B22,"hh:mm"))')]);
+  at(field,6,1,[formula('"PIC: "&RINGKASAN!B14&" | Timekeeper: "&RINGKASAN!B15&" | Tim: "&TEXTJOIN(", ",TRUE,TIM!B4:B1003)')]);field.merges=['A1:G1','A2:G2','A3:G3','A4:G4','A5:G5','A6:G6'];
+  for(let r=8;r<=1007;r++){
+    const get=c=>`INDEX(RUNDOWN!${c}$9:${c}$1008,$H${r})`;
+    at(field,r,8,[formula(`IFERROR(MATCH(SMALL(RUNDOWN!$R$9:$R$1008,ROW()-7),RUNDOWN!$R$9:$R$1008,0),"")`)]);
+    ['I','J','F','B',null,'D','H'].forEach((c,i)=>at(field,r,i+1,[formula(`IF($H${r}="","",${c?`IF(${get(c)}="","",${get(c)})`:`IF(RINGKASAN!$B$6="Pojok Ceria",IF(${get('B')}="Mentoring",${get('K')},${get('C')}&IF(${get('G')}="","",CHAR(10)&"Perlengkapan: "&${get('G')})&IF(${get('K')}="","",CHAR(10)&${get('K')})),IF(${get('K')}="",${get('C')},${get('K')}))`})`,i<2?'time':undefined)]));
+  }
   // shortcut: initial print area covers 34 activities; extend Print Area for longer XLSX rundowns.
-  field.print={area:'A1:E40',repeatRows:'$1:$6',orientation:'landscape'};
+  field.print={area:'A1:G41',repeatRows:'$1:$7',orientation:'landscape'};
   const team=sheet('TIM',3,['No','Mover','Divisi / peran','Tugas','Konfirmasi','ID penugasan'],[7,28,25,45,23,26]);
   const needs=sheet('KEBUTUHAN',3,['No','Barang','Jumlah','Satuan','Sumber','PIC','Status','ID kebutuhan'],[7,35,14,16,22,28,22,26]);
   const budget=sheet('ANGGARAN',3,['No','Pos','Estimasi (Rp)','Realisasi (Rp)','Tautan nota','Catatan','ID anggaran'],[7,35,22,22,45,45,26]);
@@ -85,7 +124,7 @@ function planning(){
   at(recap,20,1,['Pemeriksaan header: tempel header Riwayat tujuan ke A21:W21 (hanya nilai).']);
   at(recap,23,1,['Pemeriksaan internal',formula('IF(SUMPRODUCT(--(A17:W17=DAFTAR!K1:AG1))=23,"Cocok","PERINGATAN: header berubah")')]);
   at(recap,24,1,['Pemeriksaan tujuan',formula('IF(COUNTA(A21:W21)=0,"Belum diperiksa: tempel header tujuan",IF(SUMPRODUCT(--(A17:W17=A21:W21))=23,"Cocok","PERINGATAN: header tujuan berbeda"))')]);
-  return [start,summary,rundown,field,team,needs,budget,recap,lists()];
+  return [start,summary,rundown,field,team,needs,budget,recap,lists(true),groups];
 }
 function history(){
   const start=intro('Riwayat',[

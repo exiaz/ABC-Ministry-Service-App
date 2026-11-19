@@ -58,27 +58,30 @@ Field perencanaan tambahan (bukan kolom Riwayat):
 | evaluation | Evaluasi umum | text | opsional | input setelah event | dokumen/evaluasi |
 | follow_up | Tindak lanjut | text | opsional | input | dokumen/evaluasi |
 | recorded_by | Diisi oleh | text | opsional | input; bukan bukti actor server | dokumen/provenance |
-| duration_minutes | Total durasi | number | rumus | SUM durasi butir | versi rundown |
+| duration_minutes | Total durasi pelayanan | number | rumus | SUM menit agenda aktif berurutan, tanpa Persiapan Tim | versi rundown |
 | end_time | Jam selesai | time | rumus | mulai + durasi /1440 | versi rundown |
-| review_count | Butir perlu diperiksa | integer | rumus | COUNTIF status | versi rundown |
+| review_count | Butir perlu diperiksa | integer | rumus | agenda terisi dengan pemeriksaan selain OK; Dilewati dikecualikan | versi rundown |
 
 ## Butir rundown, tim, kebutuhan, anggaran
 
-Semua ID diisi sekali saat item didaftarkan; tidak berubah saat urutan/tanggal berubah. Nomor tampilan hanya rumus. Nama relawan tidak otomatis ditautkan ke akun/profil berdasarkan kesamaan nama.
+Semua ID diisi sekali saat item didaftarkan; tidak berubah saat urutan/tanggal berubah. URUT rundown diberi rumus awal tetapi boleh ditimpa angka urutan. Nama relawan tidak otomatis ditautkan ke akun/profil berdasarkan kesamaan nama.
 
 | Entitas · ID field | Label | Tipe | Wajib | Nilai / sumber | Padanan §4 |
 |---|---|---|---|---|---|
 | rundown · item_id | ID butir | text | saat terdaftar | literal unik dalam event; input | rundown event, item.id |
-| rundown · display_order | No | integer | rumus | urutan baris tampilan | ordered item IDs; urutan disimpan eksplisit kelak |
-| rundown · start_time / end_time | Mulai / Selesai | time | rumus | jam event + durasi kumulatif | versi rundown |
+| rundown · display_order | URUT | integer | ya | angka positif unik; preset rumus, dapat ditimpa; FIELD diurutkan menurut nilai ini | ordered item IDs; bukan ID item |
+| rundown · start_time / end_time | MULAI AUTO / SELESAI AUTO | time | rumus | jam pelayanan + menit agenda aktif dengan URUT lebih kecil; Persiapan Tim memakai Jam berangkat terpisah | versi rundown |
 | rundown · duration_minutes | Durasi (menit) | number | ya | ≥0; input | item.durationMinutes |
-| rundown · segment | Segmen | enum | opsional | DAFTAR, bisa ditambah; input | template/metode rundown |
-| rundown · activity | Kegiatan / detail | text | ya | input | item.content |
+| rundown · segment | AGENDA | text | ya | preset sesuai Program, dapat ditimpa; pilihan DAFTAR dapat ditambah | template/metode rundown |
+| rundown · activity | BREAKDOWN / INSTRUKSI DETAIL | text | opsional | input | item.content |
 | rundown · location | Lokasi | text | opsional | input | item.location |
-| rundown · requirements | Kebutuhan | text | opsional | input | item.requirements |
+| rundown · requirements | NEEDS / PERLENGKAPAN | text | opsional | input | item.requirements |
 | rundown · pic | PIC | text | opsional | input | penugasan item |
-| rundown · notes | Catatan | text | opsional | input | item.notes |
-| rundown · item_status | Status butir | enum | ya | Perlu diperiksa/Siap; input | versi rundown |
+| rundown · support | SUPPORT | text | opsional | input | penugasan pendukung item (usulan) |
+| rundown · field_cue | FIELD CUE / TRANSISI | text | opsional | input | item.notes (pemetaan usulan) |
+| rundown · brief | BRIEF SESI | text | opsional | Mentoring merangkum KELOMPOK; bisa ditimpa | ringkasan item (usulan) |
+| rundown · review | CEK PER SESI | text | rumus | urutan/durasi, duplikat urutan, PIC, ID pada FINAL, jam | indikator pemeriksaan template |
+| rundown · item_status | STATUS | enum | ya | Draf/Disetujui/Dilewati/Perlu diperiksa/Siap; preset Draf, dapat ditimpa; Dilewati = Skip sumber | versi rundown; bukan approval server |
 | rundown · evaluation / solution | Evaluasi / Solusi | text | opsional | input | dokumen/evaluasi |
 | team · assignment_id | ID penugasan | text | saat terdaftar | literal unik; input | serviceAssignments.id |
 | team · volunteer_name | Mover | text | ya | input, tanpa telepon | volunteerProfiles (resolve terverifikasi) |
@@ -96,6 +99,16 @@ Semua ID diisi sekali saat item didaftarkan; tidak berubah saat urutan/tanggal b
 | budget · estimate / actual | Estimasi / Realisasi | number IDR | opsional | ≥0; input | keuangan Fase 4 |
 | budget · receipt_url | Tautan nota | URL | opsional | berizin; input | dokumen/keuangan Fase 4 |
 | budget · notes | Catatan | text | opsional | input | dokumen/keuangan Fase 4 |
+
+### Profil MASTER dan FIELD (revisi 16 November 2026)
+
+- Rujukan Goes to School: [MASTER Kertajaya](https://docs.google.com/spreadsheets/d/1BJ4vB7uVlScZQbzLY1qoiaaDa25f4EcOEbc4MowlAvg/edit?gid=1335518983#gid=1335518983) dan [FIELD](https://docs.google.com/spreadsheets/d/1BJ4vB7uVlScZQbzLY1qoiaaDa25f4EcOEbc4MowlAvg/edit?gid=1783288061#gid=1783288061). Rujukan Pojok Ceria: [MASTER November](https://docs.google.com/spreadsheets/d/10huKZxslpO_khvJ7ViSiAi3A08YgLjWGwwyQUxS9vLE/edit?gid=111026001#gid=111026001) dan [FIELD](https://docs.google.com/spreadsheets/d/10huKZxslpO_khvJ7ViSiAi3A08YgLjWGwwyQUxS9vLE/edit?gid=111026002#gid=111026002). Yang diadaptasi adalah susunan agenda, field dan aturan waktu; nama orang, tanggal dan tema sumber tidak disalin.
+- RUNDOWN: header baris 8, data 9–1008. A:K mengikuti URUT, AGENDA, BREAKDOWN / INSTRUKSI DETAIL, PIC, SUPPORT, MENIT, NEEDS / PERLENGKAPAN, FIELD CUE / TRANSISI, MULAI AUTO, SELESAI AUTO, BRIEF SESI. L:Q adalah Lokasi, CEK PER SESI, STATUS, ID butir, Evaluasi, Solusi. R adalah kunci pengurutan rumus tersembunyi. Urutan fisik baris boleh berbeda dari URUT; urutan duplikat ditandai dan harus diperbaiki.
+- FIELD: metadata baris 1–6, header baris 7, data 8–1007. A:G = MULAI, SELESAI, MENIT, AGENDA, BRIEF SESI (GtS) / DETAILS / TOOLS (Pojok Ceria), PIC, CUE / TRANSISI. H adalah pencarian indeks tersembunyi. Agenda kosong dan Dilewati tidak ditampilkan. GtS memakai BRIEF SESI dengan fallback detail; Pojok Ceria menggabungkan detail, perlengkapan dan brief, sedangkan Mentoring menampilkan ringkasan kelas.
+- Pilih Program di RINGKASAN B6 sebelum menyunting agenda. Default template adalah ABC Movement / Goes to School. Preset GtS: Persiapan Tim 30, Welcoming 15, PAW 10, Activity 15, Firman Tuhan 20, Mentoring 15, Ayat Hafalan 5, Birthday Party 5, Penutup 5 menit. Ini contoh yang boleh diubah, bukan durasi wajib; durasi pelayanan contoh 90 menit di luar persiapan.
+- Preset Pojok Ceria: Persiapan Tim, Welcoming, PAW, Senam Bersama, Ice Breaker, Activity, Firman Tuhan, Bagi Kelas Kecil, Mentoring, Ayat Hafalan, Birthday Party, Absen & Bagi Milo, Penutup. Menit harus diisi. Pilihan tambahan dan preset berada di DAFTAR; pilihan bukan daftar program baru. Pergantian Program hanya mengubah sel yang masih berformula; isian yang sudah ditimpa manual wajib ditinjau kembali.
+- KELOMPOK: header baris 3, 100 baris data 4–103, kolom kelas/kelompok, mentor/PIC dan aktivitas/catatan; A nomor dan E ringkasan adalah rumus, E tersembunyi. Pojok Ceria menawarkan Orang Tua, PG / TK / Kelas 1, Kelas 2–3 SD, Kelas 4–6 SD. Semua kelas paralel diringkas dalam satu Mentoring sehingga menitnya dihitung sekali. Nama kelas dan mentor adalah label, bukan ID/otorisasi atau data absensi.
+- Tetap satu event/lokasi per workbook agar REKAP satu baris tidak ambigu; dua blok lokasi pada contoh Pojok Ceria tidak digabung menjadi satu event. REKAP A:W dan schema Riwayat/Absensi tidak berubah; revisi layout ini tidak memigrasikan workbook lama.
 
 ## Sesi absensi, anak dan kehadiran
 
@@ -128,6 +141,6 @@ Nonaktif: isi tanggal/alasan, ubah status; jangan hapus baris, ID, checkbox atau
 - Sheets locale `in_ID`: rumus `;`, array kolom `\`. XLSX menyimpan rumus OOXML dalam bahasa Inggris dengan `,` (bukan sintaks locale Sheets).
 - Generator menyiapkan 1.000 butir rundown, 1.000 event, 300 anak/lokasi, 104 kolom sesi/lokasi. Tambah baris/kolom dengan menyalin baris/kolom terakhir lengkap (termasuk rumus/validasi) dan memperluas seluruh rentang ringkasan terkait di XLSX maupun Sheets. Ini bukan kapasitas aplikasi produksi.
 - Dropdown Sheets merujuk kolom DAFTAR terbuka; XLSX memakai defined names sampai baris 1.000. Tambahkan pilihan dalam batas itu; perluas defined names bila melewatinya.
-- FIELD XLSX: area awal A1:E40 (34 baris kegiatan), A4 landscape, fit lebar 1 halaman, header baris 1–6 berulang. Perluas Print Area bila kegiatan melewati baris 40; tidak otomatis mengikuti isian baru. Google Sheets API tidak menyediakan pengaturan cetak tersebut; MULAI memberi langkah File > Cetak > Sel terpilih > A4 > Lanskap > Sesuaikan lebar > Ulangi baris dibekukan. Hasil cetak harus diperiksa di pratinjau.
+- FIELD XLSX: area awal A1:G41 (34 baris kegiatan), A4 landscape, fit lebar 1 halaman, header baris 1–7 berulang. Perluas Print Area bila kegiatan melewati baris 41; tidak otomatis mengikuti isian baru. Google Sheets API tidak menyediakan pengaturan cetak tersebut; MULAI memberi langkah File > Cetak > Sel terpilih > A4 > Lanskap > Sesuaikan lebar > Ulangi baris dibekukan. Hasil cetak harus diperiksa di pratinjau.
 - Penulis XLSX tidak mengevaluasi rumus: Excel/Sheets menghitung saat dibuka; tampilan FILTER memerlukan Excel yang mendukung dynamic arrays (Microsoft 365/Excel 2021 atau lebih baru). Boolean + validasi TRUE/FALSE adalah fallback portabel checkbox; checkbox native ditambahkan di Sheets. Importer siswa tetap menolak formula dan hanya membaca sheet pertama: generator template tidak mengubah kontrak impor siswa.
 - Pembuatan lokal: `node generate-msa-templates.mjs DIREKTORI_KELUARAN`. Tiga template kosong dibuat; berkas yang sudah ada tidak ditimpa. Tidak ada endpoint baru atau aktivasi modul MSA. Rekap Tahunan mengikuti pilihan Program di DAFTAR sampai baris 1.000, bukan hanya enam nilai awal.
