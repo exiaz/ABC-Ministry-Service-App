@@ -52,7 +52,8 @@ const deny = (code, reason) => {
   process.exit(0);
 };
 const removal = command?.trim().match(/^git(?:\.exe)? +worktree +remove +(?:"([^"$`%&|<>;\r\n]+)"|'([^'$\x60%&|<>;\r\n]+)'|([\w./:\\-]+))$/i);
-const ctx = {allowCommit: !delegated, allowPush: !delegated, allowWorktreeRemove: !delegated && !!removal, isSelfScript: s => within(canonical(path.resolve(n.cwd, s)), root + '/.agents')};
+// Worker khusus commit (Haiku/Terra) diberi MSA_COMMIT_WORKER=1 oleh orchestrator; push, amend dan operasi lain tetap ditolak.
+const ctx = {allowCommit: !delegated || (env.MSA_COMMIT_WORKER === '1' && env.MSA_MODE !== 'read'), allowPush: !delegated, allowWorktreeRemove: !delegated && !!removal, isSelfScript: s => within(canonical(path.resolve(n.cwd, s)), root + '/.agents')};
 const finish = () => process.exit(0);
 const needIds = () => { if (typeof n.session !== 'string' || !n.session || typeof n.toolId !== 'string' || !n.toolId || n.toolId.endsWith(':undefined')) deny('MISSING_ID', 'session_id/tool_use_id diperlukan sebelum penulisan.'); };
 

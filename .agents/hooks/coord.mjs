@@ -47,7 +47,7 @@ export function createCoord(cwd) {
     try {
       let state = {version: 2, tasks: {}};
       if (existsSync(stateFile)) { state = JSON.parse(readFileSync(stateFile, 'utf8')); if (state.version !== 2) throw new CoordError('STATE_VERSION', 'State koordinasi tidak kompatibel.'); }
-      state.sessions ??= {};
+      state.sessions ??= {}; state.grants ??= {};
       reap(state);
       const result = run(state), tmp = path.join(dir, randomUUID() + '.tmp');
       writeFileSync(tmp, JSON.stringify(state)); renameSync(tmp, stateFile);
@@ -56,17 +56,20 @@ export function createCoord(cwd) {
   }
   function reap(state) {
     const now = Date.now();
-    for (const [id, t] of Object.entries(state.tasks)) if (t.leaseUntil < now && !alive(t.pid) && !children(state, id).length) { delete state.tasks[id]; audit('reaped', {task: id}); }
+    for (const [id, g] of Object.entries(state.grants)) if (g.until < now) { delete state.grants[id]; audit('grant-expired', {task: id}); }
+    for (const [id, t] of Object.entries(state.tasks)) if (t.leaseUntil < now && !alive(t.pid) && !children(state, id).length && !state.grants[id]) { delete state.tasks[id]; audit('reaped', {task: id}); }
   }
   const children = (state, id) => Object.values(state.tasks).filter(t => t.parent === id);
-  const conflict = (state, id, worktree, scopes) => {
+  // shell=true: shell tak dikenal tidak bentrok dengan peer ber-grant orchestrator (lingkup peer tetap dijaga untuk tool penyunting).
+  const conflict = (state, id, worktree, scopes, shell = false) => {
     for (const t of Object.values(state.tasks)) {
-      if (t.id === id || t.worktree !== worktree) continue;
+      if (t.id === id || t.worktree !== worktree || (shell && t.peer)) continue;
       const mine = [...t.scopes, ...Object.values(t.ephemeral).flat()];
       for (const s of scopes) { const hit = mine.find(m => overlaps(m, s)); if (hit) return {task: t.id, scope: hit, wanted: s}; }
     }
     return null;
   };
+  const applyGrant = (t, g) => { t.fixed = true; t.peer = true; t.scopes = [...new Set([...t.scopes, ...g.scopes])]; };
   const touch = (t, pid) => { t.leaseUntil = Date.now() + LEASE_MS; if (pid) t.pid = pid; };
   const authorizeParent = (state, identity) => {
     const {session, agent, parent, worktree} = identity ?? {};
@@ -89,7 +92,23 @@ export function createCoord(cwd) {
         return state.sessions[taskId];
       });
     },
-    endSession(agent, session) { return tx(state => { delete state.sessions[sessionTaskId(agent, session)]; }); },
+    endSession(agent, session) { return tx(state => { const id = sessionTaskId(agent, session); delete state.sessions[id]; delete state.grants[id]; }); },
+    // Orchestrator (sesi native non-terdelegasi) mengizinkan sesi peer bekerja bersamaan pada scope eksplisit yang tidak beririsan.
+    grant({identity, id, worktree, scopes, hours = 12}) {
+      return tx(state => {
+        const by = authorizeParent(state, identity);
+        if (id === by) throw new CoordError('GRANT_SELF', 'Orchestrator tidak boleh memberi grant kepada sesinya sendiri.');
+        if (!scopes.length || scopes.includes('.')) throw new CoordError('GRANT_SCOPE', 'Grant memerlukan path eksplisit, bukan seluruh worktree.');
+        let t = state.tasks[id];
+        const all = [...new Set([...(t?.scopes ?? []), ...scopes])], c = conflict(state, id, worktree, all);
+        if (c) throw new CoordError('SCOPE_CONFLICT', `Lingkup ${c.wanted} bertabrakan dengan tugas ${c.task} (${c.scope}).`);
+        const g = state.grants[id] = {scopes: all, by, worktree, until: Date.now() + hours * 3600e3};
+        t ??= state.tasks[id] = {id, parent: null, agent: id.split('-')[0], role: 'implicit', mode: 'write', worktree, scopes: [], ephemeral: {}, fixed: false, baseline: null, pid: 0, leaseUntil: 0, created: new Date().toISOString()};
+        applyGrant(t, g); t.leaseUntil = g.until; audit('grant', {task: id, by, scopes: all});
+        return t;
+      });
+    },
+    revoke(id) { return tx(state => { delete state.grants[id]; const t = state.tasks[id]; if (t) t.fixed = t.peer = false; audit('revoke', {task: id}); return {revoked: true}; }); },
     parent(identity) { return tx(state => authorizeParent(state, identity)); },
     // Operator memeriksa tool/proses turunan dahulu; PID induk mati tidak membuktikan anak OS sudah selesai.
     recover(id, expectedPid) {
@@ -121,11 +140,12 @@ export function createCoord(cwd) {
       return tx(state => {
         let t = state.tasks[id];
         if (!t) { t = state.tasks[id] = {id, parent: meta.parent ?? null, agent: meta.agent, role: 'implicit', mode: 'write', worktree, scopes: [], ephemeral: {}, fixed: false, baseline: null, pid: meta.pid, leaseUntil: 0, created: new Date().toISOString()}; audit('open', {task: id, implicit: true, agent: meta.agent, worktree}); }
+        const g = state.grants[id]; if (g && g.worktree === worktree && !t.peer) applyGrant(t, g);
         if (t.mode !== 'write') throw new CoordError('READ_ONLY_TASK', `Tugas ${id} bersifat read-only.`);
         // Shell tak dikenal pada tugas bertingkup tetap: worktree terisolasi menjadi batasnya, bukan daftar path.
         if (t.fixed && shell) { touch(t, meta.pid); return t; }
         if (t.fixed) { const bad = paths.filter(p => !t.scopes.some(s => scopeContains(s, p))); if (bad.length) throw new CoordError('OUT_OF_SCOPE', `Di luar lingkup tugas ${id}: ${bad.slice(0, 5).join(', ')}`); }
-        else { const c = conflict(state, id, worktree, paths); if (c) throw new CoordError('SCOPE_CONFLICT', `Path ${c.wanted} dimiliki tugas ${c.task} (${c.scope}) di worktree yang sama. Tunggu, pakai worktree terpisah, atau minta pengguna.`); }
+        else { const c = conflict(state, id, worktree, paths, shell); if (c) throw new CoordError('SCOPE_CONFLICT', `Path ${c.wanted} dimiliki tugas ${c.task} (${c.scope}) di worktree yang sama. Tunggu, pakai worktree terpisah, atau minta pengguna.`); }
         if (!t.fixed) { if (ephemeralId) t.ephemeral[ephemeralId] = paths; else for (const p of paths) if (!t.scopes.includes(p)) t.scopes.push(p); }
         touch(t, meta.pid); audit('claim', {task: id, paths, ephemeral: !!ephemeralId});
         return t;
@@ -139,6 +159,7 @@ export function createCoord(cwd) {
         const live = children(state, id).map(c => c.id);
         if (live.length && !force) { audit('release-refused', {task: id, children: live}); return {released: false, reason: 'ACTIVE_CHILDREN', children: live}; }
         if (!state.tasks[id]) return {released: true};
+        if (state.grants[id]) { state.tasks[id].ephemeral = {}; return {released: true, kept: 'grant'}; } // grant bertahan antar-giliran sampai SessionEnd/revoke/kedaluwarsa
         delete state.tasks[id]; audit('release', {task: id}); return {released: true};
       });
     },
@@ -154,6 +175,16 @@ if(process.argv[1]&&canonical(process.argv[1])===canonical(fileURLToPath(import.
     const cwd=fileURLToPath(new URL('../../',import.meta.url));
     if(process.argv.length===6&&process.argv[2]==='recover'&&process.argv[5]==='--confirm-no-writers'){
       process.stdout.write(JSON.stringify(createCoord(cwd).recover(process.argv[3],Number(process.argv[4])))+'\n');
+    }else if(['grant','revoke'].includes(process.argv[2])&&process.argv[3]){
+      const id=process.argv[3],root=canonical(cwd),coord=createCoord(cwd);
+      if(process.argv[2]==='revoke')process.stdout.write(JSON.stringify(coord.revoke(id))+'\n');
+      else{
+        const k=process.argv.indexOf('--scope'),scopes=(process.argv[k+1]??'').split(',').filter(Boolean).map(p=>canonical(path.resolve(cwd,p)));
+        for(const p of scopes)if(!within(p,root)||p===root||/(?:^|\/)\.(?:git|agents|claude|codex)(?:\/|$)/.test(p.slice(root.length)))throw Error('Scope tidak valid atau dilindungi.');
+        const session=process.env.MSA_NATIVE_SESSION_ID??process.env.CODEX_THREAD_ID??process.env.CODEX_SESSION_ID,agent=process.env.MSA_NATIVE_AGENT??((process.env.CODEX_THREAD_ID||process.env.CODEX_SESSION_ID)?'codex':null);
+        const t=coord.grant({identity:{session,agent,worktree:root},id,worktree:root,scopes:scopes.map(p=>p.slice(root.length+1)),hours:Number(process.argv[process.argv.indexOf('--hours')+1])||12});
+        process.stdout.write(JSON.stringify({granted:id,scopes:t.scopes})+'\n');
+      }
     }else{
       if(process.argv.length!==3||process.argv[2]!=='status')throw Error('Gunakan: node .agents/hooks/coord.mjs status | recover TASK_ID PID --confirm-no-writers (pastikan semua tool/proses turunan berhenti)');
       const dir=path.join(commonDir(fileURLToPath(new URL('../../',import.meta.url))),'msa-coord'),statePath=path.join(dir,'state.json');

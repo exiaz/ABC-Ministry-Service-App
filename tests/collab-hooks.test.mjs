@@ -6,7 +6,7 @@ import {cpSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, exi
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {createCoord, canonical, overlaps} from '../.agents/hooks/coord.mjs';
+import {createCoord, canonical, overlaps, sessionTaskId} from '../.agents/hooks/coord.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = path.join(here, '..', '.agents');
@@ -128,6 +128,31 @@ test('planner commits and pushes released worker output, keeps reservations and 
     if (agent === 'antigravity') hook(agent, payload, {event: 'Stop'});
     else hook(agent, {...payload, hook_event_name: 'Stop'});
   }
+});
+
+test('orchestrator grant lets a peer session work concurrently on disjoint scopes', () => {
+  const coord = createCoord(repo), worktree = canonical(repo);
+  const peer = sessionTaskId('claude', 'grant-peer');
+  coord.session({session: 'grant-orch', agent: 'claude', worktree});
+  const identity = {session: 'grant-orch', agent: 'claude', worktree};
+  assert.equal(pre('grant-peer', 'Write', {file_path: file('a.txt')}).denied, false);
+  assert.match(sh('grant-orch', 'node build.mjs').reason, /SCOPE_CONFLICT/); // tanpa grant: shell orchestrator bentrok
+  stop('grant-peer');
+  assert.throws(() => coord.grant({identity, id: peer, worktree, scopes: ['.']}), {code: 'GRANT_SCOPE'});
+  assert.throws(() => coord.grant({identity: {...identity, session: 'tidak-terdaftar'}, id: peer, worktree, scopes: ['a.txt']}), {code: 'PARENT_UNKNOWN'});
+  assert.throws(() => coord.grant({identity, id: sessionTaskId('claude', 'grant-orch'), worktree, scopes: ['a.txt']}), {code: 'GRANT_SELF'});
+  coord.grant({identity, id: peer, worktree, scopes: ['a.txt']});
+  assert.equal(sh('grant-orch', 'node build.mjs').denied, false);        // shell orchestrator tidak lagi bentrok
+  assert.equal(sh('grant-peer', 'node peer.mjs').denied, false);         // shell peer tidak mengklaim worktree
+  assert.equal(pre('grant-peer', 'Write', {file_path: file('a.txt')}).denied, false);
+  assert.match(pre('grant-peer', 'Write', {file_path: file('b.txt')}).reason, /OUT_OF_SCOPE/);
+  assert.match(pre('grant-orch', 'Write', {file_path: file('a.txt')}).reason, /SCOPE_CONFLICT/); // scope peer tetap eksklusif
+  assert.equal(pre('grant-orch', 'Write', {file_path: file('b.txt')}).denied, false);
+  stop('grant-peer'); stop('grant-orch');
+  assert.equal(coord.get(peer).peer, true);                              // grant bertahan setelah Stop
+  coord.revoke(peer); coord.release(peer);
+  assert.equal(pre('grant-peer', 'Write', {file_path: file('b.txt')}).denied, false);
+  stop('grant-peer');
 });
 
 test('ordinary planner push forms use reservations; workers cannot push', () => {

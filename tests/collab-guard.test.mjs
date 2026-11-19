@@ -60,6 +60,21 @@ test('Shared hook rejects destructive Git mutations and allows planner commit/pu
   }
 });
 
+test('Delegated worker commits only with the commit-worker flag, never pushes or amends',t=>{
+  active=agentWorkspace(t);
+  const saved={...process.env};
+  Object.assign(process.env,{MSA_DELEGATED:'1',MSA_TASK_ID:'task-'+randomUUID(),MSA_MODE:'write'});
+  try{
+    const decide=command=>run('claude',{hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command}}).permissionDecision;
+    assert.equal(decide('git commit -m example'),'deny');
+    process.env.MSA_COMMIT_WORKER='1';
+    assert.equal(decide('git commit -m example'),undefined);
+    for(const command of ['git commit --amend -m example','git push','git reset --hard','git switch development'])assert.equal(decide(command),'deny',command);
+    process.env.MSA_MODE='read';
+    assert.equal(decide('git commit -m example'),'deny');
+  }finally{for(const key of Object.keys(process.env))if(!(key in saved))delete process.env[key];Object.assign(process.env,saved);}
+});
+
 test('Native registrations use one shared handler per event, with no inactive Beads hook',t=>{
   active=agentWorkspace(t);
   for(const file of ['.claude/settings.json','.codex/hooks.json']){
