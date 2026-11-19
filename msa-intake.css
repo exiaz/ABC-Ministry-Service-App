@@ -59,7 +59,7 @@ body[data-msa-portal].msa-events #event-brand{display:none}
 .msa-events #draft-state{margin-left:0}
 .msa-events #draft-org[readonly]{background:var(--surface-200)}
 .msa-events #event-conflict:not([hidden]),.msa-events :is(#calendar-operation-feedback,#recurrence-feedback):not(:empty){margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-200);box-shadow:inset 0 0 0 2px var(--primary)}
-.msa-events summary:not(.ui-chip){display:flex;align-items:center;min-height:var(--control);cursor:pointer;font:var(--type-button);color:var(--primary)}
+.msa-events summary:not(.ui-chip){display:flex;align-items:center;min-height:var(--control);cursor:pointer;font:var(--type-button);color:var(--ink)}
 .msa-events #draft-optional,.msa-events #recurrence-controls{margin-top:var(--space-4);padding:var(--space-2) var(--space-4) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-200)}
 .msa-events #recurrence-controls[hidden]{display:none}
 .msa-events #recurrence-dates{padding-left:var(--space-5)}

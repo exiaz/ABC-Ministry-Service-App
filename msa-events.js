@@ -23,6 +23,8 @@ const programName=id=>id===null?'Tanpa program':options.programs.find(p=>p.id===
 const picName=id=>options.pics.find(p=>p.id===id)?.label??'Penanggung jawab sebelumnya · perlu peninjauan';
 const emptyState=(icon,text)=>`<div class="ui-state"><span class="ui-state__icon">${uiIcon(icon)}</span><p class="ui-state__text">${esc(text)}</p></div>`;
 const picText=label=>!label?'':/^Anggota [0-9a-f]{8}$/.test(label)?'':/^Anggota [0-9a-f]{8} \(Anda\)$/.test(label)?'PIC Anda':'PIC '+label;
+// Server hanya mengirim "Anggota <8 hex>" (backend/msa-calendar.mjs:26); nama PIC menunggu Codex. Jangan tampilkan potongan ID mentah.
+const picDetail=label=>!label||/^Anggota [0-9a-f]{8}$/.test(label)?'PIC belum bernama':/^Anggota [0-9a-f]{8} \(Anda\)$/.test(label)?'Anda':label;
 const eventCard=(e,settings)=>serviceCardHtml({...e,venue:[e.venue,picText(e.picLabel)].filter(Boolean).join(' · ')},settings);
 const when=r=>r.startDate+' · '+r.startTime+' · '+r.timezone;
 async function list(){
@@ -93,7 +95,7 @@ async function showCalendar(){setView('calendar-show');clearDashboard();closeFor
 async function calendarDetail(organizationId,eventId){
   setView('calendar-show');
   $('calendar-detail').hidden=true;$('calendar-detail').replaceChildren();calendarCurrent=undefined;note('Memuat detail pelayanan…');const r=await request(calendarPath(organizationId,eventId)),e=r.event;calendarCurrent=r;
-  $('calendar-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(e.organizationName)}</dd><dt>Program</dt><dd>${esc(e.programName??'Tanpa program')}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd>${esc(e.picLabel)}</dd></dl>${e.status==='cancelled'?'<p>Alasan pembatalan: '+esc(e.cancellationReason)+'</p>':''}<p>ID pelayanan: ${esc(e.id)}</p>${r.capabilities.publish?'<button class="ui-btn ui-btn--primary ui-btn--lg" id="calendar-publish">Terbitkan pelayanan</button>':''}${r.capabilities.edit?'<button id="calendar-edit" class="ui-btn ui-btn--secondary">Sunting pelayanan</button>':''}${r.capabilities.cancel?'<button id="calendar-cancel" class="ui-btn ui-btn--secondary">Batalkan pelayanan</button>':''}`;
+  $('calendar-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(e.organizationName)}</dd><dt>Program</dt><dd>${esc(e.programName??'Tanpa program')}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd>${esc(picDetail(e.picLabel))}</dd></dl>${e.status==='cancelled'?'<p>Alasan pembatalan: '+esc(e.cancellationReason)+'</p>':''}<p>ID pelayanan: ${esc(e.id)}</p>${r.capabilities.publish?'<button class="ui-btn ui-btn--primary ui-btn--lg" id="calendar-publish">Terbitkan pelayanan</button>':''}${r.capabilities.edit?'<button id="calendar-edit" class="ui-btn ui-btn--secondary">Sunting pelayanan</button>':''}${r.capabilities.cancel?'<button id="calendar-cancel" class="ui-btn ui-btn--secondary">Batalkan pelayanan</button>':''}`;
   $('calendar-detail').insertAdjacentHTML('afterbegin','<button type="button" class="ui-btn ui-btn--text calendar-back" id="calendar-back">'+uiIcon('arrow-left')+'Kembali ke agenda</button>');
   $('calendar-back').onclick=()=>void action(async()=>{await showCalendar();focusAfter='calendar-show';});
   $('calendar-detail').hidden=false;$('calendar-detail').focus();note('');

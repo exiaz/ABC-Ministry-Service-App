@@ -75,7 +75,8 @@ body.msa-core #core-program-list li>span:first-child{min-width:0;overflow-wrap:a
 body.ui-admin :is(#core-empty,.core-empty-state){margin:var(--space-3) 0;padding:var(--space-5) var(--space-4);border-radius:var(--radius-xl);background:var(--surface-soft);text-align:center;color:var(--ink-muted)}
 body.msa-core #core-program-info{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--blue-pale)}
 body.msa-core #core-member-list,body.msa-core #core-platform-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:var(--space-3)}
-body.msa-core .core-member{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3);align-items:center;margin:0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-pill);background:var(--surface-100)}
+body.msa-core #core-member-list .core-member{padding:var(--space-2) var(--space-5)}
+body.msa-core .core-member{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--space-3);align-items:center;margin:0;padding:var(--space-2) var(--space-5);border-radius:var(--radius-pill);background:var(--surface-100)}
 body.msa-core .core-member h4{margin:0}
 body.msa-core .core-member p{margin:0;color:var(--ink-muted);font:var(--type-caption)}
 body.msa-core .core-member .core-status{grid-column:2;grid-row:1/3;color:var(--ink)}
@@ -83,7 +84,7 @@ body.msa-core .core-member .core-status[data-state=revoked]{color:var(--primary)
 body.msa-core #core-platform{margin-top:var(--space-5);padding:var(--space-4);border-radius:var(--radius-xl);background:var(--surface-soft)}
 body.msa-core #core-platform-list article{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-100)}
 body.msa-core #core-platform-list :is(h3,p){margin:var(--space-1) 0}
-@media(max-width:480px){body.ui-admin :is(form,article,fieldset,#detail){padding:var(--space-4)}body.msa-core .core-member{grid-template-columns:1fr;border-radius:var(--radius-lg)}body.msa-core .core-member .core-status{grid-column:1;grid-row:auto;justify-self:start}}
+@media(max-width:480px){body.ui-admin :is(form,article,fieldset,#detail){padding:var(--space-4)}body.msa-core .core-member{grid-template-columns:1fr;gap:var(--space-1);border-radius:var(--radius-lg)}body.msa-core #core-member-list .core-member{padding:var(--space-3) var(--space-4)}body.msa-core .core-member .core-status{grid-column:1;grid-row:auto;justify-self:start}}
 @media(prefers-reduced-motion:reduce){body.ui-admin *{scroll-behavior:auto!important;transition:none!important}}
 
 /* U6b: Pengguna & izin (a1.html). Daftar padat di desktop, satu kolom di ponsel. */
