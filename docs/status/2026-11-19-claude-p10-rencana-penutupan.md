@@ -24,7 +24,7 @@ Satu penulis aktif di workspace bersama (`AGENTS.md`), jadi paket penulis berjal
 
 1. Gelombang 0: **H1** (baca-saja), boleh bersamaan dengan S1.
 2. Gelombang 1: **S1** → tinjau diff → **H5** commit S1.
-3. Gelombang 2: **S2** → tinjau tangkapan dan diff → **H5** commit S2.
+3. Gelombang 2: **S2** → tinjau tangkapan dan diff → **H5** commit S2 → **S2b** → **H5** commit S2b.
 4. Gelombang 3: **S3** → tinjau → **H5** commit S3.
 5. Gelombang 4: **S4** → **H5** commit S4 → **H3** regresi → **H4** PROJECT_STATUS → **H5** commit H4.
 
@@ -37,7 +37,8 @@ Setiap gelombang ditutup dengan tinjauan: baca laporan, `git diff`, dan tangkapa
 - Akibatnya **H2 dibatalkan**: tidak ada penggantian mekanis yang tersisa.
 - H1 c-1 (22 tombol aksi tanpa `ui-btn` di `msa-users`, `msa-devices`, `msa-accounts`, `msa-dashboard`, `msa-core` form/login, `msa-registration-ui`) menjadi paket baru **S4 (Sonnet)** setelah S3. c-2 (chip, tab, baris daftar) dikecualikan karena memang komponen khusus.
 - S1: diff ditinjau dan diterima. Perubahan satu baris di `msa-intake.css` (di luar lingkup tulis) diterima karena aturan warnanya memang ada di sana. `summary` "Administrasi platform" yang masih merah di `msa-core` ikut masuk S2. Tangkapan S1 memakai harness statis (DOM fiktif), bukan emulator.
-- `tests/msa-portal-browser.mjs` gagal juga di baseline (`The client has already been terminated`, ±130 dtk). Diagnosis baca-saja diserahkan ke sesi S1 sebelum S2 dimulai.
+- `tests/msa-portal-browser.mjs` gagal juga di baseline (`The client has already been terminated`, ±130 dtk). Diagnosis ([laporan](2026-11-19-claude-sonnet-p10-diagnosis-portal.md)): race di tes baris 164, karena asersi kunci gulir dibaca sebelum `toggle` terpicu; galat Firestore hanya akibat susulan. Perbaikan `waitForFunction` digabung ke S2. S1 di-commit `5202388`.
+- S2 ([laporan](2026-11-19-claude-sonnet-p10-s2.md)): diff diterima, yaitu target 44 → 48 px, dua `summary` jadi tinta, dan tes portal tahan race; `msa-portal-browser` lulus. T3 (`--visual` "not stable") sedang diisolasi terhadap HEAD penuh sebelum commit. T1 (lembar filter ponsel tidak mengunci gulir) dan T2 (galat isian memakai gelembung bawaan browser berbahasa Inggris) menjadi paket **S2b (Sonnet)** di `msa-events.js`, dijalankan setelah S2 di-commit.
 
 ## Definisi selesai overhaul
 - S1–S3, H2 IMPLEMENTED atau tiap butir yang tidak dikerjakan punya alasan dan pemilik.

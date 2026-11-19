@@ -42,7 +42,17 @@ Perbaiki hanya cacat yang selesai dengan CSS di lingkup tulis. Cacat lain: tulis
 
 Cek: `node tests/stage3.mjs --visual`; `node tests/msa-portal-focus-browser.mjs`; `node --test tests/msa-portal-browser.mjs` di latar.
 
-## S3 — Data terburuk dan tabel menjadi kartu (M–L, setelah S2 di-commit)
+## S2b — Temuan S2: kunci gulir filter, galat isian Indonesia, tes visual (M, setelah S2 di-commit)
+
+Lingkup tulis: `msa-events.js`, `msa-events.html` (atribut form saja), `tests/emulator/msa-visual.test.mjs`, `visual-studio.js` (hanya bila akar T3 ada di sana, perubahan minimal), CSS di lingkup S2, tes browser yang assertion-nya ikut berubah, laporan `docs/status/2026-11-19-claude-sonnet-p10-s2b.md`.
+
+Sumber: `docs/status/2026-11-19-claude-sonnet-p10-s2.md` bagian "Temuan".
+1. **T1:** lembar filter ponsel `#calendar-filters` di 360 px tidak mengunci gulir halaman. Terapkan pola kunci yang sama dengan lembar Modul (`msa-session.js`, flag `sheetLocked`): kunci saat lembar terbuka di layar sempit, lepas saat ditutup, dan lepas juga saat jendela dilebarkan melewati breakpoint. Jangan ubah `msa-session.js`. Fokus kembali ke tombol pembuka saat ditutup.
+2. **T2:** kirim formulir kosong di `msa-events` memunculkan gelembung bawaan browser berbahasa Inggris. Pasang `novalidate` pada form terkait, lalu tampilkan pesan Indonesia inline di bawah tiap isian (mis. "Nama pelayanan wajib diisi.") dengan `aria-invalid="true"` dan `aria-describedby`. Fokus ke isian galat pertama, dan ringkasan di `#feedback`. Validasi server tetap berlaku, aturan wajib tidak diubah, dan payload tidak berubah.
+3. **T3:** `tests/emulator/msa-visual.test.mjs:111` gagal "element is not stable" pada `img.screenshot()` setelah `#crop-apply`, sudah gagal di HEAD `5202388`. Cari akarnya (transisi/animasi gambar, ukuran berubah setelah crop, atau `prefers-reduced-motion` tidak dihormati). Perbaiki di sumbernya. Bila akarnya memang waktu di tes, pakai penantian kondisi yang tepat (`waitForFunction` atas ukuran/`complete`), bukan menaikkan timeout atau menghapus asersi.
+Cek: `npm.cmd run check`; `npm.cmd test`; `node tests/stage3.mjs --visual` lulus; `node tests/stage3.mjs --stage9b2`; `node --test tests/msa-portal-browser.mjs`. Tambah assertion untuk T1 (`body.style.overflow` saat buka/tutup/lebar) dan T2 (pesan Indonesia tampil, `aria-invalid`, tidak ada `validationMessage` bawaan yang muncul) di tes browser `msa-events` yang ada.
+
+## S3 — Data terburuk dan tabel menjadi kartu (M–L, setelah S2b di-commit)
 
 Lingkup tulis: CSS yang sama dengan S2, tes baru `tests/emulator/msa-worst-data-ui.mjs`, pendaftaran nama berkas itu di daftar browser default `tests/stage3.mjs` baris 64 (ikuti `mentor-attendance-72.mjs` dari `246f391`), laporan status.
 
