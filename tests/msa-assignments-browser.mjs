@@ -56,6 +56,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     const S={mode:'ok',candidatesFail:false,canManageDivisions:true,posts:[],
       programs:[{id:'pg-uji',name:'Program Uji Fiktif'}],events:[{id:'ev-uji',name:'Kebaktian Anak Uji',programId:'pg-uji',startAt:now+3*DAY}],
       assignments:[],divisions:[{id:'dv-musik',programId:null,label:'Musik',order:0,status:'active',revision:1},{id:'dv-sambut',programId:null,label:'Penyambutan',order:1,status:'active',revision:1}],
+      mentorCanChange:true,mentorMode:'ok',mentorGroup:{id:'g1',schoolId:'s1',name:'Kelompok Uji A',mentor:{mentorId:'m1',name:'Mentor Uji',effectiveFrom:'2026-08-01'},history:[{id:'h1',mentorId:'m1',effectiveFrom:'2026-08-01',disabledFrom:null,revision:0}],sessions:[{id:'ss1',date:new Date(Date.now()+7*3600000+5*86400000).toISOString().slice(0,10),override:[]}]},
       tags:[{id:'fulltimer',label:'Fulltimer',color:'blue',description:'Staf penuh waktu',assignableBy:'supervisor',order:0,status:'active',revision:1,canAssign:true}],accountTags:[],canDefineTags:true,
       candidates:[{uid:'u-budi',displayName:'Budi Uji',username:'budi-uji',accountRevision:3},{uid:'u-tolak',displayName:'Tolak Uji',username:'tolak-uji',accountRevision:2}]};
     const seed=(id,uid,name,type,extra={})=>({id,uid,displayName:name,type,resource:{type:'event',id:'ev-uji',organizationId:'o'},validFrom:now,validUntil:now+10*DAY,status:'active',statusLabel:'Aktif',revision:1,...extra});
@@ -71,7 +72,15 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
       if(sub==='/assignments/candidates'&&S.candidatesFail)return json(route,500,{error:'Galat uji kandidat.'});
       if(sub==='/assignments/candidates'){const q=url.searchParams.get('q').toLowerCase();return json(route,200,{accounts:[...S.candidates,{uid:meUid,displayName:'Saya Sendiri',username:'saya',accountRevision:1}].filter(c=>c.displayName.toLowerCase().includes(q))});}
       if(sub==='/assignments/preview'){if(post.uid==='u-tolak')return json(route,403,{error:'Penerima belum mempunyai sumber aktif di organisasi ini.'});return json(route,200,{validFrom:now,maxValidUntil:now+7*DAY,limitText:'Paling lambat tujuh hari dari sekarang karena batas kewenangan Anda.',impact:['Melihat pelayanan ini','Melihat tim pelayanan ini']});}
-      if(sub==='/assignments/mentors')return json(route,200,{groups:[{id:'g1',schoolId:'s1',name:'Kelompok Uji A',mentor:{name:'Mentor Uji',effectiveFrom:'2026-08-01'},history:[{id:'h1',mentorId:'m1',effectiveFrom:'2026-08-01',disabledFrom:null}]}],canChange:false,notice:'Penggantian Mentor belum tersedia melalui API aman. Gunakan jalur pengelolaan yang sudah ada.'});
+      if(sub==='/assignments/mentors'&&!post)return json(route,200,{groups:[S.mentorGroup],mentors:[{id:'m1',name:'Mentor Uji'},{id:'m2',name:'Mentor Dua'}],canChange:S.mentorCanChange,notice:S.mentorCanChange?undefined:'Anda hanya dapat melihat penugasan Mentor.'});
+      if(sub.startsWith('/assignments/mentors/')&&post){
+        if(S.mentorMode==='forbid')return json(route,403,{error:'Akun Anda tidak berwenang mengubah Mentor kelompok ini.'});
+        if(S.mentorMode==='conflict')return json(route,409,{error:'Penugasan telah berubah. Muat ulang form.'});
+        const g=S.mentorGroup;
+        if(sub.endsWith('/permanent')){const old=g.history.find(h=>h.id===post.existingId);if(old)Object.assign(old,{mentorId:post.mentorId,effectiveFrom:post.effectiveFrom,revision:old.revision+1});else g.history.push({id:'h2',mentorId:post.mentorId,effectiveFrom:post.effectiveFrom,disabledFrom:null,revision:1});}
+        else{const sess=g.sessions.find(v=>v.id===sub.split('/')[5]);sess.override=[{id:'o1',mentorId:post.mentorId,revision:(sess.override[0]?.revision??0)+1}];}
+        return json(route,200,{updated:true,id:'x',revision:1});
+      }
       if(sub.startsWith('/assignments/')&&post){
         const id=sub.split('/')[2],old=S.assignments.find(a=>a.id===id);
         if(old){Object.assign(old,{type:post.type,divisionId:post.divisionId,revision:old.revision+1},post.status==='ended'?{status:'ended',statusLabel:'Berakhir'}:{});}
@@ -156,10 +165,60 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     assert.equal(await page.locator('#asg-panel .ui-btn--primary').count(),1);assert.match(await page.locator('#asg-panel .ui-btn--primary').textContent(),/Tugaskan PIC Program/);
     assert.equal(await page.locator('#asg-panel article .ui-btn--primary').count(),0);await capture('penugasan-program');
 
-    // 7. Mentor: baca-saja, tanpa tombol ganti.
+    // 7. Mentor (M3C): ganti tetap bertanggal efektif, pengganti satu sesi, konfirmasi, 403, 409, tombol nonaktif beralasan, baca-saja.
+    const future=days=>new Date(Date.now()+7*3600000+days*86400000).toISOString().slice(0,10);
     await open('#mentor');await page.waitForSelector('#asg-panel .asg-cards');
-    assert.match(await page.locator('#asg-panel').innerText(),/Penggantian Mentor menyusul[\s\S]*Mentor Uji/);
-    assert.equal(await page.locator('#asg-panel button:visible').filter({hasText:/Ganti|Ubah|Simpan|Pengganti/}).count(),0);await capture('penugasan-mentor');
+    assert.match(await page.locator('#asg-panel').innerText(),/Mentor tetap: Mentor Uji/);
+    assert.equal(await page.locator('#asg-panel .ui-btn--primary').count(),0,'tab Mentor tanpa tombol utama merah');
+    await capture('penugasan-mentor');
+    // 7a. Mentor tetap baru: konfirmasi wajib sebelum simpan; revisi 0, tanpa existingId; tanggal tidak boleh sebelum hari ini.
+    await page.getByRole('button',{name:/Ganti Mentor mulai tanggal/}).click();await dialog.waitFor({state:'visible'});
+    assert.equal(await page.locator('#asg-eff').getAttribute('min'),future(0));
+    await page.locator('#asg-mentor').selectOption('m2');await page.locator('#asg-eff').fill(future(10));await page.locator('#asg-reason').fill('Mentor lama pindah kelas.');
+    await capture('penugasan-mentor-dialog');
+    await page.locator('#asg-submit').click();
+    assert.match(await page.locator('#asg-form-msg').textContent(),/Centang konfirmasi/);assert.equal(S.posts.filter(p=>p.sub.startsWith('/assignments/mentors/')).length,0,'tidak boleh kirim tanpa konfirmasi');
+    await page.locator('#asg-confirm').check();await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    {const b=lastPost('/assignments/mentors/g1/permanent');assert.equal(b.mentorId,'m2');assert.equal(b.effectiveFrom,future(10));assert.equal(b.expectedRevision,0);assert.equal(b.confirmed,true);assert.equal(b.existingId,undefined);assert.match(b.requestId,/^[0-9a-f-]{36}$/);}
+    assert.match(await toast.textContent(),/Mentor Dua berlaku mulai/);
+    await page.waitForSelector('text=Rencana pergantian');assert.match(await page.locator('.asg-mentor').innerText(),/Rencana pergantian[\s\S]*Mentor Dua/);
+    assert.match(await page.locator('.asg-mentor details').textContent(),/Mentor Uji · mulai[\s\S]*Mentor Dua · mulai/);
+    // 7b. Ubah rencana memakai existingId dan revisi baris itu.
+    await page.getByRole('button',{name:'Ubah rencana'}).click();await dialog.waitFor({state:'visible'});
+    assert.equal(await page.locator('#asg-eff').inputValue(),future(10));await page.locator('#asg-eff').fill(future(12));await page.locator('#asg-reason').fill('Tanggal digeser.');await page.locator('#asg-confirm').check();
+    await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    {const b=lastPost('/assignments/mentors/g1/permanent');assert.equal(b.existingId,'h2');assert.equal(b.expectedRevision,1);assert.equal(b.effectiveFrom,future(12));}
+    // 7c. Pengganti satu sesi: jalur sesi, tanpa tanggal efektif.
+    await page.getByRole('button',{name:'Pengganti untuk satu sesi'}).click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-mentor').selectOption('m2');await page.locator('#asg-reason').fill('Mentor tetap berhalangan.');await page.locator('#asg-confirm').check();
+    await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    {const p=[...S.posts].reverse().find(x=>x.sub.endsWith('/sessions/ss1/temporary'));assert.ok(p,'jalur pengganti sesi');assert.equal(p.body.mentorId,'m2');assert.equal(p.body.effectiveFrom,undefined);assert.equal(p.body.expectedRevision,0);assert.equal(p.body.existingId,undefined);}
+    await page.waitForSelector('text=Pengganti per sesi');assert.match(await page.locator('.asg-mentor').innerText(),/Pengganti per sesi[\s\S]*Mentor Dua/);
+    await page.getByRole('button',{name:'Ubah pengganti'}).click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-reason').fill('Ganti lagi pengganti.');await page.locator('#asg-confirm').check();await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    {const p=[...S.posts].reverse().find(x=>x.sub.endsWith('/sessions/ss1/temporary'));assert.equal(p.body.existingId,'o1');assert.equal(p.body.expectedRevision,1);}
+    // 7d. Ditolak 403: pesan server apa adanya, dialog tetap terbuka. Konflik revisi 409: pesan server apa adanya, daftar dimuat ulang.
+    S.mentorMode='forbid';await page.getByRole('button',{name:/Ganti Mentor mulai tanggal/}).click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-eff').fill(future(20));await page.locator('#asg-reason').fill('Uji ditolak.');await page.locator('#asg-confirm').check();await page.locator('#asg-submit').click();
+    await page.waitForFunction(()=>!document.querySelector('#asg-form-msg').hidden);
+    assert.equal(await page.locator('#asg-form-msg').textContent(),'Akun Anda tidak berwenang mengubah Mentor kelompok ini.');assert.equal(await dialog.evaluate(d=>d.open),true);
+    await page.locator('#asg-form [data-close]').click();await dialog.waitFor({state:'hidden'});
+    S.mentorMode='conflict';await page.getByRole('button',{name:/Ganti Mentor mulai tanggal/}).click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-eff').fill(future(21));await page.locator('#asg-reason').fill('Uji konflik.');await page.locator('#asg-confirm').check();await page.locator('#asg-submit').click();
+    await page.waitForFunction(()=>!document.querySelector('#asg-form-msg').hidden);
+    assert.equal(await page.locator('#asg-form-msg').textContent(),'Penugasan telah berubah. Muat ulang form.');
+    await page.locator('#asg-form [data-close]').click();await dialog.waitFor({state:'hidden'});S.mentorMode='ok';
+    // 7e. Tombol nonaktif disertai alasan terlihat; tanpa sesi mendatang pengganti dinonaktifkan.
+    S.mentorGroup.sessions=[];await open('#mentor');await page.waitForSelector('#asg-panel .asg-cards');
+    {const b=page.getByRole('button',{name:'Pengganti untuk satu sesi'});assert.equal(await b.isDisabled(),true);
+     const id=await b.getAttribute('aria-describedby');assert.match(await page.locator('#'+id).innerText(),/Belum ada sesi mendatang/);}
+    await capture('penugasan-mentor-nonaktif');
+    // 7f. Peran tanpa izin ubah: baca-saja, tanpa tombol ubah.
+    S.mentorCanChange=false;await open('#mentor');await page.waitForSelector('#asg-panel .asg-cards');
+    assert.match(await page.locator('#asg-panel').innerText(),/Hanya baca[\s\S]*Mentor tetap: Mentor Uji/);
+    assert.equal(await page.locator('#asg-panel button:visible').filter({hasText:/Ganti|Ubah|Simpan|Pengganti/}).count(),0);
+    // 7g. Ditolak seluruh tab (403 pada GET).
+    S.mode='denied';await open('#mentor');await page.waitForSelector('#asg-panel .ui-state--error');assert.match(await page.locator('#asg-panel').innerText(),/tidak dapat Anda buka/);S.mode='ok';S.mentorCanChange=true;
 
     // 8. Divisi: diizinkan (tambah) lalu ditolak (baca-saja).
     await open('#divisi');await page.waitForSelector('#asg-panel .asg-list');

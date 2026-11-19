@@ -96,3 +96,9 @@ body.msa-assignments[data-msa-portal] button.asg-cand[aria-checked="true"]{borde
 body.msa-assignments .asg-order{display:flex;align-items:center;gap:var(--space-2)}
 body.msa-assignments .asg-order .ui-input{flex:1;min-width:0}
 body.msa-assignments .asg-order .ui-btn{flex:none;min-width:var(--tap-min);min-height:var(--tap-min);padding:0 var(--space-3)}
+/* Tab Mentor (M3C): alasan tombol nonaktif dan konfirmasi simpan. */
+body.msa-assignments .asg-why{display:flex;align-items:center;gap:var(--space-2);margin:0}
+body.msa-assignments .asg-mentor h4{margin:var(--space-2) 0 var(--space-2)}
+body.msa-assignments .asg-mentor .asg-actions .ui-btn{flex:1 1 200px}
+body.msa-assignments #asg-form .ui-check-label{padding:0 var(--space-4)}
+body.msa-assignments #asg-form .ui-check-label input{width:var(--tap-min);height:var(--tap-min)}
