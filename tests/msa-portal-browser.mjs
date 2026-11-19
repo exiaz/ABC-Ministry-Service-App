@@ -17,7 +17,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
   const nativeCredentials=new Map([[PILOT_USERNAME,{password}],[PIC_USERNAME,{password:picPassword}]]);
   const input=new PassThrough();let ready,reject;const prepared=new Promise((resolve,fail)=>{ready=resolve;reject=fail;});
   const running=runPilot({unified:true,input,output:new PassThrough(),setupPrompt:options=>fixtureNativeDialog({...options,...nativeCredentials.get(options.username)}),open:async options=>opened.push(options.adminOrigin+'/'),log:s=>{messages.push(s);console.log(s);},onReady:ready});running.then(()=>reject(Error('MSA belum siap')),reject);
-  let browser;const navigation=[];
+  let browser,firstError;const navigation=[];
   try{
     const f=await prepared,origin=f.options.adminOrigin;
     await waitFor(async()=>opened.length===1);assert.deepEqual(opened,[origin+'/']);
@@ -161,7 +161,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     assert.match(await page.locator('#dash-content').innerText(),/26 tanggal terbaru dari 30 tanggal/);
     // Tinjauan P7a: lembar Modul terbuka di ponsel lalu jendela dilebarkan tidak boleh mengunci gulir halaman.
     await page.setViewportSize({width:390,height:900});await page.goto(origin+'/');await page.waitForSelector('#msa-navigation');await page.locator('#modul > summary').click();
-    assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
+    await page.waitForFunction(()=>document.body.style.overflow==='hidden');assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
     const moduleSummary=page.locator('#modul > summary'),lastModule=page.locator('#modul .msa-nav-panel a').last();
     await lastModule.focus();await page.keyboard.press('Tab');assert.equal(await moduleSummary.evaluate(n=>n===document.activeElement),true);
     await page.keyboard.press('Shift+Tab');assert.equal(await lastModule.evaluate(n=>n===document.activeElement),true);
@@ -270,5 +270,5 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     await page.goto(origin+'/');await page.waitForSelector('#portal-personal:not([hidden])');assert.equal(await page.locator('#portal-personal a').getAttribute('href'),f.options.mentorOrigin+'/');assert.equal(await page.locator('#msa-navigation .msa-nav-group a').count(),0);assert.equal(await page.locator('#msa-navigation a[href="/msa-users.html"]').count(),0);
     assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>/token|password|session/i.test(k))),false);assert.ok(messages.every(s=>!s.includes(password)&&!s.includes(picPassword)&&!s.includes(rotatedPassword)));
     console.log('PASS unified MSA portal screenshots: '+screenshots);
-  }finally{await browser?.close();await stopPilot({log:()=>{}});await running;await waitFor(async()=>!(await Promise.all(PILOT_PORTS.map(portOccupied))).some(Boolean),{timeout:10000});}
+  }catch(error){firstError=error;throw error;}finally{await browser?.close();await stopPilot({log:()=>{}});await running.catch(error=>{if(!firstError)throw error;});await waitFor(async()=>!(await Promise.all(PILOT_PORTS.map(portOccupied))).some(Boolean),{timeout:10000});}
 });

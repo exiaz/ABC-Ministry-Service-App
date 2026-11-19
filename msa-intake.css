@@ -1,18 +1,18 @@
-*{box-sizing:border-box}body{margin:0;background:var(--surface-200);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:24px}header img{width:72px}h1{font-size:clamp(1.6rem,4vw,2.2rem)}form,article,#detail{padding:24px;background:white;border:1px solid var(--line);border-radius:16px;margin:20px 0;min-width:0}label{display:block;margin:16px 0 8px}input,select,textarea,button{font:inherit;min-height:44px;border:1px solid var(--control-border);border-radius:8px;padding:10px;max-width:100%}input,select,textarea{display:block;width:100%;font-size:16px}button{cursor:pointer;background:var(--accent-3-text);color:white;margin:8px 8px 8px 0}input[type=checkbox]{width:24px;height:24px;min-height:24px;flex-shrink:0}.check{display:flex;align-items:center;gap:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}p,h2,article{overflow-wrap:anywhere}fieldset{min-width:0;border:1px solid var(--control-border);border-radius:8px}dialog{max-width:min(540px,calc(100% - 32px));border:1px solid var(--control-border);border-radius:16px;padding:24px}dialog::backdrop{background:rgba(35,31,32,.45)}:focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}[hidden]{display:none!important}#feedback{white-space:pre-wrap}#history p{border-bottom:1px solid var(--line);padding:8px 0}@media(max-width:480px){main{padding:16px}form,article,#detail{padding:16px}}
+*{box-sizing:border-box}body{margin:0;background:var(--surface-200);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:24px}header img{width:72px}h1{font-size:clamp(1.6rem,4vw,2.2rem)}form,article,#detail{padding:24px;background:white;border:1px solid var(--line);border-radius:16px;margin:20px 0;min-width:0}label{display:block;margin:16px 0 8px}input,select,textarea,button{font:inherit;min-height:var(--control);border:1px solid var(--control-border);border-radius:8px;padding:10px;max-width:100%}input,select,textarea{display:block;width:100%;font-size:16px}button{cursor:pointer;background:var(--accent-3-text);color:white;margin:8px 8px 8px 0}input[type=checkbox]{width:24px;height:24px;min-height:24px;flex-shrink:0}.check{display:flex;align-items:center;gap:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}p,h2,article{overflow-wrap:anywhere}fieldset{min-width:0;border:1px solid var(--control-border);border-radius:8px}dialog{max-width:min(540px,calc(100% - 32px));border:1px solid var(--control-border);border-radius:16px;padding:24px}dialog::backdrop{background:rgba(35,31,32,.45)}:focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}[hidden]{display:none!important}#feedback{white-space:pre-wrap}#history p{border-bottom:1px solid var(--line);padding:8px 0}@media(max-width:480px){main{padding:16px}form,article,#detail{padding:16px}}
 /* Shared MSA brand geometry; keep the supplied image bytes unchanged. */
 .brand.msa-brand{display:flex;align-items:center;gap:8px;width:max-content;max-width:100%}.msa-brand .brand-logo{width:82px;height:40px;object-fit:contain}.msa-brand .brand-copy{border-left:1px solid var(--control-border);padding-left:8px;font-size:12px;line-height:1.4;letter-spacing:0}
 
-.account-recovery summary,.account-recovery a{display:inline-flex;align-items:center;min-height:44px;padding:8px 0}.account-recovery #request-screen{max-width:560px}.account-recovery .check{min-height:44px}
+.account-recovery summary,.account-recovery a{display:inline-flex;align-items:center;min-height:var(--control);padding:8px 0}.account-recovery #request-screen{max-width:560px}.account-recovery .check{min-height:var(--control)}
 
 @media(min-width:900px){.account-recovery .recovery-layout{display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2fr);align-items:start;gap:20px}.account-recovery .recovery-layout>*{min-width:0}}
 
-.msa-core summary{display:flex;align-items:center;min-height:44px;cursor:pointer}.msa-core .grid>section{min-width:0}
+.msa-core summary{display:flex;align-items:center;min-height:var(--control);cursor:pointer}.msa-core .grid>section{min-width:0}
 
 
 
-body[data-msa-portal] main.intake{max-width:680px}body[data-msa-portal] main.intake a:not(.ui-btn),body[data-msa-portal] main.intake summary{display:inline-flex;align-items:center;min-height:44px;padding:8px 4px}#portal-modules{display:grid;gap:12px}#portal-modules a{padding:16px;border:1px solid var(--control-border);border-radius:8px;background:white;color:var(--accent-3-text)}
+body[data-msa-portal] main.intake{max-width:680px}body[data-msa-portal] main.intake a:not(.ui-btn),body[data-msa-portal] main.intake summary{display:inline-flex;align-items:center;min-height:var(--control);padding:8px 4px}#portal-modules{display:grid;gap:12px}#portal-modules a{padding:16px;border:1px solid var(--control-border);border-radius:8px;background:white;color:var(--accent-3-text)}
 
-body[data-msa-portal] a.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px}
+body[data-msa-portal] a.btn{display:inline-flex;align-items:center;min-height:var(--control);padding:8px 12px}
 
 /* Identity and recovery workspaces share the existing MSA palette and controls. */
 :is(.identity-review,.account-recovery) .review-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin:24px 0 12px}
@@ -25,7 +25,7 @@ body[data-msa-portal] a.btn{display:inline-flex;align-items:center;min-height:44
 .identity-review #detail,.account-recovery #recovery-review{padding:var(--space-5);box-shadow:var(--shadow-card)}
 .identity-review #review-form{border:0;padding:0;margin:20px 0}
 .identity-review .review-history{border-top:1px solid var(--line);margin-top:24px}
-.identity-review .review-history summary{min-height:44px;display:flex;align-items:center;font-weight:650;cursor:pointer}
+.identity-review .review-history summary{min-height:var(--control);display:flex;align-items:center;font-weight:650;cursor:pointer}
 :is(.identity-review,.account-recovery) fieldset{padding:16px;margin:20px 0}
 :is(.identity-review,.account-recovery) legend{font-weight:650;padding:0 6px}
 :is(.identity-review,.account-recovery) #feedback:empty{display:none}
