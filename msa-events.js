@@ -2,7 +2,11 @@ import {msaFetch,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIco
 import {msaBrand} from './msa-brand.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('event-brand').innerHTML=msaBrand();let token='',busy=false,organizations=[],options={programs:[],pics:[]},editing=null,pending,focusAfter,calendarOrganizations=[],calendarEvents=[],calendarCurrent,calendarPending,calendarAvailable=false,schedulingAvailable=false,seriesPending;
-const calendarWide=matchMedia('(min-width:900px)');$('calendar-filter-details').open=calendarWide.matches;calendarWide.addEventListener('change',e=>{$('calendar-filter-details').open=e.matches;});
+const calendarWide=matchMedia('(min-width:900px)');$('calendar-filter-details').open=calendarWide.matches;calendarWide.addEventListener('change',e=>{$('calendar-filter-details').open=e.matches;syncFilterLock();});
+// Di bawah 900 px filter menjadi lembar: kunci gulir halaman hanya selama lembar terbuka; lepas saat ditutup atau jendela dilebarkan (toggle tidak terpicu bila status open tetap).
+let filterLocked=false;const filterSheet=()=>$('calendar-filter-details').open&&!calendarWide.matches;
+function syncFilterLock(){const on=filterSheet();if(on&&!filterLocked){filterLocked=true;document.body.style.overflow='hidden';}else if(!on&&filterLocked){filterLocked=false;document.body.style.overflow='';}}
+$('calendar-filter-details').addEventListener('toggle',syncFilterLock);
 const statuses={draft:'Draf',published:'Terbit',cancelled:'Dibatalkan'};
 const org=()=>organizations.find(o=>o.id===$('event-org').value),base=()=>'/api/stage9a/organizations/'+$('event-org').value;
 const note=message=>{$('feedback').textContent=message;};
@@ -128,14 +132,24 @@ $('calendar-show').onclick=()=>void action(showCalendar);$('draft-show').onclick
 $('calendar-filters').onsubmit=e=>{e.preventDefault();void action(async()=>{await calendarList();if(!calendarWide.matches){$('calendar-filter-details').open=false;filterSummary.focus();}});};$('calendar-org').onchange=()=>{calendarPrograms();void action(calendarList);};$('calendar-view').onchange=renderCalendar;
 for(const [button,days] of [['calendar-prev',-7],['calendar-next',7]])$(button).onclick=()=>void action(async()=>{$('calendar-from').value=shiftDate($('calendar-from').value,days);$('calendar-to').value=shiftDate($('calendar-to').value,days);await calendarList();});$('calendar-today').onclick=()=>void action(async()=>{currentWeek();await calendarList();});
 const filterDetails=$('calendar-filter-details'),filterSummary=filterDetails.querySelector('summary');
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&filterSheet()){filterDetails.open=false;filterSummary.focus();}});
 $('calendar-filters').addEventListener('reset',()=>queueMicrotask(()=>{currentWeek();calendarPrograms();renderChips();}));
 document.addEventListener('click',e=>{
   const close=e.target.closest('[data-filter-close]');if(close){filterDetails.open=false;filterSummary.focus();}
 });
-$('event-form').addEventListener('invalid',e=>{
-  const field=e.target;field.setAttribute('aria-invalid','true');let error=$(field.id+'-error');
-  if(!error){error=document.createElement('p');error.id=field.id+'-error';error.className='ui-field__error';error.textContent='Periksa isian ini. Lengkapi sesuai format dan batas yang diminta.';field.after(error);field.setAttribute('aria-describedby',[field.getAttribute('aria-describedby'),error.id].filter(Boolean).join(' '));}
-},true);
+// Formulir memakai novalidate: pesan galat Indonesia inline, bukan gelembung bawaan browser. Aturan wajib dan payload tidak berubah.
+const fieldLabel=field=>document.querySelector('label[for="'+field.id+'"]')?.textContent.trim()||'Isian ini';
+function fieldMessage(field){const v=field.validity,l=fieldLabel(field);return v.valueMissing?l+' wajib diisi.':v.tooShort?l+' terlalu pendek; minimal '+field.minLength+' karakter.':v.tooLong?l+' terlalu panjang; maksimal '+field.maxLength+' karakter.':l+': periksa format dan batas yang diminta.';}
+function markInvalid(field){
+  field.setAttribute('aria-invalid','true');let error=$(field.id+'-error');
+  if(!error){error=document.createElement('p');error.id=field.id+'-error';error.className='ui-field__error';field.after(error);field.setAttribute('aria-describedby',[field.getAttribute('aria-describedby'),error.id].filter(Boolean).join(' '));}
+  error.textContent=fieldMessage(field);
+}
+$('event-form').addEventListener('invalid',e=>{e.preventDefault();markInvalid(e.target);},true);
+function validateEventForm(){
+  const bad=[...$('event-form').elements].filter(f=>f.willValidate&&!f.validity.valid);if(!bad.length)return true;
+  bad.forEach(markInvalid);note(bad.length===1?'Satu isian perlu dilengkapi: '+fieldLabel(bad[0])+'.':bad.length+' isian perlu dilengkapi: '+bad.map(fieldLabel).join(', ')+'.');bad[0].focus();return false;
+}
 function clearFieldError(field){field.removeAttribute('aria-invalid');$(field.id+'-error')?.remove();const described=(field.getAttribute('aria-describedby')??'').split(' ').filter(id=>id!==field.id+'-error').join(' ');if(described)field.setAttribute('aria-describedby',described);else field.removeAttribute('aria-describedby');}
 $('event-form').addEventListener('input',e=>{if(e.target.validity.valid)clearFieldError(e.target);});
 $('event-form').addEventListener('reset',()=>{$('event-form').querySelectorAll('[aria-invalid="true"]').forEach(clearFieldError);});
@@ -164,7 +178,7 @@ $('event-org').onchange=()=>void action(openOrganization);$('event-refresh').onc
 $('event-new').onclick=()=>{if(!busy){form();note('');}};$('event-cancel').onclick=()=>{if(!busy){closeForm();$('event-new').focus();}};
 $('event-filters').onsubmit=e=>{e.preventDefault();void action(list);};$('event-list').onclick=e=>{const button=e.target.closest('[data-event]');if(button)void action(()=>detail(button.dataset.event));};
 $('event-reload').onclick=()=>{if(editing)void action(()=>detail(editing.id,true));};
-$('event-form').onsubmit=e=>{e.preventDefault();void action(async()=>{
+$('event-form').onsubmit=e=>{e.preventDefault();if(!validateEventForm())return;void action(async()=>{
   if(schedulingAvailable&&!editing){await previewSeries();return;}
   const value={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,expectedRevision:editing?.revision??0,reason:editing?.status==='published'?'Perubahan rincian pelayanan terbit oleh pengguna berwenang':editing?'Penyuntingan draf pelayanan oleh pengguna berwenang':'Pembuatan draf pelayanan oleh pengguna berwenang',confirmed:true},key=JSON.stringify([$('event-org').value,editing?.id,value]);
   if(pending?.key!==key)pending={key,id:editing?.id??'event-'+crypto.randomUUID(),value:{...value,requestId:crypto.randomUUID()}};const p=pending,published=editing?.status==='published';await request(base()+'/events/'+p.id,p.value);closeForm();await list();await detail(p.id);note(published?'Perubahan pelayanan terbit tersimpan.':'Draf pelayanan tersimpan. Anda dapat menyuntingnya kembali.');
