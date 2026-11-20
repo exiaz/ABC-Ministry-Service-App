@@ -72,7 +72,14 @@ Sumber: `docs/status/2026-11-19-claude-haiku-p10-h1-inventaris.md` bagian c-1 (2
 1. Peta kelas: aksi utama layar → `ui-btn ui-btn--primary`; aksi biasa → `ui-btn ui-btn--secondary`; aksi merusak (`btn danger`, mis. `msa-apply`, konfirmasi cabut perangkat) → varian bahaya yang sudah ada di `ui/msa-components.css` (periksa `ui-gallery.html`; bila tidak ada, pakai `ui-btn--secondary` dan catat). Maksimal satu `--primary` per layar.
 2. Sebelum menghapus aturan CSS `.btn`/`.secondary`, `rg` pemakaiannya di semua `*.html`/`*.js` aktif. Aturan yang masih dipakai halaman lain tetap dipertahankan.
 3. Id, `data-*`, teks tombol, dan handler tidak berubah. Tes yang mencari kelas `btn` ikut disesuaikan (catat lama → baru).
-Cek: `node tests/stage3.mjs --from-browser`; `node --test tests/msa-portal-browser.mjs` (bila S1/diagnosis sudah membuatnya stabil); tangkapan 360 dan 1365 px tiap halaman yang berubah di `.emulator-data/p10/`.
+Catatan orkestrator (20 November, setelah S1–S3):
+- Butir `msa-core.html:4` (`core-refresh`, `core-logout`) sudah selesai di S1 (`5202388`). Sisa di `msa-core.html`: tombol baris 3, submit login baris 6, `core-cancel`, `core-apply`.
+- Tidak ada varian bahaya di `ui/msa-components.css`. Jangan menambah varian baru. Tombol konfirmasi merusak (`msa-apply`, submit cabut perangkat) menjadi `ui-btn ui-btn--primary` (merah Pil, satu-satunya primary di dialog/panel itu); tombol batal di sebelahnya `ui-btn ui-btn--secondary`. Teks tombol yang menyebut akibatnya tetap.
+- Aturan `.btn` JANGAN dihapus: `admin-server.mjs` menyisipkan `<a class="btn">Beranda MSA</a>` ke halaman portal, dan `tests/pil-browser.mjs:115` serta `tests/emulator/msa-visual.test.mjs:121` memakainya. Hapus hanya aturan yang terbukti tidak dipakai lagi.
+- Aturan S3 `body.a1-users .account-card button{…}` di `ui/msa-admin.css` harus tetap berlaku setelah kelas tombol "Kelola" berganti; pastikan tes `msa-worst-data-ui` tetap lulus.
+- `msa-registration-ui.js:31` `<button data-account>` termasuk; bila tombol itu sebenarnya baris daftar (c-2), biarkan dan catat alasannya.
+
+Cek: `node --test tests/emulator/msa-worst-data-ui.mjs`; `node tests/stage3.mjs --from-browser`; `node --test tests/msa-portal-browser.mjs` (bila S1/diagnosis sudah membuatnya stabil); tangkapan 360 dan 1365 px tiap halaman yang berubah di `.emulator-data/p10/`.
 
 ## Di luar P10 (jangan dikerjakan worker mana pun)
 
