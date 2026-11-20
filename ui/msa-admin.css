@@ -105,6 +105,9 @@ body.a1-users .account-card h3{grid-column:1;margin:0}
 body.a1-users .account-card p{grid-column:1;margin:0;color:var(--ink-muted);font:var(--type-caption)}
 body.a1-users .account-card ul{grid-column:2;grid-row:1/4;margin:0;padding-left:var(--space-5);font:var(--type-caption)}
 body.a1-users .account-card button{grid-column:3;grid-row:1/4;margin:0}
+body.a1-users .account-card :is(h3,p,li){min-width:0;overflow-wrap:anywhere}
+body.a1-users .account-card button{min-width:0;max-width:100%;height:auto;min-height:48px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:720px){body.a1-users #msa-list .account-card{grid-template-columns:minmax(0,1fr)}body.a1-users .account-card :is(h3,p,ul,button){grid-column:1;grid-row:auto}body.a1-users .account-card ul{padding-left:var(--space-5)}}
 body.a1-users .account-card button[aria-pressed=true]{background:var(--accent-yellow);color:var(--on-accent);border-color:var(--ink)}
 body.a1-users #msa-history article{margin:var(--space-2) 0}
 body.a1-users pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:var(--space-3);border-radius:var(--radius-lg);background:var(--surface-200)}
@@ -196,6 +199,7 @@ body.msa-accounts #account-panel-title{position:absolute;width:1px;height:1px;ma
 
 /* P6c: Dasbor kehadiran (body.msa-dashboard) */
 body.msa-dashboard #msa-dashboard-page{max-width:960px;margin:0 auto;padding:var(--space-5) var(--space-4) var(--space-6)}
+body.msa-org-active[data-msa-portal].msa-shell-active.msa-dashboard #msa-dashboard-page{padding-top:80px}
 body.msa-dashboard h2{font:var(--type-title);margin:var(--space-5) 0 var(--space-3)}
 body.msa-dashboard .dash-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
 body.msa-dashboard .dash-head h1{flex:1;min-width:0;margin:0;font:var(--type-screen)}
