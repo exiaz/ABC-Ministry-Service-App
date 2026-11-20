@@ -8,7 +8,7 @@ function render(state){
   root.setAttribute('aria-busy',String(['loading','checking','signing-out'].includes(state.phase)));
   if(state.phase!=='active'){
     const wait=state.phase==='signed-out';
-    root.innerHTML=`<article class="ui-card" role="${['invalid','error','expired','logout-error'].includes(state.phase)?'alert':'status'}"><p>${esc(wait?'Memeriksa sesi MSA…':state.message)}</p>${state.canVerify?'<button class="btn" data-admin="verify">Periksa kembali sesi</button>':''}${wait?'':'<a class="btn" href="/">Beranda MSA / Masuk</a>'}</article>`;return;
+    root.innerHTML=`<article class="ui-card" role="${['invalid','error','expired','logout-error'].includes(state.phase)?'alert':'status'}"><p>${esc(wait?'Memeriksa sesi MSA…':state.message)}</p>${state.canVerify?'<button class="ui-btn ui-btn--secondary" data-admin="verify">Periksa kembali sesi</button>':''}${wait?'':'<a class="btn" href="/">Beranda MSA / Masuk</a>'}</article>`;return;
   }
   // Hanya penyembunyian tampilan; server tetap penegak izin (seperti secure-admin.js).
   if(state.role!=='superadmin'){root.innerHTML='<article class="ui-card" role="status"><p>Izin Anda tidak mencakup pengelolaan akun Admin.</p></article>';return;}

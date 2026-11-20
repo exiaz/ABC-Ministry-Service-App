@@ -12,12 +12,12 @@ function render(state){
   root.setAttribute('aria-busy',String(['loading','checking','signing-out'].includes(state.phase)));
   if(state.phase!=='active'){
     const wait=state.phase==='signed-out';
-    root.innerHTML=`<article class="ui-card" role="${['invalid','error','expired','logout-error'].includes(state.phase)?'alert':'status'}"><p>${esc(wait?'Memeriksa sesi MSA…':state.message)}</p>${state.canVerify?'<button class="btn" data-admin="verify">Periksa kembali sesi</button>':''}${wait?'':'<a class="btn" href="/">Beranda MSA / Masuk</a>'}</article>`;return;
+    root.innerHTML=`<article class="ui-card" role="${['invalid','error','expired','logout-error'].includes(state.phase)?'alert':'status'}"><p>${esc(wait?'Memeriksa sesi MSA…':state.message)}</p>${state.canVerify?'<button class="ui-btn ui-btn--secondary" data-admin="verify">Periksa kembali sesi</button>':''}${wait?'':'<a class="btn" href="/">Beranda MSA / Masuk</a>'}</article>`;return;
   }
   const key=root.contains(document.activeElement)?focusKey(document.activeElement):'';
   // Jadwal pelayanan di antara perangkat dan cadangan: jadwal menentukan cakupan kode aktivasi.
   root.innerHTML=devicePanel.view()+'<h2>Jadwal pelayanan</h2>'+calendarPanel.view()+backupPanel.view();
-  if(navigator.clipboard?.writeText)root.querySelectorAll('#pairing-code-once,[data-activation-code]').forEach(code=>{const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
+  if(navigator.clipboard?.writeText)root.querySelectorAll('#pairing-code-once,[data-activation-code]').forEach(code=>{const b=document.createElement('button');b.type='button';b.className='ui-btn ui-btn--secondary';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
   if(key)root.querySelector(key)?.focus();
 }
 const client=createAdminClient(state=>{
@@ -29,7 +29,7 @@ calendarPanel=createAdminCalendar(client,()=>render(client.state));devicePanel=c
 // Lembar konfirmasi bawah; teks dan urutan tindakan sama dengan alur lama (pencabutan perangkat tanpa alasan).
 function ask(title,copy,yes,from,run){
   trigger=from;
-  dialog.innerHTML=`<div class="modal-top"><h2 id="device-dialog-title">${title}</h2></div><form id="device-confirm"><p class="modal-copy">${copy}</p><div class="modal-actions"><button class="btn" type="button" id="device-confirm-cancel">Batal</button><button class="btn danger" type="submit">${yes}</button></div></form>`;
+  dialog.innerHTML=`<div class="modal-top"><h2 id="device-dialog-title">${title}</h2></div><form id="device-confirm"><p class="modal-copy">${copy}</p><div class="modal-actions"><button class="ui-btn ui-btn--secondary" type="button" id="device-confirm-cancel">Batal</button><button class="ui-btn ui-btn--primary" type="submit">${yes}</button></div></form>`;
   dialog.querySelector('#device-confirm-cancel').onclick=()=>dialog.close();
   dialog.querySelector('form').onsubmit=e=>{e.preventDefault();dialog.close();if(client.state.phase==='active')run();};
   dialog.showModal();
