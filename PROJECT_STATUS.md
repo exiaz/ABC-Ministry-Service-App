@@ -1,5 +1,34 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 20 November 2026 — UI/UX overhaul P10 (penutupan)
+
+**P10 implementasi: IMPLEMENTED; regresi akhir: PARTIAL (6 dari 7 perintah PASS).** Paket S1–S4 dan H3 mengikuti [rencana penutupan P10](docs/status/2026-11-19-claude-p10-rencana-penutupan.md). H2 dibatalkan: inventaris H1 tidak menyisakan penggantian mekanis (hex `#fff` pada cincin fokus dan `#f8f8f8` di `ui-review.html` dibiarkan dengan alasan di rencana); tidak ada laporan H2.
+
+- **S1 kepala halaman dan residu P7 (`5202388`): IMPLEMENTED.** Tombol akun `msa-core` dan `msa-events` memakai pola `ui-btn`; summary "Program (opsional)" berwarna tinta; baris anggota `msa-core` dirapatkan; detail PIC menampilkan "PIC belum bernama", bukan potongan ID. Tes: `npm.cmd run check` 279 berkas, `npm.cmd test` 416/416, `stage3 --stage9b2` PASS. Tangkapan dari harness statis, bukan emulator. Laporan: [S1](docs/status/2026-11-19-claude-sonnet-p10-s1.md).
+- **S2 target sentuh dan audit layar P7b (`215bae0`): IMPLEMENTED.** Target sentuh portal, formulir Visual Studio, dan tautan intake naik dari 44 px ke 48 px; summary "Administrasi platform" dan "Program (opsional)" berwarna tinta. Tes portal menunggu kunci gulir (race, lihat [diagnosis](docs/status/2026-11-19-claude-sonnet-p10-diagnosis-portal.md)). Tes: `npm.cmd test` 417/417, `msa-portal-focus-browser` 2/2, `msa-portal-browser` 1/1 setelah perbaikan. `stage3 --visual` gagal pada S2 dan baru lulus setelah S2b. Laporan: [S2](docs/status/2026-11-19-claude-sonnet-p10-s2.md).
+- **S2b kunci gulir filter, galat isian, tes visual (`9c6eb3c`): IMPLEMENTED.** Lembar filter ponsel mengunci gulir dan fokus kembali saat ditutup; formulir pelayanan memakai `novalidate` dengan pesan Indonesia inline; tes visual menunggu rect gambar stabil. Tes: `npm.cmd run check` lulus, `npm.cmd test` 417/417, `stage3 --visual` PASS, `stage3 --stage9b2` 22/22, `msa-portal-browser` 1/1 pada run kedua (run pertama gagal di `#admin-devices`, lihat Celah). Laporan: [S2b](docs/status/2026-11-19-claude-sonnet-p10-s2b.md).
+- **S3 kartu akun dan data terburuk (`29c8c0e`): IMPLEMENTED.** Kartu akun `msa-users` menjadi satu kolom di lebar ≤720 px dengan pematahan teks panjang; padding dasbor mencegah kapsul organisasi menimpa judul. Tes baru `tests/emulator/msa-worst-data-ui.mjs` (mock API di browser, bukan emulator) memeriksa lima halaman dengan data kosong dan 50 baris pada 360 dan 1365 px. Tes lulus tiga kali berturut-turut; `stage3 --from-browser` PASS. Tidak ada `<table>` di lima halaman itu. Laporan: [S3](docs/status/2026-11-19-claude-sonnet-p10-s3.md).
+- **S4 tombol aksi ke `ui-btn` (`908e885`): IMPLEMENTED.** 22 tombol aksi di `msa-users`, `msa-core`, `msa-devices`, `msa-accounts`, `msa-dashboard`, dan `msa-registration-ui` memakai `ui-btn--primary` atau `ui-btn--secondary`; id, teks, dan handler tetap. Aturan `.btn` lama dipertahankan karena masih dipakai halaman lain. Tes: `msa-worst-data-ui` 1/1, `stage3 --from-browser` lulus, `msa-portal-browser` 1/1; `npm.cmd test` 417/417 dijalankan sebelum perbaikan CSS dialog perangkat. Laporan: [S4](docs/status/2026-11-19-claude-sonnet-p10-s4.md).
+- **Regresi akhir H3: PARTIAL.** Hasil: `npm.cmd run check` PASS; `npm.cmd test` PASS; `stage3 --from-browser` PASS; `stage3 --visual` PASS; `msa-access-browser` dengan `ABC_MSA_AUTHZ=1` PASS; `msa-portal-browser` PASS. `stage3 --assignments` dengan `ABC_MSA_AUTHZ=1` dan `ABC_MSA_AUTHZ_M3=1` GAGAL: tujuh tes `tests/msa-authz.test.mjs` gagal dengan `root.collection(...).where is not a function` di `backend/msa-authz-store.mjs:26`, karena repositori tiruan tidak punya `.where`. P10 tidak mengubah `backend/` maupun tes authz, sehingga kegagalan ini diserahkan ke Codex. Laporan: [H3](docs/status/2026-11-19-claude-haiku-p10-h3-regresi.md).
+
+**Terbuka (Codex):**
+- Katalog penugasan untuk supervisor program (API menerima `programId`).
+- `canChange` per kelompok di tab Mentor M3C.
+- CSP `img-src data:` di halaman Mentor (kini dihindari dengan ikon CSS).
+- ATT-2 "Belum diabsen".
+- `local-msa-setup.mjs` belum menyajikan token/komponen; `local-account-setup` (P4d halaman keenam) menunggu brief UI.
+- Root/probe Mentor `/` di `tests/emulator/local-demo.test.mjs` dan `mentor-attendance-ui.mjs` (404 sejak `1658bf7`).
+- Pesan server yang merujuk admin lama: `local-demo.mjs:302` (teks log, prioritas rendah).
+- Keputusan menyalakan `ABC_MSA_AUTHZ` dan `ABC_MSA_AUTHZ_M3` di luar pilot.
+- Repositori tiruan di `tests/msa-authz.test.mjs` (tanpa `.where`) agar `stage3 --assignments` dengan flag AUTHZ lulus (temuan H3).
+- Nama PIC dari API (`backend/msa-calendar.mjs:26`) agar label PIC tidak anonim.
+
+**Terbuka (pengguna):** uji perangkat fisik, Safari/iOS, dan pembaca layar.
+
+**Celah tercatat:** tombol "Salin kode" di `msa-devices` belum tertangkap layar (muncul setelah kode aktivasi terbit); tes data terburuk memakai mock API dan tidak membuktikan kontrak server; `msa-portal-browser` pernah gagal di `#admin-devices` (flake; diagnosis S5 tidak mereproduksinya, dan H3 lulus pada percobaan pertama); tangkapan S1 memakai harness statis.
+
+Produksi: NO-GO.
+
 ## 19 November 2026 — UI/UX overhaul P3c–P9 dan UI M1–M3
 
 **P3c (nada umpan balik): IMPLEMENTED.** Laporan mencatat `check` 249 berkas, `npm.cmd test` 274/274, dan `stage3 --a2-2`, `--a2-3`, `--a2-4a`, `--a2-4b` PASS. Ikon galat Mentor yang belum tampil diperbaiki di P9 S4; `.brand-copy` 10 px di tiga halaman intake dinaikkan ke 12 px (`246f391`). Belum diuji: perangkat fisik, Safari/iOS, pembaca layar. Laporan: [P3c](docs/status/2026-11-10-claude-p3c-orkestrasi.md), [S4](docs/status/2026-11-19-claude-sonnet-s4-sisa-p3c.md).

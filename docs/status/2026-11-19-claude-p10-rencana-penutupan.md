@@ -40,6 +40,10 @@ Setiap gelombang ditutup dengan tinjauan: baca laporan, `git diff`, dan tangkapa
 - `tests/msa-portal-browser.mjs` gagal juga di baseline (`The client has already been terminated`, ±130 dtk). Diagnosis ([laporan](2026-11-19-claude-sonnet-p10-diagnosis-portal.md)): race di tes baris 164, karena asersi kunci gulir dibaca sebelum `toggle` terpicu; galat Firestore hanya akibat susulan. Perbaikan `waitForFunction` digabung ke S2. S1 di-commit `5202388`.
 - S2 ([laporan](2026-11-19-claude-sonnet-p10-s2.md)): diff diterima, yaitu target 44 → 48 px, dua `summary` jadi tinta, dan tes portal tahan race; `msa-portal-browser` lulus. T3 (`--visual` "not stable") sedang diisolasi terhadap HEAD penuh sebelum commit. T1 (lembar filter ponsel tidak mengunci gulir) dan T2 (galat isian memakai gelembung bawaan browser berbahasa Inggris) menjadi paket **S2b (Sonnet)** di `msa-events.js`, dijalankan setelah S2 di-commit.
 - S2b ([laporan](2026-11-19-claude-sonnet-p10-s2b.md), 20 November): diff dan tangkapan 360 px diterima. Filter ponsel mengunci gulir, formulir pelayanan memakai `novalidate` dengan pesan Indonesia inline, dan tes visual menunggu rect gambar stabil; `--visual` PASS. Flake `#admin-devices` (S5) tetap terbuka dan masuk catatan H3.
+- S3 ([laporan](2026-11-19-claude-sonnet-p10-s3.md)): halaman MSA tidak memakai tabel, jadi P4d "tabel-menjadi-kartu" cukup dengan pembungkusan CSS kartu akun. Tes baru `tests/emulator/msa-worst-data-ui.mjs` (mock API, bukan emulator) memeriksa lima halaman, data kosong dan 50 baris, 360/1365 px. Tes itu juga menemukan heading dasbor tertutup `#msa-org`, dan cacat itu diperbaiki. Commit `29c8c0e`.
+- S4 ([laporan](2026-11-19-claude-sonnet-p10-s4.md)): 22 tombol aksi memakai `ui-btn ui-btn--primary`/`--secondary`; id, teks, dan handler tetap. `.btn` dipertahankan karena `admin-server.mjs` menyuntik tautan "Beranda MSA". Tombol abu-abu dialog perangkat diperbaiki setelah tangkapan ulang. Commit `908e885`. Celah: tombol "Salin kode" belum tertangkap layar.
+- H3 ([laporan](2026-11-19-claude-haiku-p10-h3-regresi.md), 20 November): 6/7 PASS. Yang gagal hanya `stage3 --assignments` dengan `ABC_MSA_AUTHZ=1 ABC_MSA_AUTHZ_M3=1`: tujuh tes `tests/msa-authz.test.mjs`, `root.collection(...).where is not a function` di `backend/msa-authz-store.mjs:26` (repositori mock tanpa `.where`). P10 tidak mengubah `backend/` maupun tes authz (`git diff --name-only dc7e1b0 HEAD`), jadi diserahkan ke Codex. `msa-portal-browser` lulus di percobaan pertama.
+- H2 dibatalkan (lihat di atas); H4 dijalankan atas persetujuan pengguna 20 November.
 
 ## Definisi selesai overhaul
 - S1–S3, H2 IMPLEMENTED atau tiap butir yang tidak dikerjakan punya alasan dan pemilik.
@@ -56,6 +60,8 @@ Kebutuhan Codex (tidak didelegasikan dari rencana ini):
 - Root/probe Mentor `/` di `tests/emulator/local-demo.test.mjs` dan `mentor-attendance-ui.mjs` (404 sejak `1658bf7`).
 - Pesan server yang merujuk admin lama (daftar dari H1 bagian a).
 - Keputusan menyalakan `ABC_MSA_AUTHZ` dan `ABC_MSA_AUTHZ_M3` di luar pilot.
+- Perbaiki repositori mock `tests/msa-authz.test.mjs` (tanpa `.where`) agar `stage3 --assignments` lulus dengan flag AUTHZ (temuan H3).
+- Nama PIC dari API (`backend/msa-calendar.mjs:26`) agar label PIC tidak anonim.
 
 Pengguna: uji perangkat fisik, Safari/iOS, dan pembaca layar.
 
