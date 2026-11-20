@@ -17,12 +17,12 @@ for (let i = 2; i < process.argv.length; i++) {
   if (k === '--dry-run') opt.dry = true;
   else if (k.startsWith('--')) opt[k.slice(2)] = process.argv[++i];
 }
-if (process.env.MSA_DELEGATED === '1') die('NESTED_DELEGATION', 'Pekerja terdelegasi tidak boleh mendelegasikan lagi.');
+if (process.env.MSA_DELEGATED === '1') die('NESTED_DELEGATION', 'A delegated worker must not delegate again.');
 const to = opt.to, mode = opt.mode ?? 'read', role = opt.role ?? (mode === 'read' ? 'reviewer' : 'worker');
-if (!['codex', 'claude', 'antigravity'].includes(to)) die('BAD_ARGS', '--to harus codex, claude, atau antigravity.');
-if (!['read', 'write'].includes(mode)) die('BAD_ARGS', '--mode harus read atau write.');
+if (!['codex', 'claude', 'antigravity'].includes(to)) die('BAD_ARGS', '--to must be codex, claude, or antigravity.');
+if (!['read', 'write'].includes(mode)) die('BAD_ARGS', '--mode must be read or write.');
 const prompt = opt['prompt-file'] ? readFileSync(path.resolve(opt['prompt-file']), 'utf8') : opt.prompt;
-if (!prompt) die('BAD_ARGS', 'Berikan --prompt-file atau --prompt.');
+if (!prompt) die('BAD_ARGS', 'Give --prompt-file or --prompt.');
 const taskId = (opt.task ?? `${to}-${Date.now().toString(36)}`).replace(/[^A-Za-z0-9._-]/g, '-');
 const coord = createCoord(workspace);
 const parentIdentity = {
@@ -64,10 +64,10 @@ const cacheFile = path.join(coord.dir, 'cli.json');
 let cache = {}; try { cache = JSON.parse(readFileSync(cacheFile, 'utf8')); } catch {}
 const cli = process.env[`MSA_${to.toUpperCase()}_CLI`] || (to === 'antigravity' ? locate('agy') || locate('antigravity-cli') : locate(to) || fallback(to) || (existsSync(cache[to] ?? '') ? cache[to] : null));
 if (cli && cache[to] !== cli && to !== 'antigravity') { cache[to] = cli; try { writeFileSync(cacheFile, JSON.stringify(cache)); } catch {} }
-if (!cli) die('CLI_UNAVAILABLE', `CLI ${to} tidak ditemukan di PATH${to === 'antigravity' ? ' (set MSA_ANTIGRAVITY_CLI dan MSA_ANTIGRAVITY_ARGS jika CLI-nya ada)' : ' (atau set MSA_' + to.toUpperCase() + '_CLI)'}.`, {agent: to});
+if (!cli) die('CLI_UNAVAILABLE', `CLI ${to} was not found in PATH${to === 'antigravity' ? ' (set MSA_ANTIGRAVITY_CLI and MSA_ANTIGRAVITY_ARGS if the CLI is installed)' : ' (or set MSA_' + to.toUpperCase() + '_CLI)'}.`, {agent: to});
 const ver = run(cli, ['--version'], {timeout: 20000});
-if (ver.status !== 0) die('CLI_UNUSABLE', `${to} --version gagal.`, {stderr: String(ver.stderr).slice(0, 300)});
-if (to === 'antigravity' && !process.env.MSA_ANTIGRAVITY_ARGS) die('CLI_UNVERIFIED', 'Flag non-interaktif Antigravity CLI belum terverifikasi; set MSA_ANTIGRAVITY_ARGS (array JSON, prompt lewat stdin).');
+if (ver.status !== 0) die('CLI_UNUSABLE', `${to} --version failed.`, {stderr: String(ver.stderr).slice(0, 300)});
+if (to === 'antigravity' && !process.env.MSA_ANTIGRAVITY_ARGS) die('CLI_UNVERIFIED', 'The non-interactive flags of the Antigravity CLI are not verified; set MSA_ANTIGRAVITY_ARGS (JSON array, prompt through stdin).');
 
 const reportDir = path.join(coord.dir, 'reports'); mkdirSync(reportDir, {recursive: true});
 const out = path.join(reportDir, `${taskId}.last.txt`);
@@ -84,8 +84,8 @@ if (mode === 'write') {
     mkdirSync(path.join(cwd, '.claude'), {recursive: true}); cpSync(path.join(workspace, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.json'));
   }
 }
-const preamble = `Tugas ${taskId} (peran ${role}, mode ${mode}${scopes.length ? ', lingkup ' + scopes.join(',') : ''}). Jangan mendelegasikan ke agen lain; jangan commit/merge/push; jangan mengubah konfigurasi agen. ` +
-  `Akhiri dengan laporan ringkas (maks 200 kata): perubahan, berkas, tes yang dijalankan beserta hasilnya, risiko.\n\n`;
+const preamble = `Task ${taskId} (role ${role}, mode ${mode}${scopes.length ? ', scope ' + scopes.join(',') : ''}). Do not delegate to another agent. Do not commit, merge or push. Do not change agent configuration. ` +
+  `End with a short report (max 200 words): changes, files, tests that you ran and their results, risks. Write the report in Indonesian.\n\n`;
 const full = preamble + prompt;
 let args;
 if (to === 'codex') args = ['exec', '--cd', cwd, '--sandbox', mode === 'read' ? 'read-only' : 'workspace-write', '--ephemeral', '-o', out, '-'];
@@ -97,7 +97,7 @@ if (opt.dry) { process.stdout.write(JSON.stringify({status: 'dry-run', taskId, p
 const wtKey = canonical(cwd);
 try { coord.open({id: taskId, parent, parentIdentity, agent: to, role, mode, worktree: wtKey, scopes: mode === 'write' ? scopes : [], fixed: mode === 'write', pid: process.pid, baseline: git(workspace, 'rev-parse', 'HEAD').stdout.trim()}); }
 catch (e) { die(e.code ?? 'COORD', e.message); }
-const warnings = coord.list().filter(t => t.id !== taskId && t.mode === 'write' && mode === 'write' && t.worktree !== wtKey && t.scopes.some(a => scopes.some(b => overlaps(a, b)))).map(t => `Lingkup beririsan dengan tugas ${t.id} (worktree lain): integrasi perlu tinjauan konflik.`);
+const warnings = coord.list().filter(t => t.id !== taskId && t.mode === 'write' && mode === 'write' && t.worktree !== wtKey && t.scopes.some(a => scopes.some(b => overlaps(a, b)))).map(t => `Scope overlaps task ${t.id} (another worktree): integration needs a conflict review.`);
 
 const env = {...process.env, MSA_TASK_ID: taskId, MSA_PARENT_ID: parent ?? '', MSA_DELEGATED: '1', MSA_DEPTH: '1', MSA_MODE: mode, MSA_ROLE: role, MSA_WORKTREE: cwd, MSA_SCOPE: scopes.join(','), MSA_WORKER_PID: String(process.pid)};
 for (const key of ['MSA_NATIVE_SESSION_ID', 'MSA_NATIVE_AGENT', 'CODEX_THREAD_ID', 'CODEX_SESSION_ID', 'CLAUDE_ENV_FILE']) delete env[key];
@@ -113,6 +113,6 @@ const changed = mode === 'write' ? git(cwd, 'status', '--short').stdout.split('\
 process.stdout.write(JSON.stringify({
   status: r.status === 0 ? 'ok' : (r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'failed'), taskId, parent, agent: to, mode, role, exitCode: r.status, seconds: Math.round((Date.now() - started) / 1000),
   worktree: mode === 'write' ? cwd : null, branch, changedFiles: changed, summary, warnings, transcript: log, released: released.released,
-  integrate: mode === 'write' ? `Tinjau: git diff HEAD...${branch}; integrasi/penghapusan worktree dilakukan orkestrator atas persetujuan pengguna.` : null,
+  integrate: mode === 'write' ? `Review: git diff HEAD...${branch}; the orchestrator does the integration and the worktree removal after user approval.` : null,
 }, null, 2) + '\n');
 process.exit(r.status === 0 ? 0 : 1);

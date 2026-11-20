@@ -28,11 +28,11 @@ const edit=tool_input=>({hook_event_name:'PreToolUse',tool_name:'apply_patch',to
 test('Shared hook admits both agents in the canonical workspace and its subdirectories',t=>{
   active=agentWorkspace(t);
   for(const agent of ['claude','codex']){
-    assert.match(run(agent,{hook_event_name:'SessionStart'}).additionalContext,/Workspace bersama: OK/);
-    assert.match(run(agent,{hook_event_name:'SessionStart',cwd:path.join(root,'backend')}).additionalContext,/Workspace bersama: OK/);
+    assert.match(run(agent,{hook_event_name:'SessionStart'}).additionalContext,/Shared workspace: OK/);
+    assert.match(run(agent,{hook_event_name:'SessionStart',cwd:path.join(root,'backend')}).additionalContext,/Shared workspace: OK/);
     assert.equal(run(agent,edit({command:'*** Update File: docs/status/fictional-test.md'})).permissionDecision,undefined);
     assert.equal(run(agent,edit({file_path:path.join(root,'AGENTS.md')})).permissionDecision,undefined);
-    assert.match(run(agent,edit({file_path:path.join(root,'AGENTS.md')})).additionalContext,/Path bersama/);
+    assert.match(run(agent,edit({file_path:path.join(root,'AGENTS.md')})).additionalContext,/Shared path/);
   }
 });
 
@@ -92,7 +92,7 @@ test('Native registrations use one shared handler per event, with no inactive Be
     else assert.match(config.hooks.PreToolUse[0].hooks[0].commandWindows,/permissionDecision/);
   }
   assert.equal(readFileSync(path.join(root,'CLAUDE.md'),'utf8').trim(),'@AGENTS.md');
-  assert.match(run('claude',{hook_event_name:'SessionStart'},path.join(root,'.claude/hooks/collab-guard.mjs')).additionalContext,/Workspace bersama: OK/);
+  assert.match(run('claude',{hook_event_name:'SessionStart'},path.join(root,'.claude/hooks/collab-guard.mjs')).additionalContext,/Shared workspace: OK/);
   const malformed=spawnSync(process.execPath,[hook,'codex'],{input:'invalid',encoding:'utf8',windowsHide:true});
-  assert.equal(malformed.status,2);assert.match(malformed.stderr,/Payload hook tidak valid/);
+  assert.equal(malformed.status,2);assert.match(malformed.stderr,/Invalid hook payload/);
 });

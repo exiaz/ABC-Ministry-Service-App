@@ -3,48 +3,48 @@ name: msa-coordination
 description: Diagnose active task-scoped claims, distinguish legacy workspace locks, and coordinate Claude and Codex handoffs without overwriting another session.
 ---
 
-# Koordinasi workspace MSA
+# MSA workspace coordination
 
-Baca `AGENTS.md`. Hook bersama menjalankan mekanisme lock; skill ini menjelaskan respons terhadap statusnya, tidak memberi izin untuk memperluas tugas atau melewati hook.
+Read `AGENTS.md`. The shared hook runs the lock mechanism; this skill explains how to respond to its status. It does not give permission to extend the task or to bypass the hook.
 
-- Sesi dikenali oleh pasangan agen dan `session_id` dari konteks `SessionStart`. Jangan meminjam ID sesi lain.
-- Hook aktif adalah `.agents/hooks/collab-guard.mjs` dengan `.agents/hooks/coord.mjs`. Klaim path yang bertumpang tindih dalam worktree yang sama ditolak (`SCOPE_CONFLICT`). Perintah baca yang dikenali dan `Read`/`Grep`/`Glob` tidak mengambil klaim; shell penulis yang tidak diketahui mengambil klaim sementara seluruh worktree.
-- Jika ada konflik klaim aktif, tunggu pemilik selesai atau lakukan tinjauan tanpa menyimpan berkas. Jangan mengambil alih, menghapus state, mengganti session ID/PID, atau memaksa pelepasan. Jangan melakukan polling rapat. Aturan satu penulis workspace tetap berlaku kecuali pengguna mengatur kerja paralel secara eksplisit.
-- Baca ulang isi dan diff terbaru sebelum menyunting. Hook aktif tidak menjalankan pemeriksaan hash observasi dari mekanisme lama.
+- A session is identified by the pair of agent and `session_id` from the `SessionStart` context. Do not borrow the ID of another session.
+- The active hook is `.agents/hooks/collab-guard.mjs` with `.agents/hooks/coord.mjs`. Overlapping path claims in the same worktree are rejected (`SCOPE_CONFLICT`). Recognized read commands and `Read`/`Grep`/`Glob` do not take a claim; an unknown writer shell takes a temporary claim on the whole worktree.
+- If there is an active claim conflict, wait until the owner finishes, or review without saving files. Do not take over, delete state, change the session ID/PID, or force a release. Do not poll at short intervals. The one-writer workspace rule still applies unless the user explicitly sets up parallel work.
+- Read the latest content and diff again before you edit. The active hook does not run the observation-hash check of the old mechanism.
 
-Jalankan dari root proyek untuk memeriksa koordinasi yang benar:
+Run from the project root to check the correct coordination:
 
 ```powershell
 node .agents/hooks/coord.mjs status
 ```
 
-Keluaran `mode: "task-scoped"` menunjukkan `statePath`, tugas dan lingkupnya (`scopes`/`ephemeral`), PID, lease, serta keberadaan mutex. Ini snapshot terakhir: perintah status tidak membuat state, mengambil mutex, memperpanjang lease, atau membersihkan tugas. Cleanup berjalan pada transaksi hook berikutnya.
+Output with `mode: "task-scoped"` shows `statePath`, the tasks and their scopes (`scopes`/`ephemeral`), PID, lease, and whether the mutex exists. This is the last snapshot: the status command does not create state, take the mutex, extend a lease, or clean up tasks. Cleanup runs on the next hook transaction.
 
-`PostToolUse` dan callback kegagalan yang terdaftar melepas klaim shell sementara. Claude juga memakai `PostToolBatch` agar klaim tool yang selesai/ditolak tidak tertinggal sampai `Stop`. Klaim file bertahan sampai tugas dilepas melalui `Stop`/`SessionEnd`/`Interrupt` yang didukung. Tugas induk tidak dilepas selagi ada tugas anak. Jangan meninggalkan shell penulis di background atau menjalankan server yang kemudian menyunting sumber. Sebelum giliran selesai, tulis laporan serah terima sesuai template.
+`PostToolUse` and the registered failure callbacks release temporary shell claims. Claude also uses `PostToolBatch` so that claims of finished/denied tools do not stay until `Stop`. File claims stay until the task is released through a supported `Stop`/`SessionEnd`/`Interrupt`. A parent task is not released while it has child tasks. Do not leave a writer shell in the background and do not run a server that later edits sources. Before the turn ends, write a handoff report from the template.
 
-## Cleanup otomatis dan diagnosis konflik
+## Automatic cleanup and conflict diagnosis
 
-- Tugas crash dibersihkan otomatis pada transaksi berikutnya hanya jika lease 10 menit sudah habis, PID pemilik sudah mati, dan tidak ada tugas anak. Lease habis dengan proses masih hidup tetap dilindungi.
-- Jika tool berhenti atau izin ditolak, biarkan callback selesai; jangan melepas klaim yang masih dipakai tool lain.
-- Jika konflik aktif tetap ada, laporkan task ID, scope, PID dan lease dari status. Minta pemilik menyelesaikan/menghentikan sesi dan tool anaknya dengan normal. Bila kematian proses tidak dapat dipastikan atau state rusak, perlu diagnosis operator; jangan menghapus direktori koordinasi atau memakai force release.
+- A crashed task is cleaned up automatically on the next transaction only if the 10-minute lease has expired, the owner PID is dead, and there are no child tasks. An expired lease with a live process stays protected.
+- If a tool stops or a permission is denied, let the callback finish; do not release a claim that another tool still uses.
+- If an active conflict stays, report the task ID, scope, PID and lease from the status. Ask the owner to finish/stop the session and its child tools normally. If process death cannot be confirmed or the state is damaged, operator diagnosis is necessary; do not delete the coordination directory and do not use force release.
 
-Pemulihan operator dari terminal native pengguna (bukan shell agen yang sedang diblokir) tersedia: `node .agents/hooks/coord.mjs recover TASK_ID PID --confirm-no-writers`. Baca `status` terbaru, pastikan seluruh tool dan proses turunan (termasuk pilot) telah berhenti, lalu gunakan task ID dan PID dari snapshot. Perintah mengambil mutex, menolak PID hidup/tidak cocok/tidak dapat diverifikasi dan tugas dengan anak, serta mencatat audit. Jalur ini dapat melepas pemilik mati sebelum lease habis; bukan force release atau pengganti pemeriksaan proses turunan. Jangan menghapus atau menyunting state langsung.
+Operator recovery from the user's native terminal (not the agent shell that is blocked) is available: `node .agents/hooks/coord.mjs recover TASK_ID PID --confirm-no-writers`. Read the latest `status`, make sure that all tools and child processes (including pilot) have stopped, then use the task ID and PID from the snapshot. The command takes the mutex, rejects a live/mismatched/unverifiable PID and tasks with children, and writes an audit record. This path can release a dead owner before the lease expires; it is not a force release and not a replacement for checking child processes. Do not delete or edit state directly.
 
-## State lama dan Taste Code Desktop
+## Old state and Taste Code Desktop
 
-- `.agents/.runtime/` dan `workspace-lock.mjs status/read/recover` adalah mekanisme lama; hook aktif tidak membacanya. Status CLI lama diberi `mode: "legacy"` dan petunjuk ke status aktif. Sisa `owner` lama bukan bukti workspace sedang sibuk dan bukan alasan menolak build/desain.
-- Jangan menjalankan recovery, menghapus state lama, atau mengganti session ID hanya agar Design mode berjalan. Periksa status aktif dan penolakan hook yang benar terlebih dahulu.
-- Setelah instruksi/registrasi hook berubah, selesaikan atau hentikan tool dengan normal, lalu buka sesi baru di Taste Code/Claude/Codex dan tinjau `/hooks` jika didukung. Sesi lama dapat membawa instruksi/registrasi sebelumnya. Jangan melaporkan hook Taste Code aktif hanya berdasarkan file konfigurasi; perlu bukti runtime.
+- `.agents/.runtime/` and `workspace-lock.mjs status/read/recover` are the old mechanism; the active hook does not read them. The old CLI status shows `mode: "legacy"` and a pointer to the active status. A leftover old `owner` is not evidence that the workspace is busy and is not a reason to refuse a build/design.
+- Do not run recovery, delete old state, or change the session ID only to make Design mode run. First check the active status and the correct hook denial.
+- After hook instructions/registration change, finish or stop tools normally, then open a new session in Taste Code/Claude/Codex and review `/hooks` if supported. An old session can carry the previous instructions/registration. Do not report a Taste Code hook as active based only on the configuration file; runtime evidence is necessary.
 
-## Batas dan referensi
+## Limits and references
 
-Mekanisme berlaku pada tool yang melewati hook aktif/trusted. Ini koordinasi lokal Windows/Node, bukan OS file lock, kontrol akses aplikasi, lock lintas mesin/network share, atau perlindungan dari penyunting manual/alat yang tidak menjalankan hook. Jangan melaporkan perlindungan aktif pada sesi baru sebelum hook ditinjau lewat `/hooks`.
+The mechanism applies to tools that go through an active/trusted hook. It is local Windows/Node coordination, not an OS file lock, app access control, a cross-machine/network-share lock, or protection against manual editors/tools that do not run the hook. Do not report active protection in a new session before the hook is reviewed through `/hooks`.
 
-Claude memakai `onFailure: block` (memerlukan Claude Code 2.1.295+); launcher Codex mengembalikan deny jika script gagal dimulai/keluar nonzero. Kegagalan launcher/runtime native, hook nonaktif, timeout yang mematikan seluruh launcher, atau callback akhir yang hilang tetap perlu ditangani operator; jangan menyimpulkan bahwa semua jalur di OS terlindungi.
+Claude uses `onFailure: block` (requires Claude Code 2.1.295+); the Codex launcher returns deny if the script fails to start/exits nonzero. Native launcher/runtime failure, a disabled hook, a timeout that kills the whole launcher, or a missing final callback still need operator handling; do not conclude that all paths in the OS are protected.
 
-Pola yang disesuaikan, tanpa menyalin kode atau memasang paket/server:
-- [Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail): identitas, reservasi dan pelepasan; reservasinya sendiri bersifat advisory.
-- [Agent Vault](https://github.com/ymxlx/agent-vault): satu acuan bersama dan serah terima; dijadikan referensi protokol, bukan jaminan locking.
-- [Parallel Feature Development](https://github.com/wshobson/agents/blob/main/plugins/agent-teams/skills/parallel-feature-development/SKILL.md): satu pemilik per berkas dan penerapan perubahan shared secara berurutan; disesuaikan menjadi satu penulis workspace.
-- [proper-lockfile](https://github.com/moxystudio/node-proper-lockfile): klaim direktori atomik dan risiko stale takeover; implementasi lokal tidak menggunakan TTL untuk mencuri lock.
-- [Codex hooks](https://learn.chatgpt.com/docs/hooks) dan [Claude hooks](https://code.claude.com/docs/en/hooks): lifecycle dan format native yang dipakai.
+Adapted patterns, without copying code or installing packages/servers:
+- [Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail): identity, reservation and release; its reservations are advisory.
+- [Agent Vault](https://github.com/ymxlx/agent-vault): one shared reference and handoff; used as a protocol reference, not a locking guarantee.
+- [Parallel Feature Development](https://github.com/wshobson/agents/blob/main/plugins/agent-teams/skills/parallel-feature-development/SKILL.md): one owner per file and sequential application of shared changes; adapted to one workspace writer.
+- [proper-lockfile](https://github.com/moxystudio/node-proper-lockfile): atomic directory claim and stale-takeover risk; the local implementation does not use a TTL to steal a lock.
+- [Codex hooks](https://learn.chatgpt.com/docs/hooks) and [Claude hooks](https://code.claude.com/docs/en/hooks): the native lifecycle and format used.

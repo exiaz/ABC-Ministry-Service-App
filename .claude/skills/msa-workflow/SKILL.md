@@ -1,35 +1,35 @@
 ---
 name: msa-workflow
-description: Menentukan alur kerja Claude + Codex untuk permintaan MSA (desain saja, implementasi kecil, perubahan substansial, atau perubahan sensitif auth/otorisasi/data). Gunakan di awal pekerjaan UI/UX atau pengembangan MSA yang menyentuh lebih dari satu berkas, atau saat pengguna menanyakan perlu tidaknya tinjauan Codex.
+description: Selects the Claude + Codex workflow for an MSA request (design only, small implementation, substantial change, or a sensitive auth/authorization/data change). Use at the start of MSA UI/UX or development work that touches more than one file, or when the user asks whether a Codex review is necessary.
 ---
 
-# Alur kerja MSA: Claude + Codex
+# MSA workflow: Claude + Codex
 
-Baca `AGENTS.md` di root workspace aktif sebagai satu-satunya acuan penugasan, kepemilikan, Git, sumber desain/cache dan serah terima. Jangan mengambil aturan dari worktree historis atau menyalin kebijakan sendiri ke `CLAUDE.md`. Untuk UI overhaul, baca juga `docs/ui-overhaul/BRIEF.md`.
+Read `AGENTS.md` in the root of the active workspace as the only reference for assignment, ownership, Git, design sources/cache and handoff. Do not take rules from historical worktrees and do not copy your own policy into `CLAUDE.md`. For the UI overhaul, also read `docs/ui-overhaul/BRIEF.md`.
 
-Untuk lock otomatis, penolakan versi lama dan serah terima sesi, ikuti `.agents/skills/msa-coordination/SKILL.md` di workspace yang sama. Jangan menghapus lock atau menjalankan pemulihan operator sebagai agen.
+For automatic locks, rejection of old versions and session handoff, follow `.agents/skills/msa-coordination/SKILL.md` in the same workspace. Do not delete locks and do not run operator recovery as an agent.
 
-## 1. Klasifikasi
+## 1. Classification
 
-1. **Desain saja**: eksplorasi, mockup, kritik, perbandingan opsi. Hasil berupa keluaran visual/usulan. Jangan ubah berkas aplikasi. Tanpa Codex.
-2. **Implementasi kecil**: satu berkas/CSS/teks/bug sederhana tanpa efek perilaku. Kerjakan dan jalankan tes relevan. Tanpa Codex.
-3. **Perubahan substansial**: banyak berkas, logika baru, atau perubahan perilaku. Implementasi, tes, lalu sarankan `/codex:review`.
-4. **Sensitif**: arsitektur, autentikasi, sesi, otorisasi, `firestore.rules`, privasi siswa, absensi/riwayat. Ikuti penanggung jawab dan penugasan pengguna di `AGENTS.md`; kebutuhan di luar tugas diserahkan lewat pengguna. Bila perubahan sudah ada, rekomendasikan `/codex:adversarial-review`.
-5. **Audit implementasi Codex**: baca baseline, diff dan laporan tugas di workspace bersama; jangan menyunting implementasi. Sampaikan temuan langsung selama penulis lain aktif; simpan laporan hanya setelah giliran tulis diserahkan.
+1. **Design only**: exploration, mockup, critique, option comparison. The result is visual output/a proposal. Do not change app files. No Codex.
+2. **Small implementation**: one file/CSS/text/simple bug with no behavior effect. Do it and run the relevant tests. No Codex.
+3. **Substantial change**: many files, new logic, or a behavior change. Implement, test, then suggest `/codex:review`.
+4. **Sensitive**: architecture, authentication, session, authorization, `firestore.rules`, Siswa (student) privacy, Absensi (attendance)/history. Follow the owner and the user's assignment in `AGENTS.md`; give needs outside the task to the user. If the change already exists, recommend `/codex:adversarial-review`.
+5. **Audit of a Codex implementation**: read the baseline, the diff and the task report in the shared workspace; do not edit the implementation. Report findings directly while another writer is active; save a report only after the write turn is handed over.
 
-Bila ragu antara dua kelas, pilih yang lebih ringan; tanya pengguna hanya jika risikonya tinggi.
+If you are unsure between two classes, choose the lighter one; ask the user only if the risk is high.
 
-## 2. Pelaksanaan
+## 2. Execution
 
-Nyatakan klasifikasi, lalu ikuti siklus tugas dan serah terima di `AGENTS.md`. Klasifikasi tidak memberi izin menulis saat agen lain masih aktif atau memperluas penugasan pengguna. Usulan arah desain baru memerlukan pilihan pengguna; perubahan yang sudah ditugaskan tidak perlu persetujuan ulang.
+State the classification, then follow the task cycle and handoff in `AGENTS.md`. A classification does not give permission to write while another agent is still active, and it does not extend the user's assignment. A proposal for a new design direction needs the user's choice; a change that is already assigned does not need approval again.
 
-Untuk sumber desain dan hasil alat, gunakan tabel sumber desain serta aturan `.gitignore` di `AGENTS.md`; jangan menganggap seluruh `.taste/` atau `.impeccable/` sebagai cache.
+For design sources and tool output, use the design source table in `docs/agents/KOLABORASI.md` and the `.gitignore` rules; do not treat all of `.taste/` or `.impeccable/` as cache.
 
-## 3. Pemicu Codex
+## 3. Codex triggers
 
-- **Otomatis:** tidak ada. Gerbang tinjauan saat berhenti nonaktif; jangan aktifkan tanpa diminta.
-- **Perlu perintah eksplisit pengguna:** `/codex:review`, `/codex:adversarial-review [fokus]`, `/codex:rescue`, `/codex:status`, `/codex:result`, `/codex:cancel`.
+- **Automatic:** none. The review gate at stop is off; do not turn it on unless requested.
+- **Needs an explicit user command:** `/codex:review`, `/codex:adversarial-review [focus]`, `/codex:rescue`, `/codex:status`, `/codex:result`, `/codex:cancel`.
 
-## 4. Laporan
+## 4. Reports
 
-Gunakan `docs/status/_TEMPLATE.md` dan, untuk review, `docs/reviews/_TEMPLATE.md`. Ketentuan izin, pelaporan dan serah terima mengikuti `AGENTS.md`.
+Use `docs/status/_TEMPLATE.md` and, for a review, `docs/reviews/_TEMPLATE.md`. Permission, reporting and handoff rules follow `AGENTS.md`.

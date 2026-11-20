@@ -1,28 +1,28 @@
-# Tinjauan <tugas yang ditinjau>
+# Review of <reviewed task>
 
-Peninjau: Codex | Claude · Baseline: <hash> · Diff: `git diff <baseline-commit> -- <path-tugas>` · Tanggal: <YYYY-MM-DD>
-Berkas status yang dibaca: `docs/status/<berkas>.md`
+Reviewer: Codex | Claude · Baseline: <hash> · Diff: `git diff <baseline-commit> -- <task-paths>` · Date: <YYYY-MM-DD>
+Status file read: `docs/status/<file>.md`
 
-Sampaikan temuan langsung selama penulis lain masih aktif. Setelah giliran tulis diserahkan, simpan sebagai `docs/reviews/<agen>-<tugas>.md` di workspace bersama tanpa berpindah branch; jangan menyunting implementasi yang ditinjau. Ikuti aturan satu penulis dan serah terima di `AGENTS.md`. Sertakan berkas untracked dalam lingkup tinjauan. Pisahkan temuan terkonfirmasi, risiko potensial, dan hipotesis yang belum diverifikasi; sebutkan apa yang tidak dapat diverifikasi.
+Give findings directly while another writer is still active. After the write turn is handed over, save the review as `docs/reviews/<agen>-<tugas>.md` in the shared workspace without a branch switch. Do not edit the implementation under review. Follow the one-writer and handoff rules in `AGENTS.md`. Include untracked files in the review scope. Keep confirmed findings, potential risks, and unverified hypotheses separate; name what you cannot verify.
 
-## Temuan
+## Findings
 
-### R1. <judul>
+### R1. <title>
 - Severity: Critical | High | Medium | Low
 - Category:
-- Evidence: <berkas:fungsi/baris>
+- Evidence: <file:function/line>
 - Expected:
 - Actual / potential failure:
-- Reproduksi:
-- Koreksi terkecil yang disarankan:
-- Regression test yang disarankan:
+- Reproduction:
+- Smallest proposed correction:
+- Proposed regression test:
 - Confidence:
 
-## Penutup
+## Closing
 1. Confirmed defects
 2. Suspected defects requiring verification
 3. Missing test coverage
-4. Pertanyaan tentang spesifikasi
-5. Kesiapan integrasi: SIAP | SIAP DENGAN CATATAN | TIDAK SIAP
+4. Questions about the specification
+5. Integration readiness: SIAP | SIAP DENGAN CATATAN | TIDAK SIAP
 
-Penulis menjawab tiap temuan di bagian "Jawaban atas tinjauan" pada berkas statusnya.
+The author answers each finding in the section "Answers to the review" of its status file.

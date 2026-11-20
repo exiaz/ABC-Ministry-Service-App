@@ -22,7 +22,7 @@ try {
   let raw = ''; for await (const chunk of process.stdin) raw += chunk;
   input = JSON.parse(raw.replace(/^﻿/, ''));
   if (!input || typeof input !== 'object') throw Error();
-} catch { writeSync(2, '[collab-guard] Payload hook tidak valid.'); process.exit(2); }
+} catch { writeSync(2, '[collab-guard] Invalid hook payload.'); process.exit(2); }
 
 // Normalisasi skema asli tiap agen ke satu bentuk.
 const call = ag ? (input.toolCall ?? {}) : {};
@@ -42,7 +42,7 @@ const env = process.env, delegated = env.MSA_DELEGATED === '1', readOnly = env.M
 const taskId = delegated ? env.MSA_TASK_ID : sessionTaskId(agent, n.session);
 const meta = {agent, parent: env.MSA_PARENT_ID || null, pid: delegated ? Number(env.MSA_WORKER_PID) || process.ppid : process.ppid};
 const top = git(n.cwd, 'rev-parse', '--show-toplevel'), branch = top && git(top, 'branch', '--show-current');
-const problem = !top ? 'Root Git tidak dapat diverifikasi.' : canonical(top) !== root ? 'Gunakan workspace aktif ' + workspace : !branch ? 'Detached HEAD: pulihkan branch lewat pengguna.' : null;
+const problem = !top ? 'Cannot verify the Git root.' : canonical(top) !== root ? 'Use the active workspace ' + workspace : !branch ? 'Detached HEAD: ask the user to restore the branch.' : null;
 
 const emit = (extra) => out(JSON.stringify({hookSpecificOutput: {hookEventName: n.event, ...extra}}));
 const deny = (code, reason) => {
@@ -55,7 +55,7 @@ const removal = command?.trim().match(/^git(?:\.exe)? +worktree +remove +(?:"([^
 // Worker khusus commit (Haiku/Terra) diberi MSA_COMMIT_WORKER=1 oleh orchestrator; push, amend dan operasi lain tetap ditolak.
 const ctx = {allowCommit: !delegated || (env.MSA_COMMIT_WORKER === '1' && env.MSA_MODE !== 'read'), allowPush: !delegated, allowWorktreeRemove: !delegated && !!removal, isSelfScript: s => within(canonical(path.resolve(n.cwd, s)), root + '/.agents')};
 const finish = () => process.exit(0);
-const needIds = () => { if (typeof n.session !== 'string' || !n.session || typeof n.toolId !== 'string' || !n.toolId || n.toolId.endsWith(':undefined')) deny('MISSING_ID', 'session_id/tool_use_id diperlukan sebelum penulisan.'); };
+const needIds = () => { if (typeof n.session !== 'string' || !n.session || typeof n.toolId !== 'string' || !n.toolId || n.toolId.endsWith(':undefined')) deny('MISSING_ID', 'session_id/tool_use_id is necessary before a write.'); };
 
 try {
   if (!problem && n.session) {
@@ -67,8 +67,8 @@ try {
     if (!problem && agent === 'claude' && env.CLAUDE_ENV_FILE && n.session) {
       appendFileSync(env.CLAUDE_ENV_FILE, `\nexport MSA_NATIVE_SESSION_ID='${n.session}'\nexport MSA_NATIVE_AGENT='claude'\n`);
     }
-    const note = delegated ? `Pekerja terdelegasi: tugas=${taskId}, mode=${env.MSA_MODE}, tidak boleh mendelegasikan lagi.` : 'Workspace bersama: OK. Koordinasi per tugas aktif; operasi baca tidak pernah diblokir.';
-    if (ag) out('{}'); else emit({additionalContext: `[collab-guard] agen=${agent} session_id=${n.session || '(tidak ada)'} workspace=${workspace} branch=${branch || '(tidak terverifikasi)'}\n${problem || note}\nBaca AGENTS.md.`});
+    const note = delegated ? `Delegated worker: task=${taskId}, mode=${env.MSA_MODE}, must not delegate again.` : 'Shared workspace: OK. Per-task coordination is active; read operations are never blocked.';
+    if (ag) out('{}'); else emit({additionalContext: `[collab-guard] agent=${agent} session_id=${n.session || '(none)'} workspace=${workspace} branch=${branch || '(not verified)'}\n${problem || note}\nRead AGENTS.md.`});
     finish();
   }
   if (n.event === 'PostToolBatch') {
@@ -88,14 +88,14 @@ try {
   if (n.event !== 'PreToolUse') finish();
 
   const allow = () => { if (ag) out('{"decision":"allow"}'); finish(); };
-  if (delegated && ['Agent', 'Task', 'invoke_subagent', 'spawn_agent'].includes(n.tool)) deny('NESTED_DELEGATION', 'Pekerja terdelegasi tidak boleh mendelegasikan lagi.');
+  if (delegated && ['Agent', 'Task', 'invoke_subagent', 'spawn_agent'].includes(n.tool)) deny('NESTED_DELEGATION', 'A delegated worker must not delegate again.');
 
   if (command !== null) {
     const verdict = classifyShell(command, ctx);
     if (verdict === 'read' || verdict === 'self') allow();
-    if (verdict === 'deny') deny('DESTRUCTIVE_GIT', 'Operasi Git ini mengubah branch, riwayat atau data. Jalankan hanya lewat pengguna setelah persetujuan eksplisit.');
-    if (verdict === 'delegate' && delegated) deny('NESTED_DELEGATION', 'Pekerja terdelegasi tidak boleh memanggil agen lain.');
-    if (readOnly) deny('READ_ONLY_WORKER', 'Pekerja read-only tidak boleh menjalankan perintah yang dapat menulis.');
+    if (verdict === 'deny') deny('DESTRUCTIVE_GIT', 'This Git operation changes a branch, history or data. Only the user may run it, after explicit approval.');
+    if (verdict === 'delegate' && delegated) deny('NESTED_DELEGATION', 'A delegated worker must not call another agent.');
+    if (readOnly) deny('READ_ONLY_WORKER', 'A read-only worker must not run a command that can write.');
     if (problem) deny('WORKSPACE', problem);
     needIds();
     const coord = createCoord(top);
@@ -105,11 +105,11 @@ try {
         .some(field => field.startsWith('worktree ') && canonical(field.slice(9)) === target);
       const targetHead = registered && target !== root && git(target, 'rev-parse', '--verify', 'HEAD');
       if (!targetHead || git(top, 'merge-base', targetHead, 'HEAD') !== targetHead)
-        deny('UNSAFE_WORKTREE', 'Worktree harus terdaftar, berbeda dari checkout aktif, dan sudah terintegrasi ke HEAD.');
+        deny('UNSAFE_WORKTREE', 'The worktree must be registered, different from the active checkout, and already integrated into HEAD.');
       if (within(target, root) || git(target, 'status', '--porcelain', '--untracked-files=all', '--ignored') !== '')
-        deny('UNSAFE_WORKTREE', 'Gunakan worktree terpisah yang bersih, termasuk dari berkas ignored.');
+        deny('UNSAFE_WORKTREE', 'Use a separate worktree that is clean, including ignored files.');
       if (coord.list().some(task => task.worktree === target))
-        deny('WORKTREE_IN_USE', 'Worktree masih memiliki tugas aktif.');
+        deny('WORKTREE_IN_USE', 'The worktree still has an active task.');
     }
     coord.claim(taskId, meta, root, ['.'], n.toolId, true);
     allow();
@@ -126,16 +126,16 @@ try {
   const reminders = new Set(), inside = [];
   for (const target of targets) {
     const abs = canonical(path.resolve(n.cwd, target));
-    if (!within(abs, root)) { if (within(abs, parent)) deny('FOREIGN_WORKSPACE', 'Folder sumber historis atau workspace lain tidak boleh ditulis: ' + target); continue; }
+    if (!within(abs, root)) { if (within(abs, parent)) deny('FOREIGN_WORKSPACE', 'Do not write to a historical source folder or another workspace: ' + target); continue; }
     if (problem) deny('WORKSPACE', problem);
     const rel = abs === root ? '.' : abs.slice(root.length + 1);
-    if (rel === '.git' || rel.startsWith('.git/') || rel === '.claude/worktrees' || rel.startsWith('.claude/worktrees/') || rel === '.agents/.runtime' || rel.startsWith('.agents/.runtime/')) deny('PROTECTED_PATH', 'Jangan menulis metadata Git atau worktree bersarang.');
-    if (delegated && /^(\.agents\/|\.claude\/|\.codex\/|\.gitignore$|AGENTS\.md$|CLAUDE\.md$)/.test(rel)) deny('PROTECTED_PATH', 'Pekerja terdelegasi tidak boleh mengubah konfigurasi agen: ' + rel);
-    if (/^(?:sw\.js|server\.mjs|PROJECT_STATUS\.md|AGENTS\.md|CLAUDE\.md|package(?:-lock)?\.json|\.gitignore)$|^\.(?:agents|claude|codex)\//i.test(rel)) reminders.add('Path bersama: pertahankan perubahan lokal dan lingkup integrasi yang diminta pengguna.');
+    if (rel === '.git' || rel.startsWith('.git/') || rel === '.claude/worktrees' || rel.startsWith('.claude/worktrees/') || rel === '.agents/.runtime' || rel.startsWith('.agents/.runtime/')) deny('PROTECTED_PATH', 'Do not write Git metadata or nested worktrees.');
+    if (delegated && /^(\.agents\/|\.claude\/|\.codex\/|\.gitignore$|AGENTS\.md$|CLAUDE\.md$)/.test(rel)) deny('PROTECTED_PATH', 'A delegated worker must not change agent configuration: ' + rel);
+    if (/^(?:sw\.js|server\.mjs|PROJECT_STATUS\.md|AGENTS\.md|CLAUDE\.md|package(?:-lock)?\.json|\.gitignore)$|^\.(?:agents|claude|codex)\//i.test(rel)) reminders.add('Shared path: keep local changes and the integration scope that the user requested.');
     inside.push(rel);
   }
   if (inside.length) {
-    if (readOnly) deny('READ_ONLY_WORKER', 'Pekerja read-only tidak boleh menulis berkas.');
+    if (readOnly) deny('READ_ONLY_WORKER', 'A read-only worker must not write files.');
     needIds();
     createCoord(top).claim(taskId, meta, root, [...new Set(inside)]);
   }

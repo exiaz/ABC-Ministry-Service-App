@@ -157,3 +157,10 @@ Sumber audit 4–5: laporan `docs/status/2026-11-06-codex-p0-acuan-pil.md`.
 - Tangkapan Chrome 360/390/768/1365 sebelum/sesudah: tanpa overflow horizontal, target ≥48, cincin fokus terlihat di putih/merah/hitam, label filter utuh, nonaktif jelas, reduced motion, konten tidak tertutup nav/bilah aksi/keyboard. Namespace `test-*`, data fiktif, port terisolasi.
 - Tes gagal tidak diatasi dengan menambah timeout atau melemahkan assertion. Catat yang belum diuji: perangkat fisik, Safari/iOS, screen reader, emulator, cache PWA.
 - Laporan `docs/status/` mengikuti template: kontrak berubah, kebutuhan integrasi, serah terima, hook/teks tes lama → baru.
+
+## 8. Prinsip desain dan UX (dipindah dari `AGENTS.md`)
+
+- Mobile-first: rancang untuk 360 px lebih dulu, lalu 390/768/1365 px. Tanpa overflow horizontal; konten tidak tertutup navigasi, FAB, atau keyboard.
+- Aksesibilitas: kontras WCAG AA, target sentuh ≥48 px, cincin fokus terlihat, label kolom selalu terlihat, status tidak hanya dengan warna (ikon + teks), hormati `prefers-reduced-motion`.
+- Kegunaan: satu aksi utama per layar, pesan kesalahan dan keadaan kosong yang jelas dalam bahasa Indonesia, alur Mentor dan Volunteer ringkas.
+- Tampilan tidak boleh menyiratkan izin atau data yang tidak didukung API; menyembunyikan elemen di UI bukan kontrol akses (versi ringkas tetap di `AGENTS.md`).

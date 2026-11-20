@@ -1,46 +1,46 @@
-# <Judul tugas>
+# <Task title>
 
-Agen: Codex | Claude · Branch: <nama> · Basis: development @ <hash> · Tanggal: <YYYY-MM-DD>
-Status: IMPLEMENTED | PARTIAL | BLOCKED · Produksi: NO-GO
+Agent: Codex | Claude · Branch: <name> · Base: development @ <hash> · Date: <YYYY-MM-DD>
+Status: IMPLEMENTED | PARTIAL | BLOCKED · Production: NO-GO
 
-Salin menjadi `docs/status/<YYYY-MM-DD>-<agen>-<tugas>.md`. Tulis hanya yang benar-benar terjadi; pisahkan yang diuji, yang tidak diuji, dan yang diasumsikan. Ini laporan, bukan daftar TODO.
+Copy to `docs/status/<YYYY-MM-DD>-<agen>-<tugas>.md`. Write the report body in Indonesian; keep technical terms in English. Write only what actually occurred; keep what is tested, what is not tested, and what is assumed separate. This is a report, not a TODO list.
 
-## Ringkasan
-Satu sampai tiga kalimat: apa yang berubah dan mengapa.
+## Summary
+One to three sentences: what changed and why.
 
-## Perubahan
-- `<berkas>`: <apa dan mengapa>
+## Changes
+- `<file>`: <what and why>
 
-## Kontrak yang berubah (wajib, untuk agen lain)
-`id`, `name`, `data-*`, atribut ARIA, rute hash, URL halaman, endpoint, atau teks yang dipakai assertion tes: lama -> baru. Tulis "tidak ada" bila memang tidak ada.
+## Kontrak yang berubah (mandatory, for other agents)
+`id`, `name`, `data-*`, ARIA attributes, hash routes, page URLs, endpoints, or text used by test assertions: old -> new. Write "none" if there is none.
 
-## Kebutuhan integrasi (untuk integrator)
-- Versi cache `sw.js`: naik / tidak
-- Modul baru di `server.mjs`: <daftar> / tidak
-- Baris indeks `PROJECT_STATUS.md` yang disarankan: <satu baris>
+## Kebutuhan integrasi (for the integrator)
+- `sw.js` cache version: bump / no
+- New modules in `server.mjs`: <list> / no
+- Proposed `PROJECT_STATUS.md` index line: <one line>
 
-## Verifikasi aktual
-- Perintah yang benar-benar dijalankan dan hasilnya (angka lulus/gagal). Contoh: `npm.cmd test` 224/224.
-- Belum diuji: <perangkat fisik, browser selain Chrome, screen reader, dll.>
+## Actual verification
+- Commands that you actually ran and their results (pass/fail counts). Example: `npm.cmd test` 224/224.
+- Not tested: <physical devices, browsers other than Chrome, screen readers, etc.>
 
-## Risiko dan pertanyaan terbuka
+## Risks and open questions
 - ...
 
 ## Serah terima
-- Penulis tugas dan status giliran: <aktif / diserahkan kepada agen pengguna tunjuk>.
-- Baseline commit: <hash>; lingkup/path tugas: <daftar>.
-- Perubahan lokal milik tugas lain yang dipertahankan: <daftar> / tidak ada.
-- Pekerjaan tersisa, kebutuhan lintas area, atau konflik yang belum terselesaikan: <daftar> / tidak ada.
-- Agen penerima membaca ulang status, diff dan isi berkas terbaru sesuai `AGENTS.md` sebelum mulai menulis.
+- Task author and turn status: <active / handed over to the agent that the user names>.
+- Baseline commit: <hash>; task scope/paths: <list>.
+- Local changes of other tasks that are kept: <list> / none.
+- Remaining work, cross-area needs, or unresolved conflicts: <list> / none.
+- The receiving agent reads the status, the diff and the latest file content again, as `AGENTS.md` requires, before it starts to write.
 
-## Untuk peninjau
-- Fokus yang diminta: <mis. otorisasi, integritas absensi, regresi UI 360 px>
-- Diff: `git diff <baseline-commit> -- <path-tugas>`; sebutkan berkas untracked yang juga perlu dibaca. Jangan berpindah branch untuk review.
+## For the reviewer
+- Requested focus: <for example authorization, Absensi integrity, UI regression at 360 px>
+- Diff: `git diff <baseline-commit> -- <task-paths>`; name the untracked files that the reviewer must also read. Do not switch branches for a review.
 
-## Jawaban atas tinjauan
-Diisi penulis setelah membaca `docs/reviews/<berkas>.md` (dari `docs/reviews/<berkas>.md` di workspace bersama).
-- R1: diterima | ditolak (alasan) | ditunda (alasan). Sudah diverifikasi di kode: ya/tidak.
+## Answers to the review
+The author fills this in after reading `docs/reviews/<file>.md` in the shared workspace.
+- R1: accepted | rejected (reason) | deferred (reason). Verified in the code: yes/no.
 
-## Usulan commit
-Summary: <satu baris>
-Description: <beberapa baris>
+## Commit proposal
+Summary: <one line>
+Description: <several lines>

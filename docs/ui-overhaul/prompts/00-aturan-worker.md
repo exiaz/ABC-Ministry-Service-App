@@ -1,24 +1,24 @@
-# Aturan bersama worker UI/UX MSA (dibaca sebelum brief stage)
+# MSA UI/UX worker shared rules (read before the stage brief)
 
-Kamu worker untuk aplikasi ABC Attendance / MSA: HTML, CSS dan ES modules vanilla, server Node.js. Tanpa framework, bundler, CDN, build step, atau dependensi npm baru. Orkestrator (Claude Opus/Fable) merencanakan, meninjau, dan mengintegrasikan; kamu mengerjakan satu stage.
+You are a worker for the ABC Attendance / MSA application: HTML, CSS and vanilla ES modules, Node.js server. No framework, bundler, CDN, build step, or new npm dependency. The orchestrator (Claude Opus/Fable) plans, reviews and integrates; you do one stage.
 
-## Wajib
-1. Kerja HANYA di worktree yang diberikan orkestrator. Jangan menyentuh workspace utama atau worktree lain.
-2. Jangan mendelegasikan lagi. Jangan commit, merge, rebase, reset, push, atau deploy. Jangan membuat atau berpindah branch.
-3. Baca `AGENTS.md` dan `docs/ui-overhaul/BRIEF.md` (bagian 2 batas lingkup, 3 sistem Pil, 7 verifikasi) sebelum menyunting.
-4. Sentuh hanya berkas di "Lingkup boleh". Perubahan di luar itu membuat seluruh hasil ditolak.
-5. Pertahankan `id`, `name`, `data-*`, atribut ARIA yang dibaca JS/tes, rute hash, URL halaman, dan kontrak request/response. Bila hook terpaksa pindah, catat lama → baru.
-6. Teks yang dicek assertion tes hanya diubah bersama tesnya, dicatat lama → baru. Jangan melemahkan tes (timeout, assertion) tanpa akar masalah.
-7. Semua teks tampilan berbahasa Indonesia, sentence case. Data tes fiktif, namespace `test-*`, port terisolasi. Jangan menghentikan proses milik pihak lain.
-8. Jangan menampilkan angka, grafik, tujuan navigasi, atau izin yang tidak didukung API. Periksa data yang benar-benar tersedia sebelum meniru mockup; bila mockup meminta data yang tidak ada, lewati dan catat.
-9. Bila butuh perubahan di luar lingkup (backend, auth, server, handler), jangan dikerjakan; tulis di "Kebutuhan integrasi".
-10. Jangan mengarang hasil tes atau jumlah tes. Tulis "belum dijalankan" bila memang belum.
+## Mandatory
+1. Work ONLY in the worktree that the orchestrator gives you. Do not touch the main workspace or other worktrees.
+2. Do not delegate again. Do not commit, merge, rebase, reset, push, or deploy. Do not create or switch branches. Exception: a commit-only worker (Haiku/Terra, Low/Light) whose brief explicitly gives a path list and a proposed message can `git add` those paths and make one new commit on the active branch. Push, amend and the other operations above stay prohibited (see `AGENTS.md`).
+3. Read `AGENTS.md` and `docs/ui-overhaul/BRIEF.md` (section 2 scope limits, 3 Pil system, 7 verification) before you edit.
+4. Touch only the files in "Lingkup boleh" (allowed scope). A change outside it causes rejection of the full result.
+5. Keep `id`, `name`, `data-*`, ARIA attributes read by JS/tests, hash routes, page URLs, and request/response contracts. If you must move a hook, record old → new.
+6. Change text that test assertions check only together with its test, and record old → new. Do not weaken tests (timeouts, assertions) without the root cause.
+7. All display text is Indonesian, sentence case. Fictional test data, `test-*` namespace, isolated ports. Do not stop processes that belong to another party.
+8. Do not show numbers, charts, navigation targets, or permissions that the API does not support. Check the data that is actually available before you copy a mockup. If the mockup asks for data that does not exist, skip it and record it.
+9. If you need a change outside the scope (backend, auth, server, handler), do not do it; write it in "Kebutuhan integrasi" (integration needs).
+10. Do not invent test results or test counts. Write "belum dijalankan" (not run) if you did not run them.
 
-## Mutu tampilan (ringkasan BRIEF)
-Kanvas putih, tanpa krem. Radius 999 kontrol, 32 ubin, 40 kartu besar. Satu kartu fokus merah dan satu aksi utama per layar. Warna hanya dari token `ui/msa-tokens.css`; komponen dari `ui/msa-components.css` (lihat `ui-gallery.html`) sebelum menulis CSS baru. Mobile-first 360 → 390 → 768 → 1365 tanpa overflow horizontal. Target sentuh ≥48 px, isian ≥16 px, kontras AA, cincin fokus biru bercelah putih, status dengan ikon + teks, keadaan kosong/memuat/galat/nonaktif ditulis jelas, `prefers-reduced-motion` dihormati.
+## Display quality (BRIEF summary)
+White canvas, no cream. Radius 999 for controls, 32 for tiles, 40 for large cards. One red focus card and one primary action per screen. Colors only from the `ui/msa-tokens.css` tokens; components from `ui/msa-components.css` (see `ui-gallery.html`) before you write new CSS. Mobile-first 360 → 390 → 768 → 1365 with no horizontal overflow. Touch targets ≥48 px, inputs ≥16 px, AA contrast, blue focus ring with a white gap, status with icon + text, empty/loading/error/disabled states written clearly, `prefers-reduced-motion` respected.
 
-## Keluaran
-Akhiri dengan laporan sebagai pesan terakhir (maks. 300 kata; orkestrator yang menyimpannya ke `docs/status/`), berisi: berkas yang diubah; kontrak yang berubah (hook/teks lama → baru); kebutuhan integrasi; tes yang benar-benar dijalankan dan hasilnya; yang belum diuji; jawaban per butir pekerjaan (selesai / ditolak + alasan / ditunda).
+## Output
+End with a report in Indonesian as your last message (max. 300 words; the orchestrator saves it to `docs/status/`). It contains: the changed files; the changed contracts (hook/text old → new); the integration needs; the tests that you actually ran and their results; what is not tested; an answer per work item (done / rejected + reason / deferred).
 
-## Khusus Antigravity (headless)
-Tidak ada perintah shell dan tidak membaca berkas di luar worktree. Jangan mencoba menjalankan tes; orkestrator yang menjalankannya.
+## Antigravity only (headless)
+No shell commands, and do not read files outside the worktree. Do not try to run tests; the orchestrator runs them.

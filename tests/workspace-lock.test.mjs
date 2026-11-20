@@ -130,7 +130,7 @@ test('Native hook command strings run through PowerShell and Git Bash with a com
       const result=spawnSync(args[0],args[1],{cwd:path.join(f.root,'backend'),env:{...process.env,CLAUDE_PROJECT_DIR:f.root},input:JSON.stringify({cwd:f.root,session_id:'native-'+agent,tool_use_id:'native-write',hook_event_name:event,tool_name:'Write',tool_input:{file_path:path.join(f.root,'example.txt')},...extra}),encoding:'utf8',windowsHide:true,timeout:20000});
       assert.equal(result.status,0,result.stderr);return result.stdout?JSON.parse(result.stdout):{};
     };
-    assert.match(invoke('SessionStart').hookSpecificOutput.additionalContext,/Workspace bersama: OK/);
+    assert.match(invoke('SessionStart').hookSpecificOutput.additionalContext,/Shared workspace: OK/);
     assert.notEqual(invoke('PreToolUse').hookSpecificOutput?.permissionDecision,'deny');
     assert.equal(Object.keys(JSON.parse(readFileSync(path.join(f.root,'.git/msa-coord/state.json'))).tasks).length,1);
     writeFileSync(path.join(f.root,'example.txt'),'native '+agent);

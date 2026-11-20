@@ -40,13 +40,13 @@ export function createCoord(cwd) {
         sleep(20);
       }
     }
-    throw new CoordError('MUTEX_BUSY', 'State koordinasi sedang dipakai; coba lagi.');
+    throw new CoordError('MUTEX_BUSY', 'Coordination state is in use; try again.');
   }
   function tx(run) {
     lock();
     try {
       let state = {version: 2, tasks: {}};
-      if (existsSync(stateFile)) { state = JSON.parse(readFileSync(stateFile, 'utf8')); if (state.version !== 2) throw new CoordError('STATE_VERSION', 'State koordinasi tidak kompatibel.'); }
+      if (existsSync(stateFile)) { state = JSON.parse(readFileSync(stateFile, 'utf8')); if (state.version !== 2) throw new CoordError('STATE_VERSION', 'Coordination state is not compatible.'); }
       state.sessions ??= {}; state.grants ??= {}; state.pending ??= [];
       reap(state);
       const result = run(state), tmp = path.join(dir, randomUUID() + '.tmp');
@@ -80,19 +80,19 @@ export function createCoord(cwd) {
   const touch = (t, pid) => { t.leaseUntil = Date.now() + LEASE_MS; if (pid) t.pid = pid; };
   const authorizeParent = (state, identity) => {
     const {session, agent, parent, worktree} = identity ?? {};
-    if (!session || !agent) throw new CoordError('PARENT_IDENTITY', 'Identitas sesi native pemanggil diperlukan.');
+    if (!session || !agent) throw new CoordError('PARENT_IDENTITY', 'The native session identity of the caller is required.');
     const s = state.sessions[sessionTaskId(agent, session)];
-    if (!s || s.session !== session || s.agent !== agent) throw new CoordError('PARENT_UNKNOWN', 'Sesi induk tidak terdaftar oleh hook native.');
-    if (s.leaseUntil <= Date.now()) throw new CoordError('PARENT_EXPIRED', 'Sesi induk sudah kedaluwarsa; jalankan tool melalui sesi native yang aktif.');
-    if (s.delegated || s.worktree !== worktree) throw new CoordError('PARENT_UNAUTHORIZED', 'Sesi ini tidak berwenang mendelegasikan dari workspace tersebut.');
-    if (parent != null && parent !== s.session && parent !== s.taskId) throw new CoordError('PARENT_MISMATCH', '--parent tidak cocok dengan sesi native pemanggil.');
+    if (!s || s.session !== session || s.agent !== agent) throw new CoordError('PARENT_UNKNOWN', 'The parent session is not registered by the native hook.');
+    if (s.leaseUntil <= Date.now()) throw new CoordError('PARENT_EXPIRED', 'The parent session has expired; run the tool through an active native session.');
+    if (s.delegated || s.worktree !== worktree) throw new CoordError('PARENT_UNAUTHORIZED', 'This session is not authorized to delegate from that workspace.');
+    if (parent != null && parent !== s.session && parent !== s.taskId) throw new CoordError('PARENT_MISMATCH', '--parent does not match the native session of the caller.');
     return s.taskId;
   };
   return {
     dir,
     audit,
     session({session, agent, worktree, delegated = false}) {
-      if (typeof session !== 'string' || !/^[A-Za-z0-9._:-]+$/.test(session)) throw new CoordError('MISSING_ID', 'session_id native tidak valid.');
+      if (typeof session !== 'string' || !/^[A-Za-z0-9._:-]+$/.test(session)) throw new CoordError('MISSING_ID', 'The native session_id is not valid.');
       return tx(state => {
         const taskId = sessionTaskId(agent, session), fresh = !state.sessions[taskId];
         state.sessions[taskId] = {session, taskId, agent, worktree, delegated, leaseUntil: Date.now() + LEASE_MS};
@@ -108,12 +108,12 @@ export function createCoord(cwd) {
     grant({identity, id, worktree, scopes, hours = 12, agent = null}) {
       return tx(state => {
         const by = authorizeParent(state, identity);
-        if (id === by) throw new CoordError('GRANT_SELF', 'Orchestrator tidak boleh memberi grant kepada sesinya sendiri.');
-        if (!scopes.length || scopes.includes('.')) throw new CoordError('GRANT_SCOPE', 'Grant memerlukan path eksplisit, bukan seluruh worktree.');
+        if (id === by) throw new CoordError('GRANT_SELF', 'The orchestrator must not give a grant to its own session.');
+        if (!scopes.length || scopes.includes('.')) throw new CoordError('GRANT_SCOPE', 'A grant needs explicit paths, not the whole worktree.');
         const all = [...new Set([...(state.tasks[id]?.scopes ?? []), ...scopes])], c = conflict(state, id, worktree, all);
-        if (c) throw new CoordError('SCOPE_CONFLICT', `Lingkup ${c.wanted} bertabrakan dengan tugas ${c.task} (${c.scope}).`);
+        if (c) throw new CoordError('SCOPE_CONFLICT', `Scope ${c.wanted} conflicts with task ${c.task} (${c.scope}).`);
         const pend = state.pending.find(p => p.worktree === worktree && p.scopes.some(s => scopes.some(x => overlaps(s, x))));
-        if (pend) throw new CoordError('SCOPE_CONFLICT', `Lingkup bertabrakan dengan grant yang masih menunggu (${pend.scopes.join(', ')}).`);
+        if (pend) throw new CoordError('SCOPE_CONFLICT', `Scope conflicts with a pending grant (${pend.scopes.join(', ')}).`);
         if (id === 'next') { state.pending.push({scopes, agent, by, hours, worktree, until: Date.now() + 15 * 60e3}); audit('grant-pending', {by, scopes, agent}); return {pending: true, scopes}; }
         return makeGrant(state, id, id.split('-')[0], worktree, all, by, hours);
       });
@@ -124,11 +124,11 @@ export function createCoord(cwd) {
     recover(id, expectedPid) {
       return tx(state => {
         const t = state.tasks[id];
-        if (!t) throw new CoordError('TASK_MISSING', `Tugas ${id} tidak ada; baca status terbaru.`);
-        if (!Number.isSafeInteger(expectedPid) || expectedPid <= 0 || t.pid !== expectedPid) throw new CoordError('PID_MISMATCH', 'PID tidak cocok dengan snapshot operator.');
-        try { process.kill(t.pid, 0); throw new CoordError('OWNER_ALIVE', 'Proses pemilik masih hidup; pemulihan ditolak.'); }
+        if (!t) throw new CoordError('TASK_MISSING', `Task ${id} does not exist; read the latest status.`);
+        if (!Number.isSafeInteger(expectedPid) || expectedPid <= 0 || t.pid !== expectedPid) throw new CoordError('PID_MISMATCH', 'The PID does not match the operator snapshot.');
+        try { process.kill(t.pid, 0); throw new CoordError('OWNER_ALIVE', 'The owner process is still alive; recovery is rejected.'); }
         catch (error) { if (error.code !== 'ESRCH') throw error; }
-        if (children(state, id).length) throw new CoordError('ACTIVE_CHILDREN', 'Tugas masih memiliki anak; pemulihan ditolak.');
+        if (children(state, id).length) throw new CoordError('ACTIVE_CHILDREN', 'The task still has child tasks; recovery is rejected.');
         delete state.tasks[id]; audit('operator-recover', {task: id, pid: expectedPid});
         return {released: true, task: id};
       });
@@ -136,10 +136,10 @@ export function createCoord(cwd) {
     // Buka tugas eksplisit (dipakai wrapper delegasi). fixed=true: penulisan dibatasi pada scopes.
     open({id, parent = null, parentIdentity, agent, role = 'worker', mode = 'write', worktree, scopes = [], pid = process.pid, baseline = null, fixed = false}) {
       return tx(state => {
-        if (parent !== null && authorizeParent(state, parentIdentity) !== parent) throw new CoordError('PARENT_MISMATCH', 'Pemilik tugas induk tidak cocok.');
-        if (parent === id) throw new CoordError('PARENT_MISMATCH', 'ID tugas anak harus berbeda dari induk.');
-        if (state.tasks[id]) throw new CoordError('TASK_EXISTS', `Tugas ${id} sudah ada.`);
-        if (mode === 'write') { const c = conflict(state, id, worktree, scopes); if (c) throw new CoordError('SCOPE_CONFLICT', `Lingkup ${c.wanted} bertabrakan dengan tugas ${c.task} (${c.scope}) di worktree yang sama.`); }
+        if (parent !== null && authorizeParent(state, parentIdentity) !== parent) throw new CoordError('PARENT_MISMATCH', 'The owner of the parent task does not match.');
+        if (parent === id) throw new CoordError('PARENT_MISMATCH', 'The child task ID must be different from the parent task ID.');
+        if (state.tasks[id]) throw new CoordError('TASK_EXISTS', `Task ${id} already exists.`);
+        if (mode === 'write') { const c = conflict(state, id, worktree, scopes); if (c) throw new CoordError('SCOPE_CONFLICT', `Scope ${c.wanted} conflicts with task ${c.task} (${c.scope}) in the same worktree.`); }
         state.tasks[id] = {id, parent, agent, role, mode, worktree, scopes: mode === 'write' ? scopes : [], ephemeral: {}, fixed, baseline, pid, leaseUntil: 0, created: new Date().toISOString()};
         touch(state.tasks[id], pid); audit('open', {task: id, parent, agent, role, mode, worktree, scopes});
         return state.tasks[id];
@@ -151,11 +151,11 @@ export function createCoord(cwd) {
         let t = state.tasks[id];
         if (!t) { t = state.tasks[id] = {id, parent: meta.parent ?? null, agent: meta.agent, role: 'implicit', mode: 'write', worktree, scopes: [], ephemeral: {}, fixed: false, baseline: null, pid: meta.pid, leaseUntil: 0, created: new Date().toISOString()}; audit('open', {task: id, implicit: true, agent: meta.agent, worktree}); }
         const g = state.grants[id]; if (g && g.worktree === worktree && !t.peer) applyGrant(t, g);
-        if (t.mode !== 'write') throw new CoordError('READ_ONLY_TASK', `Tugas ${id} bersifat read-only.`);
+        if (t.mode !== 'write') throw new CoordError('READ_ONLY_TASK', `Task ${id} is read-only.`);
         // Shell tak dikenal pada tugas bertingkup tetap: worktree terisolasi menjadi batasnya, bukan daftar path.
         if (t.fixed && shell) { touch(t, meta.pid); return t; }
-        if (t.fixed) { const bad = paths.filter(p => !t.scopes.some(s => scopeContains(s, p))); if (bad.length) throw new CoordError('OUT_OF_SCOPE', `Di luar lingkup tugas ${id}: ${bad.slice(0, 5).join(', ')}`); }
-        else { const c = conflict(state, id, worktree, paths, shell); if (c) throw new CoordError('SCOPE_CONFLICT', `Path ${c.wanted} dimiliki tugas ${c.task} (${c.scope}) di worktree yang sama. Tunggu, pakai worktree terpisah, atau minta pengguna.`); }
+        if (t.fixed) { const bad = paths.filter(p => !t.scopes.some(s => scopeContains(s, p))); if (bad.length) throw new CoordError('OUT_OF_SCOPE', `Outside the scope of task ${id}: ${bad.slice(0, 5).join(', ')}`); }
+        else { const c = conflict(state, id, worktree, paths, shell); if (c) throw new CoordError('SCOPE_CONFLICT', `Path ${c.wanted} is owned by task ${c.task} (${c.scope}) in the same worktree. Wait, use a separate worktree, or ask the user.`); }
         if (!t.fixed) { if (ephemeralId) t.ephemeral[ephemeralId] = paths; else for (const p of paths) if (!t.scopes.includes(p)) t.scopes.push(p); }
         touch(t, meta.pid); audit('claim', {task: id, paths, ephemeral: !!ephemeralId});
         return t;
@@ -190,17 +190,17 @@ if(process.argv[1]&&canonical(process.argv[1])===canonical(fileURLToPath(import.
       if(process.argv[2]==='revoke')process.stdout.write(JSON.stringify(coord.revoke(id))+'\n');
       else{
         const k=process.argv.indexOf('--scope'),scopes=(process.argv[k+1]??'').split(',').filter(Boolean).map(p=>canonical(path.resolve(cwd,p)));
-        for(const p of scopes)if(!within(p,root)||p===root||/(?:^|\/)\.(?:git|agents|claude|codex)(?:\/|$)/.test(p.slice(root.length)))throw Error('Scope tidak valid atau dilindungi.');
+        for(const p of scopes)if(!within(p,root)||p===root||/(?:^|\/)\.(?:git|agents|claude|codex)(?:\/|$)/.test(p.slice(root.length)))throw Error('Scope is not valid or is protected.');
         const session=process.env.MSA_NATIVE_SESSION_ID??process.env.CODEX_THREAD_ID??process.env.CODEX_SESSION_ID,agent=process.env.MSA_NATIVE_AGENT??((process.env.CODEX_THREAD_ID||process.env.CODEX_SESSION_ID)?'codex':null);
         const t=coord.grant({identity:{session,agent,worktree:root},id,worktree:root,scopes:scopes.map(p=>p.slice(root.length+1)),hours:Number(process.argv[process.argv.indexOf('--hours')+1])||12});
         process.stdout.write(JSON.stringify({granted:id,scopes:t.scopes})+'\n');
       }
     }else{
-      if(process.argv.length!==3||process.argv[2]!=='status')throw Error('Gunakan: node .agents/hooks/coord.mjs status | recover TASK_ID PID --confirm-no-writers (pastikan semua tool/proses turunan berhenti)');
+      if(process.argv.length!==3||process.argv[2]!=='status')throw Error('Usage: node .agents/hooks/coord.mjs status | recover TASK_ID PID --confirm-no-writers (make sure that all tools/child processes have stopped)');
       const dir=path.join(commonDir(fileURLToPath(new URL('../../',import.meta.url))),'msa-coord'),statePath=path.join(dir,'state.json');
       // Status membaca snapshot terakhir tanpa mengambil mutex, memperbarui lease, atau membersihkan tugas.
       const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{version:2,tasks:{}};
-      if(state.version!==2||!state.tasks||typeof state.tasks!=='object'||Array.isArray(state.tasks))throw Error('State koordinasi tidak kompatibel.');
+      if(state.version!==2||!state.tasks||typeof state.tasks!=='object'||Array.isArray(state.tasks))throw Error('Coordination state is not compatible.');
       process.stdout.write(JSON.stringify({mode:'task-scoped',statePath,leaseMs:LEASE_MS,tasks:Object.values(state.tasks),mutex:existsSync(path.join(dir,'mutex'))},null,2)+'\n');
     }
   }catch(error){process.stderr.write(error.message+'\n');process.exitCode=1;}
