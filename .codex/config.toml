@@ -1,2 +1,27 @@
 [features]
 hooks = true
+
+# MSA: matikan MCP dan plugin yang tidak relevan (selaras dengan .claude/settings.local.json). Config user tidak diubah.
+[mcp_servers.rea]
+enabled = false
+[mcp_servers.figma-console]
+enabled = false
+[mcp_servers.capcut_draft]
+enabled = false
+[mcp_servers.capcut_local]
+enabled = false
+[mcp_servers.iconmcp]
+enabled = false
+[mcp_servers.filmcraft]
+enabled = false
+[mcp_servers.canva]
+enabled = false
+[mcp_servers.elevenlabs]
+enabled = false
+[mcp_servers.github]
+enabled = false
+
+[plugins."computer-use@openai-bundled"]
+enabled = false
+[plugins."CapCut@CapCut"]
+enabled = false

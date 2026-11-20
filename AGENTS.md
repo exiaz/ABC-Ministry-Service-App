@@ -123,6 +123,7 @@ Jika kebutuhan lintas area belum termasuk penugasan pengguna, catat kebutuhannya
 ### Berbagi informasi antaragen
 
 - `AGENTS.md` adalah satu sumber aturan; `CLAUDE.md` hanya mengimpornya. Konfigurasi native tetap di `.claude/` dan `.codex/`; implementasi hook bersama ada di `.agents/hooks/`.
+- Prioritas instruksi gaya kerja: keselamatan dan instruksi pengguna, lalu `AGENTS.md` ini (format laporan, tes, bahasa), lalu `CLAUDE.md` global (karpathy sebagai proses, caveman sebagai nada), dan ponytail hanya sebagai heuristik ukuran diff. Baris penutup ponytail ("apa yang dilewati dan risikonya") dilebur ke butir "masalah penting yang tersisa" di laporan.
 - Prosedur diagnosis klaim tugas dan cleanup dibagi melalui `.agents/skills/msa-coordination/SKILL.md`; workflow Claude merujuk berkas yang sama. Tidak ada server MCP, global skill atau konfigurasi global baru yang dipasang.
 - Baca `git status --short`, `git diff`, dan laporan `docs/status/` sebelum melanjutkan tugas agen lain. Perubahan belum di-commit sudah terlihat di workspace yang sama; jangan menganggap branch historis sebagai pekerjaan aktif.
 - Saat konsolidasi yang secara eksplisit diminta pengguna, integrator boleh menggabungkan path lintas area setelah backup, perbandingan dan serah terima; jangan mengaktifkan flag bypass hook secara permanen.
