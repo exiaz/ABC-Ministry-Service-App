@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {hash,fail} from './msa-accounts.mjs';
 import {coreMutationInput} from './msa-core.mjs';
-import {eventDate,eventInput} from './msa-events.mjs';
+import {eventDate,eventInput,picName} from './msa-events.mjs';
 import {manualCalendarExport} from './msa-calendar-export.mjs';
 
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
@@ -23,7 +23,6 @@ export function createMsaCalendar({db,root,core,events,now=Date.now}){
     for(const o of candidates){try{const v=await access(tx,actor,o.id,readActions),programs=await bounded(tx,col('msaCorePrograms').where('organizationId','==',o.id));organizations.push({id:o.id,name:v.o.name,permissions:v.g.permissions.filter(p=>p!=='events:pic'),programs:programs.map(p=>({id:p.id,name:p.name,status:p.status}))});}catch(e){if(e.status!==403)throw e;}}
     return organizations;
   }
-  const picLabel=r=>'Anggota '+r.picMembershipId.slice(0,8);
   async function candidates(actor){enabled();return (await core.catalog(actor)).organizations;}
   return {
     enabled,
@@ -33,14 +32,15 @@ export function createMsaCalendar({db,root,core,events,now=Date.now}){
       enabled();const filter=calendarFilter(value),source=await candidates(actor);return db.runTransaction(async tx=>{
         const organizations=await catalogRows(tx,actor,source);let selected=organizations;if(filter.organizationId){selected=organizations.filter(o=>o.id===filter.organizationId);if(!selected.length)denied();}
         if(filter.programId){const p=(await tx.get(col('msaCorePrograms').doc(filter.programId))).data();if(!p||!selected.some(o=>o.id===p.organizationId))denied();selected=selected.filter(o=>o.id===p.organizationId);}
-        const result=[];
+        const result=[],names=new Map();
         for(const org of selected){
           await access(tx,actor,org.id,readActions);const canDraft=org.permissions.includes('events:read'),visible=canDraft?['draft','published','cancelled']:['published','cancelled'],statuses=filter.status==='all'?visible:visible.filter(s=>s===filter.status);
           if(!statuses.length)continue;
           let query=col('msaServiceEvents').where('organizationId','==',org.id).where('status','in',statuses).where('startDate','>=',filter.from).where('startDate','<=',filter.to);
           if(filter.programId!==undefined)query=query.where('programId','==',filter.programId||null);
           let rows;try{rows=await bounded(tx,query);}catch(e){if(e.status===409)fail(409,'Kalender melebihi 200 pelayanan. Sempitkan rentang tanggal atau pilih satu organisasi.');throw e;}
-          for(const row of rows)result.push({...view(row),organizationName:org.name,programName:row.programId===null?null:org.programs.find(p=>p.id===row.programId)?.name??'Program perlu ditinjau',picLabel:picLabel(row)});
+          for(const row of rows)if(!names.has(row.picMembershipId))names.set(row.picMembershipId,await picName(tx,root,row.picMembershipId));
+          for(const row of rows)result.push({...view(row),organizationName:org.name,programName:row.programId===null?null:org.programs.find(p=>p.id===row.programId)?.name??'Program perlu ditinjau',picLabel:names.get(row.picMembershipId)});
           if(result.length>200)fail(409,'Kalender melebihi 200 pelayanan. Sempitkan rentang tanggal atau pilih satu organisasi.');
         }
         for(const org of selected)await access(tx,actor,org.id,readActions);enabled();if(!await actor.check())denied();return {events:result.sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)),limit:200,truncated:false,dateBasis:'event-local-date'};
@@ -51,7 +51,7 @@ export function createMsaCalendar({db,root,core,events,now=Date.now}){
         const v=await access(tx,actor,org,readActions,{eventId}),row=(await tx.get(col('msaServiceEvents').doc(eventId))).data();if(!row||row.organizationId!==org||!['draft','published','cancelled'].includes(row.status)||row.status==='draft'&&!v.g.permissions.includes('events:read'))denied();
         const program=row.programId===null?null:(await tx.get(col('msaCorePrograms').doc(row.programId))).data();await access(tx,actor,org,readActions,{eventId});enabled();
         // Calendar-only readers never receive previous draft versions or actors.
-        return {event:{...view(row),organizationName:v.o.name,programName:program?.organizationId===org?program.name:null,picLabel:picLabel(row)},capabilities:{edit:!(row.seriesId&&row.startAt<=now())&&v.g.permissions.includes('events:read')&&v.g.permissions.includes('events:edit')&&row.status!=='cancelled'&&(row.status==='draft'||v.g.permissions.includes('events:publish')),publish:!(row.seriesId&&row.startAt<=now())&&row.status==='draft'&&v.g.permissions.includes('events:publish'),cancel:!(row.seriesId&&row.startAt<=now())&&row.status==='published'&&v.g.permissions.includes('events:cancel')}};
+        return {event:{...view(row),organizationName:v.o.name,programName:program?.organizationId===org?program.name:null,picLabel:await picName(tx,root,row.picMembershipId)},capabilities:{edit:!(row.seriesId&&row.startAt<=now())&&v.g.permissions.includes('events:read')&&v.g.permissions.includes('events:edit')&&row.status!=='cancelled'&&(row.status==='draft'||v.g.permissions.includes('events:publish')),publish:!(row.seriesId&&row.startAt<=now())&&row.status==='draft'&&v.g.permissions.includes('events:publish'),cancel:!(row.seriesId&&row.startAt<=now())&&row.status==='published'&&v.g.permissions.includes('events:cancel')}};
       });
     },
     async exportEvent(actor,org,eventId,value){

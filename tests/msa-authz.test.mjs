@@ -325,8 +325,9 @@ function oldRuntime(fixture,t){
   fixture.eventGrants.forEach(r=>put('msaEventGrants',r,coreMembershipId(r.organizationId,r.uid)));
   fixture.accounts.forEach(r=>put('msaAccounts',r,r.uid));
   fixture.legacyOrganizations.forEach(r=>put('msaOrganizations',r));
-  const root={id:'test-authz',collection:col=>({doc:key=>({path:col+'/'+key})})};
-  const tx={get:async ref=>({data:()=>rows.get(ref.path)}),getAll:async(...refs)=>Promise.all(refs.map(ref=>tx.get(ref)))};
+  // Fixture rows only live in doc collections, so M3 owner queries (where/where/limit) are empty.
+  const query={where:()=>query,limit:()=>query,query:true},root={id:'test-authz',collection:col=>({...query,doc:key=>({path:col+'/'+key})})};
+  const tx={get:async ref=>ref.query?{size:0,docs:[]}:{data:()=>rows.get(ref.path)},getAll:async(...refs)=>Promise.all(refs.map(ref=>tx.get(ref)))};
   const db={runTransaction:async fn=>fn(tx)},auth={getUser:async uid=>({uid,disabled:false})};
   const core=createMsaCore({db,root,auth,assertEnabled:()=>{}}),events=createMsaEvents({db,root,auth,core}),accounts=createMsaAccounts({db,root,auth,assertLocal:()=>{}});
   return {core,events,accounts,tx,oldActor:{uid:fixture.actor.uid,revision:fixture.actor.accountRevision,check:async()=>true}};

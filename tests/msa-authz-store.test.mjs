@@ -8,9 +8,9 @@ import {createMsaAccess} from '../backend/msa-access.mjs';
 import {NOW,DAY,legacyFixture,resource} from './fixtures/msa-authz.mjs';
 
 function environment(t){
-  const keys=['ABC_MSA_AUTHZ','ABC_MSA_STAGE8','ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1'];
+  const keys=['ABC_MSA_AUTHZ','ABC_MSA_STAGE8','ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1','ABC_MSA_AUTHZ_M3'];
   const old=keys.map(k=>process.env[k]);
-  keys.forEach(k=>process.env[k]='1');
+  keys.forEach(k=>process.env[k]='1');delete process.env.ABC_MSA_AUTHZ_M3; // these tests cover the M2 path even when the shell sets M3
   t.after(()=>keys.forEach((k,i)=>{if(old[i]===undefined)delete process.env[k];else process.env[k]=old[i];}));
 }
 function runtime(f=legacyFixture(),{legacy=false,namespace='test-authz-store'}={}){
@@ -29,7 +29,7 @@ function runtime(f=legacyFixture(),{legacy=false,namespace='test-authz-store'}={
   const now=()=>{ticks++;return NOW;};
   const core=createMsaCore({db,root,auth,assertEnabled:()=>{},now}),events=createMsaEvents({db,root,auth,core,now});
   const actor={uid,revision:f.actor.accountRevision,check:async()=>true};
-  return {rows,reads,writes,root,tx,core,events,actor,org,key,now,ticks:()=>ticks,providerCalls,providerDisabled,auth};
+  return withQueries({rows,reads,writes,root,tx,core,events,actor,org,key,now,ticks:()=>ticks,providerCalls,providerDisabled,auth});
 }
 async function outcome(fn){
   try{return {value:await fn()};}catch(e){if(e.status!==403&&e.status!==503)throw e;return {status:e.status,message:e.message};}
