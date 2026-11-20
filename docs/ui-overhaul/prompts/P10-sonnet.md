@@ -60,6 +60,8 @@ Sumber: `docs/status/2026-11-10-claude-p4d-orkestrasi.md` ("Tabel-menjadi-kartu 
 Kasus fiktif `test-*`: daftar kosong; 50 baris; nama 40 karakter dengan spasi dan satu kata 40 karakter tanpa spasi; surel panjang.
 Harapan: keadaan kosong berkalimat jelas; tanpa overflow horizontal di 360 px; teks panjang patah atau terpotong dengan `title` berisi teks penuh; tabel di ≤480 px tampil sebagai kartu bertumpuk dengan label kolom terlihat; tombol baris tetap ≥48 px. Data diisi lewat API/emulator yang sudah ada; bila halaman perlu data yang tidak bisa dibuat tanpa perubahan backend, lewati halaman itu dan catat.
 
+Catatan orkestrator (20 November): `grep` menemukan tidak ada `<table>` di kelima halaman (hanya `msa-access.js`, di luar daftar), jadi butir tabel-menjadi-kartu cukup diverifikasi: daftar sudah berbentuk kartu/baris, catat di laporan. Fokus S3 adalah data terburuk. Pakai pematahan teks lewat CSS (`overflow-wrap:anywhere`, `min-width:0` pada anak flex/grid), bukan pemotongan, sehingga `title` tidak perlu dan JS tidak disentuh. Bila sebuah kasus hanya bisa diperbaiki di JS render, berhenti pada butir itu dan catat.
+
 Cek: tes baru lulus dua kali berturut-turut (jalankan seperti tes `tests/emulator/` lain, lihat cara `stage3.mjs` memanggilnya); `node tests/stage3.mjs --from-browser`.
 
 ## S4 — Tombol aksi ke `ui-btn` (M, setelah S3 di-commit)
