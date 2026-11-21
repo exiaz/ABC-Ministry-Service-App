@@ -1,5 +1,17 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 21 November 2026 — Perbaikan mock authz dan nama PIC
+
+**Perbaikan mock authz dan nama PIC (`7c3848b`): IMPLEMENTED.** Dua item "Terbuka (Codex)" dari entri 20 November ditutup: nama PIC dari API dan repositori tiruan tanpa `.where`. Dengan ini regresi P10 menjadi 7/7.
+
+- **Nama PIC:** `picName` di `backend/msa-events.mjs` menelusuri keanggotaan → `msaAccounts.fullName ?? username`, dengan cadangan ID yang disamarkan, dan hanya mengembalikan nama. Dipakai di agenda kalender, detail, dan opsi PIC draf.
+- **Mock tes:** repositori tiruan di `tests/msa-authz.test.mjs` dan `tests/msa-authz-store.test.mjs` mendukung `where/limit`.
+- **Tes:** `npm.cmd test` 418/418; `npm.cmd run check` PASS; seluruh tes unit dengan `ABC_MSA_AUTHZ=1 ABC_MSA_AUTHZ_M3=1` 418/418; `stage3 --assignments` dengan kedua flag PASS; `stage3 --stage9b2` PASS.
+- **Belum diuji:** nama PIC tampil di browser sungguhan.
+- **Laporan:** [scan](docs/status/2026-11-20-claude-haiku-scan-authz-pic.md) dan [perbaikan](docs/status/2026-11-20-claude-sonnet-fix-authz-pic.md).
+
+Produksi: NO-GO.
+
 ## 20 November 2026 — UI/UX overhaul P10 (penutupan)
 
 **P10 implementasi: IMPLEMENTED; regresi akhir: PARTIAL (6 dari 7 perintah PASS).** Paket S1–S4 dan H3 mengikuti [rencana penutupan P10](docs/status/2026-11-19-claude-p10-rencana-penutupan.md). H2 dibatalkan: inventaris H1 tidak menyisakan penggantian mekanis (hex `#fff` pada cincin fokus dan `#f8f8f8` di `ui-review.html` dibiarkan dengan alasan di rencana); tidak ada laporan H2.

@@ -195,6 +195,37 @@ Gate tersendiri sebelum data nyata: pemilik data, hosting/TLS, sesi tahan restar
 
 ## 6. Antrean eksekusi berikutnya
 
+### Antrean terbaru (21 November 2026)
+
+Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan oleh antrean 21 November ini. Dasar fakta: [scan Haiku](2026-11-21-claude-haiku-scan-grand-plan.md); urutan ditetapkan orkestrator. Rencana ini bukan izin implementasi: setiap paket tetap memerlukan persetujuan pengguna.
+
+| # | Paket | Pemilik | Bergantung pada | Keterangan |
+|---|---|---|---|---|
+| 1 | Penutupan Fase 1: sisa backend kecil | Worker Claude (scan Haiku → Sonnet), per kelompok kecil | — | Probe Mentor `/` 404 (sejak `1658bf7`), ATT-2 "Belum diabsen", CSP `img-src data:`, token `local-msa-setup` |
+| 2 | Lengkapi 2C Assignment Manager (PARTIAL) | Worker Claude atau Codex, pilihan pengguna per paket | — | Termasuk katalog penugasan supervisor (`programId`) dan `canChange` per kelompok di tab Mentor; dibutuhkan skenario 2 Fase 1 |
+| 3 | Lengkapi paket "mutasi Mentor/PIC program" (label commit 2D, PARTIAL) | Worker Claude atau Codex, pilihan pengguna per paket | #2 disarankan | Lihat catatan penamaan 2D di bawah |
+| 4 | 2B Event diperluas (mockup M2) | Worker per paket | 2A (selesai) | Paket Fase 2 berikutnya menurut `docs/msa-plan/SPEC-fase2.md` §5; belum ada commit 2B |
+| 5 | Keputusan pengguna | Pengguna | — | Flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3` di luar pilot (unit + `stage3 --assignments` dengan flag kini PASS, `7c3848b`); keputusan H2; tiga pertanyaan workbook (§7); penghapusan worktree `agent/*` |
+| 6 | Uji manual pengguna | Pengguna | — | Perangkat fisik, Safari/iOS, pembaca layar; cek juga nama PIC dan tombol "Salin kode" |
+| 7 | Ditunda | — | Keputusan pengguna | 2F Rundown (mockup M5 belum ada), 2G/2H-c, Fase 3–4, impor sisa |
+
+**Selesai sejak 14 November** (paket → commit; sumber scan §2):
+- 1C-M2 `msa-authz` di Stage 8/9 di balik flag → `0de3bc1`, `4bad49f`.
+- 1F koleksi izin baru M3 dan Superadmin absolut → `eb7477d`; 1G uji penerimaan Fase 1 → `7a80f1c`.
+- Akses event dan organisasi (1D/1E, UI M1) → `c098947`, `17e8b3f`.
+- 2A Direktori mitra → `82a9929`, UI `ca710a7`.
+- 2E akses event oleh PIC program → `872f5b0`; undangan + RSVP manual → `401b7e3`.
+- 2DR direktori relawan (API) → `7523adb`.
+- H3 template Sheets dan XLSX multi-tab (2H-b) → `04a2fb7`.
+- UI/UX overhaul P3c–P10 → lihat `PROJECT_STATUS.md` (19–20 November).
+- Perbaikan mock authz dan nama PIC → `7c3848b`.
+
+**Sebagian (PARTIAL):** 2C Assignment Manager (`0bcde96`) dan mutasi Mentor/PIC program (`309262a`).
+
+**Penamaan 2D:** log commit memakai "2D" untuk mutasi Mentor/PIC program (`309262a`), sedangkan `SPEC-fase2.md` §3 memakai 2D untuk Direktori relawan (`7523adb`, commit berlabel 2DR). Antrean ini memakai nama SPEC; label commit dicatat di samping.
+
+#### Antrean 14 November 2026 (riwayat, tabel 1)
+
 | # | Paket | Pemilik (rekomendasi) | Bergantung pada | Bisa mulai |
 |---|---|---|---|---|
 | 1 | **1A ADR-001 + matriks izin + model data** | Orkestrator (perencanaan) | — | Sekarang |
@@ -206,7 +237,7 @@ Gate tersendiri sebelum data nyata: pemilik data, hosting/TLS, sesi tahan restar
 | 7 | 1D/1E API + UI | Codex + worker UI | #6, M1 dipilih | — |
 | 8 | Spesifikasi + brief mockup Fase 2 (M2–M4) | Orkestrator | #1 | Selama #6 |
 
-### Antrean terbaru (14 November 2026, setelah H1 dan H2)
+#### Antrean 14 November 2026, setelah H1 dan H2 (riwayat, tabel 2)
 
 Selesai: H1 riset kelayakan (`2026-11-14-claude-h1-riset-kelayakan.md`), H2 migrasi riwayat dan absensi ke Drive (`2026-11-14-claude-h2-jeda.md`). Migrasi data dihentikan di sini atas keputusan pengguna.
 
