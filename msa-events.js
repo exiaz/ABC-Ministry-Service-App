@@ -12,7 +12,57 @@ const org=()=>organizations.find(o=>o.id===$('event-org').value),base=()=>'/api/
 const note=message=>{$('feedback').textContent=message;};
 const setView=id=>['dashboard-show','calendar-show','draft-show'].forEach(key=>$(key).setAttribute('aria-pressed',String(key===id)));
 const displayDate=value=>value?new Date(value+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}):'—';
-function closeForm(){clearRecurrence();if(org())$('event-new').hidden=!org().permissions.includes('events:create');editing=null;pending=undefined;$('event-form').reset();$('event-form').hidden=true;$('event-conflict').hidden=true;$('event-reload').hidden=true;$('draft-optional').open=false;}
+// ---------- 2B: field pelayanan diperluas (hanya editor; server mengirimnya hanya pada proyeksi editor) ----------
+// Pemuatan mitra/kontak/cerita memakai soft(): 403 pada izin lain tidak boleh mengeluarkan pengguna dari halaman (request() memanggil clear()).
+const ext={seq:0,ids:[],stories:[],storiesOk:false};
+async function soft(path){try{const r=await msaFetch(path,{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});return r.ok?await r.json().catch(()=>null):null;}catch{return null;}}
+const storyLabel=s=>s?s.title+(s.status==='archived'?' (diarsipkan)':''):'Cerita tidak ditemukan';
+function renderStories(){
+  const byId=new Map(ext.stories.map(s=>[s.id,s])),free=ext.stories.filter(s=>s.status==='active'&&!ext.ids.includes(s.id));
+  $('draft-stories').innerHTML=ext.ids.length?ext.ids.map(id=>{const l=storyLabel(byId.get(id));return `<li>${esc(l)}<button type="button" class="ui-btn ui-btn--icon" data-story-remove="${esc(id)}" aria-label="Hapus cerita ${esc(l)}">${uiIcon('x')}</button></li>`;}).join(''):'<li class="ext-none">Belum ada cerita dipilih.</li>';
+  $('draft-story-add').innerHTML='<option value="">Tambah cerita…</option>'+free.map(s=>`<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('');
+  $('draft-story-add').disabled=ext.ids.length>=20||!free.length;
+  $('draft-story-note').textContent=ext.ids.length>=20?'Maksimal 20 cerita.':!free.length?'Tidak ada cerita aktif lain di katalog.':'';
+}
+async function fillContacts(partnerId,current){
+  const wrap=$('draft-contact-wrap'),sel=$('draft-contact'),mine=ext.seq;wrap.hidden=true;sel.innerHTML='<option value="">Tanpa kontak</option>';if(!partnerId)return;
+  const r=await soft(base()+'/partners/'+encodeURIComponent(partnerId)+'/contacts');if(mine!==ext.seq||$('draft-partner').value!==partnerId||!Array.isArray(r?.contacts))return;
+  const list=r.contacts.filter(c=>c.status==='active'||c.id===current);
+  sel.innerHTML='<option value="">Tanpa kontak</option>'+list.map(c=>`<option value="${esc(c.id)}">${esc(c.name+(c.role?' · '+c.role:'')+(c.status==='archived'?' (diarsipkan)':''))}</option>`).join('');
+  if(current&&![...sel.options].some(o=>o.value===current))sel.add(new Option('Kontak sebelumnya',current));
+  sel.value=current??'';wrap.hidden=false;
+}
+async function setupExt(row){
+  const box=$('draft-ext'),mine=++ext.seq;
+  box.hidden=!(row?'partnerId' in row:!schedulingAvailable&&org().permissions.includes('events:edit'));if(box.hidden)return;
+  const r=row??{},set=(id,v)=>{$(id).value=v??'';};
+  for(const [id,key] of [['theme','theme'],['activity','activityType'],['target-children','targetChildren'],['target-adults','targetAdults'],['children-served','childrenServed'],['adults-served','adultsServed'],['evaluation','evaluation'],['followup','followUp'],['notes','notes'],['timenotes','timeNotes'],['docurl','documentationUrl']])set('draft-'+id,r[key]);
+  $('draft-team').hidden=!row||row.teamSize===undefined;$('draft-team').textContent=row?.teamSize==null?'Belum ada tim ditugaskan':'Tim: '+row.teamSize+' orang dari penugasan';
+  const open=r.partnerId?[new Option(r.partnerSnapshot?.name??'Mitra sebelumnya',r.partnerId)]:[];
+  $('draft-partner').replaceChildren(new Option('Tanpa mitra',''),...open);$('draft-partner').value=r.partnerId??'';$('draft-partner').hidden=false;$('draft-partner-note').hidden=true;$('draft-contact-wrap').hidden=true;
+  ext.ids=[...(r.storyIds??[])];ext.stories=[];ext.storiesOk=false;$('draft-stories-wrap').hidden=false;renderStories();
+  const [p,s]=await Promise.all([soft(base()+'/partners?status=active'),soft(base()+'/stories')]);if(mine!==ext.seq)return;
+  if(Array.isArray(p?.partners)){
+    const keep=$('draft-partner').value;$('draft-partner').replaceChildren(new Option('Tanpa mitra',''),...(r.partnerId&&!p.partners.some(x=>x.id===r.partnerId)?[new Option((r.partnerSnapshot?.name??'Mitra sebelumnya')+' (diarsipkan)',r.partnerId)]:[]),...p.partners.map(x=>new Option(x.name,x.id)));$('draft-partner').value=keep;
+    await fillContacts($('draft-partner').value,r.partnerId&&$('draft-partner').value===r.partnerId?r.partnerContactId:null);
+  }else{$('draft-partner').hidden=true;$('draft-partner-note').textContent='Mitra: '+(r.partnerSnapshot?.name??'Tanpa mitra')+'. Akun Anda tidak dapat mengubah mitra.';$('draft-partner-note').hidden=false;}
+  if(Array.isArray(s?.stories)){ext.stories=s.stories;ext.storiesOk=true;renderStories();}else{$('draft-stories-wrap').hidden=true;}
+}
+// Kunci hanya yang berubah (edit) atau terisi (buat); angka kosong = null, bukan 0. teamSize dan partnerSnapshot tidak pernah dikirim.
+function extPayload(){
+  if($('draft-ext').hidden)return {};
+  const n=id=>{const v=$(id).value.trim();return v===''?null:Number(v);},s=id=>$(id).value.trim()||null,next={theme:s('draft-theme'),activityType:s('draft-activity'),targetChildren:n('draft-target-children'),targetAdults:n('draft-target-adults'),childrenServed:n('draft-children-served'),adultsServed:n('draft-adults-served'),evaluation:s('draft-evaluation'),followUp:s('draft-followup'),notes:s('draft-notes'),timeNotes:s('draft-timenotes'),documentationUrl:s('draft-docurl')};
+  if(!$('draft-partner').hidden){next.partnerId=$('draft-partner').value||null;if(!$('draft-contact-wrap').hidden)next.partnerContactId=$('draft-contact').value||null;}
+  if(ext.storiesOk)next.storyIds=ext.ids;
+  return Object.fromEntries(Object.entries(next).filter(([k,v])=>editing?JSON.stringify(v)!==JSON.stringify(editing[k]??(k==='storyIds'?[]:null)):v!==null&&!(Array.isArray(v)&&!v.length)));
+}
+async function extDetail(e){
+  const [s,c]=await Promise.all([e.storyIds.length?soft(base()+'/stories'):null,e.partnerId&&e.partnerContactId?soft(base()+'/partners/'+encodeURIComponent(e.partnerId)+'/contacts'):null]);
+  const titles=Array.isArray(s?.stories)?e.storyIds.map(id=>storyLabel(s.stories.find(x=>x.id===id))):null,contact=Array.isArray(c?.contacts)?c.contacts.find(x=>x.id===e.partnerContactId):null,num=v=>v==null?'—':String(v),text=v=>v?esc(v):'—';
+  const url=/^https?:\/\//.test(e.documentationUrl??'')?`<a href="${esc(e.documentationUrl)}" target="_blank" rel="noopener noreferrer">${esc(e.documentationUrl)}</a>`:'—';
+  return `<h3>Informasi tambahan</h3><dl class="ext-dl"><dt>Mitra</dt><dd>${text(e.partnerSnapshot?.name)}</dd>${contact?`<dt>Kontak mitra</dt><dd>${esc(contact.name+(contact.role?' · '+contact.role:''))}</dd>`:''}<dt>Tema</dt><dd>${text(e.theme)}</dd><dt>Cerita panggung boneka</dt><dd>${!e.storyIds.length?'—':titles?titles.map(esc).join(', '):e.storyIds.length+' cerita'}</dd><dt>Jenis kegiatan</dt><dd>${text(e.activityType)}</dd><dt>Target anak</dt><dd>${num(e.targetChildren)}</dd><dt>Target dewasa</dt><dd>${num(e.targetAdults)}</dd>${e.teamSize===undefined?'':`<dt>Tim</dt><dd>${e.teamSize===null?'Belum ada tim ditugaskan':'Tim: '+e.teamSize+' orang dari penugasan'}</dd>`}<dt>Peserta anak (aktual)</dt><dd>${num(e.childrenServed)}</dd><dt>Peserta dewasa (aktual)</dt><dd>${num(e.adultsServed)}</dd><dt>Evaluasi</dt><dd>${text(e.evaluation)}</dd><dt>Tindak lanjut</dt><dd>${text(e.followUp)}</dd><dt>Catatan</dt><dd>${text(e.notes)}</dd><dt>Keterangan jam</dt><dd>${text(e.timeNotes)}</dd><dt>Dokumentasi</dt><dd>${url}</dd></dl>`;
+}
+function closeForm(){clearRecurrence();if(org())$('event-new').hidden=!org().permissions.includes('events:create');editing=null;pending=undefined;$('event-form').reset();$('event-form').hidden=true;$('event-conflict').hidden=true;$('event-reload').hidden=true;$('draft-optional').open=false;$('draft-ext').hidden=true;$('draft-after').open=false;ext.seq++;}
 function clearOrganization(){closeForm();options={programs:[],pics:[]};$('event-organization').hidden=true;$('event-list').replaceChildren();$('event-detail').replaceChildren();$('event-detail').hidden=true;$('draft-pic').replaceChildren();$('draft-program').replaceChildren();$('draft-org').value='';$('event-filters').reset();$('filter-program').innerHTML='<option value="*">Semua program</option><option value="">Tanpa program</option>';}
 function clearCalendar(){calendarEvents=[];calendarCurrent=undefined;calendarPending=undefined;$('calendar-confirm').close();$('calendar-confirm-form').reset();$('calendar-confirm-copy').textContent='';$('calendar-confirm-title').textContent='';$('calendar-operation-feedback').textContent='';$('calendar-detail').replaceChildren();$('calendar-detail').hidden=true;$('calendar-list').replaceChildren();$('calendar-result').textContent='';}
 function clearDashboard(){document.body.classList.remove('dashboard-active');$('dashboard-workspace').hidden=true;$('dashboard-content').replaceChildren();$('dashboard-result').textContent='';}
@@ -49,12 +99,12 @@ function form(row=null){
   if(row){for(const [key,value] of Object.entries({name:row.name,date:row.startDate,time:row.startTime,timezone:row.timezone,venue:row.venue,pic:row.picMembershipId,program:row.programId??''})){
     const n=$('draft-'+key);if(n.tagName==='SELECT'&&value&&![...n.options].some(o=>o.value===value)){const option=new Option(key==='pic'?'Pilih ulang penanggung jawab yang berizin':'Pilih ulang program / Tanpa program',value);option.dataset.stale='true';option.disabled=true;n.add(option);}n.value=value;
   }$('draft-optional').open=row.programId!==null;}
-  $('recurrence-controls').hidden=!schedulingAvailable||!!row;$('recurrence-weekly').hidden=true;$('recurrence-weekday').required=false;$('recurrence-end').required=false;if(schedulingAvailable&&!row)$('event-save').textContent='Tinjau tanggal';$('event-new').hidden=true;$('event-form').hidden=false;if(busy)focusAfter='draft-name';else $('draft-name').focus();
+  $('recurrence-controls').hidden=!schedulingAvailable||!!row;$('recurrence-weekly').hidden=true;$('recurrence-weekday').required=false;$('recurrence-end').required=false;if(schedulingAvailable&&!row)$('event-save').textContent='Tinjau tanggal';$('event-new').hidden=true;$('event-form').hidden=false;if(busy)focusAfter='draft-name';else $('draft-name').focus();void setupExt(row);
 }
 async function detail(id,edit=false){
   $('event-detail').hidden=true;$('event-detail').replaceChildren();note('Memuat detail pelayanan…');const r=await request(base()+'/events/'+id),e=r.event;
   if(edit){form(e);note('Versi terbaru dimuat. Silakan sunting kembali.');return;}
-  closeForm();const canEdit=!(e.seriesId&&e.startAt<=Date.now())&&org().permissions.includes('events:edit')&&e.status!=='cancelled'&&(e.status==='draft'||calendarAvailable&&org().permissions.includes('events:publish'));$('event-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(org().name)}</dd><dt>Program</dt><dd>${esc(programName(e.programId))}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd>${esc(picName(e.picMembershipId))}</dd></dl><p>ID pelayanan: ${esc(e.id)}</p>${canEdit?'<button class="ui-btn ui-btn--secondary" id="event-edit">'+(e.status==='draft'?'Sunting draf':'Sunting pelayanan')+'</button>':''}${calendarAvailable?'<button class="ui-btn ui-btn--tertiary" id="event-calendar-open">Lihat di kalender</button>':''}<details><summary>Riwayat perubahan (${r.history.length})</summary>${r.history.map(h=>`<p>Revisi ${h.revision} · ${esc(new Date(h.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · Akun ${esc(h.actorReference)} · ${esc(statuses[h.next.status])}<br>${esc(when(h.next))}</p>`).join('')}</details>`;
+  closeForm();const extra='partnerId' in e?await extDetail(e):'',canEdit=!(e.seriesId&&e.startAt<=Date.now())&&org().permissions.includes('events:edit')&&e.status!=='cancelled'&&(e.status==='draft'||calendarAvailable&&org().permissions.includes('events:publish'));$('event-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(org().name)}</dd><dt>Program</dt><dd>${esc(programName(e.programId))}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd>${esc(picName(e.picMembershipId))}</dd></dl>${extra}<p>ID pelayanan: ${esc(e.id)}</p>${canEdit?'<button class="ui-btn ui-btn--secondary" id="event-edit">'+(e.status==='draft'?'Sunting draf':'Sunting pelayanan')+'</button>':''}${calendarAvailable?'<button class="ui-btn ui-btn--tertiary" id="event-calendar-open">Lihat di kalender</button>':''}<details><summary>Riwayat perubahan (${r.history.length})</summary>${r.history.map(h=>`<p>Revisi ${h.revision} · ${esc(new Date(h.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · Akun ${esc(h.actorReference)} · ${esc(statuses[h.next.status])}<br>${esc(when(h.next))}</p>`).join('')}</details>`;
   $('event-detail').hidden=false;$('event-detail').focus();if($('event-edit'))$('event-edit').onclick=()=>void action(()=>detail(id,true));note('');
   if($('event-calendar-open'))$('event-calendar-open').onclick=()=>void action(async()=>{await showCalendar();await calendarDetail(e.organizationId,e.id);});
 }
@@ -175,12 +225,15 @@ $('calendar-confirm-form').onsubmit=e=>{e.preventDefault();void action(async()=>
 });};
 $('event-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const password=$('event-password').value;$('event-password').value='';const r=await request('/api/a1/login',{username:$('event-username').value,password});token=r.token;await load();});};
 $('event-org').onchange=()=>void action(openOrganization);$('event-refresh').onclick=()=>void action(load);$('event-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{clear();note('Anda sudah keluar.');}});
+$('draft-partner').onchange=()=>void fillContacts($('draft-partner').value,null);
+$('draft-story-add').onchange=()=>{const id=$('draft-story-add').value;if(id&&!ext.ids.includes(id)&&ext.ids.length<20){ext.ids.push(id);renderStories();}$('draft-story-add').focus();};
+$('draft-stories').onclick=e=>{const b=e.target.closest('[data-story-remove]');if(b){ext.ids=ext.ids.filter(id=>id!==b.dataset.storyRemove);renderStories();$('draft-story-add').focus();}};
 $('event-new').onclick=()=>{if(!busy){form();note('');}};$('event-cancel').onclick=()=>{if(!busy){closeForm();$('event-new').focus();}};
 $('event-filters').onsubmit=e=>{e.preventDefault();void action(list);};$('event-list').onclick=e=>{const button=e.target.closest('[data-event]');if(button)void action(()=>detail(button.dataset.event));};
 $('event-reload').onclick=()=>{if(editing)void action(()=>detail(editing.id,true));};
 $('event-form').onsubmit=e=>{e.preventDefault();if(!validateEventForm())return;void action(async()=>{
   if(schedulingAvailable&&!editing){await previewSeries();return;}
-  const value={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,expectedRevision:editing?.revision??0,reason:editing?.status==='published'?'Perubahan rincian pelayanan terbit oleh pengguna berwenang':editing?'Penyuntingan draf pelayanan oleh pengguna berwenang':'Pembuatan draf pelayanan oleh pengguna berwenang',confirmed:true},key=JSON.stringify([$('event-org').value,editing?.id,value]);
+  const value={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,expectedRevision:editing?.revision??0,reason:editing?.status==='published'?'Perubahan rincian pelayanan terbit oleh pengguna berwenang':editing?'Penyuntingan draf pelayanan oleh pengguna berwenang':'Pembuatan draf pelayanan oleh pengguna berwenang',confirmed:true,...extPayload()},key=JSON.stringify([$('event-org').value,editing?.id,value]);
   if(pending?.key!==key)pending={key,id:editing?.id??'event-'+crypto.randomUUID(),value:{...value,requestId:crypto.randomUUID()}};const p=pending,published=editing?.status==='published';await request(base()+'/events/'+p.id,p.value);closeForm();await list();await detail(p.id);note(published?'Perubahan pelayanan terbit tersimpan.':'Draf pelayanan tersimpan. Anda dapat menyuntingnya kembali.');
 });};
 
