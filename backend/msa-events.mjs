@@ -13,15 +13,29 @@ export async function picName(tx,root,id){const m=(await tx.get(root.collection(
 export function eventDate(value){
   if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<'2000-01-01'||value>'2100-12-31'||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)fail(400,'Tanggal pelayanan tidak valid (2000–2100).');return value;
 }
+// 2B optional fields: only keys present in the request are returned, so a save without them leaves the stored values untouched.
+const extraKeys=['partnerId','partnerContactId','theme','storyIds','activityType','targetChildren','targetAdults','childrenServed','adultsServed','notes','evaluation','followUp','documentationUrl','timeNotes'];
+const note=(v,max)=>typeof v==='string'&&v.length<=max&&!/[^\P{Cc}\n\r\t]|[\p{Cf}\p{Cs}]/u.test(v);
+function extraInput(value){
+  const out={},bad=()=>fail(400,'Data tambahan pelayanan tidak valid.'),blank=v=>v===null||v==='';
+  for(const [k,max,multi] of [['theme',120],['activityType',80],['notes',1000,1],['evaluation',2000,1],['followUp',1000,1],['timeNotes',200,1]]){const v=value[k];if(v===undefined)continue;if(blank(v)){out[k]=null;continue;}if(typeof v!=='string'||!v.trim()||!(multi?note(v,max):clean(v,max)))bad();out[k]=v.trim();}
+  for(const k of ['partnerId','partnerContactId']){const v=value[k];if(v===undefined)continue;if(!blank(v)&&!id(v))bad();out[k]=blank(v)?null:v;}
+  for(const k of ['targetChildren','targetAdults','childrenServed','adultsServed']){const v=value[k];if(v===undefined)continue;if(blank(v)){out[k]=null;continue;}if(!Number.isSafeInteger(v)||v<0||v>100000)bad();out[k]=v;}
+  if(value.documentationUrl!==undefined){const v=value.documentationUrl;if(blank(v))out.documentationUrl=null;else{let u;try{u=new URL(v);}catch{bad();}if(typeof v!=='string'||v.length>500||/[\s\p{Cc}]/u.test(v)||!['https:','http:'].includes(u.protocol)||u.username||u.password)bad();out.documentationUrl=v;}}
+  if(value.storyIds!==undefined){if(!Array.isArray(value.storyIds)||value.storyIds.length>20||!value.storyIds.every(id))bad();out.storyIds=[...new Set(value.storyIds)];}
+  return out;
+}
 export function eventInput(value){
-  coreMutationInput(value,['name','startDate','startTime','timezone','venue','picMembershipId','programId']);
+  coreMutationInput(value,['name','startDate','startTime','timezone','venue','picMembershipId','programId',...extraKeys]);
   if(!clean(value.name,120)||!clean(value.venue,180)||typeof value.startTime!=='string'||!/^\d{2}:\d{2}$/.test(value.startTime)||value.startTime>'23:59'||value.startTime.slice(3)>'59'||value.timezone!==undefined&&typeof value.timezone!=='string'||!Object.hasOwn(eventTimezones,value.timezone??'Asia/Jakarta')||typeof value.picMembershipId!=='string'||!/^[a-f0-9]{64}$/.test(value.picMembershipId)||value.programId!==null&&!id(value.programId))fail(400,'Lengkapi nama, waktu, zona waktu, tempat, PIC internal dan pilihan program yang valid.');
   const startDate=eventDate(value.startDate),timezone=value.timezone??'Asia/Jakarta',startAt=Date.parse(startDate+'T'+value.startTime+':00Z')-eventTimezones[timezone]*3600000;
-  return {name:value.name.trim(),startDate,startTime:value.startTime,timezone,startAt,venue:value.venue.trim(),picMembershipId:value.picMembershipId,programId:value.programId};
+  return {name:value.name.trim(),startDate,startTime:value.startTime,timezone,startAt,venue:value.venue.trim(),picMembershipId:value.picMembershipId,programId:value.programId,...extraInput(value)};
 }
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const denied=()=>fail(403,'Izin pelayanan atau PIC organisasi belum diizinkan.');
 const view=r=>({id:r.id,organizationId:r.organizationId,name:r.name,startDate:r.startDate,startTime:r.startTime,timezone:r.timezone,startAt:r.startAt,venue:r.venue,picMembershipId:r.picMembershipId,programId:r.programId,status:r.status,revision:r.revision,createdAt:r.createdAt,updatedAt:r.updatedAt,...(r.seriesId?{seriesId:r.seriesId,occurrenceIndex:r.occurrenceIndex}:{}),...(r.publishedAt===undefined?{}:{publishedAt:r.publishedAt}),...(r.cancelledAt===undefined?{}:{cancelledAt:r.cancelledAt,cancellationReason:r.cancellationReason})});
+// Editor projection (events:edit only): the calendar projection plus 2B fields. teamSize is computed by the caller, never stored.
+const editorView=(r,teamSize)=>({...view(r),...Object.fromEntries(extraKeys.filter(k=>k!=='storyIds').map(k=>[k,r[k]??null])),storyIds:r.storyIds??[],partnerSnapshot:r.partnerSnapshot??null,...(teamSize===undefined?{}:{teamSize})});
 
 export function createMsaEvents({db,root,auth,core,now=Date.now}){
   const col=n=>root.collection(n),events=col('msaServiceEvents'),grants=col('msaEventGrants'),{member,bound,bounded,selectedProgram}=core.authority;
@@ -82,6 +96,30 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     const allowed=[...eventPermissions,...(process.env.ABC_MSA_STAGE9B1==='1'?calendarPermissions:[])];
     if(!bound(g,v.s)||g.organizationId!==org||g.membershipRevision!==v.m.revision||!Array.isArray(g.permissions)||!g.permissions.length||new Set(g.permissions).size!==g.permissions.length||g.permissions.some(p=>!allowed.includes(p))||!(Array.isArray(action)?action:[action]).some(p=>g.permissions.includes(p)))denied();return {...v,g};
   }
+  const canEdit=async(tx,actor,org,ctx)=>{try{await access(tx,actor,org,'events:edit',ctx);return true;}catch(e){if(e.status!==403)throw e;return false;}};
+  // Distinct holders of an active event-level assignment (count only, never names); null = no team assigned.
+  async function teamSizes(tx,org){
+    const at=now(),sizes=new Map();
+    for(const a of await bounded(tx,col('msaAssignments').where('resource.organizationId','==',org)))if(a.resource?.type==='event'&&typeof a.type==='string'&&a.type.startsWith('event-')&&a.status==='active'&&(typeof a.validFrom!=='number'||a.validFrom<=at)&&a.validUntil>at){if(!sizes.has(a.resource.id))sizes.set(a.resource.id,new Set());sizes.get(a.resource.id).add(a.uid);}
+    return sizes;
+  }
+  const teamOf=(sizes,eventId)=>sizes.get(eventId)?.size||null;
+  // Partner and story references are checked against stored docs inside the transaction (reads only, before any write).
+  async function partnerFields(tx,org,old,fields){
+    const extra={},cleared='partnerId' in fields&&fields.partnerId===null;
+    if('partnerId' in fields&&fields.partnerId!==(old?.partnerId??null)){
+      if(cleared)Object.assign(extra,{partnerSnapshot:null,partnerContactId:null});
+      else{const p=(await tx.get(col('msaPartners').doc(fields.partnerId))).data();if(!p||p.organizationId!==org)fail(400,'Mitra tidak ditemukan di organisasi ini.');if(p.status!=='active')fail(409,'Mitra sudah diarsipkan. Pilih mitra yang aktif.');extra.partnerSnapshot={name:p.name};if(!('partnerContactId' in fields))extra.partnerContactId=null;}
+    }
+    const partnerId=cleared?null:fields.partnerId??old?.partnerId??null,contactId=cleared?null:fields.partnerContactId;
+    if(contactId){
+      if(!partnerId)fail(400,'Pilih mitra sebelum memilih kontak mitra.');
+      if(contactId!==old?.partnerContactId||partnerId!==old?.partnerId){const c=(await tx.get(col('msaPartnerContacts').doc(contactId))).data();if(!c||c.organizationId!==org||c.partnerId!==partnerId||c.status!=='active')fail(400,'Kontak mitra tidak sesuai dengan mitra pelayanan.');}
+    }
+    // Archived stories may stay on old events; only newly added stories must exist in this organization and be active.
+    for(const sid of (fields.storyIds??[]).filter(x=>!(old?.storyIds??[]).includes(x))){const st=(await tx.get(col('msaStories').doc(sid))).data();if(!st||st.organizationId!==org||st.status!=='active')fail(400,'Cerita tidak ditemukan atau sudah diarsipkan.');}
+    return extra;
+  }
   const targetActor=uid=>({uid,check:async()=>{try{return !(await auth.getUser(uid)).disabled;}catch{return false;}}});
   async function eligible(tx,org,membershipId){
     const m=(await tx.get(col('msaCoreMemberships').doc(membershipId))).data();if(m?.id!==membershipId||m.organizationId!==org||coreMembershipId(org,m.uid)!==membershipId)denied();
@@ -113,13 +151,16 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
       return db.runTransaction(async tx=>{
         await readScope(tx,actor,org);if(filter.programId!==undefined)await selectedProgram(tx,org,filter.programId===''?null:filter.programId);
         let rows=await bounded(tx,events.where('organizationId','==',org));const scope=await readScope(tx,actor,org);
-        if(scope!==null){const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[];for(const r of rows)if(scope.includes(r.programId)&&viaProgramPic(snap,await eventResource(tx,snap,org,{row:r},programs),'events:read'))visible.push(r);rows=visible;}
-        return {events:rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)).sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)).map(view)};
+        const editable=new Set();
+        if(scope!==null){const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[];for(const r of rows){if(!scope.includes(r.programId))continue;const resource=await eventResource(tx,snap,org,{row:r},programs);if(viaProgramPic(snap,resource,'events:read')){visible.push(r);if(viaProgramPic(snap,resource,'events:edit'))editable.add(r.id);}}rows=visible;}
+        else if(await canEdit(tx,actor,org))rows.forEach(r=>editable.add(r.id));
+        const sizes=editable.size?await teamSizes(tx,org):null;        return {events:rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)).sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)).map(r=>editable.has(r.id)?editorView(r,teamOf(sizes,r.id)):view(r))};
       });
     },
     async detail(actor,org,eventId){
       if(!id(eventId))fail(400,'ID pelayanan tidak valid.');return db.runTransaction(async tx=>{await access(tx,actor,org,'events:read',{eventId});const row=(await tx.get(events.doc(eventId))).data();if(!row||row.organizationId!==org)denied();const history=await bounded(tx,col('msaEventAudit').where('eventId','==',eventId));await access(tx,actor,org,'events:read',{eventId});
-        return {event:view(row),history:history.filter(h=>h.organizationId===org).sort((a,b)=>a.next.revision-b.next.revision).map(h=>({revision:h.next.revision,actorReference:hash(h.actorUid).slice(0,16),at:h.at,previous:h.previous?view(h.previous):null,next:view(h.next)}))};});
+        const editor=await canEdit(tx,actor,org,{eventId}),project=editor?editorView:view;
+        return {event:editor?editorView(row,teamOf(await teamSizes(tx,org),eventId)):view(row),history:history.filter(h=>h.organizationId===org).sort((a,b)=>a.next.revision-b.next.revision).map(h=>({revision:h.next.revision,actorReference:hash(h.actorUid).slice(0,16),at:h.at,previous:h.previous?project(h.previous):null,next:project(h.next)}))};});
     },
     async save(actor,org,eventId,value){
       enabled();if(!id(eventId))fail(400,'ID pelayanan tidak valid.');const fields=eventInput(value),action=value.expectedRevision===0?'events:create':'events:edit';
@@ -134,7 +175,7 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
         if(old?.seriesId&&fields.startAt<=now())fail(409,'Pelayanan dalam seri tidak dapat dipindahkan ke masa lalu.');
         if(old?.status==='published'){calendarEnabled();await access(tx,actor,org,'events:publish');}else if(old&&old.status!=='draft')fail(409,'Pelayanan yang dibatalkan tidak dapat disunting.');
         await selectedProgram(tx,org,fields.programId);const pic=await eligible(tx,org,fields.picMembershipId);
-        const at=now(),next={...(old??{}),id:eventId,organizationId:org,...fields,status:old?.status??'draft',revision:(old?.revision??0)+1,createdAt:old?.createdAt??at,createdBy:old?.createdBy??actor.uid,updatedAt:at,updatedBy:actor.uid};
+        const extra=await partnerFields(tx,org,old,fields),at=now(),next={...(old??{}),id:eventId,organizationId:org,...fields,...extra,status:old?.status??'draft',revision:(old?.revision??0)+1,createdAt:old?.createdAt??at,createdBy:old?.createdBy??actor.uid,updatedAt:at,updatedBy:actor.uid};
         await access(tx,actor,org,action,ctx);await moved(old);await eligible(tx,org,pic.m.id);enabled();if(!await actor.check())denied();
         if(old?.status==='published'){calendarEnabled();await access(tx,actor,org,'events:publish');}
         const result={updated:true,id:eventId,revision:next.revision};tx.set(ref,next);tx.create(col('msaEventAudit').doc(randomUUID()),{eventId,organizationId:org,actorUid:actor.uid,operation:old?.status==='published'?'published-edited':old?'draft-edited':'draft-created',reason:value.reason.trim(),previous:old??null,next,at});tx.create(receipt,{fingerprint,result,...(old?.status==='published'?{publishedEdit:true}:{})});return result;

@@ -15,7 +15,7 @@ const names={
   'assignments:manage':'Kelola penugasan','attendance:summary:read':'Baca rangkuman kehadiran','students:private:read':'Baca data privat anak',
   'legacy:read':'Baca sumber lama','devices:pairing:issue':'Terbitkan kode perangkat','devices:pairing:revoke':'Cabut kode perangkat','devices:pairing:read':'Baca kode perangkat',
   'rundown:read':'Baca susunan acara','rundown:edit':'Sunting susunan acara','rundown:publish':'Terbitkan susunan acara',
-  'partners:read':'Baca mitra','partners:write':'Kelola mitra','partner-contact:read':'Baca kontak mitra',
+  'partners:read':'Baca mitra','partners:write':'Kelola mitra','partner-contact:read':'Baca kontak mitra','stories:read':'Baca katalog cerita','stories:write':'Kelola katalog cerita',
   'team:read':'Baca tim pelayanan','partners:kinds:manage':'Kelola jenis mitra','divisions:manage':'Kelola divisi','tags:define':'Kelola jenis tag','tags:assign':'Pasang tag akun',
   'volunteers:read':'Baca volunteer','volunteers:write':'Kelola volunteer','volunteer-contact:read':'Baca kontak volunteer',
   'invitations:send':'Kirim undangan','inventory:*':'Kelola inventaris','finance:*':'Kelola keuangan'

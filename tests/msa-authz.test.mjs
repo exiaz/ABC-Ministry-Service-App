@@ -62,6 +62,7 @@ test('Phase 2 catalog activates eight permissions; contact category denies org g
   for(const code of ['partners:read','partners:write','partner-contact:read','team:read','partners:kinds:manage','divisions:manage','tags:define','tags:assign'])assert.equal(permissionCatalog[code].status,'active',code);
   for(const role of ['org-manager','supervisor','staff'])for(const code of ['partners:read','partners:write','partner-contact:read','divisions:manage'])assert.ok(systemRoles[role].permissions.includes(code));
   for(const role of ['org-manager','supervisor'])assert.ok(systemRoles[role].permissions.includes('tags:assign'));
+  for(const code of ['stories:read','stories:write']){assert.equal(permissionCatalog[code].status,'active',code);for(const role of ['org-manager','supervisor','staff','platform-superadmin'])assert.ok(systemRoles[role].permissions.includes(code),role+code);for(const role of ['volunteer','leader','org-viewer'])assert.ok(!systemRoles[role].permissions.includes(code),role+code);}
   assert.equal(systemRoles.staff.permissions.includes('tags:assign'),false);
   // Lama: platform-superadmin bervolunteer juga ditolak. Baru: Superadmin absolut (K1), sama dengan students:private:read.
   assert.equal(allowed({actor:actor(undefined,{category:'volunteer'}),grants:[grant('org-manager')],permission:'partner-contact:read'}),false);

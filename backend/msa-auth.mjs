@@ -135,6 +135,10 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     const service=()=>partners??=import('./msa-partners.mjs').then(({createMsaPartners})=>createMsaPartners({db,root,auth,core:api.core,assertLocal,now}));
     api.partners=Object.fromEntries(['kinds','saveKind','list','detail','save','contacts','saveContact'].map(name=>[name,async(...args)=>(await service())[name](...args)]));
     api.partners.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Direktori mitra uji tidak aktif.');api.core.enabled();};
+    let stories;
+    const storiesService=()=>stories??=import('./msa-stories.mjs').then(({createMsaStories})=>createMsaStories({db,root,auth,core:api.core,assertLocal,now}));
+    api.stories=Object.fromEntries(['list','create','save'].map(name=>[name,async(...args)=>(await storiesService())[name](...args)]));
+    api.stories.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Katalog cerita uji tidak aktif.');api.core.enabled();};
     let volunteers;
     const volunteersService=()=>volunteers??=import('./msa-volunteers.mjs').then(({createMsaVolunteers})=>createMsaVolunteers({db,root,auth,core:api.core,assertLocal,now}));
     api.volunteers=Object.fromEntries(['list','detail','candidates','save','contact','saveContact'].map(name=>[name,async(...args)=>(await volunteersService())[name](...args)]));
