@@ -106,7 +106,7 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
         void attendance.mutate('correct',{records:[{studentId:form.get('studentId'),status:form.get('status')}],reason:form.get('reason').trim()},s.data.revision);
       });
     }else{
-      openModal('Tinjau dan selesaikan absensi',body+`<div class="info-box ${incomplete||future?'warning-box':''}">${incomplete?'Masih ada siswa Belum Diabsen. Pilih status setiap siswa secara eksplisit sebelum menyelesaikan. Tidak ada perubahan otomatis menjadi Tidak Hadir.':future?'Tanggal pelayanan belum tiba. Draf tetap tersimpan.':'Semua siswa sudah ditandai. Konfirmasikan untuk menyelesaikan absensi di server.'}</div>`,cancel+`<button class="btn primary" type="submit" ${incomplete||future?'disabled':''}>Ya, selesaikan absensi</button>`,()=>{
+      openModal('Tinjau dan selesaikan absensi',body+`<div class="info-box ${incomplete||future?'warning-box':''}">${future?'Tanggal pelayanan belum tiba. Draf tetap tersimpan.':incomplete?`${s.students.filter(r=>r.status==='unmarked').length} siswa Belum Diabsen akan dicatat Tidak Hadir saat absensi diselesaikan. Batal mempertahankan draf.`:'Semua siswa sudah ditandai. Konfirmasikan untuk menyelesaikan absensi di server.'}</div>`,cancel+`<button class="btn primary" type="submit" ${future?'disabled':''}>Ya, selesaikan absensi</button>`,()=>{
         closeModal();if(captured!==epoch||scope!==selected)return;
         void attendance.mutate('finalize',{confirm:true},s.data.revision);
       });

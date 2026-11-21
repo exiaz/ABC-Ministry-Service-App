@@ -58,7 +58,8 @@ export {};
  * Actions: read/save/finalize/correct. Mutations require expectedRevision and
  * idempotencyKey; save/correct accept explicit record patches, finalize requires
  * confirm:true. A completed batch requires correction with a reason, then an
- * explicit finalization again. unmarked is never converted to absent.
+ * explicit finalization again. Finalize converts remaining unmarked records to
+ * absent (ATT-2, 21 Nov 2026) and lists them in the history entry's autoAbsentStudentIds.
  * Server snapshot determines historical enrollment; new batches capture active
  * enrollment once. Transactions include auth, relations, roster, service guard,
  * revision, immutable history and receipts. Failures never fall back to memory.

@@ -106,11 +106,15 @@ export function createEmulatorAttendance({db,root,credentials,now}){
         if(action==='correct'&&batch?.state!=='completed')conflict('Koreksi hanya tersedia untuk absensi selesai.');
         if(action!=='correct'&&batch?.state==='completed')conflict('Absensi selesai terkunci. Gunakan koreksi.');
         const at=new Date(now()).toISOString();
+        let autoAbsent=[];
         if(action==='finalize'){
           const date=visit.date;
           if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)conflict('Tanggal pelayanan tidak valid.');
           if(date>new Date(now()+7*3600000).toISOString().slice(0,10))conflict('Pelayanan mendatang belum dapat diselesaikan.');
-          if(!batch||!records.length||records.some(r=>r.status==='unmarked'))conflict('Tandai seluruh siswa secara eksplisit sebelum menyelesaikan absensi.');
+          if(!batch||!records.length)conflict('Sesi tanpa siswa tidak dapat diselesaikan.');
+          // ATT-2 (21 Nov 2026): unmarked becomes absent at finalize. The draft revision keeps its unmarked snapshot.
+          autoAbsent=records.filter(r=>r.status==='unmarked').map(r=>r.studentId);
+          if(autoAbsent.length)records=records.map(r=>r.status==='unmarked'?{...r,status:'absent',updatedAt:at}:r);
         }else{
           const allowed=new Set(records.map(r=>r.studentId));
           if(command.records.some(r=>!allowed.has(r.studentId)))deny();
@@ -124,7 +128,7 @@ export function createEmulatorAttendance({db,root,credentials,now}){
         await authorize();
         const history=rev=>col('attendanceHistory').doc(hash(JSON.stringify([batchId,rev])));
         if(batch&&revision===0)tx.create(history(0),{batchId,revision:0,action:'baseline',at,previousUpdatedAt:batch.updatedAt??null,snapshot:batch});
-        tx.create(history(next.revision),{batchId,revision:next.revision,action,at,deviceId:proof.deviceId,credentialId:hash(authorization.slice(7)),reason:command.reason??null,...(backupOperator?{backupAssignmentId:backupOperator.assignmentId,backupMentorId:backupOperator.mentorId}:{}),...(personalOperator?{actorUid:personalOperator.uid,accountRevision:personalOperator.accountRevision,identityLinkRevision:personalOperator.linkRevision,deviceAssociationRevision:personalOperator.associationRevision}:{}),snapshot:next});
+        tx.create(history(next.revision),{batchId,revision:next.revision,action,at,deviceId:proof.deviceId,credentialId:hash(authorization.slice(7)),reason:command.reason??null,...(action==='finalize'?{autoAbsentStudentIds:autoAbsent}:{}),...(backupOperator?{backupAssignmentId:backupOperator.assignmentId,backupMentorId:backupOperator.mentorId}:{}),...(personalOperator?{actorUid:personalOperator.uid,accountRevision:personalOperator.accountRevision,identityLinkRevision:personalOperator.linkRevision,deviceAssociationRevision:personalOperator.associationRevision}:{}),snapshot:next});
         tx.set(stored?.ref??col('sessions').doc(batchId),next);
         // All group mutations for a service share this guard. It prevents a
         // moved student from being claimed twice by concurrent first writers.

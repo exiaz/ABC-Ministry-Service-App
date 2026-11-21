@@ -56,11 +56,10 @@ test('Draft writes preserve unmarked; finalization requires confirmation, all ex
   let r=await f.call('PUT',patch(0,[mark('fictional-1','present')]),nextFriday);assert.equal(r.status,200);
   let draft=await r.json();const batchId=draft.batchId;
   assert.equal(draft.state,'draft');assert.equal(draft.revision,1);assert.equal(draft.records[1].status,'unmarked');
-  assert.equal((await f.call('POST',finalize(1),nextFriday,'/finalize')).status,409);
   r=await f.call('PUT',patch(1,[mark('fictional-2','unmarked')]),nextFriday);assert.equal(r.status,200);
   f.advance(1000);
-  assert.equal((await f.call('POST',finalize(2),nextFriday,'/finalize')).status,409);
   assert.equal((await f.call('POST',{...finalize(2),confirm:false},nextFriday,'/finalize')).status,400);
+  assert.equal((await f.read(nextFriday)).state,'draft');
   assert.equal((await f.call('PUT',patch(2,[mark('fictional-2','excused')]),nextFriday)).status,200);
   const submit=finalize(3);r=await f.call('POST',submit,nextFriday,'/finalize');assert.equal(r.status,200);
   const completed=await r.json();assert.equal(completed.state,'completed');assert.equal(completed.revision,4);assert.equal(completed.batchId,batchId);assert.ok(completed.finalizedAt);
@@ -69,6 +68,20 @@ test('Draft writes preserve unmarked; finalization requires confirmation, all ex
   assert.equal((await f.call('PUT',patch(4,[mark('fictional-1','absent')]),nextFriday)).status,409);
   assert.equal((await f.read()).records[0].status,'present');
   assert.equal((await f.data('attendanceHistory')).length,4);assert.equal((await f.data('sessions')).length,2);
+});
+
+test('ATT-2: finalize records remaining unmarked students as absent, keeps the unmarked draft snapshot and lists them in history',async t=>{
+  const f=await fixture(t);
+  assert.equal((await f.call('PUT',patch(0,[mark('fictional-1','present')]),nextFriday)).status,200);
+  f.advance(1000);
+  const r=await f.call('POST',finalize(1),nextFriday,'/finalize');assert.equal(r.status,200);
+  const done=await r.json();assert.equal(done.state,'completed');
+  assert.deepEqual(done.records.map(x=>x.status),['present','absent']);
+  const history=(await f.data('attendanceHistory')).sort((a,b)=>a.revision-b.revision);
+  const draftEntry=history.find(h=>h.revision===1),finalEntry=history.find(h=>h.action==='finalize');
+  assert.equal(draftEntry.snapshot.records[1].status,'unmarked');assert.equal(draftEntry.autoAbsentStudentIds,undefined);
+  assert.deepEqual(finalEntry.autoAbsentStudentIds,['fictional-2']);assert.equal(finalEntry.snapshot.records[1].status,'absent');
+  assert.equal((await f.call('POST',finalize(0),groupTwo,'/finalize')).status,409); // empty session still rejected
 });
 
 test('Corrections preserve exact historical baseline and every version, timestamps, stable IDs, and require refinalization',async t=>{
@@ -182,9 +195,7 @@ test('Receipts persist across adapter restart; rescheduling preserves session an
     const proof={deviceId:f.device.deviceId};
     assert.deepEqual(await restarted.attendance.executeAuthorized({authorization:'Bearer '+f.device.token,proof,scope:nextFriday,action:'save',body}),initial);
   }finally{await restarted.close();}
-  assert.equal((await f.call('POST',finalize(1),nextFriday,'/finalize')).status,409); // still unmarked
-  assert.equal((await f.call('PUT',patch(1,[mark('fictional-2','absent')]),nextFriday)).status,200);
-  assert.equal((await f.call('POST',finalize(2),nextFriday,'/finalize')).status,200);
+  assert.equal((await f.call('POST',finalize(1),nextFriday,'/finalize')).status,200); // fictional-2 still unmarked → absent (ATT-2)
   assert.equal((await f.read(nextFriday)).batchId,initial.batchId);
   const original=(await f.root.collection('sessions').doc('fictional-batch').get()).data();
   await f.root.collection('sessions').doc('fictional-duplicate').set({...original,id:'fictional-duplicate'});

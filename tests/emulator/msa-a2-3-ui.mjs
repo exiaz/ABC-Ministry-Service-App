@@ -34,7 +34,7 @@ test('A2.3 Chrome personal Mentor login, required activation/proof association, 
     const confirm=modal.locator('button[type=submit]');
     const review=page.locator('[data-action=secure-review]');
     await review.click();
-    assert.equal(await confirm.isDisabled(),true);
+    assert.equal(await confirm.isDisabled(),false);
     await modal.getByRole('button',{name:'Batal'}).click();
     assert.equal((await batchRef.get()).data().revision,draft.revision);
     await page.locator('[data-action=secure-present][data-id=fictional-2]').click();
