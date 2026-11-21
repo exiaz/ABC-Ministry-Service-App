@@ -85,7 +85,7 @@ test('ADR §8 #2 HTTP: supervisor changes permanent and temporary mentors atomic
   const frozen=[...before.docs.filter(d=>d.data().effectiveFrom<today).map(d=>['defaultMentorAssignments',d.id]),...past.docs.filter(d=>d.data().serviceDate<today).map(d=>['mentorAssignmentSnapshots',d.id])];
   const digest=async()=>createHash('sha256').update(JSON.stringify(await Promise.all(frozen.map(async([name,id])=>(await col(name).doc(id).get()).data())))).digest('hex'),original=await digest();
   const response=await f.request(path,undefined,session.token);assert.equal(response.status,200);const body=await response.json();
-  assert.equal(body.canChange,true);assert.ok(body.groups.some(g=>g.id===primary.groupId));
+  assert.equal(body.canChange,true);assert.equal(body.groups.find(g=>g.id===primary.groupId)?.canChange,true);
   const permanent=path+'/'+primary.groupId+'/permanent',v=control({mentorId:'mentor-chriz',effectiveFrom:date(2)});
   assert.equal((await f.request(permanent,v,session.token)).status,200);assert.equal((await f.request(permanent,v,session.token)).status,200);
   assert.equal((await f.request(permanent,control({mentorId:'mentor-chriz',effectiveFrom:date(-1)}),session.token)).status,400);

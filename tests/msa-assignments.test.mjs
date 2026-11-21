@@ -178,7 +178,7 @@ test('2D mentor HTTP mutations preserve historical hashes, sync future snapshots
   assert.equal(effectiveMentor(model(),'group','future').mentorId,'mentor-lupi');assert.equal(effectiveMentor(model(),'group','past').mentorId,'mentor-old');
   assert.equal(digest(),before);assert.equal([...f.data.keys()].filter(k=>k.startsWith('mentorAssignmentEvents/')).length,2);
   assert.ok(model().mentorAssignmentSnapshots.some(s=>s.serviceSessionId==='future'&&s.source==='temporary'));
-  const list=await (await fetch(base)).json();assert.equal(list.canChange,true);assert.equal(list.groups[0].sessions.length,2);assert.equal(list.mentors.length,2);assert.ok(!JSON.stringify(list).includes('PRIVATE'));
+  const list=await (await fetch(base)).json();assert.equal(list.canChange,true);assert.equal(list.groups[0].canChange,true);assert.equal(list.groups[0].sessions.length,2);assert.equal(list.mentors.length,2);assert.ok(!JSON.stringify(list).includes('PRIVATE'));
   await rejects(()=>a.changeMentor(u,'org-a','group','permanent',control({mentorId:'mentor-lupi',effectiveFrom:date(2),existingId:saved.id,expectedRevision:7})),409);
   await rejects(()=>a.changeMentor(u,'org-a','group','permanent',control({mentorId:'mentor-chriz',effectiveFrom:date(4),existingId:'baseline'})),409);
   await a.changeMentor(u,'org-a','group','permanent',control({mentorId:'mentor-lupi',effectiveFrom:date(2),existingId:saved.id,expectedRevision:1}));assert.equal(f.data.get('defaultMentorAssignments/'+saved.id).revision,2);assert.equal(digest(),before);
@@ -195,7 +195,7 @@ test('2C HTTP routes, safe mentor adapter, program scope portal module, service 
   assert.equal((await fetch(base+'?resourceType=event&resourceId=event')).status,200);assert.equal((await fetch(base+'?resourceId=event&resourceId=event')).status,400);
   f.put('msaCoreLegacySources','org-a',{organizationId:'org-a',namespace:f.root.id,status:'active',scopes:[{groupId:'group',schoolId:'school',serviceSessionId:'visit'}]});
   f.put('groups','group',{id:'group',schoolId:'school',name:'Kelompok fiktif'});f.put('mentors','mentor',{id:'mentor',name:'Mentor fiktif'});f.put('defaultMentorAssignments','default',{id:'default',groupId:'group',mentorId:'mentor',effectiveFrom:'2026-01-01'});
-  const mentor=await (await fetch(base+'/mentors')).json();assert.equal(mentor.groups[0].mentor.mentorId,'mentor');assert.equal(mentor.canChange,true);
+  const mentor=await (await fetch(base+'/mentors')).json();assert.equal(mentor.groups[0].mentor.mentorId,'mentor');assert.equal(mentor.canChange,true);assert.equal(mentor.groups[0].canChange,true);
   assert.equal((await post(base+'/mentors',{})).status,400);assert.equal(f.data.has('msaAssignments/mentor'),false);
   f.data.get('msaRoleGrants/giver').scope={type:'program',organizationId:'org-a',programId:'program'};
   const access=createMsaAccess({...f,now:()=>NOW,accounts:{authorizeManager:async()=>{throw Object.assign(Error('Ditolak'),{status:403});}}});
@@ -205,4 +205,34 @@ test('2C HTTP routes, safe mentor adapter, program scope portal module, service 
   const wired=createMsaAuthentication({...f,registrationEnabled:true,config:{},assertLocal:()=>{}});t.after(()=>wired.close());assert.ok(wired.assignments);assert.equal((await wired.assignments.preview(f.actor,'org-a',spec())).maxValidUntil,NOW+500000);
   for(const flag of ['ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3']){process.env[flag]='0';assert.equal((await fetch(base+'?resourceType=event&resourceId=event')).status,503);await rejects(()=>f.api.preview(f.actor,'org-a',spec()),503);process.env[flag]='1';}
   const outside=fixture(t,{namespace:'operational'});await rejects(()=>outside.api.preview(outside.actor,'org-a',spec()),503);
+});
+
+test('2C catalogue works for program-only supervisors and fails closed without any program or event access',async t=>{
+  const empty=fixture(t);for(const k of [...empty.data.keys()])if(/^msa(CorePrograms|ServiceEvents)\//.test(k))empty.data.delete(k);
+  assert.deepEqual(await empty.api.catalog(empty.actor,'org-a'),{programs:[],events:[]});
+  const f=fixture(t),a=f.api,u=f.actor;
+  f.put('msaCorePrograms','other-program',{id:'other-program',organizationId:'org-a',name:'Program lain',status:'active',validUntil:NOW+1000000});
+  f.put('msaServiceEvents','other-event',{id:'other-event',name:'Pelayanan lain',organizationId:'org-a',programId:'other-program',startAt:NOW,status:'published'});
+  f.data.get('msaRoleGrants/giver').scope={type:'program',organizationId:'org-a',programId:'program'};
+  const all=await a.catalog(u,'org-a');
+  assert.deepEqual(all.programs.map(p=>p.id),['program']);assert.deepEqual(all.events.map(e=>e.id).sort(),['event','event-2']);
+  await rejects(()=>a.catalog(u,'org-a',{programId:'other-program'}),403);
+  f.data.get('msaRoleGrants/giver').scope={type:'program',organizationId:'org-a',programId:'no-such-program'};
+  await rejects(()=>a.catalog(u,'org-a'),403);
+  f.data.get('msaRoleGrants/giver').status='revoked';
+  await rejects(()=>a.catalog(u,'org-a'),403);
+});
+
+test('2C mentor tab reports canChange per group; a group-level restriction does not fail the tab or the server re-check',async t=>{
+  const f=fixture(t),a=f.api,u=f.actor;
+  f.grant('giver','supervisor','supervisor');
+  f.put('msaCoreLegacySources','org-a',{organizationId:'org-a',namespace:f.root.id,status:'active',scopes:[{schoolId:'school',groupId:'group',serviceSessionId:'s1'},{schoolId:'school',groupId:'group-2',serviceSessionId:'s2'}]});
+  for(const [id,name] of [['group','Kelompok A'],['group-2','Kelompok B']])f.put('groups',id,{id,schoolId:'school',name});
+  f.put('mentors','mentor',{id:'mentor',name:'Mentor fiktif'});
+  f.put('msaRestrictions','deny-group-2',{id:'deny-group-2',uid:'supervisor',status:'active',permission:'assignments:manage',scope:{type:'group',organizationId:'org-a',namespace:f.root.id,schoolId:'school',groupId:'group-2'}});
+  const res=await a.mentors(u,'org-a'),flag=Object.fromEntries(res.groups.map(g=>[g.id,g.canChange]));
+  assert.deepEqual(flag,{group:true,'group-2':false});assert.equal(res.canChange,true);
+  await rejects(()=>a.changeMentor(u,'org-a','group-2','permanent',control({mentorId:'mentor',effectiveFrom:'2099-01-01'})),403);
+  f.put('msaRestrictions','deny-group',{id:'deny-group',uid:'supervisor',status:'active',permission:'assignments:manage',scope:{type:'group',organizationId:'org-a',namespace:f.root.id,schoolId:'school',groupId:'group'}});
+  assert.equal((await a.mentors(u,'org-a')).canChange,false);
 });

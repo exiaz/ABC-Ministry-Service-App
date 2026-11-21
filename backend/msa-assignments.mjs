@@ -100,7 +100,7 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
     if(!decision.allowed)fail(403,decision.reasons.join(' '));
     return {a,p,recipient};
   }
-  async function mentorSource(tx,actor,org,at,groupId){
+  async function mentorSource(tx,actor,org,at,groupId,soft){
     const input=await access(tx,actor,org,'assignments:manage',at);
     const source=(await tx.get(col('msaCoreLegacySources').doc(org))).data();
     if(source?.status!=='active'||source.namespace!==root.id||source.organizationId!==org)denied();
@@ -109,8 +109,9 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
     const group=(await tx.get(col('groups').doc(groupId))).data();
     if(group?.id!==groupId||!source.scopes.some(s=>validRosterScope(s)&&s.schoolId===group.schoolId&&s.groupId===groupId))denied();
     const resource={...input.resource,type:'group',id:groupId,groupId,schoolId:group.schoolId,namespace:root.id,legacySource:source};
-    if(!evaluate({...input,resource,permission:'assignments:manage'}).allowed)denied();
-    return group;
+    const allowed=evaluate({...input,resource,permission:'assignments:manage'}).allowed;
+    if(!allowed&&!soft)denied();
+    return soft?{...group,canChange:allowed}:group;
   }
   async function mentorModel(tx,group){
     const model={groups:[group],mentors:await rows(tx,col('mentors'))};
@@ -124,11 +125,12 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
     enabled,
     async catalog(actor,org,{programId}={}){enabled();return db.runTransaction(async tx=>{
       const at=now(),type=programId?'program':'organization',key=programId??org;
-      await access(tx,actor,org,'assignments:manage',at,type,key);
+      if(programId)await access(tx,actor,org,'assignments:manage',at,type,key);
       const programs=await rows(tx,col('msaCorePrograms').where('organizationId','==',org)),events=await rows(tx,col('msaServiceEvents').where('organizationId','==',org));
       const available=[];for(const p of programs){try{await access(tx,actor,org,'assignments:manage',at,'program',p.id);available.push({id:p.id,name:p.name});}catch(e){if(e.status!==403)throw e;}}
       const services=[];for(const e of events){if(programId&&e.programId!==programId)continue;try{await access(tx,actor,org,'assignments:manage',at,'event',e.id);services.push({id:e.id,name:e.name,programId:e.programId,startAt:e.startAt});}catch(error){if(error.status!==403)throw error;}}
-      await access(tx,actor,org,'assignments:manage',at,type,key);return {programs:available.filter(p=>!programId||p.id===programId),events:services};
+      if(programId)await access(tx,actor,org,'assignments:manage',at,type,key);else if(!available.length&&!services.length)await access(tx,actor,org,'assignments:manage',at);
+      return {programs:available.filter(p=>!programId||p.id===programId),events:services};
     });},
     async preview(actor,org,v){enabled();const type=assignmentInput(v);return db.runTransaction(async tx=>{
       const at=now(),input=await access(tx,actor,org,'assignments:manage',at,type,v.resourceId);
@@ -196,11 +198,11 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
       const at=now(),source=await mentorSource(tx,actor,org,at),groups=[],mentors=await rows(tx,col('mentors')),today=jakartaToday(new Date(at));
       for(const scope of source.scopes){
         if(!validRosterScope(scope)||groups.some(g=>g.id===scope.groupId))continue;
-        const group=await mentorSource(tx,actor,org,at,scope.groupId);if(group.schoolId!==scope.schoolId)continue;
+        const group=await mentorSource(tx,actor,org,at,scope.groupId,true);if(group.schoolId!==scope.schoolId)continue;
         const model=await mentorModel(tx,group),history=model.defaultMentorAssignments;
-        groups.push({id:group.id,schoolId:group.schoolId,name:group.name,mentor:defaultMentorAt(model,group.id,today),history:history.map(h=>({id:h.id,mentorId:h.mentorId,effectiveFrom:h.effectiveFrom,disabledFrom:h.disabledFrom??null,revision:h.revision??0})),sessions:model.serviceSessions.filter(v=>!v.legacy&&v.date>=today).map(v=>({id:v.id,date:v.date,override:model.sessionMentorOverrides.filter(o=>o.serviceSessionId===v.id).map(o=>({id:o.id,mentorId:o.mentorId,revision:o.revision??0}))}))});
+        groups.push({id:group.id,schoolId:group.schoolId,name:group.name,canChange:group.canChange,mentor:defaultMentorAt(model,group.id,today),history:history.map(h=>({id:h.id,mentorId:h.mentorId,effectiveFrom:h.effectiveFrom,disabledFrom:h.disabledFrom??null,revision:h.revision??0})),sessions:model.serviceSessions.filter(v=>!v.legacy&&v.date>=today).map(v=>({id:v.id,date:v.date,override:model.sessionMentorOverrides.filter(o=>o.serviceSessionId===v.id).map(o=>({id:o.id,mentorId:o.mentorId,revision:o.revision??0}))}))});
       }
-      await access(tx,actor,org,'assignments:manage',at);return {groups,canChange:true,mentors:selectableMentors({mentors}).map(({id,name})=>({id,name}))};
+      await access(tx,actor,org,'assignments:manage',at);return {groups,canChange:groups.some(g=>g.canChange),mentors:selectableMentors({mentors}).map(({id,name})=>({id,name}))};
     });},
     async changeMentor(actor,org,groupId,type,value,serviceSessionId){
       enabled();
