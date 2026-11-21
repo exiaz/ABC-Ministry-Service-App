@@ -201,9 +201,9 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 
 | # | Paket | Pemilik | Bergantung pada | Keterangan |
 |---|---|---|---|---|
-| 1 | Penutupan Fase 1: sisa backend kecil | Worker Claude (scan Haiku → Sonnet), per kelompok kecil | — | Probe Mentor `/` 404 (sejak `1658bf7`), ATT-2 "Belum diabsen", CSP `img-src data:`, token `local-msa-setup` |
-| 2 | Lengkapi 2C Assignment Manager (PARTIAL) | Worker Claude atau Codex, pilihan pengguna per paket | — | Termasuk katalog penugasan supervisor (`programId`) dan `canChange` per kelompok di tab Mentor; dibutuhkan skenario 2 Fase 1 |
-| 3 | Lengkapi paket "mutasi Mentor/PIC program" (label commit 2D, PARTIAL) | Worker Claude atau Codex, pilihan pengguna per paket | #2 disarankan | Lihat catatan penamaan 2D di bawah |
+| 1 | ✅ Penutupan Fase 1: sisa backend kecil (selesai 21 Nov) | Worker Claude (scan Haiku → Sonnet) | — | Probe Mentor sudah beres di `a927335`; CSP ditutup (ikon CSS, CSP tetap ketat); halaman penyiapan `39b888a`; ATT-2 `bc2950d` (Belum Diabsen → Tidak Hadir saat finalisasi) |
+| 2 | ✅ Lengkapi 2C Assignment Manager (selesai 21 Nov) | Worker Claude | — | Katalog supervisor program + `canChange` per kelompok `ee3e882`; pemetaan Kelompok→program bertanggal efektif `95c6f7b` |
+| 3 | ✅ Paket "mutasi Mentor/PIC program" (label 2D, ditutup 21 Nov tanpa kode baru) | Orkestrator | — | Akses HTTP PIC program sudah ada sejak `872f5b0` (di balik flag AUTHZ + namespace `test-`); dialog PIC lengkap. Verifikasi `stage3 --program-pic` 4/4 dan `--assignments` 5/5 dengan flag ([scan](2026-11-21-claude-haiku-scan-2d.md)). Keputusan terbuka: gerbang `test-` untuk produksi; dasbor/agenda untuk PIC program |
 | 4 | 2B Event diperluas (mockup M2) | Worker per paket | 2A (selesai) | Paket Fase 2 berikutnya menurut `docs/msa-plan/SPEC-fase2.md` §5; belum ada commit 2B |
 | 5 | Keputusan pengguna | Pengguna | — | Flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3` di luar pilot (unit + `stage3 --assignments` dengan flag kini PASS, `7c3848b`); keputusan H2; tiga pertanyaan workbook (§7); penghapusan worktree `agent/*` |
 | 6 | Uji manual pengguna | Pengguna | — | Perangkat fisik, Safari/iOS, pembaca layar; cek juga nama PIC dan tombol "Salin kode" |
