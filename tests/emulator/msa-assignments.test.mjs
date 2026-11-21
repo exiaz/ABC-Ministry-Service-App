@@ -102,3 +102,25 @@ test('ADR §8 #2 HTTP: supervisor changes permanent and temporary mentors atomic
   assert.equal((await col('mentorAssignmentEvents').where('type','==','temporary').get()).docs.filter(d=>d.data().next.serviceSessionId==='mentor-future').length,1);
   assert.equal((await f.root.collection('msaAssignments').where('type','==','mentor').get()).size,0);
 });
+
+test('Kelompok-program link HTTP: Admin maps a group to a program; the program supervisor then manages only that group, until the link ends',async t=>{
+  const f=await authzFixture(t),admin=await f.account(),supervisor=await f.account(),adminSession=await f.signIn(admin),programSession=await f.signIn(supervisor);
+  await f.putGrant('link-admin',admin.uid,'supervisor',f.orgScope(coreOrgA));
+  await f.putGrant('link-program-supervisor',supervisor.uid,'supervisor',{type:'program',organizationId:coreOrgA,programId:'link-program'});
+  await f.root.collection('msaCorePrograms').doc('link-program').set({id:'link-program',organizationId:coreOrgA,name:'Program tautan fiktif',status:'active',revision:1});
+  await f.root.collection('msaCoreLegacySources').doc(coreOrgA).set({organizationId:coreOrgA,namespace:f.root.id,status:'active',scopes:[primary]});
+  for(const id of ['mentor-lupi','mentor-chriz'])await f.root.collection('mentors').doc(id).set({id,name:'Mentor fiktif '+id});
+  const today=jakartaToday(),date=days=>new Date(Date.parse(today+'T12:00:00Z')+days*86400000).toISOString().slice(0,10),path=base(coreOrgA)+'/assignments',group=path+'/mentors/'+primary.groupId+'/permanent',program=path+'/groups/'+primary.groupId+'/program';
+  const asAdmin=(p,v)=>f.request(p,v,adminSession.token),asProgram=(p,v)=>f.request(p,v,programSession.token);
+  assert.equal((await asProgram(path+'/mentors')).status,403);assert.equal((await asProgram(group,control({mentorId:'mentor-chriz',effectiveFrom:date(1)}))).status,403);
+  const link=control({programId:'link-program',effectiveFrom:today});
+  assert.equal((await asProgram(program,link)).status,403);
+  assert.equal((await asAdmin(program,link)).status,200);assert.equal((await asAdmin(program,link)).status,200);assert.equal((await asAdmin(program,control({programId:null,effectiveFrom:today}))).status,409);
+  const listed=await (await asProgram(path+'/mentors')).json(),mine=listed.groups.find(g=>g.id===primary.groupId);
+  assert.equal(mine.programId,'link-program');assert.equal(mine.canChange,true);assert.equal(mine.programLinks,undefined);assert.equal(listed.canLink,false);
+  assert.equal((await asProgram(group,control({mentorId:'mentor-chriz',effectiveFrom:date(1)}))).status,200);
+  assert.equal((await asProgram(path+'/mentors/outside/permanent',control({mentorId:'mentor-chriz',effectiveFrom:date(2)}))).status,403);
+  assert.equal((await asAdmin(program,control({programId:null,effectiveFrom:today,expectedRevision:1}))).status,200);
+  assert.equal((await asProgram(path+'/mentors')).status,403);assert.equal((await asProgram(group,control({mentorId:'mentor-lupi',effectiveFrom:date(3)}))).status,403);
+  assert.equal((await f.root.collection('msaGroupProgramLinks').get()).size,2);
+});

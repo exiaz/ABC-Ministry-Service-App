@@ -100,19 +100,33 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
     if(!decision.allowed)fail(403,decision.reasons.join(' '));
     return {a,p,recipient};
   }
-  async function mentorSource(tx,actor,org,at,groupId,soft){
-    const input=await access(tx,actor,org,'assignments:manage',at);
+  // Org-scope snapshot plus the active legacy source. No permission is decided here: program-only actors fail the org gate by design.
+  async function mentorBase(tx,actor,org,at){
+    const input=await context(tx,actor,org,at);
     const source=(await tx.get(col('msaCoreLegacySources').doc(org))).data();
     if(source?.status!=='active'||source.namespace!==root.id||source.organizationId!==org)denied();
     if(!Array.isArray(source.scopes)||source.scopes.length>200)fail(409,'Batas kelompok pilot tercapai atau sumber tidak valid.');
-    if(!groupId)return source;
+    return {input,source,orgAllowed:evaluate({...input,permission:'assignments:manage'}).allowed};
+  }
+  const linkRows=(tx,org,groupId)=>rows(tx,col('msaGroupProgramLinks').where('organizationId','==',org).where('groupId','==',groupId));
+  const linkOrder=(a,b)=>a.effectiveFrom.localeCompare(b.effectiveFrom)||a.revision-b.revision;
+  // Active program of a group on a Jakarta date, read from the server only. Fail closed: a missing, foreign or inactive program is "unmapped".
+  async function activeProgram(tx,org,links,today){
+    const row=links.filter(l=>l.effectiveFrom<=today).sort(linkOrder).at(-1);
+    if(!row?.programId)return null;
+    const program=(await tx.get(col('msaCorePrograms').doc(row.programId))).data();
+    return program?.id===row.programId&&program.organizationId===org&&program.status==='active'?{id:program.id,name:program.name}:null;
+  }
+  async function mentorGroup(tx,{input,source},org,at,groupId,soft){
     const group=(await tx.get(col('groups').doc(groupId))).data();
     if(group?.id!==groupId||!source.scopes.some(s=>validRosterScope(s)&&s.schoolId===group.schoolId&&s.groupId===groupId))denied();
-    const resource={...input.resource,type:'group',id:groupId,groupId,schoolId:group.schoolId,namespace:root.id,legacySource:source};
+    const links=await linkRows(tx,org,groupId),program=await activeProgram(tx,org,links,jakartaToday(new Date(at)));
+    const resource={...input.resource,type:'group',id:groupId,groupId,schoolId:group.schoolId,namespace:root.id,legacySource:source,programId:program?.id??null};
     const allowed=evaluate({...input,resource,permission:'assignments:manage'}).allowed;
     if(!allowed&&!soft)denied();
-    return soft?{...group,canChange:allowed}:group;
+    return {...group,program,links,canChange:allowed};
   }
+  const mentorSource=async(tx,actor,org,at,groupId)=>mentorGroup(tx,await mentorBase(tx,actor,org,at),org,at,groupId);
   async function mentorModel(tx,group){
     const model={groups:[group],mentors:await rows(tx,col('mentors'))};
     for(const name of ['defaultMentorAssignments','sessionMentorOverrides','mentorAssignmentSnapshots'])model[name]=await rows(tx,col(name).where('groupId','==',group.id));
@@ -195,17 +209,47 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
       },{type:value.programId?'program':'organization',resourceId:value.programId??org});
     },
     async mentors(actor,org){enabled();return db.runTransaction(async tx=>{
-      const at=now(),source=await mentorSource(tx,actor,org,at),groups=[],mentors=await rows(tx,col('mentors')),today=jakartaToday(new Date(at));
+      const at=now(),base=await mentorBase(tx,actor,org,at),{source,orgAllowed}=base,groups=[],mentors=await rows(tx,col('mentors')),today=jakartaToday(new Date(at));
+      // Program-only actors pass the org gate only through per-group evaluation; anyone else is denied before group reads.
+      if(!orgAllowed&&!base.input.grants?.some(g=>g.scope?.type==='program'))denied();
       for(const scope of source.scopes){
         if(!validRosterScope(scope)||groups.some(g=>g.id===scope.groupId))continue;
-        const group=await mentorSource(tx,actor,org,at,scope.groupId,true);if(group.schoolId!==scope.schoolId)continue;
-        const model=await mentorModel(tx,group),history=model.defaultMentorAssignments;
-        groups.push({id:group.id,schoolId:group.schoolId,name:group.name,canChange:group.canChange,mentor:defaultMentorAt(model,group.id,today),history:history.map(h=>({id:h.id,mentorId:h.mentorId,effectiveFrom:h.effectiveFrom,disabledFrom:h.disabledFrom??null,revision:h.revision??0})),sessions:model.serviceSessions.filter(v=>!v.legacy&&v.date>=today).map(v=>({id:v.id,date:v.date,override:model.sessionMentorOverrides.filter(o=>o.serviceSessionId===v.id).map(o=>({id:o.id,mentorId:o.mentorId,revision:o.revision??0}))}))});
+        const group=await mentorGroup(tx,base,org,at,scope.groupId,true);if(group.schoolId!==scope.schoolId||!orgAllowed&&!group.canChange)continue;
+        const model=await mentorModel(tx,group),history=model.defaultMentorAssignments,links=group.links.sort(linkOrder);
+        groups.push({id:group.id,schoolId:group.schoolId,name:group.name,canChange:group.canChange,programId:group.program?.id??null,programName:group.program?.name??null,...(orgAllowed?{programLinks:links.map(l=>({id:l.id,programId:l.programId,effectiveFrom:l.effectiveFrom,revision:l.revision})),programRevision:links.at(-1)?.revision??0}:{}),mentor:defaultMentorAt(model,group.id,today),history:history.map(h=>({id:h.id,mentorId:h.mentorId,effectiveFrom:h.effectiveFrom,disabledFrom:h.disabledFrom??null,revision:h.revision??0})),sessions:model.serviceSessions.filter(v=>!v.legacy&&v.date>=today).map(v=>({id:v.id,date:v.date,override:model.sessionMentorOverrides.filter(o=>o.serviceSessionId===v.id).map(o=>({id:o.id,mentorId:o.mentorId,revision:o.revision??0}))}))});
       }
-      await access(tx,actor,org,'assignments:manage',at);return {groups,canChange:groups.some(g=>g.canChange),mentors:selectableMentors({mentors}).map(({id,name})=>({id,name}))};
+      if(!groups.length&&!orgAllowed)denied();
+      await context(tx,actor,org,at);return {groups,canChange:groups.some(g=>g.canChange),canLink:orgAllowed,mentors:selectableMentors({mentors}).map(({id,name})=>({id,name}))};
     });},
+    // Admin (org-scope assignments:manage) sets or ends the effective-dated Kelompok-to-program link. Rows are append-only; a later row supersedes.
+    async setGroupProgram(actor,org,groupId,value){
+      enabled();coreMutationInput(value,['programId','effectiveFrom']);
+      if(!id(groupId)||value.programId!==null&&!id(value.programId)||typeof value.effectiveFrom!=='string'||!/^\d{4}-\d\d-\d\d$/.test(value.effectiveFrom)||new Date(value.effectiveFrom+'T00:00:00Z').toISOString().slice(0,10)!==value.effectiveFrom)fail(400,'Data program kelompok tidak valid.');
+      return db.runTransaction(async tx=>{
+        const at=now(),base=await mentorBase(tx,actor,org,at),group=await mentorGroup(tx,base,org,at,groupId),today=jakartaToday(new Date(at));
+        if(!base.orgAllowed)denied();
+        const receipt=col('msaAssignmentReceipts').doc(hash(actor.uid+':'+value.requestId)),fingerprint=hash(JSON.stringify([org,groupId,'program-link',stable(value)])),prior=(await tx.get(receipt)).data();
+        if(prior){if(prior.fingerprint!==fingerprint)fail(409,'ID pengajuan telah digunakan.');return prior.result;}
+        const links=group.links.sort(linkOrder),last=links.at(-1);
+        if((last?.revision??0)!==value.expectedRevision)fail(409,'Program kelompok telah berubah. Muat ulang sebelum mencoba lagi.');
+        if(value.effectiveFrom<today||last&&value.effectiveFrom<last.effectiveFrom)fail(400,'Tanggal berlaku tidak boleh sebelum hari ini (WIB) atau sebelum penetapan terakhir.');
+        if(links.length>=200)fail(409,'Batas riwayat program kelompok tercapai.');
+        if(value.programId!==null){
+          const program=(await tx.get(col('msaCorePrograms').doc(value.programId))).data();
+          if(program?.id!==value.programId||program.organizationId!==org||program.status!=='active')fail(400,'Program tidak ditemukan atau tidak aktif di organisasi ini.');
+        }
+        const row={id:org+'__'+group.schoolId+'__'+groupId+'__r'+((last?.revision??0)+1),organizationId:org,schoolId:group.schoolId,groupId,programId:value.programId,effectiveFrom:value.effectiveFrom,revision:(last?.revision??0)+1,createdAt:at,createdBy:actor.uid};
+        await mentorSource(tx,actor,org,at,groupId);enabled();if(!await actor.check())denied();
+        const result={updated:true,id:row.id,revision:row.revision},audit=l=>l?{id:l.id,groupId:l.groupId,programId:l.programId,effectiveFrom:l.effectiveFrom,revision:l.revision}:null;
+        tx.create(col('msaGroupProgramLinks').doc(row.id),row);
+        tx.create(col('msaCoreAudit').doc(randomUUID()),{actorUid:actor.uid,operation:'group-program-linked',organizationId:org,reason:value.reason.trim(),previous:audit(last),next:audit(row),at});
+        tx.create(receipt,{fingerprint,result});return result;
+      });
+    },
     async changeMentor(actor,org,groupId,type,value,serviceSessionId){
       enabled();
+      // The auth adapter forwards only listed method names; the program-link route reaches setGroupProgram through here.
+      if(type==='program')return api.setGroupProgram(actor,org,groupId,value);
       if(!id(groupId)||!['permanent','temporary'].includes(type)||type==='temporary'&&!id(serviceSessionId))fail(400,'Pilih kelompok dan jenis penugasan Mentor.');
       coreMutationInput({...value,expectedRevision:value?.expectedRevision??0},['mentorId','effectiveFrom','existingId']);
       if(!id(value.mentorId)||value.existingId!==undefined&&!id(value.existingId)||type==='temporary'&&value.effectiveFrom!==undefined)fail(400,'Data penugasan Mentor tidak valid.');

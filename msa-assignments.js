@@ -141,19 +141,22 @@ const mentorName=id=>st.mentorData?.mentors?.find(m=>m.id===id)?.name??'Mentor t
 async function tabMentor(host,mine){
   loading(host);const res=await call('/assignments/mentors');if(stale(mine))return;
   if(!res.ok)return failView(host,res);
-  st.mentorData=res.data;const groups=res.data.groups??[],canChange=res.data.canChange===true,mentors=res.data.mentors??[],today=isoDay(Date.now());host.removeAttribute('aria-busy');
+  st.mentorData=res.data;const groups=res.data.groups??[],canChange=res.data.canChange===true,canLink=res.data.canLink===true,mentors=res.data.mentors??[],today=isoDay(Date.now());host.removeAttribute('aria-busy');
   const why=(gid,kind,text)=>'<p class="ui-caption asg-why" id="asg-why-'+kind+'-'+uiEsc(gid)+'">'+uiIcon('info')+uiEsc(text)+'</p>';
   host.innerHTML='<div class="asg-card asg-summary"><div><h2>Mentor tetap per kelompok</h2><p class="ui-caption">'+(canChange?'Mentor tetap berlaku mulai tanggal efektif; pengganti hanya untuk satu sesi. Riwayat lama tetap tersimpan.':'Anda dapat melihat penugasan Mentor, tetapi tidak dapat mengubahnya.')+'</p></div>'+(canChange?'':'<span class="asg-pill">'+uiIcon('eye')+'Hanya baca</span>')+'</div>'
     +(res.data.notice?'<p class="asg-note" role="note">'+uiIcon('info')+uiEsc(res.data.notice)+'</p>':'')
     +(groups.length?'<ul class="asg-list asg-cards">'+groups.map(g=>{
-      const can=canChange&&g.canChange!==false,sessions=g.sessions??[],noMentor=!mentors.length,noSession=!sessions.length;
+      const can=canChange&&g.canChange!==false,link=canLink&&g.canChange!==false,sessions=g.sessions??[],noMentor=!mentors.length,noSession=!sessions.length;
       const planned=(g.history??[]).filter(h=>h.effectiveFrom>today&&!h.disabledFrom),overrides=sessions.filter(s=>(s.override??[]).length);
       return '<li class="asg-card asg-mentor" data-group="'+uiEsc(g.id)+'"><strong>'+uiEsc(g.name)+'</strong><span>Mentor tetap: '+uiEsc(g.mentor?.name||'Belum ada Mentor')+'</span><span class="ui-caption">'+(g.mentor?.effectiveFrom?'Berlaku sejak '+uiEsc(fmtDay(g.mentor.effectiveFrom)):'Belum ada tanggal berlaku')+'</span>'
+        +(canLink||g.programName?'<span>Program: '+uiEsc(g.programName||'Belum dipetakan')+'</span>':'')
+        +(link?'<div class="asg-actions"><button type="button" class="ui-btn ui-btn--secondary" data-program-link="'+uiEsc(g.id)+'">Tetapkan program mulai tanggal…</button></div>':'')
         +(can?'<div class="asg-actions"><button type="button" class="ui-btn ui-btn--secondary" data-mentor-perm="'+uiEsc(g.id)+'"'+(noMentor?' disabled aria-describedby="asg-why-perm-'+uiEsc(g.id)+'"':'')+'>Ganti Mentor mulai tanggal…</button>'
           +'<button type="button" class="ui-btn ui-btn--secondary" data-mentor-temp="'+uiEsc(g.id)+'"'+(noMentor||noSession?' disabled aria-describedby="asg-why-temp-'+uiEsc(g.id)+'"':'')+'>Pengganti untuk satu sesi</button></div>'
           +(noMentor?why(g.id,'perm','Belum ada Mentor yang dapat dipilih.')+why(g.id,'temp','Belum ada Mentor yang dapat dipilih.'):noSession?why(g.id,'temp','Belum ada sesi mendatang untuk kelompok ini.'):''):'')
         +(planned.length?'<div><h4>Rencana pergantian</h4><ul class="asg-list">'+planned.map(h=>'<li class="asg-row"><div class="asg-row__body"><strong>'+uiEsc(mentorName(h.mentorId))+'</strong><span>Mulai '+uiEsc(fmtDay(h.effectiveFrom))+'</span></div>'+(can?'<button type="button" class="ui-btn ui-btn--tertiary" data-mentor-perm="'+uiEsc(g.id)+'" data-existing="'+uiEsc(h.id)+'">Ubah rencana</button>':'')+'</li>').join('')+'</ul></div>':'')
         +(overrides.length?'<div><h4>Pengganti per sesi</h4><ul class="asg-list">'+overrides.map(s=>'<li class="asg-row"><div class="asg-row__body"><strong>'+uiEsc(mentorName(s.override[0].mentorId))+'</strong><span>Sesi '+uiEsc(fmtDay(s.date))+'</span></div>'+(can?'<button type="button" class="ui-btn ui-btn--tertiary" data-mentor-temp="'+uiEsc(g.id)+'" data-session="'+uiEsc(s.id)+'">Ubah pengganti</button>':'')+'</li>').join('')+'</ul></div>':'')
+        +((g.programLinks??[]).length?'<details class="asg-past"><summary>Riwayat program ('+g.programLinks.length+')'+uiIcon('chevron-down')+'</summary><ul>'+g.programLinks.map(l=>'<li>'+uiEsc(l.programId?programName(l.programId)||'Program tidak diketahui':'Tanpa program')+' · mulai '+uiEsc(fmtDay(l.effectiveFrom))+'</li>').join('')+'</ul></details>':'')
         +((g.history??[]).length?'<details class="asg-past"><summary>Riwayat ('+g.history.length+')'+uiIcon('chevron-down')+'</summary><ul>'+g.history.map(h=>'<li>'+uiEsc(mentorName(h.mentorId))+' · mulai '+uiEsc(fmtDay(h.effectiveFrom))+(h.disabledFrom?' · berhenti '+uiEsc(fmtDay(h.disabledFrom)):'')+'</li>').join('')+'</ul></details>':'')+'</li>';
     }).join('')+'</ul>':'<p class="asg-empty">Belum ada kelompok dalam kewenangan Anda.</p>');
 }
@@ -180,6 +183,22 @@ function mentorDialog(g,type,existingId,sessionId){
       const res=await call('/assignments/mentors/'+enc(g.id)+(perm?'/permanent':'/sessions/'+enc(sid)+'/temporary'),{method:'POST',body:mutation($('asg-reason').value,row?.revision??0,extra)});
       if(!res.ok){if(res.status===409)void tabMentor($('asg-panel'),++seq);return {error:errText(res)};}
       return {done:perm?'Mentor tetap '+mentorName(mentorId)+' berlaku mulai '+fmtDay(eff)+'.':'Pengganti '+mentorName(mentorId)+' disimpan untuk sesi '+fmtDay(sess(sid).date)+'.',reload:()=>tabMentor($('asg-panel'),++seq)};
+    }});
+}
+
+// Dialog program kelompok (hanya Admin organisasi). Pemetaan bertanggal efektif dan hanya menambah baris; program dan hak akses diputuskan server.
+function programDialog(g){
+  const today=isoDay(Date.now()),cur=g.programLinks?.at(-1)?.programId??'';
+  openDialog({title:'Tetapkan program '+g.name,intro:'Pemetaan berlaku mulai tanggal efektif dan menentukan supervisor program yang dapat mengatur Mentor kelompok ini. Riwayat tetap tersimpan.',submit:'Simpan',
+    fields:selectField('asg-prog','Program',[['','Belum dipetakan (akhiri pemetaan)'],...catalog.programs.map(p=>[p.id,p.name])],cur,'')
+      +field('asg-eff','Berlaku mulai','<input id="asg-eff" class="ui-input" type="date" min="'+today+'" required value="'+today+'" aria-describedby="asg-eff-hint">','Tidak boleh sebelum hari ini (WIB).')
+      +reasonField()+'<label class="ui-check-label"><input type="checkbox" id="asg-confirm"> <span>Saya sudah memeriksa program dan tanggalnya.</span></label>',
+    async onSubmit(){
+      const eff=$('asg-eff').value;
+      if(!$('asg-confirm').checked)return {error:'Centang konfirmasi sebelum menyimpan.'};if(!eff)return {error:'Pilih tanggal efektif.'};
+      const res=await call('/assignments/groups/'+enc(g.id)+'/program',{method:'POST',body:mutation($('asg-reason').value,g.programRevision??0,{programId:$('asg-prog').value||null,effectiveFrom:eff})});
+      if(!res.ok){if(res.status===409)void tabMentor($('asg-panel'),++seq);return {error:errText(res)};}
+      return {done:'Program kelompok '+g.name+' disimpan, berlaku mulai '+fmtDay(eff)+'.',reload:()=>tabMentor($('asg-panel'),++seq)};
     }});
 }
 
@@ -376,6 +395,7 @@ function onClick(e){
   if(t.dataset.end&&a)return endDialog(a,a.resource.type==='program'?reloadProgram:reloadEvent);
   if(t.dataset.move&&a)return moveDialog(a,reloadEvent);
   if(t.dataset.mentorPerm||t.dataset.mentorTemp){const g=st.mentorData?.groups.find(x=>x.id===(t.dataset.mentorPerm??t.dataset.mentorTemp));if(g&&!t.disabled)mentorDialog(g,t.dataset.mentorPerm?'permanent':'temporary',t.dataset.existing,t.dataset.session);return;}
+  if(t.dataset.programLink){const g=st.mentorData?.groups.find(x=>x.id===t.dataset.programLink);if(g)programDialog(g);return;}
   if(t.dataset.editDivision)return divisionDialog(st.divisionsData.divisions.find(d=>d.id===t.dataset.editDivision));
   if(t.dataset.editTag)return tagDialog(st.tagData.tags.find(x=>x.id===t.dataset.editTag));
   if(t.dataset.tagPerson){void loadAccountTags(t.dataset.tagPerson,t.dataset.name);return;}

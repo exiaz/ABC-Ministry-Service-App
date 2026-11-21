@@ -236,3 +236,50 @@ test('2C mentor tab reports canChange per group; a group-level restriction does 
   f.put('msaRestrictions','deny-group',{id:'deny-group',uid:'supervisor',status:'active',permission:'assignments:manage',scope:{type:'group',organizationId:'org-a',namespace:f.root.id,schoolId:'school',groupId:'group'}});
   assert.equal((await a.mentors(u,'org-a')).canChange,false);
 });
+
+test('Kelompok-program link: Admin sets an append-only effective-dated link; program supervisors manage only mapped groups',async t=>{
+  let clock=NOW;const f=fixture(t,{now:()=>clock}),a=f.api,prog=f.actor,admin={uid:'recipient',revision:1,check:async()=>true};
+  const day=ms=>jakartaToday(new Date(ms)),date=n=>day(clock+n*86400000),link=(actor,g,v)=>a.setGroupProgram(actor,'org-a',g,control(v));
+  f.data.get('msaAccounts/recipient').category='supervisor';f.grant('admin','recipient','supervisor');
+  Object.assign(f.data.get('msaRoleGrants/giver'),{scope:{type:'program',organizationId:'org-a',programId:'program'},validUntil:undefined});
+  f.put('msaCorePrograms','other-program',{id:'other-program',organizationId:'org-a',name:'Program lain',status:'active'});
+  f.put('msaCorePrograms','archived',{id:'archived',organizationId:'org-a',name:'Arsip',status:'archived'});
+  f.put('msaCorePrograms','foreign',{id:'foreign',organizationId:'org-b',name:'Asing',status:'active'});
+  f.put('msaCoreLegacySources','org-a',{organizationId:'org-a',namespace:f.root.id,status:'active',scopes:['g1','g2','g3'].map(g=>({schoolId:'school',groupId:g,serviceSessionId:'s-'+g}))});
+  for(const g of ['g1','g2','g3'])f.put('groups',g,{id:g,schoolId:'school',name:'Kelompok '+g});
+  f.put('groups','g4',{id:'g4',schoolId:'school',name:'Di luar sumber'});
+  for(const m of ['mentor-lupi','mentor-chriz'])f.put('mentors',m,{id:m,name:'Mentor '+m});
+  f.put('defaultMentorAssignments','base',{id:'base',groupId:'g1',mentorId:'mentor-lupi',effectiveFrom:'0001-01-01',baseline:true});
+  const change=(g,patch={})=>a.changeMentor(prog,'org-a',g,'permanent',control({mentorId:'mentor-chriz',effectiveFrom:date(1),...patch}));
+  const ids=async actor=>(await a.mentors(actor,'org-a')).groups.map(g=>g.id);
+  // Unmapped: the program supervisor is denied on read and write; the org-scope Admin sees every group.
+  await rejects(()=>a.mentors(prog,'org-a'),403);await rejects(()=>change('g1'),403);
+  const all=await a.mentors(admin,'org-a');assert.deepEqual(all.groups.map(g=>g.id),['g1','g2','g3']);assert.equal(all.canLink,true);assert.equal(all.groups[0].programId,null);assert.equal(all.groups[0].programRevision,0);
+  // Only Admin sets the link; invalid input and targets are rejected.
+  await rejects(()=>link(prog,'g1',{programId:'program',effectiveFrom:date(0)}),403);
+  await rejects(()=>link({uid:'other',revision:1,check:async()=>true},'g1',{programId:'program',effectiveFrom:date(0)}),403);
+  for(const programId of ['archived','foreign','missing'])await rejects(()=>link(admin,'g1',{programId,effectiveFrom:date(0)}),400);
+  for(const effectiveFrom of [date(-1),'2027-02-30','bukan-tanggal'])await rejects(()=>link(admin,'g1',{programId:'program',effectiveFrom}),400);
+  await rejects(()=>link(admin,'g4',{programId:'program',effectiveFrom:date(0)}),403);await rejects(()=>link(admin,'missing',{programId:'program',effectiveFrom:date(0)}),403);
+  await rejects(()=>link(admin,'g1',{programId:'program',effectiveFrom:date(0),expectedRevision:3}),409);
+  assert.deepEqual([...f.data.keys()].filter(k=>k.startsWith('msaGroupProgramLinks/')),[]);
+  // Map g1 now, g2 to another program, g3 from a future date.
+  const v=control({programId:'program',effectiveFrom:date(0)}),first=await a.setGroupProgram(admin,'org-a','g1',v);
+  assert.deepEqual(await a.setGroupProgram(admin,'org-a','g1',v),first);await rejects(()=>a.setGroupProgram(admin,'org-a','g1',{...v,programId:'other-program'}),409);
+  await link(admin,'g2',{programId:'other-program',effectiveFrom:date(0)});await link(admin,'g3',{programId:'program',effectiveFrom:date(2)});
+  assert.equal([...f.data.keys()].filter(k=>k.startsWith('msaGroupProgramLinks/')).length,3);
+  assert.deepEqual(await ids(prog),['g1']);const mine=(await a.mentors(prog,'org-a')).groups[0];
+  assert.equal(mine.programId,'program');assert.equal(mine.programName,'Program fiktif');assert.equal(mine.canChange,true);assert.ok(!('programLinks' in mine));
+  assert.equal((await change('g1')).updated,true);await rejects(()=>change('g2'),403);await rejects(()=>change('g3'),403);await rejects(()=>change('g4'),403);
+  const org=(await a.mentors(admin,'org-a')).groups;assert.deepEqual(org.map(g=>g.programId),['program','other-program',null]);assert.equal(org[0].programRevision,1);assert.equal(org[0].programLinks.length,1);
+  // The link becomes effective on its date; before that the program supervisor has no access to g3.
+  clock+=2*86400000;assert.deepEqual(await ids(prog),['g1','g3']);await change('g3',{effectiveFrom:date(1)});
+  // Ending the link removes access; earlier rows stay untouched and a later row supersedes them.
+  const old=structuredClone(f.data.get('msaGroupProgramLinks/'+first.id));
+  await a.setGroupProgram(admin,'org-a','g1',control({programId:null,effectiveFrom:date(0),expectedRevision:1}));
+  assert.deepEqual(f.data.get('msaGroupProgramLinks/'+first.id),old);assert.equal([...f.data.keys()].filter(k=>k.startsWith('msaGroupProgramLinks/org-a__school__g1')).length,2);
+  assert.deepEqual(await ids(prog),['g3']);await rejects(()=>change('g1',{effectiveFrom:date(3)}),403);
+  assert.equal([...f.data.values()].filter(r=>r.operation==='group-program-linked').length,4);
+  // A program that is archived later stops granting access (fail closed).
+  f.data.get('msaCorePrograms/program').status='archived';await rejects(()=>a.mentors(prog,'org-a'),403);
+});

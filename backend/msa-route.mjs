@@ -84,7 +84,8 @@ export async function invitationsRoute({req,url,authorization,local,adminAuthent
 
 export async function assignmentsRoute({req,url,authorization,local,adminAuthentication,send}){
   const mentor=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/assignments\/mentors\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/(permanent|sessions\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/temporary)$/.exec(url.pathname);
-  const match=mentor?[null,mentor[1],'assignments','mentors']: /^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/(assignments|divisions|tags|account-tags)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
+  const link=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/assignments\/groups\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/program$/.exec(url.pathname);
+  const match=mentor?[null,mentor[1],'assignments','mentors']:link?[null,link[1],'assignments','groups']: /^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/(assignments|divisions|tags|account-tags)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
   if(!match)return false;
   const [,org,kind,key,subkey]=match,a1=adminAuthentication?.a1,api=a1?.assignments;
   if(!local||!api)fail(503,'Pengelolaan penugasan uji tidak aktif.');
@@ -94,6 +95,7 @@ export async function assignmentsRoute({req,url,authorization,local,adminAuthent
   else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
   const filter=allowed=>{if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Parameter penugasan tidak valid.');return Object.fromEntries(url.searchParams);};
   if(mentor){filter([]);if(!['POST','PUT'].includes(req.method))fail(405,'Metode penugasan Mentor tidak diizinkan.');send(200,await api.changeMentor(actor,org,mentor[2],mentor[3]==='permanent'?'permanent':'temporary',await json(req),mentor[4]));return true;}
+  if(link){filter([]);if(req.method!=='POST')fail(405,'Metode program kelompok tidak diizinkan.');send(200,await api.changeMentor(actor,org,link[2],'program',await json(req)));return true;}
   if(req.method==='GET'){
     if(kind==='assignments'&&!subkey){
       if(!key){send(200,await api.list(actor,org,filter(['resourceType','resourceId'])));return true;}
