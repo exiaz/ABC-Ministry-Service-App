@@ -37,7 +37,8 @@ test('2B validates optional fields: blank counts stay null, bad URL/negative/ove
   assert.equal(eventInput({...base2b(),storyIds:ids.slice(0,20)}).storyIds.length,20);
 });
 function stub2b(t){
-  const keys=['ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1'],prior=keys.map(k=>process.env[k]);process.env.ABC_MSA_STAGE9A='1';process.env.ABC_MSA_STAGE9B1='1';
+  // This stub covers the legacy event-grant path, so the AUTHZ flags that stage3 may export are cleared.
+  const keys=['ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1','ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3'],prior=keys.map(k=>process.env[k]);process.env.ABC_MSA_STAGE9A='1';process.env.ABC_MSA_STAGE9B1='1';delete process.env.ABC_MSA_AUTHZ;delete process.env.ABC_MSA_AUTHZ_M3;
   t.after(()=>keys.forEach((k,i)=>prior[i]===undefined?delete process.env[k]:process.env[k]=prior[i]));
   const data=new Map(),put=(n,k,r)=>data.set(n+'/'+k,structuredClone(r)),at=(o,p)=>p.split('.').reduce((x,k)=>x?.[k],o);
   const query=(name,filters=[])=>({name,filters,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>query(name,[...filters,[k,v]]),limit:()=>query(name,filters)});
