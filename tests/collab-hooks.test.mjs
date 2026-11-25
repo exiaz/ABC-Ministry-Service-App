@@ -291,3 +291,98 @@ test('penulisan tanpa session_id/tool_use_id ditolak (gagal tertutup); baca teta
   assert.equal(bare({command: 'npm install'}, 'Bash').denied, true);
   assert.equal(bare({command: 'git status'}, 'Bash').denied, false);
 });
+
+test('adapter Antigravity modern: write_file/edit_file, fast-path, dan Stop fullyIdle', () => {
+  hook('codex', {hook_event_name: 'Stop', session_id: 'CX', cwd: repo});
+  hook('antigravity', {conversationId: 'AG1', workspacePaths: [repo], fullyIdle: true}, {event: 'Stop'});
+  const ag = (name, args, i, session = 'AG-MOD') => hook('antigravity', {toolCall: {name, args}, stepIdx: i, conversationId: session, workspacePaths: [repo]}, {event: 'PreToolUse'});
+  const stateFile = path.join(repo, '.git', 'msa-coord', 'state.json');
+  try {
+    assert.equal(ag('write_file', {Path: file('a.txt'), Content: 'x'}, 1).denied, false);
+    assert.equal(pre('AG-CONFLICT', 'Write', {file_path: file('a.txt')}).denied, true);
+    assert.equal(pre('AG-CONFLICT', 'Write', {file_path: file('b.txt')}).denied, false);
+    stop('AG-CONFLICT');
+    const before = readFileSync(stateFile, 'utf8');
+    for (const tool of ['read_file', 'exit_plan_mode', 'update_focus']) {
+      assert.deepEqual(ag(tool, {Path: file('a.txt')}, 2, 'AG-FAST').out, {decision: 'allow'}, tool);
+    }
+    assert.deepEqual(hook('antigravity', {conversationId: 'AG-FAST', stepIdx: 3, toolCall: {name: 'edit_file', args: {Path: file('a.txt')}}}, {event: 'PostToolUse'}).out, {});
+    assert.equal(readFileSync(stateFile, 'utf8'), before);
+    assert.equal(ag('edit_file', {Path: file('b.txt'), Target: 'b', Replacement: 'z'}, 4, 'AG-EDIT').denied, false);
+    assert.equal(pre('AG-OTHER', 'Write', {file_path: file('b.txt')}).denied, true);
+    assert.deepEqual(hook('antigravity', {conversationId: 'AG-EDIT', workspacePaths: [repo], fullyIdle: false}, {event: 'Stop'}).out, {decision: 'stop'});
+    assert.equal(pre('AG-OTHER', 'Write', {file_path: file('b.txt')}).denied, true);
+    assert.deepEqual(hook('antigravity', {conversationId: 'AG-EDIT', workspacePaths: [repo], fullyIdle: true}, {event: 'Stop'}).out, {decision: 'stop'});
+    assert.equal(pre('AG-OTHER', 'Write', {file_path: file('b.txt')}).denied, false);
+  } finally {
+    stop('AG-CONFLICT'); stop('AG-OTHER');
+    hook('antigravity', {conversationId: 'AG-MOD', workspacePaths: [repo], fullyIdle: true}, {event: 'Stop'});
+    hook('antigravity', {conversationId: 'AG-EDIT', workspacePaths: [repo], fullyIdle: true}, {event: 'Stop'});
+  }
+});
+
+test('Antigravity manage_task kill melepaskan klaim shell hanya untuk sesi yang cocok', () => {
+  const ag = (event, stepIdx, tool, args, session = 'AG-KILL') => hook('antigravity', {conversationId: session, workspacePaths: [repo], stepIdx, toolCall: {name: tool, args}}, {event});
+  try {
+    assert.equal(ag('PreToolUse', 42, 'run_command', {CommandLine: 'npm test'}).denied, false);
+    assert.equal(pre('KILL-OTHER', 'Write', {file_path: file('a.txt')}).denied, true);
+    assert.equal(ag('PostToolUse', 43, 'manage_task', {Action: 'kill', TaskId: 'OTHER/task-42'}).status, 0);
+    assert.equal(pre('KILL-OTHER', 'Write', {file_path: file('a.txt')}).denied, true);
+    assert.equal(ag('PostToolUse', 44, 'manage_task', {Action: 'kill', TaskId: 'AG-KILL/task-42'}).status, 0);
+    assert.equal(pre('KILL-OTHER', 'Write', {file_path: file('a.txt')}).denied, false);
+  } finally {
+    hook('antigravity', {conversationId: 'AG-KILL', workspacePaths: [repo], fullyIdle: true}, {event: 'Stop'});
+    stop('KILL-OTHER');
+  }
+});
+
+test('pekerja Antigravity terdelegasi menolak swarm/run_workflow/define_subagent/agy.exe', () => {
+  const env = {MSA_DELEGATED: '1', MSA_TASK_ID: 'child-ag', MSA_MODE: 'write'};
+  for (const tool of ['swarm', 'run_workflow', 'define_subagent']) {
+    const res = hook('antigravity', {conversationId: 'AG-DEL', stepIdx: 1, workspacePaths: [repo], toolCall: {name: tool, args: {}}}, {event: 'PreToolUse', env});
+    assert.equal(res.denied, true, tool);
+    assert.match(res.reason, /NESTED_DELEGATION/);
+  }
+  const cli = hook('antigravity', {conversationId: 'AG-DEL', stepIdx: 2, workspacePaths: [repo], toolCall: {name: 'run_command', args: {CommandLine: 'agy.exe --mode plan'}}}, {event: 'PreToolUse', env});
+  assert.equal(cli.denied, true);
+  assert.match(cli.reason, /NESTED_DELEGATION/);
+});
+
+test('mutex recovery serial membersihkan mutex pemilik mati secara atomik', () => {
+  const coord = createCoord(repo);
+  const mutexDir = path.join(coord.dir, 'mutex'), recoveryDir = path.join(coord.dir, 'mutex-recovery');
+  mkdirSync(mutexDir, {recursive: true});
+  writeFileSync(path.join(mutexDir, 'owner'), String(2 ** 22 - 1));
+  try {
+    assert.ok(Array.isArray(coord.list()));
+    assert.equal(existsSync(mutexDir), false);
+    assert.equal(existsSync(recoveryDir), false);
+  } finally {
+    rmSync(mutexDir, {recursive: true, force: true});
+    rmSync(recoveryDir, {recursive: true, force: true});
+  }
+});
+
+test('konflik lintas workspace memeriksa state global dan tool Antigravity tak dikenal ditolak saat delegasi', () => {
+  const globalState = path.join(repo, '.git', 'msa-coord', 'test-global-state.json');
+  const aAbs = canonical(file('a.txt'));
+  writeFileSync(globalState, JSON.stringify({version: 2, tasks: {'global-live': {id: 'global-live', agent: 'claude', worktree: canonical(path.join(repo, '..', 'other-ws')), scopes: [aAbs], ephemeral: {}, pid: process.pid, leaseUntil: Date.now() + 600000}}}));
+  try {
+    const blocked = pre('CROSS-A', 'Write', {file_path: file('a.txt')}, {env: {MSA_GLOBAL_COORD_STATE: globalState}});
+    assert.equal(blocked.denied, true);
+    assert.match(blocked.reason, /SCOPE_CONFLICT/);
+    assert.equal(pre('CROSS-B', 'Write', {file_path: file('b.txt')}, {env: {MSA_GLOBAL_COORD_STATE: globalState}}).denied, false);
+    stop('CROSS-B');
+    writeFileSync(globalState, JSON.stringify({version: 2, tasks: {'global-dead': {id: 'global-dead', agent: 'claude', worktree: canonical(path.join(repo, '..', 'other-ws')), scopes: [aAbs], ephemeral: {}, pid: 2 ** 22 - 1, leaseUntil: Date.now() - 1}}}));
+    assert.equal(pre('CROSS-A', 'Write', {file_path: file('a.txt')}, {env: {MSA_GLOBAL_COORD_STATE: globalState}}).denied, false);
+    stop('CROSS-A');
+    const delEnv = {MSA_DELEGATED: '1', MSA_TASK_ID: 'child-ag-unclass', MSA_MODE: 'write'};
+    const unclass = hook('antigravity', {conversationId: 'AG-UNCLASS', stepIdx: 1, workspacePaths: [repo], toolCall: {name: 'call_mcp_tool', args: {ServerName: 'x'}}}, {event: 'PreToolUse', env: delEnv});
+    assert.equal(unclass.denied, true);
+    assert.match(unclass.reason, /UNCLASSIFIED_WORKER_TOOL/);
+    assert.deepEqual(hook('antigravity', {conversationId: 'AG-UNCLASS', stepIdx: 2, workspacePaths: [repo], toolCall: {name: 'read_file', args: {Path: file('a.txt')}}}, {event: 'PreToolUse', env: delEnv}).out, {decision: 'allow'});
+  } finally {
+    stop('CROSS-A'); stop('CROSS-B');
+    rmSync(globalState, {force: true});
+  }
+});

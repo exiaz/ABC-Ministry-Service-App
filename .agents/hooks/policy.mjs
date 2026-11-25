@@ -63,7 +63,7 @@ export function splitShell(src) {
 }
 
 const READ_CMDS = new Set(['ls', 'dir', 'cat', 'type', 'head', 'tail', 'wc', 'grep', 'egrep', 'fgrep', 'rg', 'pwd', 'echo', 'printf', 'which', 'where', 'where.exe', 'whoami', 'date', 'sort', 'uniq', 'diff', 'cut', 'tr', 'stat', 'file', 'du', 'df', 'printenv', 'test', '[', 'true', 'false', 'sleep', 'basename', 'dirname', 'realpath', 'readlink', 'tree', 'hostname', 'cd', 'pushd', 'popd', 'set-location', 'get-content', 'get-childitem', 'select-string', 'get-location', 'test-path', 'get-item', 'get-process', 'measure-object', 'write-output', 'write-host', 'get-command', 'get-date', 'get-filehash', 'resolve-path', 'format-list', 'format-table', 'select-object', 'where-object', 'sort-object', 'foreach-object', 'convertfrom-json', 'convertto-json', 'gc', 'gci', 'ls.exe']);
-const AGENT_CLIS = new Set(['codex', 'codex.cmd', 'claude', 'claude.exe', 'agy', 'agy.cmd', 'antigravity', 'antigravity.cmd', 'gemini']);
+const AGENT_CLIS = new Set(['codex', 'codex.cmd', 'claude', 'claude.exe', 'agy', 'agy.cmd', 'agy.exe', 'antigravity', 'antigravity.cmd', 'gemini']);
 const GIT_DENY = new Set(['commit', 'merge', 'push', 'reset', 'rebase', 'clean', 'stash', 'switch', 'checkout', 'restore', 'revert', 'cherry-pick', 'pull', 'am', 'update-ref', 'gc', 'prune', 'rm', 'mv']);
 const GIT_READ = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'blame', 'grep', 'describe', 'cat-file', 'check-ignore', 'shortlog', 'merge-base', 'for-each-ref', 'rev-list', 'diff-tree', 'diff-files', 'diff-index', 'name-rev', 'show-ref', 'version', 'help', 'whatchanged', 'count-objects', 'ls-remote', 'check-attr', 'var']);
 const base = s => s.replace(/^.*[\\/]/, '').toLowerCase();

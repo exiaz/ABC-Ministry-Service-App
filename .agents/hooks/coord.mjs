@@ -27,7 +27,7 @@ const scopeContains = (scope, target) => {
 export const overlaps = (a, b) => scopeContains(a, b) || scopeContains(b, a);
 
 export function createCoord(cwd) {
-  const dir = path.join(commonDir(cwd), 'msa-coord'), stateFile = path.join(dir, 'state.json'), mutex = path.join(dir, 'mutex'), auditFile = path.join(dir, 'audit.log');
+  const dir = path.join(commonDir(cwd), 'msa-coord'), stateFile = path.join(dir, 'state.json'), mutex = path.join(dir, 'mutex'), recovery = path.join(dir, 'mutex-recovery'), auditFile = path.join(dir, 'audit.log');
   mkdirSync(dir, {recursive: true});
   const audit = (event, data) => { try { appendFileSync(auditFile, JSON.stringify({t: new Date().toISOString(), event, ...data}) + '\n'); } catch {} };
   function lock() {
@@ -36,7 +36,15 @@ export function createCoord(cwd) {
       catch (e) {
         if (e.code !== 'EEXIST') throw e;
         let owner = NaN; try { owner = Number(readFileSync(path.join(mutex, 'owner'), 'utf8')); } catch {}
-        if (Number.isSafeInteger(owner) && owner > 0 && !alive(owner)) { rmSync(mutex, {recursive: true, force: true}); continue; } // jangan ambil mutex yang pemiliknya belum diketahui
+        if (Number.isSafeInteger(owner) && owner > 0 && !alive(owner)) {
+          try { mkdirSync(recovery); } catch (re) { if (re.code !== 'EEXIST') throw re; sleep(20); continue; }
+          try {
+            let current = NaN; try { current = Number(readFileSync(path.join(mutex, 'owner'), 'utf8')); } catch {}
+            // Serialize reapers and re-read ownership: never delete a newly acquired mutex.
+            if (current === owner && !alive(current)) rmSync(mutex, {recursive: true, force: true});
+          } finally { rmSync(recovery, {recursive: true, force: true}); }
+          continue;
+        } // jangan ambil mutex yang pemiliknya belum diketahui
         sleep(20);
       }
     }

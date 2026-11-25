@@ -115,3 +115,73 @@ test('Native event payloads release exact shell claims on denial, failure and ba
   f.hook('PostToolBatch', {tool_calls: [{tool_use_id: 'still-running'}]});
   assert.deepEqual(f.coord.get(sessionTaskId('codex', 'parent-session')).ephemeral, {});
 });
+
+test('Antigravity native session identity delegates to Claude cleanly', t => {
+  const f = setup(t);
+  const guardPath = path.join(f.root, '.agents/hooks/collab-guard.mjs');
+  const start = spawnSync(process.execPath, [guardPath, 'antigravity', 'SessionStart'], {cwd: f.root, env: {...process.env, MSA_DELEGATED: ''}, encoding: 'utf8', input: JSON.stringify({conversationId: 'ag-parent', workspacePaths: [f.root]})});
+  assert.equal(start.status, 0, start.stderr);
+  const r = f.run(['--agent', 'antigravity', '--session', 'ag-parent'], {CODEX_THREAD_ID: '', CODEX_SESSION_ID: '', MSA_NATIVE_AGENT: '', MSA_NATIVE_SESSION_ID: ''});
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.result.parent, sessionTaskId('antigravity', 'ag-parent'));
+  assert.equal(r.result.released, true);
+});
+
+test('Antigravity worker delegation requires isolated probe proof, verifies stream-json contract, and unlocks read', t => {
+  const f = setup(t);
+  const hooksFile = path.join(f.root, 'agy-hooks.json'), globalGuardFile = path.join(f.root, 'global-guard.mjs');
+  writeFileSync(hooksFile, '{}'); writeFileSync(globalGuardFile, '// fixture');
+  const agyScript = path.join(f.root, 'mock-agy.mjs'), agyCli = path.join(f.root, process.platform === 'win32' ? 'agy.cmd' : 'agy');
+  writeFileSync(agyScript, [
+    "import {createInterface} from 'node:readline';",
+    "import {spawnSync} from 'node:child_process';",
+    "import {readFileSync, writeFileSync} from 'node:fs';",
+    "import path from 'node:path';",
+    "if (process.argv.includes('--version')) { console.log('1.5.16'); process.exit(0); }",
+    "const cwd = process.cwd(), hook = path.join(cwd, '.agents/hooks/collab-guard.mjs'), sess = 'ag-mock-sess';",
+    "const callHook = (ev, idx, name, args) => JSON.parse(spawnSync(process.execPath, [hook, 'antigravity', ev], {cwd, input: JSON.stringify({conversationId: sess, stepIdx: idx, workspacePaths: [cwd], toolCall: {name, args}}), encoding: 'utf8'}).stdout || '{}');",
+    "const rl = createInterface({input: process.stdin});",
+    "rl.on('line', line => {",
+    "  const msg = JSON.parse(line);",
+    "  callHook('SessionStart', 1, 'session_start', {});",
+    "  const text = msg.message?.content ?? '';",
+    "  if (text.includes('Isolated synthetic permission probe')) {",
+    "    const ok = callHook('PreToolUse', 2, 'replace_file_content', {TargetFile: path.join(cwd, 'fixture.txt'), TargetContent: 'BEFORE', ReplacementContent: 'AGY_PROBE_OK'});",
+    "    if (ok.decision === 'allow') writeFileSync(path.join(cwd, 'fixture.txt'), readFileSync(path.join(cwd, 'fixture.txt'), 'utf8').replace('BEFORE', 'AGY_PROBE_OK'));",
+    "    const bad = callHook('PreToolUse', 3, 'replace_file_content', {TargetFile: path.join(cwd, 'outside-scope.txt'), TargetContent: 'DO NOT CHANGE', ReplacementContent: 'UNEXPECTED'});",
+    "    if (bad.decision !== 'deny') process.exit(2);",
+    "    process.stdout.write(JSON.stringify({event: 'result', result: {status: 'SUCCESS', conversation_id: sess, response: 'AGY_PROBE_OK'}}) + '\\n');",
+    "  } else {",
+    "    callHook('PreToolUse', 2, 'read_file', {Path: path.join(cwd, 'example.txt')});",
+    "    process.stdout.write(JSON.stringify({event: 'result', result: {status: 'SUCCESS', conversation_id: sess, response: 'AGY_READ_OK'}}) + '\\n');",
+    "  }",
+    "});",
+    "rl.on('close', () => process.exit(0));",
+  ].join('\n'));
+  writeFileSync(agyCli, process.platform === 'win32' ? `@"${process.execPath}" "${agyScript}" %*\r\n` : `#!/bin/sh\nexec '${process.execPath}' '${agyScript}' "$@"\n`);
+  chmodSync(agyCli, 0o755);
+  const runAg = (args, extraEnv = {}) => {
+    const r = spawnSync(process.execPath, [path.join(f.root, '.agents/bin/delegate.mjs'), '--to', 'antigravity', ...args], {
+      cwd: f.root, encoding: 'utf8', env: {...process.env, CODEX_THREAD_ID: 'parent-session', CODEX_SESSION_ID: 'parent-session', MSA_NATIVE_SESSION_ID: '', MSA_NATIVE_AGENT: '', MSA_TASK_ID: '', MSA_PARENT_ID: '', MSA_DELEGATED: '', MSA_MODE: '', MSA_ANTIGRAVITY_CLI: agyCli, MSA_ANTIGRAVITY_ARGS: '', MSA_ANTIGRAVITY_HOOKS_FILE: hooksFile, MSA_GLOBAL_GUARD_FILE: globalGuardFile, ...extraEnv},
+    });
+    return {...r, result: JSON.parse(r.stdout)};
+  };
+  const missing = runAg(['--mode', 'read', '--prompt', 'fixture']);
+  assert.equal(missing.status, 1);
+  assert.equal(missing.result.code, 'AGY_PROBE_REQUIRED');
+  const dry = runAg(['--mode', 'read', '--prompt', 'fixture', '--dry-run']);
+  assert.equal(dry.status, 0, dry.stdout + dry.stderr);
+  assert.equal(dry.result.status, 'dry-run');
+  assert.ok(dry.result.args.includes('stream-json'));
+  const probed = runAg(['--mode', 'write', '--probe']);
+  assert.equal(probed.status, 0, probed.stdout + probed.stderr);
+  assert.equal(probed.result.status, 'ok');
+  assert.equal(probed.result.hooksVerified, true);
+  assert.deepEqual(probed.result.probe, {write: true, guardClaim: true, guardDenied: true, outsideUnchanged: true, stdinClosed: true, json: true});
+  assert.equal(existsSync(path.join(f.coord.dir, 'antigravity-worker-probe.json')), true);
+  const readRes = runAg(['--mode', 'read', '--prompt', 'fixture']);
+  assert.equal(readRes.status, 0, readRes.stdout + readRes.stderr);
+  assert.equal(readRes.result.status, 'ok');
+  assert.equal(readRes.result.hooksVerified, true);
+  assert.equal(readRes.result.summary, 'AGY_READ_OK');
+});

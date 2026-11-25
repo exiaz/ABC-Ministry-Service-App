@@ -5,7 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude",
+            "timeout": 20
           }
         ]
       }
@@ -16,6 +17,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude",
+            "timeout": 20,
             "onFailure": "block"
           }
         ],
@@ -27,7 +29,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude",
+            "timeout": 20
           }
         ],
         "matcher": ".*"
@@ -38,7 +41,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude",
+            "timeout": 20
           }
         ]
       }
@@ -48,7 +52,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude",
+            "timeout": 20
           }
         ]
       }
@@ -58,7 +63,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude",
+            "timeout": 20
           }
         ],
         "matcher": ".*"
@@ -69,7 +75,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude",
+            "timeout": 20
           }
         ]
       }
@@ -79,7 +86,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/collab-guard.mjs\" claude",
+            "timeout": 20
           }
         ],
         "matcher": ".*"

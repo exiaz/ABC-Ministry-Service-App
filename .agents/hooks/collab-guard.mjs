@@ -2,11 +2,12 @@
 // Adapter tunggal Claude / Codex / Antigravity -> kebijakan bersama (policy.mjs) + koordinasi tugas (coord.mjs).
 // Bukan pengganti sandbox atau otorisasi aplikasi. Argumen: <agen> [event] (event wajib untuk antigravity).
 import {execFileSync} from 'node:child_process';
-import {appendFileSync, writeSync} from 'node:fs';
+import {appendFileSync, existsSync, readFileSync, writeSync} from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {canonical, within} from './workspace-lock.mjs';
-import {createCoord, sessionTaskId} from './coord.mjs';
+import {createCoord, overlaps, sessionTaskId} from './coord.mjs';
 import {classifyShell} from './policy.mjs';
 
 const agent = process.argv[2];
@@ -34,20 +35,34 @@ const n = ag ? {
   args: input.tool_input ?? {}, cwd: input.cwd || process.cwd(),
   failed: input.tool_response?.isError === true || Number(input.tool_response?.exit_code ?? 0) !== 0,
 };
-const SHELL = new Set(['Bash', 'PowerShell', 'exec_command', 'shell', 'local_shell', 'run_command']);
-const AG_WRITE = new Set(['write_to_file', 'replace_file_content', 'multi_replace_file_content']);
+const SHELL = new Set(['Bash', 'PowerShell', 'exec_command', 'shell', 'local_shell', 'run_command', 'functions.exec_command']);
+const AG_WRITE = new Set(['write_to_file', 'replace_file_content', 'multi_replace_file_content', 'write_file', 'edit_file']);
+const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'view_file', 'read_file', 'list_dir', 'grep_search', 'find_by_name', 'WebSearch', 'WebFetch', 'update_plan', 'search_web', 'update_focus', 'update_steps', 'ask_question', 'enter_plan_mode', 'exit_plan_mode', 'list_plugin_accounts', 'search_marketplace', 'list_resources', 'read_resource']);
+const DELEGATE_TOOLS = new Set(['Agent', 'Task', 'invoke_subagent', 'spawn_agent', 'swarm', 'run_workflow', 'define_subagent']);
 const command = SHELL.has(n.tool) ? String(n.args.command ?? n.args.cmd ?? n.args.CommandLine ?? '') : null;
+const killedTask = ag && n.event === 'PostToolUse' && n.tool === 'manage_task' && n.args.Action === 'kill' && typeof n.args.TaskId === 'string'
+  ? n.args.TaskId.match(/^([A-Za-z0-9._:-]+)\/task-(\d+)$/) : null;
+const killedToolId = killedTask && killedTask[1] === n.session ? `${n.session}:${killedTask[2]}` : null;
 
 const env = process.env, delegated = env.MSA_DELEGATED === '1', readOnly = env.MSA_MODE === 'read';
+// Skip git/state I/O on non-idle Antigravity Stop, non-delegated read-only tools, and non-shell PostTool callbacks.
+if (ag && n.event === 'Stop' && input.fullyIdle === false) { out('{"decision":"stop"}'); process.exit(0); }
+if (!delegated && n.event === 'PreToolUse' && READ_TOOLS.has(n.tool)) { if (ag) out('{"decision":"allow"}'); process.exit(0); }
+if (!delegated && ['PostToolUse', 'PostToolUseFailure', 'PermissionDenied'].includes(n.event) && command === null && !killedToolId) { out('{}'); process.exit(0); }
 const taskId = delegated ? env.MSA_TASK_ID : sessionTaskId(agent, n.session);
 const meta = {agent, parent: env.MSA_PARENT_ID || null, pid: delegated ? Number(env.MSA_WORKER_PID) || process.ppid : process.ppid};
 const top = git(n.cwd, 'rev-parse', '--show-toplevel'), branch = top && git(top, 'branch', '--show-current');
 const problem = !top ? 'Cannot verify the Git root.' : canonical(top) !== root ? 'Use the active workspace ' + workspace : !branch ? 'Detached HEAD: ask the user to restore the branch.' : null;
+// Satu instance per proses: tiap createCoord menjalankan git rev-parse (hingga 5 dtk).
+let coordCache; const coordFor = () => coordCache ??= createCoord(top);
+const elapsed = () => Math.round(process.uptime() * 1000);
+// Jejak run lambat agar timeout hook berikutnya dapat dikaitkan ke hook ini; audit() tidak pernah melempar.
+process.on('exit', () => { const ms = elapsed(); if (ms >= 2000 && coordCache) coordCache.audit('slow', {agent, session: n.session, hook: n.event, tool: n.tool, toolId: n.toolId, ms}); });
 
 const emit = (extra) => out(JSON.stringify({hookSpecificOutput: {hookEventName: n.event, ...extra}}));
 const deny = (code, reason) => {
   const text = `[collab-guard:${code}] ${reason}`;
-  if (!problem) createCoord(top).audit('deny', {agent, session: n.session, task: taskId, toolId: n.toolId, code});
+  if (!problem) coordFor().audit('deny', {agent, session: n.session, task: taskId, toolId: n.toolId, code});
   out(ag ? JSON.stringify({decision: 'deny', reason: text}) : JSON.stringify({hookSpecificOutput: {hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: text}}));
   process.exit(0);
 };
@@ -56,11 +71,29 @@ const removal = command?.trim().match(/^git(?:\.exe)? +worktree +remove +(?:"([^
 const ctx = {allowCommit: !delegated || (env.MSA_COMMIT_WORKER === '1' && env.MSA_MODE !== 'read'), allowPush: !delegated, allowWorktreeRemove: !delegated && !!removal, isSelfScript: s => within(canonical(path.resolve(n.cwd, s)), root + '/.agents')};
 const finish = () => process.exit(0);
 const needIds = () => { if (typeof n.session !== 'string' || !n.session || typeof n.toolId !== 'string' || !n.toolId || n.toolId.endsWith(':undefined')) deny('MISSING_ID', 'session_id/tool_use_id is necessary before a write.'); };
+const alivePid = pid => { if (!Number.isSafeInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const globalConflict = (absTargets) => {
+  try {
+    const file = env.MSA_GLOBAL_COORD_STATE || path.join(os.homedir(), '.agent-collab', 'state', 'coord', 'state.json');
+    if (!existsSync(file)) return null;
+    const state = JSON.parse(readFileSync(file, 'utf8')), now = Date.now();
+    for (const t of Object.values(state.tasks ?? {})) {
+      if (t.id === taskId) continue;
+      if (t.leaseUntil <= now && !alivePid(t.pid)) continue;
+      const mine = [...(t.scopes ?? []), ...Object.values(t.ephemeral ?? {}).flat()];
+      for (const s of absTargets) {
+        const hit = mine.find(m => overlaps(m, s));
+        if (hit) return {task: t.id, scope: hit};
+      }
+    }
+  } catch {}
+  return null;
+};
 
 try {
   if (!problem && n.session) {
-    const coord = createCoord(top);
-    coord.audit('hook', {agent, session: n.session, hook: n.event, tool: n.tool, toolId: n.toolId, task: taskId});
+    const coord = coordFor();
+    coord.audit('hook', {agent, session: n.session, hook: n.event, tool: n.tool, toolId: n.toolId, task: taskId, ms: elapsed()});
     if (['SessionStart', 'PreToolUse'].includes(n.event)) coord.session({session: n.session, agent, worktree: root, delegated});
   }
   if (n.event === 'SessionStart') {
@@ -73,22 +106,23 @@ try {
   }
   if (n.event === 'PostToolBatch') {
     // PermissionDenied hanya untuk auto mode; batch juga selesai setelah deny rule/dontAsk.
-    if (!problem) for (const call of input.tool_calls ?? []) if (typeof call.tool_use_id === 'string') createCoord(top).unclaim(taskId, call.tool_use_id);
+    if (!problem) for (const call of input.tool_calls ?? []) if (typeof call.tool_use_id === 'string') coordFor().unclaim(taskId, call.tool_use_id);
     out('{}'); finish();
   }
   if (['PostToolUse', 'PostToolUseFailure', 'PermissionDenied'].includes(n.event)) {
-    if (command !== null && !problem && ['write', 'delegate'].includes(classifyShell(command, ctx))) createCoord(top).unclaim(taskId, n.toolId);
+    if (killedToolId && !problem) coordFor().unclaim(taskId, killedToolId);
+    else if (command !== null && !problem && ['write', 'delegate'].includes(classifyShell(command, ctx))) coordFor().unclaim(taskId, n.toolId);
     out('{}'); finish();
   }
   if (['Stop', 'SessionEnd', 'Interrupt'].includes(n.event)) {
-    if (n.event === 'SessionEnd' && !problem) createCoord(top).endSession(agent, n.session);
-    if (!delegated && !problem) { const r = createCoord(top).release(taskId); if (!r.released) createCoord(top).audit('stop-kept', {task: taskId, children: r.children}); }
-    out('{}'); finish();
+    if (n.event === 'SessionEnd' && !problem) coordFor().endSession(agent, n.session);
+    if (!delegated && !problem) { const r = coordFor().release(taskId); if (!r.released) coordFor().audit('stop-kept', {task: taskId, children: r.children}); }
+    out(ag && n.event === 'Stop' ? '{"decision":"stop"}' : '{}'); finish();
   }
   if (n.event !== 'PreToolUse') finish();
 
   const allow = () => { if (ag) out('{"decision":"allow"}'); finish(); };
-  if (delegated && ['Agent', 'Task', 'invoke_subagent', 'spawn_agent'].includes(n.tool)) deny('NESTED_DELEGATION', 'A delegated worker must not delegate again.');
+  if (delegated && DELEGATE_TOOLS.has(n.tool)) deny('NESTED_DELEGATION', 'A delegated worker must not delegate again.');
 
   if (command !== null) {
     const verdict = classifyShell(command, ctx);
@@ -98,7 +132,7 @@ try {
     if (readOnly) deny('READ_ONLY_WORKER', 'A read-only worker must not run a command that can write.');
     if (problem) deny('WORKSPACE', problem);
     needIds();
-    const coord = createCoord(top);
+    const coord = coordFor();
     if (ctx.allowWorktreeRemove) {
       const target = canonical(path.resolve(n.cwd, removal[1] ?? removal[2] ?? removal[3]));
       const registered = git(top, 'worktree', 'list', '--porcelain', '-z')?.split('\0')
@@ -111,16 +145,19 @@ try {
       if (coord.list().some(task => task.worktree === target))
         deny('WORKTREE_IN_USE', 'The worktree still has an active task.');
     }
+    const gcShell = globalConflict([root]);
+    if (gcShell) deny('SCOPE_CONFLICT', `Worktree conflicts with global task ${gcShell.task} (${gcShell.scope}). Wait or close the other task.`);
     coord.claim(taskId, meta, root, ['.'], n.toolId, true);
     allow();
   }
 
   // Tool penyunting berkas: kumpulkan target dari field terstruktur dan header patch.
   const a = n.args, targets = [];
-  for (const t of [a.file_path, a.notebook_path, a.filePath, a.path, a.TargetFile, ...(Array.isArray(a.paths) ? a.paths : [])]) if (typeof t === 'string') targets.push(t);
+  for (const t of [a.file_path, a.notebook_path, a.filePath, a.path, a.Path, a.TargetFile, ...(Array.isArray(a.paths) ? a.paths : [])]) if (typeof t === 'string') targets.push(t);
   for (const value of Object.values(a)) if (typeof value === 'string') for (const m of value.matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$/gm)) targets.push(m[1]);
+  if (READ_TOOLS.has(n.tool)) allow();
+  if (delegated && ag && !AG_WRITE.has(n.tool)) deny('UNCLASSIFIED_WORKER_TOOL', 'A delegated Antigravity worker tool has no verified read-only contract or file scope.');
   if (!targets.length) allow();
-  if (['Read', 'Glob', 'Grep', 'view_file', 'list_dir', 'grep_search', 'find_by_name'].includes(n.tool)) allow();
   if (ag && !AG_WRITE.has(n.tool)) allow();
 
   const reminders = new Set(), inside = [];
@@ -137,7 +174,13 @@ try {
   if (inside.length) {
     if (readOnly) deny('READ_ONLY_WORKER', 'A read-only worker must not write files.');
     needIds();
-    createCoord(top).claim(taskId, meta, root, [...new Set(inside)]);
+    const gcFile = globalConflict(inside.map(rel => rel === '.' ? root : canonical(path.join(root, rel))));
+    if (gcFile) deny('SCOPE_CONFLICT', `Path conflicts with global task ${gcFile.task} (${gcFile.scope}). Wait or close the other task.`);
+    coordFor().claim(taskId, meta, root, [...new Set(inside)]);
+  } else if (targets.length && !problem) {
+    const ext = targets.map(t => canonical(path.resolve(n.cwd, t)));
+    const gcExt = globalConflict(ext);
+    if (gcExt) deny('SCOPE_CONFLICT', `Path conflicts with global task ${gcExt.task} (${gcExt.scope}). Wait or close the other task.`);
   }
   if (reminders.size && !ag) emit({additionalContext: '[collab-guard] ' + [...reminders].join(' ')});
   allow();
