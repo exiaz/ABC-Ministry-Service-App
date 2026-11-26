@@ -8,9 +8,9 @@ import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, r
 import os from 'node:os';
 import path from 'node:path';
 import {createInterface} from 'node:readline';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {canonical} from '../hooks/workspace-lock.mjs';
-import {createCoord, overlaps, sessionTaskId} from '../hooks/coord.mjs';
+import {createCoord, overlaps, sessionTaskId, withGlobalClaims} from '../hooks/coord.mjs';
 
 const workspace = path.resolve(fileURLToPath(new URL('../../', import.meta.url))); // tanpa "\" akhir: merusak kutipan cmd
 const die = (code, message, extra = {}) => { process.stdout.write(JSON.stringify({status: 'error', code, message, ...extra}, null, 2) + '\n'); process.exit(1); };
@@ -55,7 +55,25 @@ catch (e) {
   }
   if (!parent) die(e.code ?? 'COORD', e.message);
 }
-const scopes = opt.probe ? ['fixture.txt'] : (mode === 'write' ? (opt.scope ?? '.').split(',').map(s => s.trim().replace(/\\/g, '/').replace(/\/$/, '')).filter(Boolean) : []);
+const scopes = opt.probe ? ['fixture.txt'] : mode === 'write' ? (opt.scope ?? '').split(',').map(scope => scope.trim().replaceAll('\\', '/')).filter(Boolean) : [];
+if (mode === 'write' && (!scopes.length || scopes.some(scope =>
+  path.isAbsolute(scope) || scope.split('/').some(part => !part || part === '.' || part === '..')
+  || /(?:^|\/)(?:\.git|\.agents|\.claude|\.codex|\.gemini|\.agent-collab)(?:\/|$)/i.test(scope)))) {
+  die('BAD_SCOPE', 'Write mode requires explicit paths inside the target worktree.');
+}
+if (!opt.probe) {
+  if (to === parentIdentity.agent) die('SAME_AGENT', 'Use native task tools for the same agent.');
+  const globalModule = process.env.MSA_GLOBAL_COORD_MODULE || path.join(os.homedir(), '.agent-collab/runtime/coord.mjs');
+  const globalState = process.env.MSA_GLOBAL_COORD_STATE || path.join(os.homedir(), '.agent-collab/state/coord/state.json');
+  try {
+    const {createCoord: globalCoord} = await import(pathToFileURL(globalModule).href);
+    const globalAccess = globalCoord(workspace, globalState);
+    globalAccess.parent(parentIdentity, {requireDelegationAuth: true});
+    if (parentIdentity.agent === 'antigravity' && !opt.dry) globalAccess.selectRoute(parentIdentity, 'bridge');
+  } catch (error) {
+    die(error.code ?? 'EXPLICIT_DELEGATION_REQUIRED', error.message);
+  }
+}
 const timeout = Number(opt.timeout ?? 900) * 1000;
 
 // Temukan CLI dan verifikasi bendera yang dipakai.
@@ -99,7 +117,10 @@ if (to === 'antigravity' && !customAgyArgs) {
   const globalGuardFile = process.env.MSA_GLOBAL_GUARD_FILE || path.join(os.homedir(), '.agent-collab/runtime/guard.mjs');
   try {
     const cliStat = statSync(cli);
-    const parts = [cli, cliStat.size, cliStat.mtimeMs, existsSync(hooksFile) ? hash(readFileSync(hooksFile)) : '', existsSync(globalGuardFile) ? hash(readFileSync(globalGuardFile)) : '', hash(readFileSync(new URL('../hooks/collab-guard.mjs', import.meta.url)))];
+    const globalRuntime = path.dirname(globalGuardFile);
+    const globalFiles = [globalGuardFile, ...['coord', 'policy', 'paths', 'workspace', 'delegate'].map(name => path.join(globalRuntime, name + '.mjs'))];
+    const localFiles = ['collab-guard', 'coord', 'policy', 'workspace-lock'].map(name => new URL('../hooks/' + name + '.mjs', import.meta.url));
+    const parts = [cli, cliStat.size, cliStat.mtimeMs, ...[hooksFile, ...globalFiles, ...localFiles].map(file => hash(readFileSync(file)))];
     fingerprint = hash(JSON.stringify(parts));
   } catch { die('AGY_PROBE_REQUIRED', 'Antigravity CLI and hook configuration must be readable before the probe.'); }
   if (!opt.probe && !opt.dry) {
@@ -154,13 +175,15 @@ try {
   const taskCoord = opt.probe ? createCoord(cwd) : coord;
   const wtKey = canonical(cwd);
   try {
-    taskCoord.open({
+    const open = () => taskCoord.open({
       id: taskId,
       parent: opt.probe ? null : parent,
       ...(opt.probe ? {} : {parentIdentity}),
       agent: to, role, mode, worktree: wtKey, scopes: mode === 'write' ? scopes : [], fixed: mode === 'write', pid: process.pid,
       baseline: git(opt.probe ? cwd : workspace, 'rev-parse', 'HEAD').stdout.trim(),
     });
+    if (mode === 'write') await withGlobalClaims(wtKey, taskId, scopes.map(scope => canonical(path.resolve(cwd, scope))), open);
+    else open();
   } catch (e) { cleanupProbe(); die(e.code ?? 'COORD', e.message); }
   const warnings = opt.probe ? [] : coord.list().filter(t => t.id !== taskId && t.mode === 'write' && mode === 'write' && t.worktree !== wtKey && t.scopes.some(a => scopes.some(b => overlaps(a, b)))).map(t => `Scope overlaps task ${t.id} (another worktree): integration needs a conflict review.`);
 

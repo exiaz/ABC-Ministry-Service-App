@@ -1,16 +1,20 @@
 // Koordinasi berbasis tugas (task) dengan klaim lingkup per worktree. State di git common dir (dibagi semua worktree).
 // Transaksi: mutex mkdir atomik + tulis temp lalu rename. Kedaluwarsa hanya jika lease habis DAN pid mati.
 import {execFileSync} from 'node:child_process';
-import {appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createHash, randomUUID} from 'node:crypto';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import os from 'node:os';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {canonical, within} from './workspace-lock.mjs';
 
 export const LEASE_MS = 10 * 60 * 1000;
+const EDIT_TTL_MS = 24 * 3600 * 1000;
+const SESSION_EDIT_TTL_MS = 6 * 3600 * 1000;
 const alive = pid => { if (!Number.isSafeInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 export class CoordError extends Error { constructor(code, message) { super(message); this.code = code; } }
+export const actorSession = (session, actor) => actor && session ? session + ':agent:' + actor : session;
 export const sessionTaskId = (agent, session) => `${agent}-${createHash('sha256').update(String(session)).digest('hex').slice(0, 10)}`;
 
 export function commonDir(cwd) {
@@ -25,6 +29,29 @@ const scopeContains = (scope, target) => {
   return scope === '.' || within(target, scope);
 };
 export const overlaps = (a, b) => scopeContains(a, b) || scopeContains(b, a);
+
+function recordEdits(state, worktree, agent, session, taskId, paths) {
+  if (!worktree || !paths.length) return;
+  state.recentEdits ??= {};
+  const list = Array.isArray(state.recentEdits[worktree]) ? state.recentEdits[worktree] : [];
+  const nowIso = new Date().toISOString();
+  const next = new Map(paths.map(p => [p, null]));
+  for (const p of paths) {
+    const rel = within(p, worktree) && p !== worktree ? p.slice(worktree.length + 1) : p;
+    next.set(p, {path: p, rel, agent, session: session ?? null, task: taskId, at: nowIso});
+  }
+  const prior = list.filter(e => !next.has(e.path)).sort((a, b) => b.at.localeCompare(a.at));
+  state.recentEdits[worktree] = [...next.values(), ...prior].slice(0, 15);
+}
+
+function fingerprint(file) {
+  try {
+    const info = statSync(file);
+    if (!info.isFile()) return 'unknown';
+    if (info.size > 4 * 1024 * 1024) return 'unknown'; // shortcut: use the audit claim for large files until streaming verification is needed.
+    return createHash('sha256').update(readFileSync(file)).digest('hex');
+  } catch (error) { return error.code === 'ENOENT' ? null : 'unknown'; }
+}
 
 export function createCoord(cwd) {
   const dir = path.join(commonDir(cwd), 'msa-coord'), stateFile = path.join(dir, 'state.json'), mutex = path.join(dir, 'mutex'), recovery = path.join(dir, 'mutex-recovery'), auditFile = path.join(dir, 'audit.log');
@@ -55,7 +82,7 @@ export function createCoord(cwd) {
     try {
       let state = {version: 2, tasks: {}};
       if (existsSync(stateFile)) { state = JSON.parse(readFileSync(stateFile, 'utf8')); if (state.version !== 2) throw new CoordError('STATE_VERSION', 'Coordination state is not compatible.'); }
-      state.sessions ??= {}; state.grants ??= {}; state.pending ??= [];
+      state.sessions ??= {}; state.grants ??= {}; state.pending ??= []; state.recentEdits ??= {};
       reap(state);
       const result = run(state), tmp = path.join(dir, randomUUID() + '.tmp');
       writeFileSync(tmp, JSON.stringify(state)); renameSync(tmp, stateFile);
@@ -67,6 +94,13 @@ export function createCoord(cwd) {
     state.pending = state.pending.filter(p => p.until > now);
     for (const [id, g] of Object.entries(state.grants)) if (g.until < now) { delete state.grants[id]; audit('grant-expired', {task: id}); }
     for (const [id, t] of Object.entries(state.tasks)) if (t.leaseUntil < now && !alive(t.pid) && !children(state, id).length && !state.grants[id]) { delete state.tasks[id]; audit('reaped', {task: id}); }
+    if (state.recentEdits && typeof state.recentEdits === 'object') {
+      for (const [wt, items] of Object.entries(state.recentEdits)) {
+        const fresh = (Array.isArray(items) ? items : []).filter(e => e?.at && (now - Date.parse(e.at)) <= EDIT_TTL_MS);
+        if (!fresh.length) delete state.recentEdits[wt];
+        else state.recentEdits[wt] = fresh.slice(0, 15);
+      }
+    }
   }
   const children = (state, id) => Object.values(state.tasks).filter(t => t.parent === id);
   const conflict = (state, id, worktree, scopes, shell = false) => {
@@ -154,8 +188,9 @@ export function createCoord(cwd) {
       });
     },
     // Klaim path untuk menulis. ephemeralId: klaim hanya selama satu tool (shell tak dikenal); selain itu bertahan sampai release.
-    claim(id, meta, worktree, paths, ephemeralId = null, shell = false) {
+    claim(id, meta, worktree, paths, ephemeralId = null, shell = false, {toolId, editPaths = paths, beforeClaim} = {}) {
       return tx(state => {
+        beforeClaim?.();
         let t = state.tasks[id];
         if (!t) { t = state.tasks[id] = {id, parent: meta.parent ?? null, agent: meta.agent, role: 'implicit', mode: 'write', worktree, scopes: [], ephemeral: {}, fixed: false, baseline: null, pid: meta.pid, leaseUntil: 0, created: new Date().toISOString()}; audit('open', {task: id, implicit: true, agent: meta.agent, worktree}); }
         const g = state.grants[id]; if (g && g.worktree === worktree && !t.peer) applyGrant(t, g);
@@ -165,8 +200,25 @@ export function createCoord(cwd) {
         if (t.fixed) { const bad = paths.filter(p => !t.scopes.some(s => scopeContains(s, p))); if (bad.length) throw new CoordError('OUT_OF_SCOPE', `Outside the scope of task ${id}: ${bad.slice(0, 5).join(', ')}`); }
         else { const c = conflict(state, id, worktree, paths, shell); if (c) throw new CoordError('SCOPE_CONFLICT', `Path ${c.wanted} is owned by task ${c.task} (${c.scope}) in the same worktree. Wait, use a separate worktree, or ask the user.`); }
         if (!t.fixed) { if (ephemeralId) t.ephemeral[ephemeralId] = paths; else for (const p of paths) if (!t.scopes.includes(p)) t.scopes.push(p); }
-        touch(t, meta.pid); audit('claim', {task: id, paths, ephemeral: !!ephemeralId});
+        if (!shell && toolId && editPaths.length) {
+          t.pendingEdits ??= {};
+          t.pendingEdits[toolId] = {session: meta.session, actor: meta.actor, files: Object.fromEntries(editPaths.map(file => [file, fingerprint(file)]))};
+        }
+        touch(t, meta.pid); audit('claim', {task: id, agent: t.agent, paths, ephemeral: !!ephemeralId});
         return t;
+      });
+    },
+    finishEdit(id, toolId, succeeded) {
+      return tx(state => {
+        const t = state.tasks[id], edit = t?.pendingEdits?.[toolId];
+        if (!edit) return;
+        delete t.pendingEdits[toolId];
+        if (!succeeded) return;
+        const changed = Object.keys(edit.files).filter(file => {
+          const before = edit.files[file], after = fingerprint(file);
+          return before !== 'unknown' && after !== 'unknown' && before !== after;
+        });
+        if (changed.length) recordEdits(state, t.worktree, t.agent, edit.actor ?? edit.session, id, changed);
       });
     },
     unclaim(id, ephemeralId) { return tx(state => { const t = state.tasks[id]; if (t && t.ephemeral[ephemeralId]) { delete t.ephemeral[ephemeralId]; touch(t); audit('unclaim', {task: id, toolId: ephemeralId}); } }); },
@@ -181,9 +233,52 @@ export function createCoord(cwd) {
         delete state.tasks[id]; audit('release', {task: id}); return {released: true};
       });
     },
+    summary(worktree, selfTaskId) {
+      if (!worktree || !existsSync(stateFile)) return {active: [], recentEdits: []};
+      try {
+        const state = JSON.parse(readFileSync(stateFile, 'utf8')), now = Date.now();
+        const active = Object.values(state.tasks ?? {})
+          .filter(t => t.id !== selfTaskId && t.mode === 'write' && t.worktree === worktree && (t.leaseUntil > now || alive(t.pid)))
+          .map(t => ({id: t.id, agent: t.agent, scopes: t.scopes, ephemeral: Object.values(t.ephemeral ?? {}).flat()}));
+        const recentEdits = (state.recentEdits?.[worktree] ?? [])
+          .filter(e => e?.at && (now - Date.parse(e.at)) <= SESSION_EDIT_TTL_MS)
+          .slice(0, 5);
+        return {active, recentEdits};
+      } catch { return {active: [], recentEdits: []}; }
+    },
     get(id) { return tx(state => state.tasks[id] ?? null); },
     list() { return tx(state => Object.values(state.tasks)); },
   };
+}
+
+function globalConflict(globalState, taskId, absTargets) {
+  if (!existsSync(globalState)) return null;
+  const state = JSON.parse(readFileSync(globalState, 'utf8')), now = Date.now();
+  for (const t of Object.values(state.tasks ?? {})) {
+    if (t.id === taskId || (t.leaseUntil <= now && !alive(t.pid))) continue;
+    const mine = [...(t.scopes ?? []), ...Object.values(t.ephemeral ?? {}).flat()];
+    for (const target of absTargets) {
+      const hit = mine.find(scope => overlaps(scope, target));
+      if (hit) return {task: t.id, scope: hit};
+    }
+  }
+  return null;
+}
+
+export async function withGlobalClaims(root, taskId, absTargets, localClaim) {
+  const globalState = process.env.MSA_GLOBAL_COORD_STATE || path.join(os.homedir(), '.agent-collab/state/coord/state.json');
+  const globalModule = process.env.MSA_GLOBAL_COORD_MODULE || path.join(os.homedir(), '.agent-collab/runtime/coord.mjs');
+  const checkAndClaim = () => {
+    const conflict = globalConflict(globalState, taskId, absTargets);
+    if (conflict) throw Object.assign(Error('Target conflicts with global task ' + conflict.task + ' (' + conflict.scope + '). Wait for the owner.'), {code: 'SCOPE_CONFLICT'});
+    return localClaim();
+  };
+  if (!existsSync(globalModule)) {
+    if (existsSync(globalState)) throw Error('Global coordination state exists without its runtime.');
+    return checkAndClaim();
+  }
+  const {createCoord: globalCoord} = await import(pathToFileURL(globalModule).href);
+  return globalCoord(root, globalState).serializeExternal(checkAndClaim);
 }
 
 export {canonical, within};
@@ -200,7 +295,7 @@ if(process.argv[1]&&canonical(process.argv[1])===canonical(fileURLToPath(import.
         const k=process.argv.indexOf('--scope'),scopes=(process.argv[k+1]??'').split(',').filter(Boolean).map(p=>canonical(path.resolve(cwd,p)));
         for(const p of scopes)if(!within(p,root)||p===root||/(?:^|\/)\.(?:git|agents|claude|codex)(?:\/|$)/.test(p.slice(root.length)))throw Error('Scope is not valid or is protected.');
         const session=process.env.MSA_NATIVE_SESSION_ID??process.env.CODEX_THREAD_ID??process.env.CODEX_SESSION_ID,agent=process.env.MSA_NATIVE_AGENT??((process.env.CODEX_THREAD_ID||process.env.CODEX_SESSION_ID)?'codex':null);
-        const t=coord.grant({identity:{session,agent,worktree:root},id,worktree:root,scopes:scopes.map(p=>p.slice(root.length+1)),hours:Number(process.argv[process.argv.indexOf('--hours')+1])||12});
+        const t=await withGlobalClaims(root,id,scopes,()=>coord.grant({identity:{session,agent,worktree:root},id,worktree:root,scopes:scopes.map(p=>p.slice(root.length+1)),hours:Number(process.argv[process.argv.indexOf('--hours')+1])||12}));
         process.stdout.write(JSON.stringify({granted:id,scopes:t.scopes})+'\n');
       }
     }else{
@@ -209,7 +304,7 @@ if(process.argv[1]&&canonical(process.argv[1])===canonical(fileURLToPath(import.
       // Status membaca snapshot terakhir tanpa mengambil mutex, memperbarui lease, atau membersihkan tugas.
       const state=existsSync(statePath)?JSON.parse(readFileSync(statePath,'utf8')):{version:2,tasks:{}};
       if(state.version!==2||!state.tasks||typeof state.tasks!=='object'||Array.isArray(state.tasks))throw Error('Coordination state is not compatible.');
-      process.stdout.write(JSON.stringify({mode:'task-scoped',statePath,leaseMs:LEASE_MS,tasks:Object.values(state.tasks),mutex:existsSync(path.join(dir,'mutex'))},null,2)+'\n');
+      process.stdout.write(JSON.stringify({mode:'task-scoped',statePath,leaseMs:LEASE_MS,tasks:Object.values(state.tasks),recentEdits:state.recentEdits??{},mutex:existsSync(path.join(dir,'mutex'))},null,2)+'\n');
     }
   }catch(error){process.stderr.write(error.message+'\n');process.exitCode=1;}
 }

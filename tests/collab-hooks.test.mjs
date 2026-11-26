@@ -23,7 +23,7 @@ test.after(() => rmSync(repo, {recursive: true, force: true}));
 let seq = 0;
 function hook(agent, payload, {env = {}, event} = {}) {
   const r = spawnSync('node', [path.join(repo, '.agents', 'hooks', GUARD), agent, ...(event ? [event] : [])], {
-    cwd: repo, input: JSON.stringify(payload), encoding: 'utf8', env: {...process.env, MSA_TASK_ID: '', MSA_DELEGATED: '', MSA_MODE: '', ...env}});
+    cwd: repo, input: JSON.stringify(payload), encoding: 'utf8', env: {...process.env, MSA_TASK_ID: '', MSA_DELEGATED: '', MSA_MODE: '', MSA_GLOBAL_COORD_STATE: path.join(repo, '.git', 'test-global', 'state.json'), ...env}});
   let json = null; try { json = r.stdout ? JSON.parse(r.stdout) : null; } catch {}
   const o = json?.hookSpecificOutput ?? json ?? {};
   return {status: r.status, stderr: r.stderr, out: json, denied: o.permissionDecision === 'deny' || o.decision === 'deny', reason: o.permissionDecisionReason ?? o.reason ?? ''};
@@ -121,7 +121,7 @@ test('planner commits and pushes released worker output, keeps reservations and 
     assert.equal(g('show', 'HEAD:a.txt').trim(), agent);
     g('push', remote, 'main');
     assert.equal(g('--git-dir', remote, 'show', 'main:a.txt').trim(), agent);
-    if (agent === 'antigravity') hook(agent, payload, {event: 'PostToolUse'});
+    if (agent === 'antigravity') hook(agent, {...payload, toolResponse: {exitCode: 0}}, {event: 'PostToolUse'});
     else hook(agent, {...payload, hook_event_name: 'PostToolUse'});
     assert.equal(pre('commit-other', 'Write', {file_path: file('b.txt')}).denied, false);
     stop('commit-other');
@@ -274,7 +274,7 @@ test('adapter Codex: apply_patch dan Antigravity: run_command/write_to_file', ()
   assert.equal(ag('write_to_file', {TargetFile: file('a.txt'), CodeContent: 'x'}, 3).denied, true); // dimiliki Codex
   assert.equal(ag('write_to_file', {TargetFile: file('b.txt'), CodeContent: 'x'}, 4).denied, false);
   assert.equal(ag('view_file', {AbsolutePath: file('a.txt')}, 5).denied, false);
-  assert.deepEqual(hook('antigravity', {conversationId: 'AG1', stepIdx: 6, toolCall: {name: 'run_command', args: {}}}, {event: 'PostToolUse'}).out, {});
+  assert.deepEqual(hook('antigravity', {conversationId: 'AG1', stepIdx: 6, toolCall: {name: 'run_command', args: {}}, toolResponse: {exitCode: 0}}, {event: 'PostToolUse'}).out, {});
 });
 
 test('protected path dan root bukan Git', () => {
@@ -364,7 +364,8 @@ test('mutex recovery serial membersihkan mutex pemilik mati secara atomik', () =
 });
 
 test('konflik lintas workspace memeriksa state global dan tool Antigravity tak dikenal ditolak saat delegasi', () => {
-  const globalState = path.join(repo, '.git', 'msa-coord', 'test-global-state.json');
+  const globalState = path.join(repo, '.git', 'test-global', 'state.json');
+  mkdirSync(path.dirname(globalState), {recursive: true});
   const aAbs = canonical(file('a.txt'));
   writeFileSync(globalState, JSON.stringify({version: 2, tasks: {'global-live': {id: 'global-live', agent: 'claude', worktree: canonical(path.join(repo, '..', 'other-ws')), scopes: [aAbs], ephemeral: {}, pid: process.pid, leaseUntil: Date.now() + 600000}}}));
   try {
@@ -385,4 +386,20 @@ test('konflik lintas workspace memeriksa state global dan tool Antigravity tak d
     stop('CROSS-A'); stop('CROSS-B');
     rmSync(globalState, {force: true});
   }
+});
+
+test('Antigravity async callback and failed task cancellation preserve the MSA reservation', () => {
+  const call = (event, stepIdx, name, args, rest = {}) => hook('antigravity', {
+    conversationId: 'MSA-ASYNC', workspacePaths: [repo], stepIdx, toolCall: {name, args}, ...rest,
+  }, {event});
+  const command = {CommandLine: 'node fixture.mjs', Cwd: repo, WaitMsBeforeAsync: 100};
+  try {
+    assert.equal(call('PreToolUse', 41, 'run_command', command).denied, false);
+    call('PostToolUse', 41, 'run_command', command);
+    assert.equal(pre('MSA-ASYNC-OTHER', 'Write', {file_path: file('a.txt')}).denied, true);
+    call('PostToolUse', 42, 'manage_task', {Action: 'kill', TaskId: 'MSA-ASYNC/task-41'}, {error: 'Cancellation failed'});
+    assert.equal(pre('MSA-ASYNC-OTHER', 'Write', {file_path: file('a.txt')}).denied, true);
+    call('Stop', 43, undefined, {}, {fullyIdle: true});
+    assert.equal(pre('MSA-ASYNC-OTHER', 'Write', {file_path: file('a.txt')}).denied, false);
+  } finally { call('Stop', 44, undefined, {}, {fullyIdle: true}); stop('MSA-ASYNC-OTHER'); }
 });
