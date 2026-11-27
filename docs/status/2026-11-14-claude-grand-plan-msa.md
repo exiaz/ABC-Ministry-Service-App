@@ -207,7 +207,7 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 | 4 | ✅ 2B Event diperluas (selesai 22 Nov, lingkup `test-` + flag AUTHZ) | Worker Claude | 2A (selesai) | Backend `dcf273b` (field event, katalog cerita, izin `stories:*`); UI `b0b72d4` (formulir/detail, `msa-stories.html`); verifikasi `a1d93e9`: `stage3 --stories` API 2/2 + Chrome 360 px 1/1 ([laporan](2026-11-22-claude-sonnet-2b-verify.md)). Keterbatasan: pelayanan seri mengisi field 2B lewat sunting; composite index produksi belum dibuktikan |
 | 5 | Keputusan pengguna | Pengguna | — | Flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3` di luar pilot (unit + `stage3 --assignments` dengan flag kini PASS, `7c3848b`); keputusan H2; tiga pertanyaan workbook (§7); penghapusan worktree `agent/*` |
 | 6 | Uji manual pengguna | Pengguna | — | Perangkat fisik, Safari/iOS, pembaca layar; cek juga nama PIC dan tombol "Salin kode" |
-| 7 | Ditunda | — | Keputusan pengguna | 2F Rundown (mockup M5 belum ada), 2G/2H-c, Fase 3–4, impor sisa |
+| 7 | Ditunda | — | Keputusan pengguna | 2F Rundown dan 2G/2H-c ([brief M5](../msa-plan/mockup/M5-rundown-rekap-impor.md) dan draf mockup siap 22 Nov; varian belum dipilih), Fase 3–4, impor sisa |
 
 **Selesai sejak 14 November** (paket → commit; sumber scan §2):
 - 1C-M2 `msa-authz` di Stage 8/9 di balik flag → `0de3bc1`, `4bad49f`.
