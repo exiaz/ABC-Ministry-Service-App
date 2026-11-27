@@ -162,4 +162,4 @@ One HTML mockup file (screens A–H, both widths, states as switchable views) pl
 - Checks: draft 1 (B, 360 px) and draft 2 (B1, B2 at 1365 px) were seen on the real canvas; the other draft 2 screens were not. All draft 2 screens were measured with a shim renderer in Chrome: no overflow and no target below 48 px at 360 and 1365 px, the same schedule in B1, B2, E1, the image and the share text, and no name from the source workbook. Contrast uses the approved Pil pairs only; not measured again.
 
 ## Varian terpilih
-_(belum)_
+27 November 2026 (user): B2 meeting table on wide screens + B1 item list on phones; Field E1 + share E3 + now/next E2. Publish: supervisor and org-manager. Approve: every editor. All other defaults of section 4 accepted. Specification: [SPEC-2F-rundown.md](../SPEC-2F-rundown.md). Screens G and H (recap, import) stay for 2G/2H-c.

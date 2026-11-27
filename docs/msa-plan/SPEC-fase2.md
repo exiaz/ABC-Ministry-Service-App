@@ -2,7 +2,7 @@
 
 Dari: Claude (orkestrator) · Tanggal: 16 November 2026 · Status: **SPESIFIKASI / PLANNED**, bukan izin implementasi; tiap paket tetap butuh persetujuan pengguna dan pilihan worker.
 Acuan: `docs/msa-plan/BRIEF.md` §3E (delegasi supervisor), §4 (layanan + mitra + katalog boneka), §5 (relawan + komunikasi); ADR-001 (`adr/ADR-001-model-izin.md`, terutama §2.6, §3, §12); grand plan §4 Fase 2 dan 2H; kamus `schema-sheets-v1.md`; riset H1 (`docs/status/2026-11-14-claude-h1-riset-kelayakan.md`).
-Di luar dokumen ini: 2F rundown, 2G impor riwayat, 2H workbook (sudah dirinci di grand plan; spesifikasinya menyusul M5).
+Di luar dokumen ini: 2F rundown (spesifikasi: [SPEC-2F-rundown.md](SPEC-2F-rundown.md)), 2G impor riwayat, 2H workbook (sudah dirinci di grand plan).
 
 ## 0. Prasyarat dan aturan yang mengikat
 - Semua pemeriksaan izin modul baru lewat `msa-authz` (`evaluate` + `loadSnapshot`), bukan pemeriksaan sendiri. Modul baru tidak punya jalur legacy, jadi hanya hidup bila `ABC_MSA_AUTHZ=1` dan `ABC_MSA_AUTHZ_M3=1` (namespace `test-*`) sampai Production Readiness.
