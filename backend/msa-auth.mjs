@@ -139,6 +139,10 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     const storiesService=()=>stories??=import('./msa-stories.mjs').then(({createMsaStories})=>createMsaStories({db,root,auth,core:api.core,assertLocal,now}));
     api.stories=Object.fromEntries(['list','create','save'].map(name=>[name,async(...args)=>(await storiesService())[name](...args)]));
     api.stories.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Katalog cerita uji tidak aktif.');api.core.enabled();};
+    let rundown;
+    const rundownService=()=>rundown??=import('./msa-rundown.mjs').then(({createMsaRundown})=>createMsaRundown({db,root,auth,core:api.core,assertLocal,now}));
+    api.rundown=Object.fromEntries(['get','create','save','publish','versions','version','restore','field'].map(name=>[name,async(...args)=>(await rundownService())[name](...args)]));
+    api.rundown.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Susunan acara uji tidak aktif.');api.core.enabled();};
     let volunteers;
     const volunteersService=()=>volunteers??=import('./msa-volunteers.mjs').then(({createMsaVolunteers})=>createMsaVolunteers({db,root,auth,core:api.core,assertLocal,now}));
     api.volunteers=Object.fromEntries(['list','detail','candidates','save','contact','saveContact'].map(name=>[name,async(...args)=>(await volunteersService())[name](...args)]));

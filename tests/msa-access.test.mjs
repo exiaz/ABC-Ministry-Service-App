@@ -99,7 +99,7 @@ test('inspector gates before account reads, searches safe fields and returns a c
     assert.equal(row.decision==='allowed',allowed,row.code);
   }
   assert.equal(result.permissions.find(p=>p.code==='events:read').reasons[0].kind,'legacy');
-  assert.equal(result.permissions.find(p=>p.code==='rundown:read').reasons[0].kind,'planned');
+  assert.equal(result.permissions.find(p=>p.code==='finance:*').reasons[0].kind,'planned');
   r.data.get('msaEventGrants/'+coreMembershipId('fictional-org',r.actor.uid)).membershipRevision--;
   const stale=await r.access.inspect(r.owner,r.actor.uid,'fictional-org');
   assert.ok(stale.permissions.find(p=>p.code==='events:read').reasons.some(r=>r.kind==='revision'));
@@ -121,7 +121,7 @@ test('human reasons preserve evaluator decisions for restricted, expired, revisi
     [context({grants:[grant('staff',{accountRevision:1})]}),'events:read','revision'],
     [context({assignments:[assignment({authority:'delegated',grantorUid:'fictional-other',grantorSourceIds:['missing']})]}),'events:read','delegation'],
     [context({actor:{...context().actor,category:'volunteer'},grants:[grant()]}),'students:private:read','category'],
-    [context(),'rundown:read','planned'],
+    [context(),'finance:*','planned'],
     [context({assignments:[assignment({label:'PIC Natal Fiktif'})]}),'events:read','assignment']
   ];
   for(const [input,code,kind] of variants){

@@ -1,10 +1,10 @@
 import {requireAdminOrigin} from './admin-session-http.mjs';
 import {fail} from './msa-accounts.mjs';
 
-async function json(req){
+async function json(req,limit=4096){
   if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type']??''))fail(400,'Permintaan harus berupa JSON.');
   const chunks=[];let size=0;req.setTimeout(5000,()=>req.destroy());
-  try{for await(const chunk of req.iterator({destroyOnReturn:false})){size+=chunk.length;if(size>4096){req.resume();fail(413,'Permintaan terlalu besar.');}chunks.push(chunk);}}finally{req.setTimeout(0);}
+  try{for await(const chunk of req.iterator({destroyOnReturn:false})){size+=chunk.length;if(size>limit){req.resume();fail(413,'Permintaan terlalu besar.');}chunks.push(chunk);}}finally{req.setTimeout(0);}
   let v;try{v=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{fail(400,'JSON tidak valid.');}
   if(!v||typeof v!=='object'||Array.isArray(v))fail(400,'Data mitra tidak valid.');return v;
 }
@@ -14,6 +14,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   if(await volunteersRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await invitationsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await storiesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await rundownRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   const kindPath='/api/stage9a/partner-kinds',base=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/partners(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/(contacts)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?)?$/;
   const kinds=url.pathname===kindPath||url.pathname.startsWith(kindPath+'/'),match=base.exec(url.pathname);
   if(!kinds&&!match)return false;
@@ -136,4 +137,29 @@ export async function storiesRoute({req,url,authorization,local,adminAuthenticat
   if(req.method==='GET'&&!key){send(200,await api.list(actor,org,filter(['status'])));return true;}
   if(req.method==='POST'){filter([]);send(200,key?await api.save(actor,org,key,await json(req)):await api.create(actor,org,await json(req)));return true;}
   fail(405,'Metode cerita tidak diizinkan.');
+}
+
+// Rundown bodies carry up to 60 items, so they get a larger body limit than the 4 KB default.
+export async function rundownRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/events\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/rundown(?:\/(create|publish|restore|field|versions)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org,eventId,action,number]=match,a1=adminAuthentication?.a1,api=a1?.rundown;
+  if(!local||!api)fail(503,'Susunan acara uji tidak aktif.');
+  requireAdminOrigin(req);api.enabled();
+  const legacy=await adminAuthentication.authorize(authorization);let actor;
+  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
+  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  if([...url.searchParams.keys()].length)fail(400,'Parameter susunan acara tidak valid.');
+  const body=()=>json(req,262144);
+  if(req.method==='GET'){
+    if(number!==undefined&&action!=='versions')fail(404,'Tidak ditemukan.');
+    if(!action){send(200,await api.get(actor,org,eventId));return true;}
+    if(action==='field'){send(200,await api.field(actor,org,eventId));return true;}
+    if(action==='versions'){send(200,number===undefined?await api.versions(actor,org,eventId):await api.version(actor,org,eventId,Number(number)));return true;}
+  }
+  if(req.method==='POST'&&number===undefined){
+    if(!action){send(200,await api.save(actor,org,eventId,await body()));return true;}
+    if(['create','publish','restore'].includes(action)){send(200,await api[action](actor,org,eventId,await body()));return true;}
+  }
+  fail(405,'Metode susunan acara tidak diizinkan.');
 }

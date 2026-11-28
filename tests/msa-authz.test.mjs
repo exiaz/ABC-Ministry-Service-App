@@ -49,12 +49,12 @@ const delegation=()=>{
 
 test('catalog, nested system roles and assignment kinds are immutable; planned permissions stay unavailable',()=>{
   assert.equal(permissionCatalog['events:read'].status,'active');
-  assert.equal(permissionCatalog['rundown:edit'].status,'planned');
+  assert.equal(permissionCatalog['finance:*'].status,'planned');
   assert.throws(()=>systemRoles.staff.permissions.push('system:roles:manage'),TypeError);
   assert.throws(()=>assignmentTypes['event-pic'].packages['legacy-read'].push('events:edit'),TypeError);
   for(const r of Object.values(systemRoles))assert.equal(validateRole(r).allowed,true,r.id);
   assert.equal(validateRole(custom({permissions:['partners:read']})).allowed,true);
-  assert.equal(allowed({permission:'rundown:edit',assignments:[assignment()]}),false);
+  assert.equal(allowed({permission:'finance:*',assignments:[assignment()]}),false);
   assert.deepEqual(permissionCatalog['team:read'],{status:'active',allowedScopes:['event']});
 });
 
@@ -400,4 +400,13 @@ test('mentor metadata validates legacy effective bounds; event-team grants no ed
   assert.equal(allowed({permission:'events:edit',assignments:[assignment({type:'event-team'})]}),false);
   assert.equal(allowed({assignments:[assignment({type:'constructor'})]}),false);
   assert.equal(allowed({permission:'inventory:*',assignments:[assignment({type:'inventory-custodian'})]}),false);
+});
+
+test('2F rundown grants: managers publish, staff and event PIC edit, team reads, leader and viewer have none',()=>{
+  const ok=(roleOrAssignment,permission,kind='role')=>allowed({permission,...(kind==='role'?{grants:[grant(roleOrAssignment)]}:{assignments:[roleOrAssignment]})});
+  for(const r of ['org-manager','supervisor'])for(const p of ['read','edit','publish'])assert.equal(ok(r,'rundown:'+p),true,r+p);
+  assert.deepEqual(['read','edit','publish'].map(p=>ok('staff','rundown:'+p)),[true,true,false]);
+  for(const r of ['leader','org-viewer','volunteer'])assert.equal(ok(r,'rundown:read'),false,r);
+  assert.deepEqual(['read','edit','publish'].map(p=>ok(assignment(),'rundown:'+p,'assignment')),[true,true,false]);
+  for(const type of ['event-team','event-division'])assert.deepEqual(['read','edit','publish'].map(p=>ok(assignment({type}),'rundown:'+p,'assignment')),[true,false,false],type);
 });

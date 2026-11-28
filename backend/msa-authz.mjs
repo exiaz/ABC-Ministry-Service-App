@@ -23,12 +23,12 @@ const active={
   'partners:read':['organization'],'partners:write':['organization'],'partner-contact:read':['organization','event'],
   'volunteers:read':['organization'],'volunteer-contact:read':['organization'],'volunteers:write':['organization'],'invitations:send':['organization','event'],
   'stories:read':['organization'],'stories:write':['organization'],
+  ...Object.fromEntries(['read','edit','publish'].map(p=>['rundown:'+p,['organization','program','event']])),
   'team:read':['event'],'partners:kinds:manage':['platform'],'divisions:manage':['organization','program'],
   'tags:define':['platform'],'tags:assign':['organization'],
   ...Object.fromEntries(['issue','revoke','read'].map(p=>['devices:pairing:'+p,['group']]))
 };
 const planned={
-  ...Object.fromEntries(['read','edit','publish'].map(p=>['rundown:'+p,['event']])),
   'inventory:*':['organization','location'],'finance:*':['organization','location']
 };
 export const permissionCatalog=freeze(Object.fromEntries([
@@ -39,16 +39,16 @@ const role=(id,label,permissions,allowedScopes)=>({id,label,kind:'system',status
 export const systemRoles=freeze({
   'platform-superadmin':role('platform-superadmin','Superadmin',Object.keys(active),['platform']),
   'org-owner':role('org-owner','Pemilik organisasi',[...coreRoles.owner,'students:private:read'],['organization']),
-  'org-manager':role('org-manager','Pengelola',[...coreRoles.manager,'students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write'],['organization']),
+  'org-manager':role('org-manager','Pengelola',[...coreRoles.manager,'students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write','rundown:read','rundown:edit','rundown:publish'],['organization']),
   'org-viewer':role('org-viewer','Pembaca',coreRoles.viewer.slice(),['organization']),
-  supervisor:role('supervisor','Supervisor',[...Object.keys(active).filter(p=>p.startsWith('events:')),'programs:read','assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write'],['organization','program']),
-  staff:role('staff','Staf',['events:read','events:create','events:edit','students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write'],['organization','program']),
+  supervisor:role('supervisor','Supervisor',[...Object.keys(active).filter(p=>p.startsWith('events:')),'programs:read','assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write','rundown:read','rundown:edit','rundown:publish'],['organization','program']),
+  staff:role('staff','Staf',['events:read','events:create','events:edit','students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write','rundown:read','rundown:edit'],['organization','program']),
   leader:role('leader','Pemimpin',['events:calendar:read','attendance:summary:read','students:private:read'],['organization']),
   volunteer:role('volunteer','Volunteer',[],['organization']),
   'legacy-admin-pic':role('legacy-admin-pic','Admin legacy (PIC)',Object.keys(active).filter(p=>p.startsWith('devices:pairing:')),['group'])
 });
 export const assignmentTypes=freeze({
-  'event-pic':{resourceType:'event',permissions:['events:read','events:edit','rundown:edit','team:read','partner-contact:read'],delegatable:true,eventGraceDays:7,packages:{'legacy-read':['events:read']}},
+  'event-pic':{resourceType:'event',permissions:['events:read','events:edit','rundown:read','rundown:edit','team:read','partner-contact:read'],delegatable:true,eventGraceDays:7,packages:{'legacy-read':['events:read']}},
   'event-team':{resourceType:'event',permissions:['events:read','rundown:read','team:read'],delegatable:true,eventGraceDays:7},
   'event-division':{resourceType:'event',permissions:['events:read','rundown:read','team:read'],delegatable:true,eventGraceDays:7},
   'program-pic':{resourceType:'program',permissions:['programs:read','events:read','events:create','events:edit'],delegatable:true,reviewDays:365},
