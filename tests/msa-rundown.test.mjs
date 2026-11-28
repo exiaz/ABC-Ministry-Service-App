@@ -25,6 +25,7 @@ function fixture(t,{namespace='test-rundown',flags=true}={}){
   }
   put('msaServiceEvents','ev-1',{id:'ev-1',organizationId:'org-a',programId:null,status:'published',name:'Pelayanan Fiktif',startDate:'2026-12-06',startTime:'11:00',timezone:'Asia/Jakarta',startAt:1796529600000,theme:'Tema Fiktif',picMembershipId:'a'.repeat(64),revision:1});
   put('msaServiceEvents','ev-b',{id:'ev-b',organizationId:'org-b',programId:null,status:'published',name:'Pelayanan Lain',startDate:'2026-12-06',startTime:'11:00',timezone:'Asia/Jakarta',startAt:1796529600000,revision:1});
+  put('msaServiceEvents','ev-2',{id:'ev-2',organizationId:'org-a',programId:null,status:'published',name:'Pelayanan Kedua',startDate:'2026-12-13',startTime:'11:00',timezone:'Asia/Jakarta',startAt:1797134400000,revision:1});
   const core=createMsaCore({db,root,auth,assertEnabled:()=>{}});
   const clockRef={at:1000};
   return {data,put,users,clockRef,api:createMsaRundown({db,root,auth,core,now:()=>clockRef.at})};
@@ -163,7 +164,8 @@ test('restore creates a new draft revision and keeps versions and audit',async t
 test('create: blank only, conflict when it exists, unavailable sources, unknown or foreign event',async t=>{
   const f=fixture(t),mgr=f.users.mgr;
   await rejects(()=>f.api.get(mgr,'org-a','ev-1'),404);
-  for(const source of [{type:'template',id:'t1'},{type:'event',eventId:'ev-1'}])await assert.rejects(()=>f.api.create(mgr,'org-a','ev-1',{requestId:rid(),source}),e=>e.status===400&&e.message==='Sumber belum tersedia.');
+  for(const source of [{type:'template'},{type:'event',eventId:'ev-1'},{type:'blank',id:'x'},{type:'file'}])await rejects(()=>f.api.create(mgr,'org-a','ev-1',{requestId:rid(),source}),400);
+  await rejects(()=>f.api.create(mgr,'org-a','ev-1',{requestId:rid(),source:{type:'template',id:'tpl-none'}}),404);
   const made=await f.api.create(mgr,'org-a','ev-1',{requestId:rid(),source:{type:'blank'}});assert.equal(made.revision,1);assert.deepEqual(made.rundown.itemOrder,[]);
   await rejects(()=>f.api.create(mgr,'org-a','ev-1',{requestId:rid(),source:{type:'blank'}}),409);
   await rejects(()=>f.api.create(mgr,'org-a','ev-none',{requestId:rid(),source:{type:'blank'}}),404);
@@ -188,6 +190,115 @@ test('writes stay inside the rundown collections and never touch attendance, Men
   await f.api.save(mgr,'org-a','ev-1',body());await f.api.publish(mgr,'org-a','ev-1',publishBody(2));await f.api.restore(mgr,'org-a','ev-1',{requestId:rid(),expectedRevision:3,version:1,reason:'Pemulihan uji',confirmed:true});await f.api.field(mgr,'org-a','ev-1');
   for(const key of f.data.keys())if(!baseline.has(key))assert.match(key,/^msaRundown(s|Versions|Audit|Receipts)\//,key);
   for(const key of baseline)assert.ok(f.data.has(key));
+});
+
+// Source rundown: published once with people, groups, supplies, approvals and evaluation.
+async function published(f){
+  const mgr=f.users.mgr;await f.api.create(mgr,'org-a','ev-2',{requestId:rid(),source:{type:'blank'}});
+  const items=[item('Persiapan Tim',15,{approval:'approved',support:'Tim Musik'}),item('Mentoring',15,{briefAuto:true,approval:'skipped',detail:'rahasia rapat',needs:'kertas',cue:'Tepuk'}),item('Penutup',5,{brief:'Doa penutup',approval:'approved'})];
+  await f.api.save(mgr,'org-a','ev-2',{requestId:rid(),expectedRevision:1,header:{verse:'Ayat Fiktif',departureTime:'10:30'},prepUntilIndex:0,items,groups:[{name:'Kelompok 1',mentor:'Mia'}],supplies:[{item:'Kertas',preparedBy:'Budi',ready:true,broughtBy:'Ani'}],evaluation:[{aspect:'Waktu',note:'baik'}]});
+  await f.api.publish(mgr,'org-a','ev-2',publishBody(2));return (await f.api.get(mgr,'org-a','ev-2')).rundown;
+}
+const copy=(f,source,patch={})=>f.api.create(f.users.staff,'org-a','ev-1',{requestId:rid(),source,...patch});
+
+test('copy from a previous service resets approvals, evaluation and readiness; keepPeople=false clears people',async t=>{
+  const f=fixture(t),src=await published(f);
+  await f.api.save(f.users.mgr,'org-a','ev-2',{requestId:rid(),expectedRevision:3,items:[{...item('Draf Baru',5),id:src.itemOrder[0]}]});
+  const kept=await copy(f,{type:'event',eventId:'ev-2'}),r=kept.rundown,rows=r.itemOrder.map(k=>r.items[k]);
+  assert.deepEqual(rows.map(i=>i.agenda),['Persiapan Tim','Mentoring','Penutup']);
+  assert.ok(r.itemOrder.every(k=>/^item-[0-9a-f]{16}$/.test(k)&&!src.itemOrder.includes(k)));
+  assert.ok(rows.every(i=>i.approval==='pending'&&!('approvedBy' in i)&&!('approvedAt' in i)));
+  assert.deepEqual(r.evaluation,[]);assert.equal(r.supplies[0].ready,false);assert.equal(r.supplies[0].preparedBy,'Budi');assert.equal(r.groups[0].mentor,'Mia');
+  assert.equal(rows[0].support,'Tim Musik');assert.equal(rows[0].pics[0].label,'Tim Fiktif');assert.equal(r.header.departureTime,'10:30');assert.equal(r.header.verse,'Ayat Fiktif');
+  assert.equal(r.prepUntilItemId,r.itemOrder[0]);assert.deepEqual(f.data.get('msaRundowns/ev-1').basedOn,{type:'event',id:'ev-2',version:1});
+  assert.equal(kept.revision,1);assert.equal(kept.publishedVersion,null);
+  assert.equal(f.data.get('msaRundowns/ev-2').items[src.itemOrder[0]].agenda,'Draf Baru');
+  const g=fixture(t);await published(g);const bare=(await copy(g,{type:'event',eventId:'ev-2'},{keepPeople:false})).rundown;
+  assert.ok(bare.itemOrder.every(k=>!bare.items[k].pics.length&&!('support' in bare.items[k])));
+  assert.equal('mentor' in bare.groups[0],false);assert.equal('preparedBy' in bare.supplies[0],false);assert.equal('broughtBy' in bare.supplies[0],false);
+  assert.equal(bare.items[bare.itemOrder[1]].brief,'Kelompok 1');
+});
+
+test('copy source rules: published version needed, same organization, read permission, no self copy',async t=>{
+  const f=fixture(t);await f.api.create(f.users.mgr,'org-a','ev-2',{requestId:rid(),source:{type:'blank'}});
+  await assert.rejects(()=>copy(f,{type:'event',eventId:'ev-2'}),e=>e.status===409&&e.message==='Pelayanan sumber belum punya susunan acara terbit.');
+  await rejects(()=>copy(f,{type:'event',eventId:'ev-b'}),404);await rejects(()=>copy(f,{type:'event',eventId:'ev-none'}),404);
+  await rejects(()=>f.api.create(f.users.other,'org-b','ev-b',{requestId:rid(),source:{type:'event',eventId:'ev-2'}}),404);
+  await rejects(()=>f.api.create(f.users.leader,'org-a','ev-1',{requestId:rid(),source:{type:'event',eventId:'ev-2'}}),403);
+  assert.equal(f.data.has('msaRundowns/ev-1'),false);
+});
+
+const tplBody=(patch={})=>({requestId:rid(),name:'Template Fiktif',items:[{agenda:'Welcoming',minutes:15,detail:'Sambut',needs:'Poster',brief:'Ringkas',cue:'Lagu'},{agenda:'Penutup',minutes:5}],prepUntilIndex:0,...patch});
+
+test('templates: supervisor saves, staff cannot, ids and versions, sanitizing and archive',async t=>{
+  const f=fixture(t),{sup,staff,mgr,leader}=f.users;
+  await rejects(()=>f.api.saveTemplate(staff,'org-a',undefined,tplBody()),403);await rejects(()=>f.api.saveTemplate(leader,'org-a',undefined,tplBody()),403);
+  await rejects(()=>f.api.saveTemplate(f.users.other,'org-a',undefined,tplBody()),403);
+  const one=(await f.api.saveTemplate(sup,'org-a',undefined,tplBody())).template;
+  assert.match(one.id,/^tpl-[0-9a-f]{16}$/);assert.equal(one.version,1);assert.equal(one.prepUntilIndex,0);assert.equal(one.status,'active');
+  await rejects(()=>f.api.saveTemplate(sup,'org-a',undefined,tplBody({items:[{agenda:'A',pics:[{label:'X'}]}]})),400);
+  await rejects(()=>f.api.saveTemplate(sup,'org-a',undefined,tplBody({items:undefined})),400);
+  await rejects(()=>f.api.saveTemplate(sup,'org-a',undefined,tplBody({name:''})),400);
+  await rejects(()=>f.api.saveTemplate(sup,'org-a',undefined,tplBody({prepUntilIndex:2})),400);
+  await rejects(()=>f.api.saveTemplate(sup,'org-a',undefined,tplBody({programId:'prog-none'})),404);
+  // staff can list through an editable event; a missing, foreign or non-editable event is refused
+  assert.deepEqual((await f.api.templates(staff,'org-a','ev-1')).templates.map(x=>x.id),[one.id]);
+  await rejects(()=>f.api.templates(staff,'org-a',undefined),400);await rejects(()=>f.api.templates(leader,'org-a','ev-1'),403);await rejects(()=>f.api.templates(staff,'org-a','ev-b'),404);
+  const two=(await f.api.saveTemplate(mgr,'org-a',one.id,{requestId:rid(),expectedRevision:1,name:'Nama Baru',items:[{agenda:'Satu',minutes:null}]})).template;
+  assert.equal(two.version,2);assert.equal(two.revision,2);assert.equal(two.name,'Nama Baru');assert.equal('prepUntilIndex' in two,false);assert.deepEqual(two.items,[{agenda:'Satu',minutes:null}]);
+  await rejects(()=>f.api.saveTemplate(mgr,'org-a',one.id,{requestId:rid(),expectedRevision:1,name:'Basi'}),409);
+  await rejects(()=>f.api.saveTemplate(staff,'org-a',one.id,{requestId:rid(),expectedRevision:2,status:'archived'}),403);
+  await rejects(()=>f.api.saveTemplate(f.users.other,'org-b',one.id,{requestId:rid(),expectedRevision:2,status:'archived'}),404);
+  const arch=(await f.api.saveTemplate(sup,'org-a',one.id,{requestId:rid(),expectedRevision:2,status:'archived'})).template;
+  assert.equal(arch.status,'archived');assert.equal(arch.version,3);assert.deepEqual((await f.api.templates(staff,'org-a','ev-1')).templates,[]);
+  assert.ok(f.data.has('msaRundownTemplates/'+one.id));
+  await rejects(()=>copy(f,{type:'template',id:one.id}),409);
+  assert.equal((await f.api.saveTemplate(sup,'org-a',one.id,{requestId:rid(),expectedRevision:3,status:'active'})).template.version,4);
+  const audit=[...f.data].filter(([k])=>k.startsWith('msaRundownAudit/')).map(([,v])=>v);
+  assert.deepEqual(audit.map(a=>a.operation),['template-create','template-save','template-save','template-save']);assert.ok(audit.every(a=>a.templateId===one.id&&!('eventId' in a)));
+  // the same requestId replays the first result
+  const again=tplBody(),first=await f.api.saveTemplate(sup,'org-a',undefined,again);assert.deepEqual(await f.api.saveTemplate(sup,'org-a',undefined,again),first);
+});
+
+test('template from a draft drops people, support, groups, supplies, evaluation and auto brief',async t=>{
+  const f=fixture(t);await published(f);
+  const made=(await f.api.saveTemplate(f.users.sup,'org-a',undefined,{requestId:rid(),name:'Dari Draf',fromEventId:'ev-2'})).template;
+  assert.equal(made.prepUntilIndex,0);assert.equal(made.items.length,3);
+  assert.deepEqual(made.items[1],{agenda:'Mentoring',minutes:15,detail:'rahasia rapat',needs:'kertas',cue:'Tepuk'});assert.equal(made.items[2].brief,'Doa penutup');
+  const text=JSON.stringify(f.data.get('msaRundownTemplates/'+made.id));for(const x of ['Tim Fiktif','Tim Musik','Kelompok 1','Mia','Budi','baik','approval','pics','Ayat Fiktif'])assert.ok(!text.includes(x),x);
+  // fromEventId needs a rundown in the same organization
+  await rejects(()=>f.api.saveTemplate(f.users.sup,'org-a',undefined,{requestId:rid(),name:'X',fromEventId:'ev-b'}),404);
+  await rejects(()=>f.api.saveTemplate(f.users.sup,'org-a',undefined,{requestId:rid(),name:'X',fromEventId:'ev-1'}),404);
+  await rejects(()=>f.api.saveTemplate(f.users.other,'org-b',undefined,{requestId:rid(),name:'X',fromEventId:'ev-2'}),404);
+});
+
+test('create from a template: copies items with fresh ids; rundown and template stay independent',async t=>{
+  const f=fixture(t),sup=f.users.sup,staff=f.users.staff;
+  const tpl=(await f.api.saveTemplate(sup,'org-a',undefined,tplBody())).template;
+  const made=await copy(f,{type:'template',id:tpl.id}),r=made.rundown;
+  assert.deepEqual(r.itemOrder.map(k=>r.items[k].agenda),['Welcoming','Penutup']);assert.ok(r.itemOrder.every(k=>/^item-[0-9a-f]{16}$/.test(k)));
+  assert.equal(r.prepUntilItemId,r.itemOrder[0]);assert.deepEqual(f.data.get('msaRundowns/ev-1').basedOn,{type:'template',id:tpl.id,version:1});
+  const first=r.items[r.itemOrder[0]];assert.deepEqual([first.approval,first.pics,first.briefAuto,first.detail,first.cue],['pending',[],false,'Sambut','Lagu']);
+  assert.deepEqual([r.groups,r.supplies,r.evaluation],[[],[],[]]);
+  // editing the rundown leaves the template alone
+  const before=JSON.stringify(f.data.get('msaRundownTemplates/'+tpl.id));
+  await f.api.save(staff,'org-a','ev-1',{requestId:rid(),expectedRevision:1,items:[{...item('Diubah',99),id:r.itemOrder[0]}]});
+  assert.equal(JSON.stringify(f.data.get('msaRundownTemplates/'+tpl.id)),before);
+  // changing the template leaves the existing rundown alone
+  const rundownBefore=JSON.stringify(f.data.get('msaRundowns/ev-1'));
+  await f.api.saveTemplate(sup,'org-a',tpl.id,{requestId:rid(),expectedRevision:1,name:'Lain',items:[{agenda:'Lain',minutes:1}]});
+  assert.equal(JSON.stringify(f.data.get('msaRundowns/ev-1')),rundownBefore);
+  // a new rundown records the new template version; a foreign or unknown template is refused
+  const next=(await f.api.create(sup,'org-a','ev-2',{requestId:rid(),source:{type:'template',id:tpl.id}})).rundown;
+  assert.equal(next.items[next.itemOrder[0]].agenda,'Lain');assert.equal(f.data.get('msaRundowns/ev-2').basedOn.version,2);
+  await rejects(()=>f.api.create(f.users.other,'org-b','ev-b',{requestId:rid(),source:{type:'template',id:tpl.id}}),404);
+  await rejects(()=>copy(fixture(t),{type:'template',id:'tpl-0000000000000000'}),404);
+});
+
+test('template limit of 200 per organization answers 409',async t=>{
+  const f=fixture(t);
+  for(let n=0;n<200;n++)f.put('msaRundownTemplates','tpl-'+n,{organizationId:'org-a',name:'T'+n,version:1,items:[],status:'archived',revision:1});
+  await rejects(()=>f.api.saveTemplate(f.users.sup,'org-a',undefined,tplBody()),409);
 });
 
 test('flags off or a non-test root answer 503',async t=>{

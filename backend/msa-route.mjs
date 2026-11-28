@@ -15,6 +15,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   if(await invitationsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await storiesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await rundownTemplatesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   const kindPath='/api/stage9a/partner-kinds',base=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/partners(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/(contacts)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?)?$/;
   const kinds=url.pathname===kindPath||url.pathname.startsWith(kindPath+'/'),match=base.exec(url.pathname);
   if(!kinds&&!match)return false;
@@ -162,4 +163,26 @@ export async function rundownRoute({req,url,authorization,local,adminAuthenticat
     if(['create','publish','restore'].includes(action)){send(200,await api[action](actor,org,eventId,await body()));return true;}
   }
   fail(405,'Metode susunan acara tidak diizinkan.');
+}
+
+// GET lists active templates for an event the actor can edit; POST creates or changes a template (organization scope).
+export async function rundownTemplatesRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/rundown-templates(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org,templateId]=match,a1=adminAuthentication?.a1,api=a1?.rundown;
+  if(!local||!api)fail(503,'Susunan acara uji tidak aktif.');
+  requireAdminOrigin(req);api.enabled();
+  const legacy=await adminAuthentication.authorize(authorization);let actor;
+  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
+  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const keys=[...url.searchParams.keys()];
+  if(req.method==='GET'&&!templateId){
+    if(keys.length!==1||keys[0]!=='eventId'||url.searchParams.getAll('eventId').length!==1||!url.searchParams.get('eventId'))fail(400,'Pilih pelayanan.');
+    send(200,await api.templates(actor,org,url.searchParams.get('eventId')));return true;
+  }
+  if(req.method==='POST'){
+    if(keys.length)fail(400,'Parameter susunan acara tidak valid.');
+    send(200,await api.saveTemplate(actor,org,templateId,await json(req,262144)));return true;
+  }
+  fail(405,'Metode template tidak diizinkan.');
 }

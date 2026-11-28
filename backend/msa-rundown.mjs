@@ -98,6 +98,36 @@ export function sanitizeDraft(body,previous,at,uid){
   return {header,prepUntilItemId,itemOrder,items:Object.fromEntries(rows),groups,supplies,evaluation};
 }
 
+// Template items keep only the spec §3 fields; people, groups, supplies and evaluation never enter a template.
+const TPL_ITEM=['agenda','minutes','detail','needs','brief','cue'];
+function tplItem(it){
+  if(!exact(it,TPL_ITEM)||!line(it.agenda,80)||it.minutes!==undefined&&it.minutes!==null&&(!Number.isSafeInteger(it.minutes)||it.minutes<0||it.minutes>600))bad();
+  return keep({agenda:it.agenda.trim(),minutes:it.minutes??null,detail:opt(it.detail,1000,1),needs:opt(it.needs,300,1),brief:opt(it.brief,500,1),cue:opt(it.cue,200)});
+}
+function tplItems(list,prep){
+  if(!Array.isArray(list))bad();if(list.length>LIMITS.items)fail(409,'Batas data susunan acara tercapai.');
+  const items=list.map(tplItem);
+  if(prep!==undefined&&prep!==null&&(!Number.isSafeInteger(prep)||prep<0||prep>=items.length))bad();
+  return {items,prepUntilIndex:prep??undefined};
+}
+// Items of a stored draft as template input; an auto brief names mentors, so it is dropped.
+const tplFrom=d=>tplItems(d.itemOrder.map(k=>{const i=d.items[k];return Object.fromEntries(TPL_ITEM.filter(f=>i[f]!==undefined&&!(f==='brief'&&i.briefAuto)).map(f=>[f,i[f]]));}),d.prepUntilItemId==null?undefined:d.itemOrder.indexOf(d.prepUntilItemId));
+// Fresh server ids for copied rows; every copy starts pending and unprepared.
+function freshIds(){const used=new Set();return prefix=>{let k;do k=hex(prefix);while(used.has(k));used.add(k);return k;};}
+function draftFromTemplate(t){
+  const fresh=freshIds(),itemOrder=t.items.map(()=>fresh('item-'));
+  return {header:{},prepUntilItemId:t.prepUntilIndex==null?null:itemOrder[t.prepUntilIndex]??null,itemOrder,items:Object.fromEntries(t.items.map((i,n)=>[itemOrder[n],keep({...i,pics:[],briefAuto:false,approval:'pending'})])),groups:[],supplies:[],evaluation:[]};
+}
+function draftFromVersion(v,keepPeople){
+  const fresh=freshIds(),map=new Map(v.itemOrder.map(k=>[k,fresh('item-')]));
+  const groups=v.groups.map(g=>keep({id:fresh('grp-'),name:g.name,mentor:keepPeople?g.mentor:undefined}));
+  const supplies=v.supplies.map(s=>keep({id:fresh('sup-'),item:s.item,preparedBy:keepPeople?s.preparedBy:undefined,ready:false,broughtBy:keepPeople?s.broughtBy:undefined}));
+  const auto=composeBrief(groups);
+  const items=Object.fromEntries(v.itemOrder.map(k=>{const {approvedBy,approvedAt,...i}=v.items[k];return [map.get(k),keep({...i,pics:keepPeople?i.pics:[],support:keepPeople?i.support:undefined,brief:i.briefAuto?auto||undefined:i.brief,approval:'pending'})];}));
+  return {header:v.header,prepUntilItemId:v.prepUntilItemId===null?null:map.get(v.prepUntilItemId)??null,itemOrder:v.itemOrder.map(k=>map.get(k)),items,groups,supplies,evaluation:[]};
+}
+const templateView=t=>keep({id:t.id,name:t.name,programId:t.programId,version:t.version,revision:t.revision,status:t.status,prepUntilIndex:t.prepUntilIndex,items:t.items});
+
 // Field projection: only what the group leader needs (spec §5). Never detail, support, needs, checks, approvals, supplies or evaluation.
 export function fieldView(version,event,picLabel){
   const times=new Map(version.times.items.map(t=>[t.id,t]));
@@ -112,9 +142,17 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
   const col=n=>root.collection(n);
   const enabled=()=>{assertLocal();if(!m3Enabled(root))fail(503,'Susunan acara uji tidak aktif.');core.enabled();};
   // Reads the event and its program inside the transaction and builds the event resource the evaluator expects.
+  async function snapshot(tx,actor,org,at){
+    enabled();if(!id(org)||!await actor.check()||!await authProvider(auth)(actor.uid))denied();
+    return loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck:authProvider(auth)});
+  }
+  // Organization-scope check, used for templates (the same resource shape msa-stories evaluates).
+  async function orgAccess(tx,actor,org,permission,at){
+    const snap=await snapshot(tx,actor,org,at);
+    if(!evaluate({...snap.input,resource:{type:'organization',id:org,organizationId:org,organization:snap.o},permission}).allowed)denied();
+  }
   async function access(tx,actor,org,eventId,permission,at){
-    enabled();if(!id(org)||!id(eventId)||!await actor.check()||!await authProvider(auth)(actor.uid))denied();
-    const snap=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck:authProvider(auth)});
+    if(!id(eventId))denied();const snap=await snapshot(tx,actor,org,at);
     const row=(await tx.get(col('msaServiceEvents').doc(eventId))).data();
     if(!row||row.organizationId!==org)fail(404,'Pelayanan tidak ditemukan.');
     const programId=row.programId??null,program=programId===null?undefined:(await tx.get(col('msaCorePrograms').doc(programId))).data();
@@ -158,12 +196,69 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
     },
     async create(actor,org,eventId,value){enabled();
       head(value,['source','keepPeople'],{revision:false});
-      if(!exact(value.source,['type'])||value.source.type!=='blank')fail(400,'Sumber belum tersedia.');
+      const src=value.source,type=src?.type,size=src&&typeof src==='object'?Object.keys(src).length:0;
+      if(!exact(src,['type','id','eventId'])||!(type==='blank'&&size===1||type==='template'&&id(src.id)&&size===2||type==='event'&&id(src.eventId)&&src.eventId!==eventId&&size===2))fail(400,'Sumber tidak valid.');
       if(value.keepPeople!==undefined&&typeof value.keepPeople!=='boolean')bad();
-      return mutate(actor,org,eventId,'create','rundown:edit',value,async({old,at,event})=>{
+      return mutate(actor,org,eventId,'create','rundown:edit',value,async({tx,old,at,event})=>{
         if(old)fail(409,'Susunan acara sudah ada.');
-        const draft=stampDraft(null,{header:{},prepUntilItemId:null,itemOrder:[],items:{},groups:[],supplies:[],evaluation:[]},org,eventId,actor.uid,at,{type:'blank'});
+        let fields={header:{},prepUntilItemId:null,itemOrder:[],items:{},groups:[],supplies:[],evaluation:[]},basedOn={type};
+        // Source reads come before any write.
+        if(type==='template'){
+          const t=(await tx.get(col('msaRundownTemplates').doc(src.id))).data();
+          if(!t||t.organizationId!==org)fail(404,'Template tidak ditemukan.');if(t.status!=='active')fail(409,'Template sudah diarsipkan.');
+          fields=draftFromTemplate(t);basedOn={type,id:src.id,version:t.version};
+        }else if(type==='event'){
+          await access(tx,actor,org,src.eventId,'rundown:read',at);
+          const d=(await tx.get(col('msaRundowns').doc(src.eventId))).data(),n=d?.organizationId===org?d.publishedVersion:null,v=n?(await tx.get(col('msaRundownVersions').doc(src.eventId+'__v'+n))).data():null;
+          if(!v)fail(409,'Pelayanan sumber belum punya susunan acara terbit.');
+          fields=draftFromVersion(v,value.keepPeople!==false);basedOn={type,id:src.eventId,version:n};
+        }
+        const draft=stampDraft(null,fields,org,eventId,actor.uid,at,basedOn);
         return {draft,result:{created:true,...draftOut(draft,event)}};
+      });
+    },
+    async templates(actor,org,eventId){enabled();
+      if(!id(eventId))fail(400,'Pilih pelayanan.');
+      return db.runTransaction(async tx=>{const at=now();await access(tx,actor,org,eventId,'rundown:edit',at);
+        const r=await tx.get(col('msaRundownTemplates').where('organizationId','==',org).limit(201));
+        await access(tx,actor,org,eventId,'rundown:edit',at);
+        return {templates:r.docs.map(d=>({...d.data(),id:d.id})).filter(t=>t.status==='active').map(templateView).sort((a,b)=>a.name.localeCompare(b.name,'id')||a.id.localeCompare(b.id))};});
+    },
+    // templateId===undefined creates; otherwise changes name, status or items. One write path: receipt, audit and a second authorization.
+    async saveTemplate(actor,org,templateId,value){enabled();
+      const creating=templateId===undefined;
+      if(!creating&&!id(templateId))fail(400,'ID template tidak valid.');
+      head(value,creating?['name','programId','fromEventId','items','prepUntilIndex']:['name','status','items','prepUntilIndex'],{revision:!creating});
+      if(value.name!==undefined&&!line(value.name,80)||value.programId!==undefined&&!id(value.programId)||value.fromEventId!==undefined&&!id(value.fromEventId)||creating&&(value.name===undefined||(value.fromEventId===undefined)===(value.items===undefined))||!creating&&value.status!==undefined&&!['active','archived'].includes(value.status))bad();
+      if(value.fromEventId!==undefined&&value.prepUntilIndex!==undefined)bad();
+      const key=creating?hex('tpl-'):templateId;
+      return db.runTransaction(async tx=>{
+        const at=now(),authorize=()=>orgAccess(tx,actor,org,'rundown:publish',at);
+        await authorize();
+        const receipt=col('msaRundownReceipts').doc(hash(actor.uid+':'+value.requestId)),fingerprint=hash(JSON.stringify(['template',org,templateId??null,stable(value)])),oldReceipt=(await tx.get(receipt)).data();
+        if(oldReceipt){if(oldReceipt.fingerprint!==fingerprint)fail(409,'ID pengajuan telah digunakan.');await authorize();return oldReceipt.result;}
+        const ref=col('msaRundownTemplates').doc(key),old=(await tx.get(ref)).data();
+        let next;
+        if(creating){
+          let source;
+          if(value.fromEventId!==undefined){
+            await access(tx,actor,org,value.fromEventId,'rundown:edit',at);
+            const d=(await tx.get(col('msaRundowns').doc(value.fromEventId))).data();if(!d||d.organizationId!==org)fail(404,'Susunan acara sumber tidak ditemukan.');
+            source=tplFrom(d);
+          }else source=tplItems(value.items,value.prepUntilIndex);
+          if(value.programId!==undefined){const p=(await tx.get(col('msaCorePrograms').doc(value.programId))).data();if(!p||p.organizationId!==org)fail(404,'Program tidak ditemukan.');}
+          if((await tx.get(col('msaRundownTemplates').where('organizationId','==',org).limit(200))).size>=200)fail(409,'Batas template tercapai.');
+          next=keep({organizationId:org,programId:value.programId,name:value.name.trim(),version:1,items:source.items,prepUntilIndex:source.prepUntilIndex,status:'active',revision:1,createdAt:at,createdBy:actor.uid,updatedAt:at,updatedBy:actor.uid});
+        }else{
+          if(!old||old.organizationId!==org)fail(404,'Template tidak ditemukan.');expected(old,value);
+          const source=value.items!==undefined?tplItems(value.items,value.prepUntilIndex):tplItems(old.items,value.prepUntilIndex??old.prepUntilIndex);
+          next=keep({...old,name:value.name?.trim()??old.name,status:value.status??old.status,items:source.items,prepUntilIndex:source.prepUntilIndex,version:old.version+1,revision:old.revision+1,updatedAt:at,updatedBy:actor.uid});
+        }
+        await authorize();enabled();if(!await actor.check())denied();
+        const result={saved:true,template:templateView({...next,id:key})};
+        tx.set(ref,next);
+        tx.create(col('msaRundownAudit').doc(randomUUID()),{templateId:key,organizationId:org,operation:creating?'template-create':'template-save',previousRevision:old?.revision??0,revision:next.revision,actorUid:actor.uid,at});
+        tx.create(receipt,{fingerprint,result});return result;
       });
     },
     async save(actor,org,eventId,value){enabled();
