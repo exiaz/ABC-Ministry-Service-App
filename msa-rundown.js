@@ -1,0 +1,414 @@
+import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+
+// Master susunan acara (2F-3). Semua waktu, total dan cek berasal dari respons server; klien tidak pernah menghitungnya.
+// Menyembunyikan tombol bukan kontrol akses: server tetap menolak dengan 403. Simpan = full replace dengan expectedRevision.
+// Butir susunan acara bukan sesi absensi: memindahkan butir tidak menyentuh sesi, Mentor atau data siswa.
+const root=document.getElementById('rundown-root'),API='/api/stage9a/';
+const esc=uiEsc,$=id=>document.getElementById(id),params=new URLSearchParams(location.search);
+const HEADER=[['verse','Ayat (opsional)','area',300],['notice','Perhatikan (opsional)','area',300],['departureTime','Jam berangkat','time'],['departurePlace','Tempat berangkat','input',80],['timekeeper','Pengatur waktu','input',80],['documentation','Dokumentasi','input',80]];
+const LISTS={
+  groups:{title:'Kelompok & mentor',add:'Tambah kelompok',max:30,empty:'Belum ada kelompok. Daftar ini hanya label; tidak mengubah Mentor tetap atau absensi.',fields:[['name','Nama kelompok','input',80],['mentor','Mentor (label)','input',80]]},
+  supplies:{title:'Barang',add:'Tambah barang',max:60,empty:'Belum ada barang yang perlu disiapkan.',fields:[['item','Barang','input',80],['preparedBy','Disiapkan oleh','input',80],['ready','Sudah siap','check'],['broughtBy','Dibawa oleh','input',80]]},
+  evaluation:{title:'Evaluasi',add:'Tambah aspek',max:30,empty:'Belum ada aspek evaluasi.',fields:[['aspect','Aspek','input',80],['note','Evaluasi','area',1000],['followUp','Tindak lanjut','area',1000]]}
+};
+const APPROVAL={pending:['Belum disetujui','circle-alert'],approved:['Disetujui','circle-check'],skipped:['Dilewati','ban']};
+const wide=matchMedia('(min-width:1100px)');
+let org='',eventId='',event=null,doc=null,srv=null,dirty=false,tab='rundown',phase='loading',flags={offline:false,conflict:false,denied:false,busy:false,message:''},canPublish=true,seq=0,tmp=0,focusKey='',createData=null;
+const base=()=>API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId)+'/rundown';
+const tplBase=()=>API+'organizations/'+encodeURIComponent(org)+'/rundown-templates';
+const dots=t=>t?String(t).replace(':','.'):'—';
+const when=iso=>iso?new Date(iso).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB':'—';
+const readOnly=()=>event?.status==='cancelled';
+
+async function api(path,options={}){
+  const response=await msaFetch(path,{...options,signal:AbortSignal.timeout(15000)});
+  let data=null;try{data=await response.json();}catch{/* Badan bukan JSON. */}
+  return {response,data};
+}
+const post=(path,body)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+// requestId tetap selama isi pengajuan sama, sehingga kirim ulang setelah koneksi putus memakai pengajuan yang sama.
+const rids=new Map();
+function rid(op,body){const j=JSON.stringify(body),old=rids.get(op);if(old?.j===j)return old.id;const id=crypto.randomUUID();rids.set(op,{j,id});return id;}
+const isConflict=(r,d)=>r.status===409&&(d?.currentRevision!==undefined||/Data sudah berubah/.test(d?.error??''));
+
+const icon=uiIcon;
+const chip=(text,ic,cls='')=>'<span class="rdn-chip'+(cls?' rdn-chip--'+cls:'')+'">'+icon(ic)+esc(text)+'</span>';
+const notice=(text,ic,cls='',extra='')=>'<div class="rdn-notice'+(cls?' rdn-notice--'+cls:'')+'" role="'+(cls==='error'?'alert':'status')+'"><span>'+icon(ic)+'</span><span>'+esc(text)+extra+'</span></div>';
+const stateHtml=(title,text,{alert=false,retry}={})=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+icon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+esc(title)+'</h2><p class="ui-state__text">'+esc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button>':'')+'</div>';
+function toast(text){document.querySelector('.ptn-toast')?.remove();const t=document.createElement('div');t.className='ptn-toast';t.setAttribute('role','status');t.textContent=text;document.body.append(t);setTimeout(()=>t.remove(),5000);}
+const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-field__label" for="'+id+'">'+label+'</label>'+control+(hint?'<p class="ui-field__hint" id="'+id+'-hint">'+hint+'</p>':'')+'</div>';
+
+// ---------- Data kerja ----------
+const ITEM_TEXT=['detail','support','needs','brief','cue'];
+function fromServer(data){
+  const d=data.rundown;srv=data;
+  doc={header:{...d.header},prep:d.prepUntilItemId??null,items:d.itemOrder.map(k=>{const {approvedBy,approvedAt,...i}=d.items[k];return {...i,key:k,pics:(i.pics??[]).map(p=>({...p})),minutes:i.minutes??null};}),groups:d.groups.map(g=>({...g})),supplies:d.supplies.map(s=>({...s})),evaluation:d.evaluation.map(e=>({...e}))};
+  dirty=false;phase='ready';
+}
+const timesOf=()=>new Map((srv?.rundown.times?.items??[]).map(t=>[t.id,t]));
+const isTmp=k=>String(k).startsWith('tmp-');
+function buildBody(){
+  const items=doc.items.map(it=>{
+    const o={agenda:it.agenda,pics:it.pics.map(p=>({label:p.label,...(p.membershipId?{membershipId:p.membershipId}:{})})),minutes:it.minutes??null,briefAuto:!!it.briefAuto,approval:it.approval??'pending'};
+    if(!isTmp(it.key))o.id=it.key;
+    // Brief otomatis dikomposisi server dari daftar kelompok; kirim teks hanya bila diketik.
+    for(const f of ITEM_TEXT)if(it[f]&&!(f==='brief'&&it.briefAuto))o[f]=it[f];
+    return o;
+  });
+  const clean=(list,fields)=>list.map(r=>({...(r.id?{id:r.id}:{}),...Object.fromEntries(fields.map(([f,,kind])=>[f,kind==='check'?!!r[f]:r[f]??'']))}));
+  return {expectedRevision:srv.revision,header:Object.fromEntries(HEADER.map(([k])=>[k,doc.header[k]??''])),prepUntilIndex:doc.items.findIndex(x=>x.key===doc.prep),items,
+    groups:clean(doc.groups,LISTS.groups.fields),supplies:clean(doc.supplies,LISTS.supplies.fields),evaluation:clean(doc.evaluation,LISTS.evaluation.fields)};
+}
+
+// ---------- Memuat ----------
+async function loadEvent(){
+  try{const {response,data}=await api(API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId));event=response.ok?data?.event??null:null;}catch{event=null;}
+}
+async function load(){
+  const mine=++seq;phase='loading';root.setAttribute('aria-busy','true');
+  if(!org||!eventId){phase='missing';return render();}
+  try{
+    const [r]=await Promise.all([api(base()),loadEvent()]);
+    if(mine!==seq)return;
+    if([401,403].includes(r.response.status))phase='denied';
+    else if(r.response.status===404){phase='create';createData=null;}
+    else if(r.response.ok&&r.data?.rundown){fromServer(r.data);flags={...flags,offline:false,conflict:false,denied:false,message:''};}
+    else{phase='error';flags.message=r.data?.error??'';}
+  }catch{if(mine!==seq)return;phase='error';flags.message='';}
+  render();
+  if(phase==='create')void loadCreateData(mine);
+}
+
+// ---------- Tampilan ----------
+const titleOf=()=>event?.name??'Susunan acara';
+function head(){
+  const st=srv?(srv.publishedVersion?chip('Terbit versi '+srv.publishedVersion,'circle-check','ok'):chip('Draf, belum terbit','file-pen')):'';
+  const sub=event?[event.startDate?new Date(event.startDate+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'',event.startTime?'mulai '+dots(event.startTime):'',event.venue].filter(Boolean).join(' · '):'';
+  return '<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="rdn-h1" tabindex="-1">Susunan acara</h1><p>'+esc(titleOf())+(sub?' · '+esc(sub):'')+'</p></div></header>'+(st?'<div class="rdn-tags">'+st+(srv?chip('Revisi draf '+srv.revision,'history'):'')+'</div>':'');
+}
+function banners(){
+  let h='';
+  if(readOnly())h+=notice('Pelayanan ini dibatalkan. Susunan acara hanya dapat dibaca.','ban','warn');
+  if(flags.offline)h+=notice('Koneksi terputus atau server tidak menjawab. Perubahan Anda masih ada di layar dan belum tersimpan.','circle-x','error','<br><button type="button" class="ui-btn ui-btn--secondary" data-act="save">Coba simpan lagi</button>');
+  if(flags.denied)h+=notice('Akun Anda tidak punya izin untuk tindakan ini. Perubahan Anda masih ada di layar dan belum tersimpan.','eye-off','error');
+  if(flags.conflict)h+=notice('Susunan acara sudah diubah orang lain. Perubahan Anda masih ada di layar, tetapi tidak dapat disimpan di atas versi baru. Muat ulang untuk melihat versi terbaru; perubahan Anda di layar akan dibuang.','circle-alert','error','<br><button type="button" class="ui-btn ui-btn--primary" data-act="reload">Muat ulang versi terbaru</button>');
+  if(flags.message&&!flags.conflict&&!flags.offline&&!flags.denied)h+=notice(flags.message,'circle-alert','error');
+  return h+'<div id="rdn-dirty">'+dirtyNote()+'</div>';
+}
+const dirtyNote=()=>dirty&&!flags.conflict?notice('Ada perubahan yang belum disimpan. Waktu, total dan cek dihitung server dan baru diperbarui setelah Anda menyimpan.','info'):'';
+function summary(){
+  const tm=srv.rundown.times,tt=tm.totals,checks=tm.items.filter(i=>['Durasi kosong','PIC belum diisi'].includes(i.check)).length;
+  return '<section class="ui-panel ui-panel--pale" aria-labelledby="rdn-sum"><h2 id="rdn-sum" class="ui-h-title">Ringkasan rapat</h2><dl class="rdn-stats"><div><dt>Total pelayanan</dt><dd>'+(tt.serviceMinutes??0)+' menit</dd></div><div><dt>Selesai</dt><dd>'+dots(tt.end)+'</dd></div><div><dt>Persiapan selesai</dt><dd>'+dots(tt.prepEnd)+'</dd></div><div><dt>Perlu dicek</dt><dd>'+checks+' butir</dd></div></dl>'
+    +(tm.warnings.length?'<ul class="rdn-warn">'+tm.warnings.map(w=>'<li>'+icon('circle-alert')+'<span>'+esc(w)+'</span></li>').join('')+'</ul>':'')+(dirty?'<p class="rdn-stale">Angka dari penyimpanan terakhir.</p>':'')+'</section>';
+}
+const checkChip=c=>c==='OK'?chip('OK','circle-check','ok'):c==='Dilewati'?chip('Dilewati','ban'):chip(c,'circle-alert','warn');
+const apprChip=a=>{const [l,i]=APPROVAL[a]??APPROVAL.pending;return chip(l,i,a==='approved'?'ok':a==='pending'?'warn':'');};
+const range=t=>!t||!t.start?'—':dots(t.start)+'–'+(t.end?dots(t.end):'?');
+const picsText=it=>it.pics.length?it.pics.map(p=>p.label).join(', '):'—';
+function actions(it,i,n){
+  const nm='<span class="ui-sr-only"> '+esc(it.agenda)+'</span>',k=esc(it.key),off=readOnly()?' disabled':'';
+  const b=(act,label,ic,cls='',dis='')=>'<button type="button" class="ui-btn ui-btn--gray'+cls+'" data-act="'+act+'" data-key="'+k+'" data-k="'+act+':'+k+'"'+dis+off+'>'+(ic?icon(ic):'')+label+nm+'</button>';
+  return '<div class="rdn-actions">'+b('up','Naik','chevron-down',' rdn-up',i===0?' disabled':'')+b('down','Turun','chevron-down','',i===n-1?' disabled':'')
+    +b('approve',it.approval==='approved'?'Batalkan setuju':'Setujui','check')+b('skip',it.approval==='skipped'?'Aktifkan lagi':'Lewati','ban')+b('edit','Ubah','pencil')+'</div>';
+}
+function prepControl(){
+  return '<div class="ui-field rdn-prep"><label class="ui-field__label" for="rdn-prep">Persiapan sampai</label><select id="rdn-prep" class="ui-select" data-prep'+(readOnly()?' disabled':'')+'><option value="">Tanpa blok persiapan</option>'+doc.items.map((it,i)=>'<option value="'+esc(it.key)+'"'+(it.key===doc.prep?' selected':'')+'>'+(i+1)+'. '+esc(it.agenda||'(tanpa nama)')+'</option>').join('')+'</select><p class="ui-field__hint">Butir sampai dengan pilihan ini berjalan dari jam berangkat; butir sesudahnya dari jam mulai pelayanan.</p></div>';
+}
+function blocks(){
+  const cut=doc.items.findIndex(x=>x.key===doc.prep),tm=timesOf(),n=doc.items.length,rows=[];
+  doc.items.forEach((it,i)=>rows.push({it,i,block:cut>=0&&i<=cut?'Persiapan':'Pelayanan'}));
+  if(!n)return '<p class="ptn-text">Belum ada butir. Tambahkan butir pertama dengan tombol di bawah.</p>';
+  return wide.matches?table(rows,tm,n):['Persiapan','Pelayanan'].map(name=>{
+    const part=rows.filter(r=>r.block===name);if(!part.length)return '';
+    return '<h3 class="rdn-block">'+name+'</h3><ol class="rdn-list" start="'+(part[0].i+1)+'">'+part.map(({it,i})=>{
+      const t=tm.get(it.key),sk=it.approval==='skipped';
+      return '<li class="ui-card rdn-item'+(sk?' is-skipped':'')+'"><div class="rdn-item__top"><span class="rdn-item__no">'+(i+1)+'.</span><strong class="rdn-item__name">'+esc(it.agenda)+'</strong></div>'
+        +'<p class="rdn-item__time"><span class="ui-sr-only">Waktu </span>'+range(t)+' · '+(it.minutes==null?'durasi kosong':it.minutes+' menit')+'</p>'
+        +'<p class="rdn-item__meta">PIC: '+esc(picsText(it))+'</p><div class="rdn-tags">'+(t?checkChip(t.check):'')+apprChip(it.approval)+'</div>'+actions(it,i,n)+'</li>';
+    }).join('')+'</ol>';
+  }).join('');
+}
+function table(rows,tm,n){
+  const th=(l,f)=>'<th scope="col"'+(f?' data-field="1"':'')+'>'+l+(f?'<span class="rdn-fieldmark">Masuk Field</span>':'')+'</th>';
+  let cur='',body='';
+  for(const {it,i,block} of rows){
+    if(block!==cur){cur=block;body+='<tr class="rdn-blockrow"><th scope="colgroup" colspan="13">'+block+'</th></tr>';}
+    const t=tm.get(it.key);
+    body+='<tr'+(it.approval==='skipped'?' class="is-skipped"':'')+'><td>'+(i+1)+'</td><th scope="row">'+esc(it.agenda)+'</th><td>'+esc(it.detail??'—')+'</td><td>'+esc(picsText(it))+'</td><td>'+esc(it.support??'—')+'</td><td>'+(it.minutes==null?'—':it.minutes)+'</td><td>'+esc(it.needs??'—')+'</td><td>'+range(t)+'</td><td>'+esc(it.brief??'—')+'</td><td>'+esc(it.cue??'—')+'</td><td>'+(t?checkChip(t.check):'—')+'</td><td>'+apprChip(it.approval)+'</td><td>'+actions(it,i,n)+'</td></tr>';
+  }
+  return '<p class="rdn-item__meta">Kolom bertanda “Masuk Field” ikut tampil di halaman Field; kolom lain hanya untuk rapat. Tabel dapat digulir ke samping di dalam kotaknya.</p><div class="rdn-scroll" role="region" aria-label="Tabel susunan acara untuk rapat" tabindex="0"><table class="rdn-table"><thead><tr>'
+    +th('No')+th('Agenda',1)+th('Rincian')+th('PIC',1)+th('Pendukung')+th('Menit',1)+th('Kebutuhan')+th('Waktu',1)+th('Brief sesi',1)+th('Isyarat lapangan',1)+th('Cek')+th('Status')+th('Aksi')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+}
+function headerPanel(){
+  return '<details class="rdn-info"><summary>Info Master (jam berangkat, ayat, pengatur waktu)</summary>'+HEADER.map(([k,l,kind,max])=>field(l,'rdn-h-'+k,kind==='area'?'<textarea id="rdn-h-'+k+'" class="ui-textarea" data-head="'+k+'" maxlength="'+max+'" rows="2">'+esc(doc.header[k])+'</textarea>':'<input id="rdn-h-'+k+'" class="ui-input" data-head="'+k+'" '+(kind==='time'?'type="time"':'maxlength="'+max+'" autocomplete="off"')+' value="'+esc(doc.header[k])+'">',k==='departureTime'?'Dipakai untuk blok Persiapan. Kosongkan bila tidak ada.':'')).join('')+'</details>';
+}
+function listPanel(name){
+  const c=LISTS[name],rows=doc[name],ed=!readOnly();
+  return '<h2 class="rdn-block">'+c.title+'</h2>'+(rows.length?'<ul class="rdn-rows">'+rows.map((r,i)=>'<li class="ui-card rdn-row">'+c.fields.map(([f,l,kind,max])=>{
+    const id='rdn-'+name+'-'+i+'-'+f,a=' data-list="'+name+'" data-i="'+i+'" data-f="'+f+'"'+(ed?'':' disabled');
+    return kind==='check'?'<label class="ui-check-label"><input type="checkbox" id="'+id+'"'+a+(r[f]?' checked':'')+'>'+l+'</label>':field(l,id,kind==='area'?'<textarea id="'+id+'" class="ui-textarea" rows="2" maxlength="'+max+'"'+a+'>'+esc(r[f])+'</textarea>':'<input id="'+id+'" class="ui-input" maxlength="'+max+'" autocomplete="off"'+a+' value="'+esc(r[f])+'">');
+  }).join('')+(ed?'<button type="button" class="ui-btn ui-btn--gray" data-act="list-del" data-list="'+name+'" data-i="'+i+'">'+icon('x')+'Hapus baris '+(i+1)+'</button>':'')+'</li>').join('')+'</ul>':'<p class="ptn-text">'+c.empty+'</p>')
+    +(ed?'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--secondary" data-act="list-add" data-list="'+name+'"'+(rows.length>=c.max?' disabled':'')+'>'+icon('plus')+c.add+'</button></div>'+(rows.length>=c.max?'<p class="ptn-text">Batas '+c.max+' baris tercapai.</p>':''):'');
+}
+function main(){
+  const tabs=[['rundown','Rundown'],['groups','Kelompok & mentor'],['supplies','Barang'],['evaluation','Evaluasi']];
+  return head()+banners()+summary()+'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--gray" data-act="history">'+icon('history')+'Riwayat versi</button><button type="button" class="ui-btn ui-btn--gray" data-act="template">'+icon('file-pen')+'Simpan sebagai template</button></div>'
+    +'<div class="ui-tabs" role="tablist" aria-label="Bagian susunan acara">'+tabs.map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="rdn-tab-'+k+'" aria-controls="rdn-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>'
+    +'<div id="rdn-panel" role="tabpanel" aria-labelledby="rdn-tab-'+tab+'">'+(tab==='rundown'?headerPanel()+prepControl()+blocks()+(readOnly()?'':'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--secondary" data-act="add">'+icon('plus')+'Tambah butir</button></div>'):listPanel(tab))+'</div>'+savebar();
+}
+function savebar(){
+  if(readOnly())return '';
+  const st=flags.busy?['Menyimpan…','loader-circle']:dirty?['Belum disimpan','circle-alert']:['Tersimpan · revisi '+srv.revision,'circle-check'];
+  return '<div class="rdn-savebar" id="rdn-savebar"><span class="rdn-savebar__state" role="status">'+icon(st[1])+' '+esc(st[0])+'</span><button type="button" class="ui-btn ui-btn--gray" data-act="review">Tinjau & terbitkan</button><button type="button" class="ui-btn ui-btn--primary" data-act="save"'+(dirty&&!flags.busy&&!flags.conflict?'':' disabled')+'>Simpan</button></div>';
+}
+function render(){
+  root.removeAttribute('aria-busy');
+  if(phase==='loading')root.innerHTML='<p>Memuat susunan acara…</p>';
+  else if(phase==='missing')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Pelayanan belum dipilih','Buka halaman ini dari detail pelayanan, lewat tombol susunan acara.',{alert:true});
+  else if(phase==='denied')root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+icon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin menyunting susunan acara pelayanan ini. Tidak ada data yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a></div>';
+  else if(phase==='error')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Susunan acara gagal dimuat',flags.message||'Server tidak menjawab. Tidak ada yang berubah.',{alert:true,retry:true});
+  else if(phase==='create')root.innerHTML=createHtml();
+  else root.innerHTML=main();
+  const f=focusKey&&root.querySelector('[data-k="'+focusKey+'"]:not([disabled])');focusKey='';
+  if(f)f.focus();
+}
+// Perbarui hanya bilah simpan (saat mengetik) agar fokus isian tidak hilang.
+function refreshBar(){
+  const old=$('rdn-savebar');if(!old)return;
+  old.outerHTML=savebar();
+  const n=$('rdn-dirty');if(n)n.innerHTML=dirtyNote();
+}
+
+// ---------- Layar F: buat ----------
+async function loadCreateData(mine){
+  const [ev,tp]=await Promise.all([api(API+'organizations/'+encodeURIComponent(org)+'/events').catch(()=>null),api(tplBase()+'?eventId='+encodeURIComponent(eventId)).catch(()=>null)]);
+  if(mine!==seq||phase!=='create')return;
+  createData={events:ev?.response.ok?(ev.data?.events??[]).filter(e=>e.id!==eventId&&e.status!=='cancelled').sort((a,b)=>(b.startAt??0)-(a.startAt??0)):null,templates:tp?.response.ok?tp.data?.templates??[]:null};
+  render();
+}
+function createHtml(){
+  const c=createData,ro=readOnly()?' disabled':'';
+  const evOpt=c?.events?.length?c.events.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name+(e.startDate?' · '+e.startDate:''))+'</option>').join(''):'';
+  return head()+(readOnly()?notice('Pelayanan ini dibatalkan. Susunan acara tidak dapat dibuat.','ban','warn'):'')+'<div class="rdn-create"><p class="ptn-text" id="rdn-create-msg" role="status"></p>'
+    +'<section class="ui-card" aria-labelledby="rdn-c1"><h2 id="rdn-c1">Salin dari pelayanan sebelumnya</h2>'+(c===null?'<p class="ptn-text">Memuat daftar pelayanan…</p>':!c.events?'<p class="ptn-text">Daftar pelayanan tidak dapat dimuat.</p>':'<form id="rdn-copy" class="ptn-form">'
+    +field('Pelayanan sumber','rdn-src','<select id="rdn-src" class="ui-select" required><option value="">Pilih pelayanan…</option>'+evOpt+'</select>','Hanya pelayanan yang susunan acaranya sudah terbit yang dapat disalin. Semua persetujuan dikembalikan ke Belum disetujui.')
+    +'<label class="ui-check-label"><input type="checkbox" id="rdn-keep" checked>Bawa PIC, pendukung, kelompok dan mentor</label><button type="submit" class="ui-btn ui-btn--primary"'+ro+'>Salin susunan acara</button></form>')+'</section>'
+    +'<section class="ui-card" aria-labelledby="rdn-c2"><h2 id="rdn-c2">Pakai template</h2>'+(c===null?'<p class="ptn-text">Memuat template…</p>':!c.templates?'<p class="ptn-text">Template tidak dapat dimuat atau Anda belum berwenang melihatnya.</p>':!c.templates.length?'<p class="ptn-text">Belum ada template di organisasi ini.</p>'
+    :'<ul class="rdn-rows">'+c.templates.map(t=>'<li class="rdn-row"><strong>'+esc(t.name)+'</strong><span class="rdn-item__meta">'+t.items.length+' butir · versi template '+t.version+'</span><button type="button" class="ui-btn ui-btn--secondary" data-act="use-template" data-id="'+esc(t.id)+'"'+ro+'>Pakai template<span class="ui-sr-only"> '+esc(t.name)+'</span></button></li>').join('')+'</ul>')+'</section>'
+    +'<section class="ui-card" aria-labelledby="rdn-c3"><h2 id="rdn-c3">Mulai kosong</h2><p class="ptn-text">Susun butir satu per satu.</p><button type="button" class="ui-btn ui-btn--gray" data-act="blank"'+ro+'>Mulai kosong</button></section></div>';
+}
+async function createFrom(source,extra={}){
+  const msg=$('rdn-create-msg'),body={source,...extra};
+  if(msg)msg.textContent='Membuat susunan acara…';
+  try{
+    const {response,data}=await post(base()+'/create',{requestId:rid('create',body),...body});
+    if(response.ok&&data?.rundown){rids.delete('create');fromServer(data);tab='rundown';render();toast('Susunan acara dibuat. Periksa dan simpan perubahan Anda.');$('rdn-h1')?.focus();return;}
+    if(response.status===409&&/sudah ada/.test(data?.error??''))return void await load();
+    if(msg)msg.textContent=response.status===403?'Akun Anda tidak punya izin membuat susunan acara.':data?.error??'Susunan acara belum dibuat. Coba lagi.';
+  }catch{if(msg)msg.textContent='Server tidak menjawab. Tidak ada yang berubah; Anda dapat mencoba lagi.';}
+}
+
+// ---------- Lembar ----------
+function sheet(title,html,{label,onSubmit}={}){
+  const d=document.createElement('dialog');d.className='ptn-dialog rdn-dialog';d.setAttribute('aria-labelledby','rdn-dt');
+  d.innerHTML='<form class="ptn-form"><h2 id="rdn-dt" tabindex="-1">'+esc(title)+'</h2>'+html+'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>'+(label?'Batal':'Tutup')+'</button>'+(label?'<button type="submit" class="ui-btn ui-btn--primary">'+esc(label)+'</button>':'')+'</div></form>';
+  d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('close',()=>d.remove());
+  d.querySelector('form').addEventListener('submit',async e=>{
+    e.preventDefault();if(!onSubmit)return;
+    const f=e.currentTarget,err=f.querySelector('.ptn-err'),b=f.querySelector('[type=submit]');err.hidden=true;b.disabled=true;
+    try{const m=await onSubmit(f,d);if(m){err.textContent=m;err.hidden=false;}}
+    catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
+    finally{b.disabled=false;}
+  });
+  document.body.append(d);d.showModal();d.querySelector('#rdn-dt').focus();return d;
+}
+const picRow=(p={})=>'<div class="rdn-picrow"><input class="ui-input" name="pic" maxlength="80" autocomplete="off" aria-label="Nama atau peran PIC" data-m="'+esc(p.membershipId??'')+'" value="'+esc(p.label)+'"><button type="button" class="ui-btn ui-btn--icon" data-pic-del aria-label="Hapus PIC ini">'+icon('x')+'</button></div>';
+function openItem(item,pos){
+  const isNew=pos!==undefined;
+  const d=sheet(isNew?'Tambah butir':'Ubah butir',
+    field('Agenda','rdn-i-agenda','<input id="rdn-i-agenda" name="agenda" class="ui-input" required maxlength="80" autocomplete="off" value="'+esc(item.agenda)+'">')
+    +field('Menit (kosong = durasi kosong)','rdn-i-min','<input id="rdn-i-min" name="minutes" class="ui-input" type="number" inputmode="numeric" min="0" max="600" step="1" value="'+esc(item.minutes??'')+'">')
+    +'<fieldset class="rdn-group"><legend>Masuk Field</legend><div id="rdn-pics" role="group" aria-label="PIC butir">'+item.pics.map(picRow).join('')+'</div><button type="button" class="ui-btn ui-btn--gray" data-pic-add>'+icon('plus')+'Tambah PIC</button><p class="ui-field__hint">Isi nama anggota tim atau peran bebas. Tidak dicocokkan dengan akun.</p>'
+    +field('Brief sesi','rdn-i-brief','<textarea id="rdn-i-brief" name="brief" class="ui-textarea" rows="3" maxlength="500"'+(item.briefAuto?' disabled':'')+'>'+esc(item.brief)+'</textarea>','Jangan menulis nama anak.')
+    +'<label class="ui-check-label"><input type="checkbox" name="briefAuto"'+(item.briefAuto?' checked':'')+'>Susun otomatis dari Kelompok & mentor</label>'
+    +field('Isyarat lapangan','rdn-i-cue','<input id="rdn-i-cue" name="cue" class="ui-input" maxlength="200" autocomplete="off" value="'+esc(item.cue)+'">')+'</fieldset>'
+    +'<fieldset class="rdn-group"><legend>Hanya untuk rapat</legend>'+field('Rincian','rdn-i-detail','<textarea id="rdn-i-detail" name="detail" class="ui-textarea" rows="3" maxlength="1000">'+esc(item.detail)+'</textarea>')
+    +field('Pendukung','rdn-i-support','<input id="rdn-i-support" name="support" class="ui-input" maxlength="200" autocomplete="off" value="'+esc(item.support)+'">')
+    +field('Kebutuhan','rdn-i-needs','<textarea id="rdn-i-needs" name="needs" class="ui-textarea" rows="2" maxlength="300">'+esc(item.needs)+'</textarea>')
+    +field('Status rapat','rdn-i-appr','<select id="rdn-i-appr" name="approval" class="ui-select">'+Object.entries(APPROVAL).map(([k,[l]])=>'<option value="'+k+'"'+((item.approval??'pending')===k?' selected':'')+'>'+l+'</option>').join('')+'</select>','Yang menyetujui dicatat server.')+'</fieldset>'
+    +(isNew?'':'<div class="rdn-actions"><button type="button" class="ui-btn ui-btn--gray" data-insert>'+icon('plus')+'Sisipkan butir di bawah</button><button type="button" class="ui-btn ui-btn--gray" data-delete>'+icon('x')+'Hapus butir…</button></div>'),
+    {label:'Terapkan',onSubmit:f=>{apply(f);d.close();}});
+  function apply(f){
+    const v=new FormData(f),text=k=>String(v.get(k)??'').trim()||undefined,min=String(v.get('minutes')??'').trim();
+    const pics=[...f.querySelectorAll('[name=pic]')].map(i=>({label:i.value.trim(),...(i.dataset.m&&item.pics.some(p=>p.membershipId===i.dataset.m&&p.label===i.value.trim())?{membershipId:i.dataset.m}:{})})).filter(p=>p.label);
+    Object.assign(item,{agenda:String(v.get('agenda')).trim(),minutes:min===''?null:Number(min),pics,briefAuto:v.has('briefAuto'),approval:String(v.get('approval')),detail:text('detail'),support:text('support'),needs:text('needs'),cue:text('cue')});
+    item.brief=item.briefAuto?item.brief:text('brief');
+    if(isNew){item.key='tmp-'+(++tmp);doc.items.splice(pos,0,item);}
+    dirty=true;focusKey='edit:'+item.key;render();
+  }
+  d.addEventListener('click',e=>{
+    if(e.target.closest('[data-pic-add]')){const box=d.querySelector('#rdn-pics');if(box.children.length<10){box.insertAdjacentHTML('beforeend',picRow());box.lastElementChild.querySelector('input').focus();}}
+    const del=e.target.closest('[data-pic-del]');if(del)del.parentElement.remove();
+    if(e.target.closest('[data-insert]')){const f=d.querySelector('form');if(!f.reportValidity())return;apply(f);d.close();openItem({agenda:'',minutes:null,pics:[],approval:'pending',briefAuto:false},doc.items.findIndex(x=>x===item)+1);}
+    if(e.target.closest('[data-delete]'))confirmDelete(item,d);
+  });
+  d.addEventListener('change',e=>{if(e.target.name==='briefAuto')d.querySelector('#rdn-i-brief').disabled=e.target.checked;});
+}
+function confirmDelete(item,parent){
+  const d=sheet('Hapus butir “'+item.agenda+'”?',
+    '<p class="ptn-text">Butir dihapus dari draf ini dan baru hilang setelah Anda menyimpan. Versi yang sudah terbit tidak berubah, dan riwayatnya tetap ada. Tidak ada sesi absensi yang ikut terhapus karena butir bukan sesi absensi.</p>',
+    {label:'Hapus butir',onSubmit:()=>{
+      doc.items=doc.items.filter(x=>x!==item);if(doc.prep===item.key)doc.prep=null;
+      dirty=true;d.close();parent.close();render();toast('Butir dihapus dari draf. Simpan untuk menerapkan.');
+    }});
+}
+
+// ---------- Simpan ----------
+async function save(){
+  if(!dirty||flags.busy||flags.conflict||readOnly())return;
+  const empty=doc.items.some(i=>!i.agenda?.trim())||['groups','supplies','evaluation'].some(n=>doc[n].some(r=>!String(r[LISTS[n].fields[0][0]]??'').trim()));
+  if(empty){flags.message='Isi nama pada semua butir, kelompok, barang dan aspek evaluasi, atau hapus baris yang kosong.';return render();}
+  const body=buildBody();flags={...flags,busy:true,offline:false,denied:false,message:''};refreshBar();
+  try{
+    const {response,data}=await post(base(),{requestId:rid('save',body),...body});
+    flags.busy=false;
+    if(response.ok&&data?.rundown){rids.delete('save');fromServer(data);flags.conflict=false;render();toast('Tersimpan. Waktu dan total diperbarui dari server.');return;}
+    if(isConflict(response,data))flags.conflict=true;
+    else if(response.status===403)flags.denied=true;
+    else flags.message=data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
+  }catch{flags.busy=false;flags.offline=true;}
+  render();
+}
+async function reload(){
+  if(dirty&&!confirm('Perubahan Anda yang belum tersimpan akan dibuang. Lanjutkan memuat ulang?'))return;
+  dirty=false;flags={...flags,conflict:false,offline:false,denied:false,message:''};rids.clear();await load();
+}
+
+// ---------- D: tinjau dan terbitkan ----------
+const CHANGEABLE=['agenda','detail','support','minutes','needs','brief','cue','approval'];
+function diffText(prev){
+  const pi=prev.items,pk=prev.itemOrder,cur=doc.items;
+  const sig=i=>JSON.stringify([...CHANGEABLE.map(f=>i[f]??null),(i.pics??[]).map(p=>p.label)]);
+  const added=cur.filter(x=>!pi[x.key]).length,removed=pk.filter(k=>!cur.some(x=>x.key===k)).length,changed=cur.filter(x=>pi[x.key]&&sig(pi[x.key])!==sig(x)).length;
+  const shared=cur.map(x=>x.key).filter(k=>pi[k]),moved=JSON.stringify(shared)!==JSON.stringify(pk.filter(k=>shared.includes(k)));
+  const parts=[added&&added+' butir ditambah',removed&&removed+' butir dihapus',changed&&changed+' butir diubah',moved&&'urutan berubah'].filter(Boolean);
+  return parts.length?parts.join(', ')+'.':'Tidak ada perubahan butir dibanding versi terbit.';
+}
+async function review(){
+  if(dirty)return toast('Simpan perubahan Anda dulu sebelum meninjau dan menerbitkan.');
+  const next=(srv.publishedVersion??0)+1,tm=srv.rundown.times,perms=msaActiveOrganization()?.permissions;
+  const may=canPublish&&(!Array.isArray(perms)||perms.includes('rundown:publish'));
+  const warn=[...tm.warnings,...(tm.items.filter(i=>['Durasi kosong','PIC belum diisi'].includes(i.check)).length?['Perlu dicek: '+tm.items.filter(i=>['Durasi kosong','PIC belum diisi'].includes(i.check)).length+' butir']:[])];
+  const html='<h3 class="rdn-block">Peringatan</h3>'+(warn.length?'<ul class="rdn-warn">'+warn.map(w=>'<li>'+icon('circle-alert')+'<span>'+esc(w)+'</span></li>').join('')+'</ul><p class="ptn-text">Peringatan tidak menghalangi penerbitan.</p>':'<p class="ptn-text">'+icon('circle-check')+' Tidak ada peringatan.</p>')
+    +'<h3 class="rdn-block">Perubahan dari versi terbit</h3><p class="ptn-text" id="rdn-diff" role="status">'+(srv.publishedVersion?'Memuat versi '+srv.publishedVersion+'…':'Belum ada versi terbit. Semua butir baru.')+'</p>'
+    +(may?field('Alasan penerbitan','rdn-pub-reason','<textarea id="rdn-pub-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3"></textarea>','5–300 karakter. Dicatat di jejak perubahan.')+'<label class="ui-check-label"><input type="checkbox" name="confirmed" required>Saya sudah memeriksa peringatan di atas.</label>'
+      :notice('Penerbitan hanya untuk pengguna berwenang.','eye-off','warn'));
+  const d=sheet('Tinjau dan terbitkan',html,may?{label:'Terbitkan versi '+next,onSubmit:async f=>{
+    const body={expectedRevision:srv.revision,reason:String(new FormData(f).get('reason')).trim(),confirmed:true};
+    const {response,data}=await post(base()+'/publish',{requestId:rid('publish',body),...body});
+    if(response.ok&&data?.published){rids.delete('publish');d.close();toast('Versi '+data.version+' diterbitkan.');await load();return;}
+    if(response.status===403){canPublish=false;d.close();return void review();}
+    if(isConflict(response,data)){flags.conflict=true;d.close();return render();}
+    if(response.status===409&&/dibatalkan/.test(data?.error??'')){if(event)event.status='cancelled';d.close();return render();}
+    return data?.error??'Penerbitan gagal. Coba lagi.';
+  }}:{});
+  if(srv.publishedVersion){try{const {response,data}=await api(base()+'/versions/'+srv.publishedVersion);const t=d.querySelector('#rdn-diff');if(t)t.textContent=response.ok&&data?.version?diffText(data.version):'Versi terbit tidak dapat dimuat untuk perbandingan.';}catch{const t=d.querySelector('#rdn-diff');if(t)t.textContent='Perbandingan tidak dapat dimuat (koneksi).';}}
+}
+async function history(){
+  const d=sheet('Riwayat versi','<div id="rdn-hist" role="status">Memuat riwayat…</div>');
+  const box=d.querySelector('#rdn-hist');
+  try{
+    const {response,data}=await api(base()+'/versions');
+    if(!response.ok)return void(box.textContent=data?.error??'Riwayat tidak dapat dimuat.');
+    box.removeAttribute('role');
+    box.innerHTML=data.versions.length?'<ul class="rdn-versions">'+data.versions.map(v=>'<li><strong>Versi '+v.version+'</strong><span class="rdn-item__meta">'+esc(when(v.publishedAt))+' · '+(v.totals?.serviceMinutes??0)+' menit, selesai '+dots(v.totals?.end)+'</span><span>'+esc(v.reason)+'</span><div class="rdn-actions"><button type="button" class="ui-btn ui-btn--gray" data-view="'+v.version+'">Lihat<span class="ui-sr-only"> versi '+v.version+'</span></button>'+(readOnly()?'':'<button type="button" class="ui-btn ui-btn--secondary" data-restore="'+v.version+'">Pulihkan versi ini<span class="ui-sr-only"> '+v.version+'</span></button>')+'</div></li>').join('')+'</ul>':'<p class="ptn-text">Belum ada versi terbit.</p>';
+  }catch{box.textContent='Server tidak menjawab. Riwayat tidak dapat dimuat.';}
+  d.addEventListener('click',e=>{
+    const v=e.target.closest('[data-view]'),r=e.target.closest('[data-restore]');
+    if(v)void viewVersion(Number(v.dataset.view));
+    if(r){if(dirty)return toast('Simpan atau buang perubahan Anda dulu sebelum memulihkan versi.');d.close();restore(Number(r.dataset.restore));}
+  });
+}
+async function viewVersion(n){
+  const d=sheet('Versi '+n,'<div id="rdn-ver" role="status">Memuat…</div>'),box=d.querySelector('#rdn-ver');
+  try{
+    const {response,data}=await api(base()+'/versions/'+n);
+    if(!response.ok||!data?.version)return void(box.textContent=data?.error??'Versi tidak dapat dimuat.');
+    const v=data.version,tm=new Map(v.times.items.map(t=>[t.id,t]));box.removeAttribute('role');
+    box.innerHTML='<p class="ptn-text">'+esc(v.reason)+' · '+esc(when(v.publishedAt))+'</p><div class="rdn-scroll rdn-scroll--mini" role="region" aria-label="Butir versi '+n+'" tabindex="0"><table class="rdn-mini"><thead><tr><th scope="col">Agenda</th><th scope="col">Waktu</th><th scope="col">PIC</th><th scope="col">Cek</th></tr></thead><tbody>'
+      +v.itemOrder.map(k=>{const i=v.items[k],t=tm.get(k);return '<tr><th scope="row">'+esc(i.agenda)+'</th><td>'+range(t)+'</td><td>'+esc((i.pics??[]).map(p=>p.label).join(', ')||'—')+'</td><td>'+esc(t?.check??'—')+'</td></tr>';}).join('')+'</tbody></table></div><p class="ptn-text">Total '+(v.totals.serviceMinutes??0)+' menit, selesai '+dots(v.totals.end)+'.</p>';
+  }catch{box.textContent='Server tidak menjawab. Versi tidak dapat dimuat.';}
+}
+function restore(n){
+  const d=sheet('Pulihkan versi '+n+'?','<p class="ptn-text">Isi draf diganti dengan versi '+n+' sebagai revisi baru. Semua versi terbit dan riwayat tetap ada.</p>'
+    +field('Alasan pemulihan','rdn-rs-reason','<textarea id="rdn-rs-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3"></textarea>','5–300 karakter.')+'<label class="ui-check-label"><input type="checkbox" name="confirmed" required>Saya mengerti draf saat ini akan diganti.</label>',
+    {label:'Pulihkan versi ini',onSubmit:async f=>{
+      const body={version:n,expectedRevision:srv.revision,reason:String(new FormData(f).get('reason')).trim(),confirmed:true};
+      const {response,data}=await post(base()+'/restore',{requestId:rid('restore',body),...body});
+      if(response.ok&&data?.rundown){rids.delete('restore');d.close();fromServer(data);flags.conflict=false;render();toast('Versi '+n+' dipulihkan ke draf.');return;}
+      if(isConflict(response,data)){d.close();await load();return;}
+      return response.status===403?'Akun Anda tidak punya izin memulihkan versi.':data?.error??'Pemulihan gagal. Coba lagi.';
+    }});
+}
+function templateSheet(){
+  if(dirty)return toast('Simpan perubahan Anda dulu sebelum menyimpan template.');
+  const d=sheet('Simpan sebagai template',
+    '<p class="ptn-text">Template menyimpan agenda, menit, rincian, kebutuhan, brief, isyarat lapangan dan batas persiapan. Yang tidak ikut tersimpan:</p><ul class="rdn-warn"><li>'+icon('x')+'<span>PIC dan pendukung</span></li><li>'+icon('x')+'<span>Kelompok dan mentor</span></li><li>'+icon('x')+'<span>Barang</span></li><li>'+icon('x')+'<span>Evaluasi</span></li><li>'+icon('x')+'<span>Brief otomatis (menyebut mentor)</span></li></ul>'
+    +field('Nama template','rdn-tpl-name','<input id="rdn-tpl-name" name="name" class="ui-input" required maxlength="80" autocomplete="off">','Hanya untuk pengguna berwenang di tingkat organisasi.'),
+    {label:'Simpan template',onSubmit:async f=>{
+      const body={name:String(new FormData(f).get('name')).trim(),fromEventId:eventId};
+      const {response,data}=await post(tplBase(),{requestId:rid('template',body),...body});
+      if(response.ok&&data?.saved){rids.delete('template');d.close();toast('Template “'+data.template.name+'” disimpan.');return;}
+      return response.status===403?'Penyimpanan template hanya untuk pengguna berwenang.':data?.error??'Template belum tersimpan.';
+    }});
+}
+
+// ---------- Aksi ----------
+const find=key=>doc.items.findIndex(x=>x.key===key);
+function move(key,by){const i=find(key),j=i+by;if(i<0||j<0||j>=doc.items.length)return;const [it]=doc.items.splice(i,1);doc.items.splice(j,0,it);dirty=true;focusKey=(by<0?'up:':'down:')+key;render();}
+root.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t||!doc&&!['retry','blank','use-template'].includes(t.dataset.act))return;
+  if(t.dataset.tab){tab=t.dataset.tab;return render();}
+  const a=t.dataset.act,key=t.dataset.key,it=key?doc?.items[find(key)]:null;
+  if(a==='retry')return void load();
+  if(a==='reload')return void reload();
+  if(a==='save')return void save();
+  if(a==='review')return void review();
+  if(a==='history')return void history();
+  if(a==='template')return templateSheet();
+  if(a==='blank')return void createFrom({type:'blank'});
+  if(a==='use-template')return void createFrom({type:'template',id:t.dataset.id});
+  if(a==='add')return openItem({agenda:'',minutes:null,pics:[],approval:'pending',briefAuto:false},doc.items.length);
+  if(a==='list-add'){doc[t.dataset.list].push({});dirty=true;return render();}
+  if(a==='list-del'){doc[t.dataset.list].splice(Number(t.dataset.i),1);dirty=true;return render();}
+  if(!it)return;
+  if(a==='up')return move(key,-1);
+  if(a==='down')return move(key,1);
+  if(a==='approve'){it.approval=it.approval==='approved'?'pending':'approved';dirty=true;focusKey='approve:'+key;return render();}
+  if(a==='skip'){it.approval=it.approval==='skipped'?'pending':'skipped';dirty=true;focusKey='skip:'+key;return render();}
+  if(a==='edit')return openItem(it);
+});
+root.addEventListener('submit',e=>{
+  if(e.target.id!=='rdn-copy')return;
+  e.preventDefault();createFrom({type:'event',eventId:$('rdn-src').value},{keepPeople:$('rdn-keep').checked});
+});
+root.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.head!==undefined){doc.header[t.dataset.head]=t.value;dirty=true;return refreshBar();}
+  if(t.dataset.list){const r=doc[t.dataset.list][Number(t.dataset.i)];r[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;dirty=true;refreshBar();}
+});
+root.addEventListener('change',e=>{
+  if(e.target.dataset.prep!==undefined){doc.prep=e.target.value||null;dirty=true;render();}
+});
+root.addEventListener('keydown',e=>{
+  const t=e.target.closest?.('[role=tab]');if(!t||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  const tabs=[...root.querySelectorAll('[role=tab]')],n=tabs[(tabs.indexOf(t)+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.click();root.querySelector('#'+n.id).focus();
+});
+wide.addEventListener('change',()=>{if(phase==='ready')render();});
+window.addEventListener('offline',()=>{if(dirty){flags.offline=true;render();}});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+
+// Opens as a sub-page of the events module (msa-session.js subPages); the server decides rundown access (403 = denied state).
+const start=()=>{org=params.get('org')||msaActiveOrganization()?.id||'';eventId=params.get('event')||'';return load();};
+void resumeMsaSession(start);
