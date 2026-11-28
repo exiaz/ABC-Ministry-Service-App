@@ -84,7 +84,7 @@ const titleOf=()=>event?.name??'Susunan acara';
 function head(){
   const st=srv?(srv.publishedVersion?chip('Terbit versi '+srv.publishedVersion,'circle-check','ok'):chip('Draf, belum terbit','file-pen')):'';
   const sub=event?[event.startDate?new Date(event.startDate+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'',event.startTime?'mulai '+dots(event.startTime):'',event.venue].filter(Boolean).join(' · '):'';
-  return '<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="rdn-h1" tabindex="-1">Susunan acara</h1><p>'+esc(titleOf())+(sub?' · '+esc(sub):'')+'</p></div></header>'+(st?'<div class="rdn-tags">'+st+(srv?chip('Revisi draf '+srv.revision,'history'):'')+'</div>':'');
+  return '<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="rdn-h1" tabindex="-1">Susunan acara</h1><p>'+esc(titleOf())+(sub?' · '+esc(sub):'')+'</p></div></header>'+(st?'<div class="rdn-tags">'+st+(srv?chip('Revisi draf '+srv.revision,'history'):'')+(srv?.publishedVersion?'<a class="ui-btn ui-btn--gray" href="/msa-rundown-field.html?org='+encodeURIComponent(org)+'&event='+encodeURIComponent(eventId)+'">Buka Field versi '+srv.publishedVersion+'</a>':'')+'</div>':'');
 }
 function banners(){
   let h='';

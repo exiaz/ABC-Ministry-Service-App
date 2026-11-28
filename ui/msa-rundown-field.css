@@ -1,0 +1,39 @@
+/* Field (2F-4): mobile first; the same markup is the screen list, the wide grid and the A4 print sheet. */
+body.msa-field #field-root{min-width:0;padding-bottom:var(--space-6)}
+body.msa-field .fld-sheet{display:grid;gap:var(--space-3);margin:var(--space-3) 0}
+body.msa-field .fld-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);margin:0;padding:var(--space-4);background:var(--surface-soft);border-radius:var(--radius-lg)}
+body.msa-field .fld-meta div{min-width:0}
+body.msa-field .fld-meta dt{font:var(--type-label);color:var(--ink-muted)}
+body.msa-field .fld-meta dd{margin:0;font:var(--type-caption);overflow-wrap:anywhere}
+body.msa-field .fld-meta .fld-wide{grid-column:1/-1}
+body.msa-field .fld-title{margin:0;font:var(--type-title);overflow-wrap:anywhere}
+body.msa-field .fld-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
+body.msa-field .fld-item{display:grid;gap:var(--space-2);padding:var(--space-4);min-width:0;border:1.5px solid var(--line);border-radius:var(--radius-lg);background:var(--surface-100)}
+body.msa-field .fld-item.is-now{border:3px solid var(--ink);background:var(--accent-yellow)}
+body.msa-field .fld-item.is-next{border:3px dashed var(--ink)}
+body.msa-field .fld-time{font:var(--type-title);font-variant-numeric:tabular-nums}
+body.msa-field .fld-time small{font:var(--type-caption);color:var(--ink-muted)}
+body.msa-field .fld-agenda{margin:0;font:var(--type-title);overflow-wrap:anywhere}
+body.msa-field .fld-text{margin:0;font:var(--type-caption);overflow-wrap:anywhere;white-space:pre-line}
+body.msa-field .fld-label{font:var(--type-label);color:var(--ink-muted)}
+body.msa-field .fld-now{margin:var(--space-3) 0}
+body.msa-field .fld-now__row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin:var(--space-2) 0 0}
+body.msa-field .fld-now__row>.rdn-chip,body.msa-field .fld-mark .rdn-chip{flex:none;white-space:nowrap}
+body.msa-field .fld-now__row>span:last-child{flex:1 1 180px;min-width:0}
+body.msa-field .fld-share{display:grid;gap:var(--space-3);margin:var(--space-4) 0}
+body.msa-field .fld-share .rdn-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+body.msa-field .fld-share .ui-btn:disabled{opacity:.55}
+@media (min-width:720px){
+  body.msa-field .fld-item{grid-template-columns:150px minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.2fr);align-items:start}
+  body.msa-field .fld-meta{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body.msa-field{background:#fff}
+  body.msa-field #field-root>:not(#fld-sheet),body.msa-field .ptn-toast,body.msa-field dialog{display:none!important}
+  body.msa-field .fld-item,body.msa-field .fld-item.is-now,body.msa-field .fld-item.is-next{break-inside:avoid;border:1px solid #000;background:#fff;padding:6px 8px}
+  body.msa-field .fld-item{grid-template-columns:120px minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.2fr)}
+  body.msa-field .fld-meta{grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid #000}
+  body.msa-field .fld-list{gap:4px}
+  body.msa-field .fld-mark{display:none}
+}

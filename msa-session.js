@@ -17,7 +17,7 @@ export function setMsaOrganizations(profile){
 export const msaActiveOrganization=()=>orgs.find(o=>o.id===activeOrg);
 // Daftar halaman yang diizinkan server: modul global ditambah modul per organisasi.
 // Sub-pages without their own module tile open under their parent module; the server still checks each request.
-const subPages={'/msa-rundown.html':'/msa-events.html'};
+const subPages={'/msa-rundown.html':'/msa-events.html','/msa-rundown-field.html':'/msa-events.html'};
 const profilePaths=profile=>{const paths=[...profile.modules,...(profile.organizations??[]).flatMap(o=>o.modules??[])].map(m=>m.href);return [...paths,...Object.keys(subPages).filter(p=>paths.includes(subPages[p]))];};
 async function orgRevoked(){
   const gone=msaActiveOrganization();

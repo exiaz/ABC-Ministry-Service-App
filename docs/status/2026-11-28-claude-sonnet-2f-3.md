@@ -18,7 +18,7 @@ Status: selesai ditulis, belum di-commit. Cakupan: layar A, B1, B2, B3, C, D, F 
 - Tidak ada perubahan kontrak API, route atau id yang sudah ada.
 
 ## Kebutuhan integrasi
-- `/msa-rundown.html` belum ada di daftar modul profil sesi (`backend/msa-access.mjs`, di luar lingkup). Halaman memakai `resumeMsaSession(start,{onDenied:start})` agar tetap memuat dan server memutuskan akses. Akibat: pemeriksaan ulang saat fokus dan timer kedaluwarsa dari `msa-session.js` tidak terpasang di halaman ini. Perbaikan: tambahkan entri modul tersembunyi untuk `rundown:edit`.
+- Selesai oleh orchestrator (commit `d8925ba`): `msa-session.js` menganggap `/msa-rundown.html` sub-halaman modul `/msa-events.html`; halaman memakai jalur sesi normal.
 - Tes emulator dan Chrome resmi: 2F-5.
 
 ## Verifikasi

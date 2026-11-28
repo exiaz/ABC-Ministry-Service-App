@@ -111,11 +111,15 @@ async function detail(id,edit=false){
 }
 // Kartu susunan acara (2F-3): 200 = editor dengan draf, 404 = editor tanpa draf, selain itu kartu tidak ditampilkan (server yang memutuskan akses).
 async function rundownCard(e){
-  let r;try{r=await msaFetch(base()+'/events/'+e.id+'/rundown',{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});}catch{return;}
+  const get=path=>msaFetch(base()+'/events/'+e.id+'/rundown'+path,{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
+  let r;try{r=await get('');}catch{return;}
   const box=$('event-rundown');if(!box||box.dataset.id!==e.id||e.status==='cancelled'&&r.status===404)return;
-  const link=(label,cls)=>`<a class="ui-btn ${cls}" href="/msa-rundown.html?org=${encodeURIComponent(e.organizationId)}&event=${encodeURIComponent(e.id)}">${label}</a>`;
+  const q=`?org=${encodeURIComponent(e.organizationId)}&event=${encodeURIComponent(e.id)}`,link=(label,cls)=>`<a class="ui-btn ${cls}" href="/msa-rundown.html${q}">${label}</a>`;
+  // Field (2F-4): hanya versi terbit; "Bagikan" membuka bagian berbagi di halaman Field.
+  const field=n=>`<a class="ui-btn ui-btn--secondary" href="/msa-rundown-field.html${q}">Buka Field versi ${n}</a><a class="ui-btn ui-btn--tertiary" href="/msa-rundown-field.html${q}#bagikan">Bagikan Field ke grup</a>`;
   if(r.status===404)box.innerHTML='<h3>Susunan acara</h3><p>Belum dibuat.</p>'+link('Buat susunan acara','ui-btn--secondary');
-  else if(r.ok){const d=await r.json().catch(()=>null);if(!d)return;box.innerHTML='<h3>Susunan acara</h3><p>'+(d.publishedVersion?'Versi terbit '+d.publishedVersion+' · ':'Draf belum terbit · ')+'revisi draf '+d.revision+'</p>'+link('Lanjutkan Master','ui-btn--secondary');}
+  else if(r.ok){const d=await r.json().catch(()=>null);if(!d)return;box.innerHTML='<h3>Susunan acara</h3><p>'+(d.publishedVersion?'Versi terbit '+d.publishedVersion+' · ':'Draf belum terbit · ')+'revisi draf '+d.revision+'</p>'+link('Lanjutkan Master','ui-btn--secondary')+(d.publishedVersion?field(d.publishedVersion):'');}
+  else if(r.status===403){let f;try{f=await get('/field');}catch{return;}const d=f.ok?await f.json().catch(()=>null):null;if(!d?.version)return;box.innerHTML='<h3>Susunan acara</h3><p>Versi terbit '+d.version+'</p>'+field(d.version);}
 }
 const calendarPath=(organizationId,eventId)=>'/api/stage9b1/organizations/'+organizationId+'/events/'+eventId;
 const shiftDate=(date,days)=>new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
