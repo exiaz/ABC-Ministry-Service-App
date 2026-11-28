@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {mkdtemp} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {authzFixture,coreOrgA} from './msa-authz-fixture.mjs';
+
+const require=createRequire(import.meta.url);
+let chromium;
+try{({chromium}=require('playwright'));}
+catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
+
+test('2F Chrome: event detail, Master, published Field and share confirmation',async t=>{
+  const f=await authzFixture(t);
+  const manager=await f.account();
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
+  await f.putGrant('rdn-ui-manager',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  // Same as the 2B UI test: the events list needs events:read/edit next to org-manager.
+  const editorRole=await f.role('penyunting-rdn-ui','Penyunting Rundown UI',['organization:read','events:read','events:edit']);
+  await f.putGrant('rdn-ui-editor',manager.uid,editorRole,f.orgScope(coreOrgA));
+  assert.equal((await f.grant(manager,coreOrgA,'manager')).status,200);
+  const token=(await f.signIn(manager)).token;
+
+  const eventId='ev-2f-ui';
+  const eventPath=f.eventBase(coreOrgA)+'/'+eventId;
+  const rundownPath=eventPath+'/rundown';
+  const seeded=await f.request(eventPath,f.draft({name:'Pelayanan Fiktif 2F UI',startTime:'11:00'},coreOrgA),f.token);
+  assert.equal(seeded.status,200,eventPath+' '+await seeded.text());
+
+  async function json(path,fields){
+    const body=fields===undefined?undefined:{requestId:randomUUID(),...fields};
+    const response=await f.request(path,body,token);
+    const raw=await response.text();
+    assert.equal(response.status,200,path+' '+raw);
+    return JSON.parse(raw);
+  }
+
+  const items=[
+    {agenda:'Welcoming',minutes:15,pics:[{label:'Tim Fiktif 2F UI'}]},
+    {agenda:'Firman Tuhan',minutes:20,pics:[{label:'Tim Fiktif 2F UI'}]},
+    {agenda:'Penutup',minutes:5,pics:[{label:'Tim Fiktif 2F UI'}]}
+  ];
+  const saveFields={header:{},prepUntilIndex:-1,groups:[],supplies:[],evaluation:[]};
+  await json(rundownPath+'/create',{source:{type:'blank'}});
+  const saved=await json(rundownPath,{...saveFields,expectedRevision:1,items});
+  await json(rundownPath+'/publish',{
+    expectedRevision:saved.revision,reason:'Terbit untuk uji Chrome 2F',confirmed:true
+  });
+
+  const login=await f.portalLogin(manager);
+  assert.equal(login.response.status,200);
+  const cookie=login.cookie;
+  const viewports=[{width:360,height:800},{width:1365,height:900}];
+  const screenshots=await mkdtemp(join(tmpdir(),'msa-rundown-ui-'));
+  t.diagnostic('Chrome screenshots: '+screenshots);
+
+  const browser=await chromium.launch({
+    headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'
+  });
+  try{
+    const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:viewports[0]});
+    const separator=cookie.indexOf('=');
+    await context.addCookies([{name:cookie.slice(0,separator),value:cookie.slice(separator+1),url:f.portalBase}]);
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('response',r=>{if(r.url().includes('/api/')&&r.status()>=400)console.log('HTTP',r.status(),r.url());});
+    const capture=async(name,viewport)=>{
+      const fits=await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
+      assert.ok(fits,name+' horizontal overflow at '+viewport.width+'×'+viewport.height);
+      await page.screenshot({path:join(screenshots,name+'-'+viewport.width+'x'+viewport.height+'.png'),fullPage:true});
+    };
+
+    await page.goto(f.portalBase+'/msa-events.html');
+    const event=page.locator('#event-list [data-event="'+eventId+'"]');
+    await event.waitFor({state:'visible',timeout:15000}).catch(async e=>{console.log('DEBUG url:',page.url(),'errors:',errors.join(' | '),'body:',(await page.locator('body').innerText()).slice(0,800));throw e;});
+    await event.click();
+    await page.waitForSelector('#event-detail:not([hidden])');
+    const card=page.locator('#event-rundown');
+    await card.getByRole('link',{name:'Buka Field versi 1',exact:true}).waitFor({state:'visible',timeout:15000});
+    await Promise.all([
+      page.waitForURL('**/msa-rundown.html?*'),
+      card.getByRole('link',{name:'Lanjutkan Master',exact:true}).click()
+    ]);
+    const master=page.locator('#rundown-root');
+    for(const viewport of viewports){
+      await page.setViewportSize(viewport);
+      const agendaRows=master.locator(viewport.width===360?'.rdn-item__name':'th[scope="row"]');
+      for(const {agenda} of items){
+        await agendaRows.filter({hasText:agenda}).waitFor({state:'visible',timeout:15000}).catch(async e=>{console.log('DEBUG master',viewport.width,agenda,page.url(),(await page.content()).slice(0,600));throw e;});
+      }
+      await capture('master',viewport);
+    }
+
+    const current=await json(rundownPath);
+    const draftItems=items.map((item,index)=>({
+      ...item,
+      id:current.rundown.itemOrder[index],
+      agenda:item.agenda==='Penutup'?'Penutup Draf':item.agenda
+    }));
+    await json(rundownPath,{...saveFields,expectedRevision:current.revision,items:draftItems});
+
+    await page.setViewportSize(viewports[0]);
+    const query=new URLSearchParams({org:coreOrgA,event:eventId});
+    await page.goto(f.portalBase+'/msa-rundown-field.html?'+query);
+    const field=page.locator('#field-root');
+    await field.getByRole('heading',{name:'Penutup',exact:true}).waitFor({state:'visible',timeout:15000});
+    assert.doesNotMatch(await field.innerText(),/Penutup Draf/);
+    const confirmation=field.locator('#fld-confirm');
+    assert.equal(await confirmation.isChecked(),false);
+    const shareButtons=field.locator('[data-share]');
+    assert.ok(await shareButtons.count()>0,'Field share buttons are present');
+    for(const button of await shareButtons.all()){
+      assert.equal(await button.isDisabled(),true,await button.getAttribute('data-share'));
+    }
+    await confirmation.check();
+    for(const action of ['download','pdf','copy']){
+      assert.equal(await field.locator('[data-share="'+action+'"]').isEnabled(),true,action);
+    }
+    for(const viewport of viewports){
+      await page.setViewportSize(viewport);
+      await capture('field',viewport);
+    }
+    assert.deepEqual(errors,[]);
+  }finally{
+    await browser.close();
+  }
+});
