@@ -70,7 +70,7 @@ Tests run: `node --test tests/mentor-ui.test.mjs` (2/2 pass), `node --test tests
 
 **Size**: L (contract, export, history, UI).
 
-**Decision needed**: **Yes.** The user must confirm that unmarked students become `Tidak Hadir` at finalize, and what the note text is. Until then, keep the current rejection.
+**Decision needed**: **Decided 2026-11-22 (user, in chat):** finalize may proceed; unmarked students become `Tidak Hadir` as in MASTER_BRIEF line 140, and the change must keep history and trail. **Still open:** the exact "keterangan" (note) text and the confirmation wording; these are not defined yet and must be given before the UI text is written.
 
 **Tests (when implemented)**: `tests/emulator/attendance.test.mjs` (API, history), `tests/msa-attendance*` unit tests, UI test with 72 fictional students (`tests/emulator/mentor-attendance-72.mjs`). Not run here.
 

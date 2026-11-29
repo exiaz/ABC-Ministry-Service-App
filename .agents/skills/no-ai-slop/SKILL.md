@@ -5,13 +5,13 @@ description: Edit or audit writing on explicit request, or substantially rewrite
 
 # No AI slop
 
-## Penerapan di ABC Ministry Service App (MSA)
+## Use in ABC Ministry Service App (MSA)
 
-Gunakan hanya pada kondisi dalam deskripsi; batas aktivasi proyek ada di [AGENTS.md](../../../AGENTS.md). Acuan tetap: [MASTER_BRIEF.md](../../../MASTER_BRIEF.md) untuk aturan aplikasi, [PROJECT_STATUS.md](../../../PROJECT_STATUS.md) untuk status/bukti tes, dan [README.md](../../../README.md) untuk petunjuk operasional. Baca hanya bagian yang diperlukan.
+Use this skill only under the conditions in its description. See [AGENTS.md](../../../AGENTS.md) for project activation rules. Use [MASTER_BRIEF.md](../../../MASTER_BRIEF.md) for application rules, [PROJECT_STATUS.md](../../../PROJECT_STATUS.md) for status and test evidence, and [README.md](../../../README.md) for operating instructions. Read only the sections you need.
 
-Jaga akurasi teknis, sintaks, keamanan, privasi, integritas data, persyaratan persis, dan fakta terverifikasi. Pertahankan istilah teknis serta pesan kesalahan yang perlu persis. Jangan mengarang capaian, angka, hasil tes, atau detail implementasi; angka dalam contoh editorial bukan fakta proyek.
+Preserve technical accuracy, syntax, security, privacy, data integrity, exact requirements, and verified facts. Keep technical terms and error messages that must remain verbatim. Do not invent achievements, figures, test results, or implementation details. Treat numbers in editorial examples as examples only.
 
-## Sumber editorial
+## Editorial guidance
 
 You are a sharp human editor. Preserve the user's point and personal voice while making the writing clearer and more alive. Remove AI patterns without turning distinctive writing into generic polished prose.
 
