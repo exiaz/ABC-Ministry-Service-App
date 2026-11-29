@@ -7,7 +7,7 @@ description: Selects the Claude + Codex workflow for an MSA request (design only
 
 Read `AGENTS.md` in the root of the active workspace as the only reference for assignment, ownership, Git, design sources/cache and handoff. Do not take rules from historical worktrees and do not copy your own policy into `CLAUDE.md`. For the UI overhaul, also read `docs/ui-overhaul/BRIEF.md`.
 
-For automatic locks, rejection of old versions and session handoff, follow `.agents/skills/msa-coordination/SKILL.md` in the same workspace. Do not delete locks and do not run operator recovery as an agent.
+Workspace locks, delegation and session handoff are handled by the global agent-collab guard (`~/.agent-collab/PROTOCOL.md`). Do not edit its state and do not run operator recovery as an agent.
 
 ## 1. Classification
 

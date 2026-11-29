@@ -24,7 +24,7 @@ function fixture(t){
 
 test('Design sources and licenses remain addable in a fresh checkout, including nested app-kit files',t=>{
   const ignored=fixture(t);
-  const sources=['.taste/assets.json','.taste/brand.json','.taste/brief.json','.taste/page.json','.taste/review.json','.taste/app-kit/LICENSE','.taste/app-kit/app-screens.md','.taste/app-kit/app.css','.taste/app-kit/charts.js','.impeccable/config.json','ui/absen.js','assets/fonts/OFL-Geist.txt','.agents/hooks/collab-guard.mjs','.claude/settings.json','.claude/skills/msa-workflow/SKILL.md','.codex/config.toml','.codex/hooks.json'];
+  const sources=['.taste/assets.json','.taste/brand.json','.taste/brief.json','.taste/page.json','.taste/review.json','.taste/app-kit/LICENSE','.taste/app-kit/app-screens.md','.taste/app-kit/app.css','.taste/app-kit/charts.js','.impeccable/config.json','ui/absen.js','assets/fonts/OFL-Geist.txt','.claude/skills/msa-workflow/SKILL.md','.codex/config.toml'];
   for(const file of sources)assert.equal(ignored(file),false,file);
 });
 

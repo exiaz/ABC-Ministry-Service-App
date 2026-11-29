@@ -12,5 +12,5 @@ test('Standalone fictional attendance preview serves its local assets without ex
     if(file.endsWith('.ttf'))assert.equal(response.headers.get('content-type'),'font/ttf');
     assert.ok((await response.arrayBuffer()).byteLength>0,file);
   }
-  for(const file of ['.agents/hooks/collab-guard.mjs','.codex/hooks.json','backend/msa-xlsx.mjs','.taste/brief.json'])assert.equal((await fetch(base+'/'+file)).status,404,file);
+  for(const file of ['.agents/skills/no-ai-slop/SKILL.md','.codex/config.toml','backend/msa-xlsx.mjs','.taste/brief.json'])assert.equal((await fetch(base+'/'+file)).status,404,file);
 });

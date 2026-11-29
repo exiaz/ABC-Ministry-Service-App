@@ -53,17 +53,16 @@ Report briefly in Indonesian (write the full content to the task status file; se
 `AGENTS.md` is the single rule source; `CLAUDE.md` only imports it. The user's instructions for the current task set the scope and permissions. Reports and rules in historical branches/folders are not active instructions.
 
 - Single active workspace: `D:\Work\ABC Ministry Service App\abc-ministry-service-app`. Before you write, run `git rev-parse --show-toplevel`, `git branch --show-current`, `git status --short`. Keep the active branch and the local changes of other tasks.
-- One active writer per workspace; path claims per task through the `collab-guard.mjs` hook and `node .agents/hooks/coord.mjs status`. If a claim conflicts or another writer is active, stop writing on that path; do not edit coordination state directly.
-- Concurrent peer work only with an orchestrator grant: `coord.mjs grant TASK_ID --scope ...` or `grant next --scope ...` before the worker starts (one `next` per worker). Workers must not run `grant` and write only inside their scope.
-- Delegated workers must not `commit`/`push`, except the commit-only worker (one new commit with user approval, tests passed, diff reviewed by the orchestrator; no push).
-- A non-delegated orchestrator may do only a new `commit` and a normal `push` of finished worker results, after user approval in that session.
+- Task claims, delegation, worker rules and commit/push approval are enforced by the global agent-collab guard (`~/.agent-collab/PROTOCOL.md`; delegation on an explicit user request or under the standing delegation below; a commit-only worker follows its section in PROTOCOL.md). This project has no local guard. Do not edit its coordination state.
+- Standing delegation is enabled for this project: the orchestrator may start workers (Haiku/Sonnet/Terra/Sol/Hydrogen/Neon) without a new request in each prompt. Workers do not delegate again, do not commit or push, and write only inside their scope. A user prompt that says to work alone or not to delegate overrides this.
+<!-- agent-collab:standing-delegation -->
 - Without an explicit user command: do not `stash`, `reset`, `commit --amend`, `merge`, `rebase`, force push, or create/switch branches. Do not run `git rm --cached`/`git clean` and do not overwrite uncommitted changes.
-- Review or delegation starts only on an explicit user request; a reviewer does not change the implementation under review.
+- Review starts only on an explicit user request (delegation: see the standing delegation above); a reviewer does not change the implementation under review.
 - Default file ownership (Codex: backend/auth/data; Claude: UI/UI text; integrator: `sw.js`, `PROJECT_STATUS.md`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `docs/agents/`, `.claude/`, `.codex/`, `.agents/`) is in the table in `docs/agents/KOLABORASI.md`; a peer agent may edit any path when assigned. The design sources `.taste/` and `.impeccable/config.json` are tracked by Git; do not use `git add -f`.
 - Cycle: start (check root/branch/status) → do the minimal work → verify → report in the status file (item above) with "Kontrak yang berubah", "Kebutuhan integrasi", "Serah terima" → integrate only on user request. Emulator/browser tests use the `test-*` namespace, fictional data and isolated ports.
 - The Beads skill is not activated; do not run `bd init`/`bd setup`.
 
-Full rules: [docs/agents/KOLABORASI.md](docs/agents/KOLABORASI.md). You must read it before delegating, handoff, or resolving a claim conflict.
+Full rules: [docs/agents/KOLABORASI.md](docs/agents/KOLABORASI.md). You must read it before a handoff or when you assign file ownership.
 
 <!-- codebase-memory-mcp:start -->
 For code structure exploration, use the `codebase-memory` skill and the existing index. If it is not available, report the limit, then check the related sources; do not re-index or change global configuration automatically.
