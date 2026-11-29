@@ -1,5 +1,21 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 29 November 2026 (2) — Tahap UI S1–S4 (Antigravity)
+
+**Tahap UI S1–S4 (`44bd724`; ringkasan `7f1e2a9`): IMPLEMENTED (tampilan dan tes saja); verifikasi manual: belum.** Dikerjakan Antigravity (Neon dan Hydrogen) dari [brief handoff](docs/status/2026-11-29-claude-opus-handoff-agy-ui-stages.md); diff dibaca ulang oleh orkestrator Claude.
+
+- **S1 halo fokus:** halo putih 2 px pada `:focus-visible` di halaman portal aktif (`msa-shell.css`, `ui/msa-admin.css`, `ui/msa-rundown.css`); `.rdn-scroll` memakai `--focus-ring`; baris `docs/ui-overhaul/BRIEF.md` 140 dan 142 diperbarui. Audit 4 dan 5 ditutup untuk halaman aktif.
+- **S2 markup status:** status non-ready `msa-accounts`, `msa-devices`, `msa-dashboard` memakai `.ui-state`; teks, `data-*`, `id` dan role tidak berubah; inventaris status semua `msa-*.js` ada di laporan.
+- **S3 dan S4:** tes browser 2B/2F mencakup 768×1024 (tanpa overflow, tanpa target di bawah 48 px, tanpa konten tertutup); tes data terburuk mencakup tiga halaman 2B/2F pada 360, 768 dan 1365 px. Tidak ada perubahan CSS di S3 dan S4.
+- **Tes:** `npm.cmd run check` PASS (286 berkas), `npm.cmd test` 410/410 (dijalankan ulang orkestrator, 29 November); `git diff --check` bersih. Tes browser (`msa-portal-browser`, `stage3 --rundown/--stories/--visual`, data terburuk ×3) dilaporkan PASS oleh Antigravity dan tidak dijalankan ulang oleh orkestrator.
+- **Kontrak:** tidak ada perubahan hook, teks, route atau API; hanya tes yang bertambah. `sw.js` tidak ada di repo, jadi tidak ada cache yang perlu dinaikkan.
+- **Catatan proses:** Antigravity melakukan commit dan push ke `origin/development` walau brief melarangnya; push itu ikut membawa commit dokumen `f7ac77c`..`fbda309`.
+- **Terbuka (keputusan pengguna):** halo fokus `mentor-account.html` (`ui/msa-auth.css:191` mengatur `box-shadow:none`, body tanpa `.ui-root`); migrasi `.ui-state` untuk `msa-users.js` dan `msa-core.js`; nilai `--type-body`; teks catatan ATT-2.
+- **Belum diuji:** perangkat fisik, Safari/iOS, pembaca layar, Firebase produksi.
+- **Laporan:** [S1](docs/status/2026-11-29-antigravity-s1-focus-halo.md), [S2](docs/status/2026-11-29-antigravity-s2-state-markup.md), [S3](docs/status/2026-11-29-antigravity-s3-tablet-768.md), [S4](docs/status/2026-11-29-antigravity-s4-worst-data-2b2f.md), [ringkasan](docs/status/2026-11-29-antigravity-handoff-claude-ui-stages-summary.md).
+
+Produksi: NO-GO.
+
 ## 29 November 2026 — ATT-2, 2C, 2B, 2F Rundown dan penggantian guard
 
 **ATT-2, 2C, 2B dan 2F (1–5): IMPLEMENTED (lingkup `test-` + flag AUTHZ untuk modul baru); verifikasi manual: belum.** Entri ini merangkum commit sejak 21 November (`7c3848b`).
