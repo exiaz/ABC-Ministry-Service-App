@@ -1,6 +1,6 @@
 # 2F-3 Rundown Master UI — Claude Sonnet, 28 November 2026
 
-Status: selesai ditulis, belum di-commit. Cakupan: layar A, B1, B2, B3, C, D, F dari `docs/msa-plan/SPEC-2F-rundown.md`. Tidak ada perubahan backend.
+Status: selesai; di-commit di `d8925ba`. Cakupan: layar A, B1, B2, B3, C, D, F dari `docs/msa-plan/SPEC-2F-rundown.md`. Tidak ada perubahan backend.
 
 ## Berkas
 - Baru: `msa-rundown.html`, `msa-rundown.js`, `ui/msa-rundown.css` (membuka `/msa-rundown.html?org={org}&event={eventId}`).

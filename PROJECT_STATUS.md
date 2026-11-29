@@ -1,5 +1,20 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 29 November 2026 — ATT-2, 2C, 2B, 2F Rundown dan penggantian guard
+
+**ATT-2, 2C, 2B dan 2F (1–5): IMPLEMENTED (lingkup `test-` + flag AUTHZ untuk modul baru); verifikasi manual: belum.** Entri ini merangkum commit sejak 21 November (`7c3848b`).
+
+- **ATT-2 (`bc2950d`):** siswa Belum Diabsen dicatat Tidak Hadir saat absensi diselesaikan; riwayat memakai field `autoAbsentStudentIds` di `backend/attendance.mjs`. Keputusan terbuka untuk pengguna: teks catatan dan kata konfirmasi di `secure-mentor.js` belum final ([catatan](docs/status/2026-11-21-claude-haiku-scan-fase1-sisa.md)).
+- **2C (`95c6f7b`, `ee3e882`):** pemetaan Kelompok ke program oleh Admin dan katalog supervisor program dengan `canChange` per kelompok.
+- **2B (`dcf273b`, `b0b72d4`, `a1d93e9`):** field event diperluas, katalog cerita, formulir dan halaman `msa-stories.html`; `stage3 --stories` PASS.
+- **2F Rundown (spesifikasi `23b50be`; `5f5b4f7`, `da1f340`, `d8925ba`, `655725b`, `9c49684`):** backend inti, salin dari pelayanan sebelumnya dan template, UI Master, halaman Field dan berbagi, lalu verifikasi emulator dan Chrome. `stage3 --rundown` PASS (unit, HTTP, Chrome 360×800 dan 1365×900); `admin-server.mjs` tidak lagi menolak halaman statis dengan query string.
+- **Guard (`0f16635`):** guard kolaborasi lokal diganti aturan global agent-collab; `tests/collab-hooks.test.mjs` dan 5 tes terkait dihapus, sehingga hitungan tes lama (456/452) tidak berlaku lagi.
+- **Tes (dijalankan orkestrator, 29 November):** `npm.cmd run check` PASS (286 berkas JS/MJS); `npm.cmd test` 410/410, 0 gagal.
+- **Belum diuji:** perangkat fisik, Safari/iOS, pembaca layar, pengukuran kontras, serta berbagi dan cetak native untuk 2F.
+- **Laporan:** [ATT-2](docs/status/2026-11-21-claude-sonnet-att2.md), [2C](docs/status/2026-11-21-claude-sonnet-2c.md), [2B](docs/status/2026-11-22-claude-sonnet-2b-verify.md), [2F-1](docs/status/2026-11-27-claude-sonnet-2f-1.md), [2F-2](docs/status/2026-11-28-claude-sonnet-2f-2.md), [2F-3](docs/status/2026-11-28-claude-sonnet-2f-3.md), [2F-4](docs/status/2026-11-28-claude-sonnet-2f-4.md), [2F-5](docs/status/2026-11-28-codex-sol-2f-5.md), [catch-up dokumen](docs/status/2026-11-29-claude-sonnet-docs-catchup.md).
+
+Produksi: NO-GO.
+
 ## 21 November 2026 — Perbaikan mock authz dan nama PIC
 
 **Perbaikan mock authz dan nama PIC (`7c3848b`): IMPLEMENTED.** Dua item "Terbuka (Codex)" dari entri 20 November ditutup: nama PIC dari API dan repositori tiruan tanpa `.where`. Dengan ini regresi P10 menjadi 7/7.

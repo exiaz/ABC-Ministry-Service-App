@@ -1,6 +1,6 @@
 # 2F-4 Field dan bagikan — Claude Sonnet, 28 November 2026
 
-Status: selesai ditulis, belum di-commit. Cakupan: layar E1, E2, E3 dari `docs/msa-plan/SPEC-2F-rundown.md`. Tidak ada perubahan backend.
+Status: selesai; di-commit di `655725b`. Cakupan: layar E1, E2, E3 dari `docs/msa-plan/SPEC-2F-rundown.md`. Tidak ada perubahan backend.
 
 ## Berkas
 - Baru: `msa-rundown-field.html`, `msa-rundown-field.js`, `ui/msa-rundown-field.css` (membuka `/msa-rundown-field.html?org={org}&event={eventId}`; `#bagikan` membuka bagian berbagi).

@@ -77,7 +77,7 @@ Fase brief dipertahankan urutannya. Penyesuaian: Fase 0 kini singkat karena audi
 | 2C Assignment Manager | Layar supervisor: "Tugaskan Mentor", "Tugaskan PIC Pelayanan", periode, status; tanpa akses Role Editor | **M3** |
 | 2D Direktori relawan | Profil di atas akun A1/A2 yang ada, minat, preferensi komunikasi, catatan persetujuan, riwayat | M4 |
 | 2E Undangan + RSVP | Manual/semi-manual dahulu: pratinjau pesan, buka WhatsApp click-to-chat / `mailto:` di perangkat staf, status pesan/undangan/penugasan/kehadiran terpisah. Tanpa API pengiriman | M4 |
-| 2F Rundown | Editor rundown event (urutan stabil, revisi, terbit) sesuai `MSA_PRODUCT_VISION.md` §5; template BibleMax menunggu materi pemilik metodologi | M5 |
+| 2F Rundown ✅ (selesai 28 Nov, `5f5b4f7`..`9c49684`) | Editor rundown event (urutan stabil, revisi, terbit) sesuai `MSA_PRODUCT_VISION.md` §5; template BibleMax menunggu materi pemilik metodologi | M5 |
 | 2G Impor riwayat Sheets | Pemetaan kolom, pratinjau, deteksi duplikat, laporan galat, rollback. Struktur sumber di bawah | M5 |
 - Tes: skenario 2. Urutan internal: 2A → 2B; 2C paralel dengan 2A; 2D → 2E; 2F dan 2G terakhir.
 
@@ -205,9 +205,9 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 | 2 | ✅ Lengkapi 2C Assignment Manager (selesai 21 Nov) | Worker Claude | — | Katalog supervisor program + `canChange` per kelompok `ee3e882`; pemetaan Kelompok→program bertanggal efektif `95c6f7b` |
 | 3 | ✅ Paket "mutasi Mentor/PIC program" (label 2D, ditutup 21 Nov tanpa kode baru) | Orkestrator | — | Akses HTTP PIC program sudah ada sejak `872f5b0` (di balik flag AUTHZ + namespace `test-`); dialog PIC lengkap. Verifikasi `stage3 --program-pic` 4/4 dan `--assignments` 5/5 dengan flag ([scan](2026-11-21-claude-haiku-scan-2d.md)). Keputusan terbuka: gerbang `test-` untuk produksi; dasbor/agenda untuk PIC program |
 | 4 | ✅ 2B Event diperluas (selesai 22 Nov, lingkup `test-` + flag AUTHZ) | Worker Claude | 2A (selesai) | Backend `dcf273b` (field event, katalog cerita, izin `stories:*`); UI `b0b72d4` (formulir/detail, `msa-stories.html`); verifikasi `a1d93e9`: `stage3 --stories` API 2/2 + Chrome 360 px 1/1 ([laporan](2026-11-22-claude-sonnet-2b-verify.md)). Keterbatasan: pelayanan seri mengisi field 2B lewat sunting; composite index produksi belum dibuktikan |
-| 5 | Keputusan pengguna | Pengguna | — | Flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3` di luar pilot (unit + `stage3 --assignments` dengan flag kini PASS, `7c3848b`); keputusan H2; tiga pertanyaan workbook (§7); penghapusan worktree `agent/*` |
+| 5 | Keputusan pengguna | Pengguna | — | Flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3` di luar pilot (unit + `stage3 --assignments` dengan flag kini PASS, `7c3848b`); keputusan H2; tiga pertanyaan workbook (§4); penghapusan worktree `agent/*` |
 | 6 | Uji manual pengguna | Pengguna | — | Perangkat fisik, Safari/iOS, pembaca layar; cek juga nama PIC dan tombol "Salin kode" |
-| 7 | 2F Rundown | Worker per paket | Keputusan 27 Nov (selesai) | [Spesifikasi 2F](../msa-plan/SPEC-2F-rundown.md): paket 2F-1 backend → 2F-2 template/salin → 2F-3 UI Master → 2F-4 UI Field → 2F-5 verifikasi; varian M5 dipilih 27 Nov. Belum ada kode |
+| 7 | 2F Rundown | Worker per paket | Keputusan 27 Nov (selesai) | [Spesifikasi 2F](../msa-plan/SPEC-2F-rundown.md): paket 2F-1 backend → 2F-2 template/salin → 2F-3 UI Master → 2F-4 UI Field → 2F-5 verifikasi; varian M5 dipilih 27 Nov. Selesai 28 Nov (`5f5b4f7`, `da1f340`, `d8925ba`, `655725b`, `9c49684`); `stage3 --rundown` PASS (unit, HTTP, Chrome 360/1365). Belum diuji: perangkat fisik, Safari/iOS, pembaca layar, kontras terukur, berbagi/cetak native |
 | 8 | Ditunda | — | Keputusan pengguna | 2G/2H-c (layar G–H M5 sudah ada), Fase 3–4, impor sisa |
 
 **Selesai sejak 14 November** (paket → commit; sumber scan §2):
