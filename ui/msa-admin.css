@@ -37,6 +37,7 @@ body.ui-admin .grid>*{min-width:0}
 
 /* Tombol: bawaan = utama; .secondary/.quiet/.btn polos = sekunder; .btn.danger = utama (konfirmasi tetap di dialog) */
 body.ui-admin.ui-admin.ui-admin :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);margin:var(--space-2) var(--space-2) var(--space-2) 0;padding:0 var(--space-5);border:2px solid transparent;border-radius:var(--radius-pill);background:var(--primary);color:var(--on-primary);font:var(--type-button);box-shadow:none;text-decoration:none;cursor:pointer}
+body.ui-admin.ui-admin.ui-admin :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip):focus-visible{box-shadow:0 0 0 2px var(--surface-100)}
 body.ui-admin.ui-admin.ui-admin :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip):hover{background:var(--primary-hover)}
 body.ui-admin.ui-admin.ui-admin :is(button.secondary,button.quiet,button.btn,a.btn):not(.primary,.danger,.ui-btn){background:var(--surface-100);color:var(--ink);border:1.5px solid var(--control-border)}
 body.ui-admin.ui-admin.ui-admin :is(button.secondary,button.quiet,button.btn,a.btn):not(.primary,.danger,.ui-btn):hover{background:var(--surface-soft)}
@@ -141,6 +142,7 @@ body.msa-migration #migration-verdict{font:var(--type-greeting);margin:0 0 var(-
 /* Perangkat dan kode aktivasi (P5-B1): gaya markup panel admin-devices/activation/backup */
 :is(body.msa-devices,body.msa-accounts) #msa-devices{max-width:760px}
 :is(body.msa-devices,body.msa-accounts) #msa-devices>header p{color:var(--ink-muted)}
+:is(body.msa-devices,body.msa-accounts) .ui-state{margin:var(--space-4) 0}
 body.msa-devices #devices-status:empty{display:none}
 body.msa-devices #devices-status{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption);font-weight:700}
 :is(body.msa-devices,body.msa-accounts) section.panel{margin:var(--space-6) 0;padding:0;background:none}
@@ -239,9 +241,9 @@ body.msa-dashboard .dash-group h3{margin:0;font:var(--type-title)}
 body.msa-dashboard .dash-meta{margin:var(--space-1) 0 0;font:var(--type-caption);color:var(--ink-muted)}
 body.msa-dashboard .dash-group__ring{display:flex;flex-direction:column;align-items:center;flex:none;font:var(--type-label)}
 body.msa-dashboard .dash-ring{width:72px;height:72px}
-body.msa-dashboard .dash-skel{display:grid;place-items:center;min-height:240px;margin-top:var(--space-5);border-radius:var(--radius-xl);background:var(--surface-soft);color:var(--ink-muted);font:var(--type-caption)}
-body.msa-dashboard .dash-state{margin-top:var(--space-5);padding:var(--space-6) var(--space-5);border-radius:var(--radius-xl);background:var(--surface-soft);text-align:center}
-body.msa-dashboard .dash-state[role=alert]{background:var(--surface-100);box-shadow:inset 0 0 0 2px var(--primary)}
+body.msa-dashboard .dash-skel{justify-content:center;min-height:240px;margin-top:var(--space-5);background:var(--surface-soft);color:var(--ink-muted);font:var(--type-caption)}
+body.msa-dashboard .dash-state{margin-top:var(--space-5);background:var(--surface-soft)}
+body.msa-dashboard .dash-state[role=alert]{background:var(--surface-100)}
 
 /* M1: halaman Akses efektif (body.msa-access). Ponsel: alur bertahap; ≥1101 px: kolom Akun + Organisasi lalu tabel padat. */
 body.msa-access #msa-access-page{max-width:1180px;margin:0 auto;padding:var(--space-5) var(--space-4) var(--space-6)}
@@ -319,6 +321,7 @@ body.msa-access .acc-denied{margin-top:var(--space-6)}
 /* Tombol daftar/alasan halaman Akses efektif bukan tombol utama: kalahkan gaya tombol merah bawaan body.ui-admin (spesifisitas 0,5,2). */
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org,.acc-reason-btn),body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org,.acc-reason-btn):hover{margin:0;justify-content:flex-start;color:var(--ink);background:var(--surface-100)}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account.is-selected,.acc-org[aria-checked="true"]){background:var(--blue-pale)}
+body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account.is-selected,.acc-org[aria-checked="true"]):focus-visible{box-shadow:inset 0 0 0 1px var(--ink),0 0 0 2px var(--surface-100)}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn,body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn:hover{background:none;border:0;color:var(--accent-3-text);padding:0 var(--space-2)}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin .ui-search .ui-input{padding-left:52px}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org){min-height:64px}

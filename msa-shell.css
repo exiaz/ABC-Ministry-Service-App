@@ -81,6 +81,7 @@ body[data-msa-portal].msa-shell-active.msa-portal main.intake{max-width:1200px}
 body[data-msa-portal].msa-shell-active{background:var(--surface-200);padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #msa-skip{position:fixed;top:-100px;left:16px;background:var(--surface-200);color:var(--accent-3-text);z-index:100;padding:12px 20px;min-height:48px;border-radius:999px;font-weight:800;box-shadow:0 8px 24px rgba(35,31,32,.18)}
 #msa-skip:focus{top:12px}
+#msa-skip:focus-visible{box-shadow:0 0 0 2px var(--surface-100),0 8px 24px rgba(35,31,32,.18)}
 #msa-navigation.ui-nav{z-index:20}
 #msa-navigation :focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 #msa-navigation nav,#msa-navigation .msa-nav-primary{display:contents}
@@ -175,9 +176,11 @@ body[data-msa-portal],body.mentor-account{--msa-ink:var(--ink);--msa-muted:var(-
 body[data-msa-portal]{font:var(--type-body);background:var(--surface-100)}
 body[data-msa-portal] h1{font:var(--type-greeting);letter-spacing:0}
 body[data-msa-portal] h2{font:var(--type-title)}
-body[data-msa-portal] :focus-visible{outline:3px solid var(--focus-ring)}
+body[data-msa-portal] :focus-visible{outline:3px solid var(--focus-ring);box-shadow:0 0 0 2px var(--surface-100)}
 body[data-msa-portal] .msa-eyebrow{text-transform:none;letter-spacing:0;font:var(--type-label)}
 body[data-msa-portal] :is(.ui-card,.ui-stat,.msa-event-card){box-shadow:none}
+body[data-msa-portal] :is(.ui-card,.ui-stat,.msa-event-card):focus-visible{box-shadow:0 0 0 2px var(--surface-100)}
+body[data-msa-portal] :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day):focus-visible{box-shadow:0 0 0 2px var(--surface-100)}
 body[data-msa-portal] .msa-sidebar{border-radius:0;box-shadow:none;background:var(--surface-100)}
 body[data-msa-portal] .ui-nav__item[aria-current=page]{background:var(--accent-yellow);color:var(--ink)}
 body[data-msa-portal] .msa-hero{background:var(--primary);color:var(--on-primary);box-shadow:none}
@@ -223,6 +226,7 @@ body.msa-org-active[data-msa-portal].msa-shell-active>main{padding-top:80px}
 #msa-org .msa-org-status--off{color:var(--ink)}
 #msa-org .msa-org-empty{margin:0;font:var(--type-body);color:var(--ink-muted)}
 #msa-org :is(button,div[tabindex]):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+#msa-org .msa-org-row[aria-checked="true"]:focus-visible{box-shadow:inset 0 0 0 1px var(--ink),0 0 0 2px var(--surface-100)}
 @media(min-width:1101px){
   #msa-org{top:16px;left:296px;right:auto;width:380px}
   body:has(#msa-pilot-banner) #msa-org{top:72px}

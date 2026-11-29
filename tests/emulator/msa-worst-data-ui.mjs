@@ -13,7 +13,7 @@ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 // P10 S3: data terburuk (daftar kosong, 50 baris, nama 40 karakter berspasi dan tanpa spasi, surel panjang) di lima halaman.
 // Server statis + mock API di browser: tidak butuh emulator/backend; semua data fiktif test-*.
 const SPACED='Anastasia Bernadette Christiani Dewi Kusuma'.slice(0,40),SOLID='abcdefghij'.repeat(4),EMAIL='test-'+'surel'.repeat(12)+'@domain-uji-yang-sangat-panjang.example.test';
-const ORG='test-org-a',HREFS=['/msa-users.html','/msa-core.html','/msa-partners.html','/msa-assignments.html','/msa-dashboard.html'];
+const ORG='test-org-a',EV='test-ev-1',HREFS=['/msa-users.html','/msa-core.html','/msa-partners.html','/msa-assignments.html','/msa-dashboard.html','/msa-stories.html','/msa-events.html'];
 const rows=(n,make)=>Array.from({length:n},(_,i)=>make(i));
 const pick=(i,a)=>a[i%a.length];
 const name=i=>pick(i,[SPACED,SOLID,EMAIL,'Nama Pendek']);
@@ -31,7 +31,11 @@ function datasets(n){
     catalog:{programs:worst?rows(3,i=>({id:'test-p-'+i,name:name(i)})):[],events:worst?rows(3,i=>({id:'test-e-'+i,name:name(i),programId:'test-p-'+i,startAt:Date.now()})):[]},
     assignments:{assignments:rows(n,i=>({id:'test-a-'+i,type:'event-team',displayName:name(i),statusLabel:'Aktif',validUntil:Date.now()+86400000})),teamSize:n},
     programAssignments:{assignments:rows(Math.min(n,4),i=>({id:'test-pa-'+i,type:'program-pic',displayName:name(i),statusLabel:'Aktif',validUntil:Date.now()+86400000}))},
-    dashboard:{groups:rows(n,i=>({groupName:name(i),schoolName:pick(i,[SPACED,SOLID]),latest:{present:3,excused:1,absent:1,unmarked:0,total:5,state:'final'},trend:[{date:'2026-11-01',present:3,total:5},{date:'2026-11-08',present:4,total:5}],deltaPresentVsPrevious:1,averagePresentLast3:3.5})),sessionsCounted:n,schools:[]}
+    dashboard:{groups:rows(n,i=>({groupName:name(i),schoolName:pick(i,[SPACED,SOLID]),latest:{present:3,excused:1,absent:1,unmarked:0,total:5,state:'final'},trend:[{date:'2026-11-01',present:3,total:5},{date:'2026-11-08',present:4,total:5}],deltaPresentVsPrevious:1,averagePresentLast3:3.5})),sessionsCounted:n,schools:[]},
+    stories:{stories:rows(n,i=>({id:'test-st-'+i,title:name(i),theme:pick(i,[SPACED,SOLID,'']),audience:pick(i,['children','family','adult']),language:'id',durationMinutes:15+(i%3)*5,format:pick(i,[SPACED,'Boneka tangan']),equipmentNote:worst?EMAIL:'',status:i%4===0?'archived':'active',revision:1}))},
+    event:{event:{id:EV,name:worst?SPACED+' '+SOLID:'Pelayanan Uji',startDate:'2026-12-01',startTime:'11:00',timezone:'WIB',venue:worst?SOLID:'Aula Uji',status:'draft'}},
+    rundown:{revision:2,publishedVersion:worst?1:null,rundown:{header:{verse:worst?SPACED:'',notice:worst?EMAIL:'',departureTime:'10:00',departurePlace:worst?SOLID:'',timekeeper:worst?SPACED:'',documentation:worst?EMAIL:''},prepUntilItemId:worst?'test-ri-0':null,itemOrder:rows(n,i=>'test-ri-'+i),items:Object.fromEntries(rows(n,i=>['test-ri-'+i,{id:'test-ri-'+i,agenda:name(i),minutes:10,pics:[{label:pick(i,[SPACED,SOLID,EMAIL])}],detail:name(i+1),support:pick(i,[SOLID,'']),needs:pick(i,[EMAIL,'']),brief:name(i+2),cue:pick(i,[SPACED,'']),approval:pick(i,['approved','pending','skipped'])}])),times:{totals:{serviceMinutes:n*10,end:'19:20',prepEnd:'10:10'},warnings:[],items:rows(n,i=>({id:'test-ri-'+i,start:'11:00',end:'11:10',check:'OK'}))},groups:[],supplies:[],evaluation:[]}},
+    rundownField:worst?{version:1,publishedAt:'2026-11-29T09:00:00Z',header:{eventName:SPACED+' '+SOLID,startDate:'2026-12-01',theme:SPACED,verse:SOLID,start:'11:00',total:n*10,end:'19:20',departure:'10:00',picLabel:EMAIL,documentation:SPACED,timekeeper:SOLID},items:rows(n,i=>({id:'test-ri-'+i,start:'11:00',end:'11:10',minutes:10,agenda:name(i),brief:name(i+1),pics:[pick(i,[SPACED,SOLID,EMAIL])],cue:pick(i,[SPACED,''])}))}:undefined
   };
 }
 
@@ -45,6 +49,10 @@ function api(d,pathname){
   if(pathname===`/api/stage9a/organizations/${ORG}/assignments/catalog`)return d.catalog;
   if(pathname===`/api/stage9a/organizations/${ORG}/assignments`)return d.assignments;
   if(pathname===`/api/stage9a/organizations/${ORG}/divisions`)return {divisions:[]};
+  if(pathname===`/api/stage9a/organizations/${ORG}/stories`)return d.stories;
+  if(pathname===`/api/stage9a/organizations/${ORG}/events/${EV}`)return d.event;
+  if(pathname===`/api/stage9a/organizations/${ORG}/events/${EV}/rundown`)return d.rundown;
+  if(pathname===`/api/stage9a/organizations/${ORG}/events/${EV}/rundown/field`)return d.rundownField;
   if(pathname==='/api/stage9b2/attendance-summary')return d.dashboard;
   return undefined;
 }
@@ -70,7 +78,10 @@ const PAGES=[
   ['partners','/msa-partners.html','#ptn-list .ui-state, #ptn-list li',null],
   ['assignments','/msa-assignments.html','#asg-event .asg-row, #asg-panel .ui-state',null],
   ['assignments-program','/msa-assignments.html#program','#asg-panel .asg-card, #asg-panel .ui-state',null],
-  ['dashboard','/msa-dashboard.html','.dash-group, .dash-state',null]
+  ['dashboard','/msa-dashboard.html','.dash-group, .dash-state',null],
+  ['stories','/msa-stories.html','#partners-root .ptn-card, #partners-root .ui-state',null],
+  ['rundown',`/msa-rundown.html?org=${ORG}&event=${EV}`,'#rundown-root .rdn-item, #rundown-root .rdn-table, #rundown-root .ptn-text',null],
+  ['rundown-field',`/msa-rundown-field.html?org=${ORG}&event=${EV}`,'#field-root .fld-item, #field-root .ui-state',null]
 ];
 
 const fails=[];
@@ -92,7 +103,7 @@ test('P10 S3: data terburuk tanpa overflow horizontal, teks panjang patah, keada
         return body===undefined?route.fulfill({status:404,json:{error:'Tidak ada data uji.'}}):route.fulfill({json:body});
       });
       await page.goto(base+url);await page.waitForSelector(ready,{timeout:15000});await page.waitForTimeout(500);
-      for(const width of [360,1365]){
+      for(const width of [360,768,1365]){
         await page.setViewportSize({width,height:800});await page.waitForTimeout(300);
         const name=`${key}-${label} @${width}`;
         check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+': overflow horizontal halaman '+JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('body *')].map(n=>[n.tagName+'.'+n.className+'#'+n.id,n.scrollWidth-n.clientWidth,n.clientWidth]).filter(([,r])=>r>1).slice(0,6))));
@@ -105,7 +116,7 @@ test('P10 S3: data terburuk tanpa overflow horizontal, teks panjang patah, keada
         // Kapsul organisasi (absolute di atas) tidak boleh menimpa judul/konten pertama halaman.
         check(await page.evaluate(()=>{const c=document.querySelector('#msa-org');const first=[...document.querySelectorAll('main h1,main a,main button')].find(n=>n.getBoundingClientRect().height);if(!c||!first)return true;const a=c.getBoundingClientRect();return [...document.querySelectorAll('main h1')].every(h=>{const b=h.getBoundingClientRect();return b.bottom<=a.top||b.top>=a.bottom||b.right<=a.left||b.left>=a.right;});}),name+': kapsul organisasi menimpa judul');
         await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await page.waitForTimeout(150);
-        const covered=await page.evaluate(()=>{const nav=document.querySelector('#msa-navigation');const last=[...document.querySelectorAll('main *')].filter(n=>n.getBoundingClientRect().height&&!n.closest('[hidden]')).pop();if(!nav||!last)return 'nav/konten tidak ditemukan';const a=nav.getBoundingClientRect(),b=last.getBoundingClientRect();return getComputedStyle(nav).position==='fixed'&&a.top<innerHeight&&a.width>innerWidth/2&&b.bottom>a.top+1&&a.left<=b.right&&a.right>=b.left&&a.top>0&&innerWidth<1101?'konten terakhir tertutup nav ('+Math.round(b.bottom)+' > '+Math.round(a.top)+')':'';});
+        const covered=await page.evaluate(()=>{const nav=document.querySelector('#msa-navigation');const last=[...document.querySelectorAll('main *')].filter(n=>n.getBoundingClientRect().height&&!n.closest('[hidden]')&&getComputedStyle(n).position!=='fixed'&&!n.closest('.rdn-savebar')).pop();if(!nav||!last)return 'nav/konten tidak ditemukan';const a=nav.getBoundingClientRect(),b=last.getBoundingClientRect();return getComputedStyle(nav).position==='fixed'&&a.top<innerHeight&&a.width>innerWidth/2&&b.bottom>a.top+1&&a.left<=b.right&&a.right>=b.left&&a.top>0&&innerWidth<1101?'konten terakhir tertutup nav ('+Math.round(b.bottom)+' > '+Math.round(a.top)+')':'';});
         check(!covered,name+': '+covered);
         await page.evaluate(()=>window.scrollTo(0,0));
         await page.screenshot({path:path.join(shots,`${key}-${label}-${width}.png`),fullPage:true});

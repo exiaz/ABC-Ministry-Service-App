@@ -38,7 +38,7 @@ body.msa-rundown .rdn-chip--ok{background:var(--blue-pale);color:var(--accent-3-
 
 /* B2: tabel rapat dalam wilayah gulir sendiri */
 body.msa-rundown .rdn-scroll{position:relative;overflow-x:auto;max-width:100%;border-radius:var(--radius-lg);background:var(--surface-100);border:1px solid var(--line)}
-body.msa-rundown .rdn-scroll:focus-visible{outline:3px solid var(--accent-3-text);outline-offset:2px}
+body.msa-rundown .rdn-scroll:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--surface-100)}
 body.msa-rundown .rdn-table{border-collapse:collapse;min-width:1280px;width:100%;font:var(--type-caption)}
 body.msa-rundown .rdn-table th,body.msa-rundown .rdn-table td{padding:var(--space-2) var(--space-3);text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 body.msa-rundown .rdn-table thead th{position:sticky;top:0;background:var(--surface-200);white-space:nowrap}

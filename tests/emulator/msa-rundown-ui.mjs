@@ -52,7 +52,7 @@ test('2F Chrome: event detail, Master, published Field and share confirmation',a
   const login=await f.portalLogin(manager);
   assert.equal(login.response.status,200);
   const cookie=login.cookie;
-  const viewports=[{width:360,height:800},{width:1365,height:900}];
+  const viewports=[{width:360,height:800},{width:768,height:1024},{width:1365,height:900}];
   const screenshots=await mkdtemp(join(tmpdir(),'msa-rundown-ui-'));
   t.diagnostic('Chrome screenshots: '+screenshots);
 
@@ -87,7 +87,7 @@ test('2F Chrome: event detail, Master, published Field and share confirmation',a
     const master=page.locator('#rundown-root');
     for(const viewport of viewports){
       await page.setViewportSize(viewport);
-      const agendaRows=master.locator(viewport.width===360?'.rdn-item__name':'th[scope="row"]');
+      const agendaRows=master.locator(viewport.width<1100?'.rdn-item__name':'th[scope="row"]');
       for(const {agenda} of items){
         await agendaRows.filter({hasText:agenda}).waitFor({state:'visible',timeout:15000}).catch(async e=>{console.log('DEBUG master',viewport.width,agenda,page.url(),(await page.content()).slice(0,600));throw e;});
       }

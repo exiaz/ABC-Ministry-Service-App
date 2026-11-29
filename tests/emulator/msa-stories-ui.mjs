@@ -25,7 +25,12 @@ test('2B Chrome 360 px: stories catalogue nav/add/archive, event form partner+st
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
   try{
     const open=async cookie=>{const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});await context.addCookies([{name:cookie.split('=')[0],value:cookie.slice(cookie.indexOf('=')+1),url:f.portalBase}]);const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.url().includes('/api/')&&r.status()>=400)console.log('HTTP',r.status(),r.url());});return {context,page,errors};};
-    const noOverflow=async(page,name)=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,name+': horizontal overflow at 360 px');
+    const noOverflow=async(page,name)=>{
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,name+': horizontal overflow at 360 px');
+      await page.setViewportSize({width:768,height:1024});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,name+': horizontal overflow at 768 px');
+      await page.setViewportSize({width:360,height:800});
+    };
     // --- manager ---
     const m=await open(await login(manager)),page=m.page;
     await page.goto(f.portalBase+'/msa-events.html');await page.waitForSelector('#event-list [data-event]',{timeout:15000}).catch(async e=>{console.log('DEBUG body:',(await page.locator('body').innerText()).slice(0,800));throw e;});

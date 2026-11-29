@@ -23,8 +23,8 @@ function shell(){
   document.getElementById('dash-weeks').addEventListener('change',e=>{weeks=Number(e.target.value);void load();});
   document.getElementById('dash-school').addEventListener('change',e=>{schoolId=e.target.value;void load();});
 }
-const loading=()=>{content.setAttribute('aria-busy','true');content.innerHTML='<div class="dash-skel" role="status"><span>Memuat dasbor…</span></div>';};
-const message=(text,{alert=false,retry=false}={})=>{content.removeAttribute('aria-busy');content.innerHTML='<div class="dash-state" role="'+(alert?'alert':'status')+'"><p>'+uiEsc(text)+'</p>'+(retry?'<button type="button" id="dash-retry" class="ui-btn ui-btn--secondary">Coba lagi</button>':'')+'</div>';
+const loading=()=>{content.setAttribute('aria-busy','true');content.innerHTML='<div class="dash-skel ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><span class="ui-state__text">Memuat dasbor…</span></div>';};
+const message=(text,{alert=false,retry=false}={})=>{content.removeAttribute('aria-busy');content.innerHTML='<div class="dash-state ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" id="dash-retry" class="ui-btn ui-btn--secondary">Coba lagi</button>':'')+'</div>';
   document.getElementById('dash-retry')?.addEventListener('click',()=>void load());};
 
 async function load(){

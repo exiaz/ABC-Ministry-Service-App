@@ -1,18 +1,19 @@
-import {resumeMsaSession} from './msa-session.js';
+import {resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 import {createAdminClient} from './admin-client.js';
 import {createAdminDevices} from './admin-devices.js';
 import {createBackupPanel} from './admin-backup.js';
 import {createAdminCalendar} from './admin-calendar.js';
 const $=id=>document.getElementById(id),root=$('devices-root'),dialog=$('admin-device-dialog'),note=$('devices-status');
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let devicePanel,backupPanel,calendarPanel,trigger='';
 // Fokus kembali ke kontrol yang sama setelah panel menggambar ulang.
 const focusKey=el=>el?.id?'#'+el.id:(el?.dataset?.deviceField||el?.dataset?.backupField)?`[data-${el.dataset.deviceField?'device':'backup'}-field="${el.dataset.deviceField||el.dataset.backupField}"][value="${el.value}"]`:'';
+const stateHtml=(text,{alert=false,actions=''}={})=>`<div class="ui-state${alert?' ui-state--error':''}" role="${alert?'alert':'status'}"><span class="ui-state__icon">${uiIcon(alert?'circle-alert':'info')}</span><p class="ui-state__text">${uiEsc(text)}</p>${actions}</div>`;
 function render(state){
   root.setAttribute('aria-busy',String(['loading','checking','signing-out'].includes(state.phase)));
   if(state.phase!=='active'){
-    const wait=state.phase==='signed-out';
-    root.innerHTML=`<article class="ui-card" role="${['invalid','error','expired','logout-error'].includes(state.phase)?'alert':'status'}"><p>${esc(wait?'Memeriksa sesi MSA…':state.message)}</p>${state.canVerify?'<button class="ui-btn ui-btn--secondary" data-admin="verify">Periksa kembali sesi</button>':''}${wait?'':'<a class="btn" href="/">Beranda MSA / Masuk</a>'}</article>`;return;
+    const wait=state.phase==='signed-out',alert=['invalid','error','expired','logout-error'].includes(state.phase);
+    const actions=(state.canVerify?'<button type="button" class="ui-btn ui-btn--secondary" data-admin="verify">Periksa kembali sesi</button>':'')+(wait?'':'<a class="ui-btn ui-btn--secondary" href="/">Beranda MSA / Masuk</a>');
+    root.innerHTML=stateHtml(wait?'Memeriksa sesi MSA…':state.message,{alert,actions});return;
   }
   const key=root.contains(document.activeElement)?focusKey(document.activeElement):'';
   // Jadwal pelayanan di antara perangkat dan cadangan: jadwal menentukan cakupan kode aktivasi.
@@ -38,12 +39,12 @@ dialog.addEventListener('close',()=>(trigger&&document.querySelector(trigger)||r
 function confirmDevice(kind,id){
   const s=devicePanel.state,pairingId=s.issued?.pairingId;
   if(s.phase!=='ready'||kind==='revoke'&&!s.devices.some(d=>d.deviceId===id)||kind==='cancel-code'&&!pairingId)return;
-  if(kind==='revoke')return ask('Cabut akses perangkat?',`Perangkat ${esc(id)} akan kehilangan akses pada permintaan berikutnya. Catatan absensi dan riwayat tetap tersimpan. Untuk mengaktifkan kembali, lakukan pairing baru.`,'Ya, cabut akses',`[data-device="revoke"][data-device-id="${id}"]`,()=>void devicePanel.revoke(id,true));
+  if(kind==='revoke')return ask('Cabut akses perangkat?',`Perangkat ${uiEsc(id)} akan kehilangan akses pada permintaan berikutnya. Catatan absensi dan riwayat tetap tersimpan. Untuk mengaktifkan kembali, lakukan pairing baru.`,'Ya, cabut akses',`[data-device="revoke"][data-device-id="${id}"]`,()=>void devicePanel.revoke(id,true));
   ask('Batalkan kode aktivasi?','Kode yang belum ditebus akan dibatalkan. Jika sudah ditebus, cabut akses perangkat dari daftar.','Ya, batalkan kode','[data-device="cancel-code"]',()=>{if(devicePanel.state.issued?.pairingId===pairingId)void devicePanel.cancelCode(true);});
 }
 function confirmActivation(pairingId){
   const row=devicePanel.activation.rows.find(r=>r.pairingId===pairingId);if(!row||devicePanel.activation.busy||!['pending','invalid','service-ended'].includes(row.state))return;
-  ask('Cabut kode aktivasi?',`Kode untuk ${esc(row.assignment.groupName)} · ${esc(row.assignment.mentorName)} akan dicabut. Akses perangkat yang sudah aktif dan riwayat absensi tetap; cabut perangkat melalui daftar bila diperlukan.`,'Ya, cabut kode',`[data-activation="revoke"][data-pairing-id="${pairingId}"]`,()=>void devicePanel.activation.revoke(pairingId,true));
+  ask('Cabut kode aktivasi?',`Kode untuk ${uiEsc(row.assignment.groupName)} · ${uiEsc(row.assignment.mentorName)} akan dicabut. Akses perangkat yang sudah aktif dan riwayat absensi tetap; cabut perangkat melalui daftar bila diperlukan.`,'Ya, cabut kode',`[data-activation="revoke"][data-pairing-id="${pairingId}"]`,()=>void devicePanel.activation.revoke(pairingId,true));
 }
 root.addEventListener('submit',e=>{
   if(e.target.id==='backup-form'){e.preventDefault();backupPanel.submit(e.target);}
