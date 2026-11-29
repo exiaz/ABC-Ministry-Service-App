@@ -129,7 +129,7 @@ Rumus WCAG; teks biasa ≥4,5:1, teks besar ≥3:1, tepi/indikator kontrol ≥3:
 | accent-3-text / putih; / blue-pale | 6,67; 5,39 | Lulus |
 | control-border / putih; / soft; line / putih | 4,16; 3,85; 1,21 | Tepi kontrol lulus; line hanya dekoratif |
 | accent-3 / putih; kuning / putih; logo-red / putih | 2,67; 1,22; 4,26 | Bukan warna teks; mark grafik perlu tepi |
-| **fokus biru / ink; / primary** | **2,44; 1,16** | **Gagal 3:1** → cincin dengan celah putih (3.5), audit 4 |
+| **fokus biru / ink; / primary** | **2,44; 1,16** | **Gagal 3:1** → cincin dengan celah putih (3.5), audit 4 (dipakai hanya bila kontrol berada di panel gelap/merah; lihat bagian 5) |
 
 Pasangan baru atau latar berbeda wajib dihitung ulang.
 
@@ -137,8 +137,8 @@ Pasangan baru atau latar berbeda wajib dihitung ulang.
 
 | Temuan | Rincian | Fase |
 |---|---|---|
-| Audit 4 (P2) | Cincin fokus `var(--chart-1)` di `ui/pil.css` hanya 2,44:1 di panel gelap, 1,16:1 di panel merah | P1 |
-| Audit 5 (P3) | `.btn.primary` (0,2,0) mengalahkan `button:disabled` (0,1,1): tombol nonaktif tetap merah. D0 menetapkan nonaktif abu + alasan | P1 |
+| Audit 4 (P2) | Cincin fokus `var(--chart-1)` di `ui/pil.css` hanya 2,44:1 di panel gelap, 1,16:1 di panel merah. **Ditutup untuk halaman aktif (29 Nov 2026, hitungan token, belum dicek di browser):** `--focus-ring` `#1d5f99` di `ui/msa-tokens.css` lulus 3:1 di putih (6,67), abu (6,17), biru pucat (5,39) dan kuning (5,45); `ui/msa-components.css` menambah halo putih 2 px (5,74 lawan merah). Panel merah/gelap hanya ada di `ui-gallery.html`; `dash-focus` tidak punya kontrol. **Aturan:** kontrol yang bisa difokus di atas panel merah atau gelap wajib memakai halo atau cincin terang. Aturan fokus di `msa-shell.css` dan `ui/msa-rundown.css` belum memakai halo | P1 |
+| Audit 5 (P3) | `.btn.primary` (0,2,0) mengalahkan `button:disabled` (0,1,1): tombol nonaktif tetap merah. D0 menetapkan nonaktif abu + alasan. **Ditutup untuk `.ui-btn` (29 Nov 2026):** `ui/msa-components.css:223` memakai `--disabled-bg`/`--disabled-ink` untuk `:disabled` dan `[aria-disabled="true"]` | P1 |
 | Token vs D0 | Hero 48/52 dan Subjudul 24/28 belum ada; `--type-body` 400 16/24 vs D0 Isi 600 16/20 | P1 |
 | Prototipe vs token | `#868485` (prototipe) vs `--control-border` `#857a76`; warna status prototipe (positif/galat/peringatan) belum jadi token bersama | P1 |
 | D0 vs `AGENTS.md` | Chip 44 → area sentuh 48 | P1 |
