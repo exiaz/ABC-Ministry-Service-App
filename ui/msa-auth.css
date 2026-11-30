@@ -189,6 +189,7 @@ body.ui-auth-page[data-auth-screen] #portal-brand,body.mentor-account:has(#accou
 .ui-auth .ui-password .ui-btn{right:var(--space-2)}
 .ui-auth .ui-btn--secondary{background:var(--surface-soft);border-color:var(--surface-soft);color:var(--ink)}
 .ui-auth :is(.ui-btn,input,select){box-shadow:none;transition-duration:var(--motion-duration);transition-timing-function:var(--motion-ease)}
+.ui-auth :is(.ui-btn,input,select):focus-visible{box-shadow:0 0 0 2px var(--surface-100)}
 .ui-auth-page .msa-visual:has(>img[src$="msa-auth-documentation.png"])::after,body.mentor-account #account-login .msa-visual:has(>img[src$="msa-auth-documentation.png"])::after{content:'Ilustrasi kegiatan belajar';position:absolute;right:16px;bottom:48px;padding:4px 12px;background:var(--surface-100);color:var(--ink-muted);font:var(--type-label);border-radius:var(--radius-pill)}
 @media(min-width:900px){
  body.ui-auth-page[data-auth-screen] main,body.mentor-account main:has(#account-login:not([hidden])){max-width:none;width:auto;margin:0;min-height:100svh;padding:80px max(40px,calc((50vw - 440px)/2)) 40px calc(50vw + 60px);border-radius:var(--radius-flat);display:flex;flex-direction:column;justify-content:center}
