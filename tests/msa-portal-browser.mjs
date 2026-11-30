@@ -199,7 +199,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
         const text=id=>document.getElementById(id)?.textContent??'';
         if(route==='/msa-events.html')return text('dashboard-result').startsWith('Jadwal mendatang')&&document.querySelectorAll('#dashboard-content>section').length===3;
         if(route==='/msa-core.html')return text('core-org-name').length>0&&document.querySelectorAll('#core-program option').length>0;
-        if(route==='/msa-users.html')return document.querySelector('#msa-list')?.childElementCount>0;
+        if(route==='/msa-users.html')return document.querySelector('#msa-list [data-user]')!==null;
         if(route==='/identity-review.html')return document.querySelector('#queue')?.childElementCount>0;
         if(route==='/account-recovery.html')return document.querySelector('#recovery-queue')?.childElementCount>0&&!document.querySelector('#review-workspace').hidden;
         if(route==='/migration-readiness.html')return text('migration-verdict').startsWith('Cutover produksi:')&&text('migration-summary').length>0;

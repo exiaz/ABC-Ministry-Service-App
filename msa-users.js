@@ -1,7 +1,8 @@
-import {msaFetch,resumeMsaSession} from './msa-session.js';
+import {msaFetch,resumeMsaSession,uiIcon} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 import {usernameFields} from './username-login.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stateHtml=(text,{alert=false,busy=false}={})=>`<div class="ui-state${alert?' ui-state--error':''}" role="${alert?'alert':'status'}">${busy?'<span class="ui-spinner" aria-hidden="true"></span>':`<span class="ui-state__icon">${uiIcon(alert?'circle-alert':'info')}</span>`}<p class="ui-state__text">${esc(text)}</p></div>`;
 $('msa-brand').innerHTML=msaBrand();
 const legacyFields=$('msa-fields').innerHTML;
 $('msa-mode').onchange=()=>{$('msa-fields').innerHTML=$('msa-mode').value==='username'?usernameFields({nameId:'msa-name',passwordId:'msa-password'}):legacyFields;};
@@ -17,9 +18,9 @@ const orgName=id=>id===null?'Seluruh sistem':data.organizations.find(o=>o.id===i
 const scopeText=s=>`${orgName(s.organizationId)}${s.programId?' · Program '+s.programId:''}${s.eventId?' · Pelayanan '+s.eventId:''}`;
 async function load(){
   const params=new URLSearchParams({search:$('msa-query').value,state:$('msa-state-filter').value,role:$('msa-role-filter').value});
-  $('msa-list').textContent='Memuat daftar pengguna…';
-  try{data=await request('/api/a1/accounts?'+params);}catch(e){$('msa-list').textContent='Daftar belum dapat dimuat. Periksa koneksi atau izin, lalu coba lagi.';$('msa-detail').replaceChildren();selected='';throw e;}$('msa-management').hidden=false;
-  $('msa-list').innerHTML=data.accounts.map(a=>`<article class="account-card ui-card"><h3>${esc(a.fullName)}</h3><p>@${esc(a.username)} · <span class="msa-user-status ui-badge" data-state="${esc(a.state)}">${esc(labels[a.state]??a.state)}</span></p><p>Identitas: ${a.identity.state==='verified'?'Terverifikasi':'Belum terverifikasi'}</p><ul>${a.roles.filter(g=>g.status==='active').map(g=>`<li>${esc(labels[g.role])} · ${esc(scopeText(g.scope))}</li>`).join('')||'<li>Belum memiliki peran aktif</li>'}</ul><button class="ui-btn ui-btn--secondary" data-user="${esc(a.uid)}">Kelola ${esc(a.username)}</button></article>`).join('')||'<p>Tidak ada akun yang cocok.</p>';
+  $('msa-list').innerHTML=stateHtml('Memuat daftar pengguna…',{busy:true});
+  try{data=await request('/api/a1/accounts?'+params);}catch(e){$('msa-list').innerHTML=stateHtml('Daftar belum dapat dimuat. Periksa koneksi atau izin, lalu coba lagi.',{alert:true});$('msa-detail').replaceChildren();selected='';throw e;}$('msa-management').hidden=false;
+  $('msa-list').innerHTML=data.accounts.map(a=>`<article class="account-card ui-card"><h3>${esc(a.fullName)}</h3><p>@${esc(a.username)} · <span class="msa-user-status ui-badge" data-state="${esc(a.state)}">${esc(labels[a.state]??a.state)}</span></p><p>Identitas: ${a.identity.state==='verified'?'Terverifikasi':'Belum terverifikasi'}</p><ul>${a.roles.filter(g=>g.status==='active').map(g=>`<li>${esc(labels[g.role])} · ${esc(scopeText(g.scope))}</li>`).join('')||'<li>Belum memiliki peran aktif</li>'}</ul><button class="ui-btn ui-btn--secondary" data-user="${esc(a.uid)}">Kelola ${esc(a.username)}</button></article>`).join('')||stateHtml('Tidak ada akun yang cocok.');
   if(selected)detail(selected);
 }
 function detail(uid,focus=false){

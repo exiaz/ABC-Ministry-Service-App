@@ -77,6 +77,9 @@ body.ui-admin :is(#core-empty,.core-empty-state){margin:var(--space-3) 0;padding
 body.msa-core #core-program-info{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--blue-pale)}
 body.msa-core #core-member-list,body.msa-core #core-platform-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:var(--space-3)}
 body.msa-core #core-member-list .core-member{padding:var(--space-2) var(--space-5)}
+body.msa-core :is(#core-member-list,#core-program-list)>.ui-state{margin:var(--space-3) 0}
+body.msa-core #core-member-list>.ui-state{grid-column:1/-1}
+body.a1-users #msa-list>.ui-state{margin:var(--space-3) 0}
 body.msa-core .core-member{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--space-3);align-items:center;margin:0;padding:var(--space-2) var(--space-5);border-radius:var(--radius-pill);background:var(--surface-100)}
 body.msa-core .core-member h4{margin:0}
 body.msa-core .core-member p{margin:0;color:var(--ink-muted);font:var(--type-caption)}
