@@ -17,6 +17,8 @@ function stateBox(host,title,text,{alert=false,retry}={}){
   host.removeAttribute('aria-busy');
   host.innerHTML='<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h3 class="ui-state__title">'+uiEsc(title)+'</h3><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--secondary" data-act="'+retry+'">Coba lagi</button>':'')+'</div>';
 }
+const busyHtml=text=>'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">'+uiEsc(text)+'</p></div>';
+const noteHtml=text=>'<div class="ui-state"><span class="ui-state__icon">'+uiIcon('info')+'</span><p class="ui-state__text">'+uiEsc(text)+'</p></div>';
 function shell(){
   root.removeAttribute('aria-busy');
   root.dataset.step='1';
@@ -52,7 +54,7 @@ function renderAccounts(list,message){
 }
 function renderOrgs(){
   const host=$('acc-orgs');
-  if(!orgs.length){host.innerHTML='<p class="msa-empty">Belum ada organisasi yang dapat dipilih.</p>';return;}
+  if(!orgs.length){host.innerHTML=noteHtml('Belum ada organisasi yang dapat dipilih.');return;}
   const state=o=>o.status==='active'?'Aktif':'Nonaktif';
   host.innerHTML='<div class="acc-orgs-list" role="radiogroup" aria-label="Organisasi">'+orgs.map(o=>'<button type="button" class="acc-org" role="radio" aria-checked="'+(o.id===orgId)+'" data-org="'+uiEsc(o.id)+'"><span class="acc-avatar" aria-hidden="true">'+uiEsc(String(o.name).charAt(0).toUpperCase())+'</span><span class="acc-account__body"><strong>'+uiEsc(o.name)+'</strong><span>'+uiIcon(o.status==='active'?'circle-check':'ban')+state(o)+'</span></span></button>').join('')+'</div>'
     +'<div class="ui-field acc-org-select"><label class="ui-field__label" for="acc-org">Organisasi</label><select id="acc-org" class="ui-select"><option value="">Pilih organisasi…</option>'+orgs.map(o=>'<option value="'+uiEsc(o.id)+'"'+(o.id===orgId?' selected':'')+'>'+uiEsc(o.name)+(o.status==='active'?'':' (Nonaktif)')+'</option>').join('')+'</select></div>'
@@ -69,7 +71,7 @@ async function search(){
   const q=query.trim(),mine=++seqSearch;
   if(q.length<2){renderAccounts(undefined,{title:'Isi pencarian terlalu pendek',text:'Ketik minimal 2 huruf, lalu cari lagi.',alert:true});$('acc-q').setAttribute('aria-invalid','true');$('acc-q').focus();return;}
   $('acc-q').removeAttribute('aria-invalid');
-  $('acc-accounts').setAttribute('aria-busy','true');$('acc-accounts').innerHTML='<p class="msa-empty" role="status">Mencari akun…</p>';
+  $('acc-accounts').setAttribute('aria-busy','true');$('acc-accounts').innerHTML=busyHtml('Mencari akun…');
   try{
     const {response,data}=await api('/api/portal/access/accounts?q='+encodeURIComponent(q)+(category?'&category='+encodeURIComponent(category):''));
     if(mine!==seqSearch)return;$('acc-accounts').removeAttribute('aria-busy');
@@ -89,7 +91,7 @@ async function pickOrg(id){orgId=id;renderOrgs();await load();}
 async function load(){
   if(!account||!orgId)return;
   const mine=++seqLoad,host=$('acc-result');setStep(3,true);
-  host.setAttribute('aria-busy','true');host.innerHTML='<p class="msa-empty" role="status">Menghitung akses efektif…</p>';
+  host.setAttribute('aria-busy','true');host.innerHTML=busyHtml('Menghitung akses efektif…');
   try{
     const {response,data}=await api('/api/portal/access/accounts/'+encodeURIComponent(account.uid)+'/organizations/'+encodeURIComponent(orgId));
     if(mine!==seqLoad)return;host.removeAttribute('aria-busy');
@@ -123,7 +125,7 @@ function renderResult(){
     +'<div class="acc-filters ui-chip-row" role="group" aria-label="Saring keputusan">'+FILTERS.map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+v+'" aria-pressed="'+(v===filter)+'">'+l+'</button>').join('')+'</div>';
   const cards=[...groups].map(([name,list])=>'<details class="acc-group" open><summary>'+uiEsc(name)+'<span>'+list.filter(p=>p.decision==='allowed').length+' dari '+list.length+' diizinkan</span></summary><ul>'+list.map(p=>'<li class="acc-perm"><div class="acc-perm__name"><strong>'+uiEsc(p.name)+'</strong><code>'+uiEsc(p.code)+'</code></div>'+decisionPill(p.decision==='allowed')+reasonBlock(p,'m')+'</li>').join('')+'</ul></details>').join('');
   const table='<table class="acc-table"><thead><tr><th scope="col">Izin</th><th scope="col">Keputusan</th><th scope="col">Alasan</th></tr></thead><tbody>'+[...groups].map(([name,list])=>'<tr class="acc-cat"><th scope="rowgroup" colspan="3">'+uiEsc(name)+'</th></tr>'+list.map(p=>'<tr><td><strong>'+uiEsc(p.name)+'</strong><code>'+uiEsc(p.code)+'</code></td><td>'+decisionPill(p.decision==='allowed')+'</td><td>'+reasonBlock(p,'d')+'</td></tr>').join('')).join('')+'</tbody></table>';
-  host.innerHTML=card+(view.length?'<div class="acc-cards">'+cards+'</div><div class="acc-tablewrap">'+table+'</div>':'<p class="msa-empty">Tidak ada izin pada saringan ini.</p>')
+  host.innerHTML=card+(view.length?'<div class="acc-cards">'+cards+'</div><div class="acc-tablewrap">'+table+'</div>':noteHtml('Tidak ada izin pada saringan ini.'))
     +'<div class="acc-history"><button type="button" class="ui-btn ui-btn--tertiary" disabled aria-disabled="true">Lihat riwayat perubahan</button><span class="acc-pill acc-pill--small acc-pill--muted">Belum tersedia</span></div>';
 }
 
