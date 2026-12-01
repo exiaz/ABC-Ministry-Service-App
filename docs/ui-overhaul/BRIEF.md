@@ -1,29 +1,32 @@
 # UI Overhaul MSA: satu sistem Pil
 
-Keputusan pengguna (6 November 2026): **Pil satu-satunya arah visual; C10 historis.** P0 menyelaraskan acuan. P1–P6 berstatus **PLANNED / NOT IMPLEMENTED** dan tiap fase memerlukan penugasan terpisah. Prototipe tidak membuktikan halaman operasional sudah dimigrasi.
+Keputusan pengguna (6 November 2026): **Pil satu-satunya arah visual; C10 historis.** P0 menyelaraskan acuan. Status fase di bagian 1 diringkas dari `PROJECT_STATUS.md` per 1 Desember 2026; bila berbeda, `PROJECT_STATUS.md` yang berlaku. Pekerjaan baru tetap memerlukan penugasan terpisah. Prototipe tidak membuktikan halaman operasional sudah dimigrasi.
 
 ## 1. Tahapan dan acuan
 
-| Fase | Hasil yang dituju |
-|---|---|
-| P0 | Acuan Pil diselaraskan, C10 historis, temuan terbuka dicatat (dokumen ini). |
-| P1 | Pustaka komponen Pil bersama `ui/msa-*`, galeri seluruh keadaan, satu modul grafik, audit 4–5 diperbaiki. |
-| P2 | Jalur Mentor: beranda dan absensi, controller dan kontrak tetap. |
-| P3 | Masuk, daftar, dan pemulihan lewat handler yang ada. |
-| P4 | Portal Admin: beranda, Pelayanan, Kalender. |
-| P5 | Migrasi Admin B/C/E sesuai `PLAN-migrasi-admin.md`; cutover server oleh penanggung jawabnya. |
-| P6 | Dasbor Anak/Volunteer: **terblokir** API agregat berizin dan keputusan Fase D. Fixture bukan data operasional. |
+| Fase | Hasil yang dituju | Status (sumber `PROJECT_STATUS.md`) |
+|---|---|---|
+| P0 | Acuan Pil diselaraskan, C10 historis, temuan terbuka dicatat (dokumen ini). | IMPLEMENTED (entri 10 November 2026) |
+| P1 | Pustaka komponen Pil bersama `ui/msa-*`, galeri seluruh keadaan, satu modul grafik, audit 4–5 diperbaiki. | IMPLEMENTED (entri 10 November 2026); audit 4–5 ditutup untuk halaman aktif (bagian 5) |
+| P2 | Jalur Mentor: beranda dan absensi, controller dan kontrak tetap. | IMPLEMENTED, termasuk P2b (entri 10 November 2026) |
+| P3 | Masuk, daftar, dan pemulihan lewat handler yang ada. | P3 PARTIAL; sisanya dikerjakan P3c: IMPLEMENTED (entri 19 November 2026) |
+| P4 | Portal Admin: beranda, Pelayanan, Kalender. | P4a–P4c IMPLEMENTED; P4d PARTIAL, `local-account-setup` ditunda (entri 19 November 2026) |
+| P5 | Migrasi Admin B/C/E sesuai `PLAN-migrasi-admin.md`; cutover server oleh penanggung jawabnya. | P5-B/C menyajikan `/msa-devices.html` dan `/msa-accounts.html`; cutover penuh ditunda; pensiun admin lama PARTIAL (entri 19 November 2026) |
+| P6 | Dasbor Anak/Volunteer dari API agregat berizin. Fixture bukan data operasional. | P6b, P6b2 (akses Mentor dan Admin/PIC) dan P6c dasbor kehadiran IMPLEMENTED (entri 19 November 2026) |
+| P7–P10 | Audit akhir, kosmetik sisa, tindak lanjut, penutupan. | Audit P7 PARTIAL; P8a–P8c IMPLEMENTED; P9 IMPLEMENTED (S5 diagnosis); P10 IMPLEMENTED, regresi 7/7 setelah perbaikan 21 November 2026 |
+| Tahap S1–S4 | Halo fokus, markup `.ui-state`, cakupan 768 px dan data terburuk. | IMPLEMENTED; verifikasi manual belum (entri 29 November 2026 (2)) |
 
 | Acuan | Kedudukan |
 |---|---|
 | `mockup ui_ux/D0 · Panduan gaya Pil (guideline).pdf` | Sistem visual Pil (bagian 3 diringkas dari berkas ini). |
 | Tiga PDF layar lain di `mockup ui_ux/` | Komposisi layar D1–D11 (lihat 3.8). Komposisi layar menang atas aturan umum D0. |
+| `mockup ui_ux/Mockup Akses Organisasi.html`, `mockup ui_ux/MSA UI UX overhaul · Mockup M2 dan M3.html`, `mockup ui_ux/MSA UI UX Overhaul Audit Final dan Spesifikasi Perbaikan.pdf` | Masukan layar M1–M3 dan ATT (lihat `docs/status/2026-11-16-claude-m1-spesifikasi-ui.md` dan `PLAN-M2-M3-ATT.md`). |
 | `ui/msa-tokens.css` | Sumber nilai token di kode. Bila berbeda dari D0, catat dan selaraskan di P1; jangan membuat standar kedua. |
 | `index.html` + `ui/pil*` | Referensi implementasi hidup dengan fixture, bukan halaman operasional. |
 | `.taste/brand.json`, `.taste/page.json` | Blueprint grid dan catatan pemeriksaan PDF terdahulu. |
 | `C10-lembar-komponen.pdf`, `C10-preview.png`, `C10-ADDENDUM.md` | **Historis.** Disimpan, bukan acuan pekerjaan baru. |
 | `AGENTS.md`, `MASTER_BRIEF.md` | Aturan kerja/domain; menang bila bertentangan. |
-| `INVENTORY.md`, `docs/status/2026-11-06-claude-rencana-ui-ux.md` | Peta hook/teks tes historis dan rencana P0–P6. |
+| `INVENTORY.md`, `docs/status/2026-11-06-claude-rencana-ui-ux.md`, `docs/status/2026-11-10-claude-grand-plan-ui.md` | Peta hook/teks tes historis, rencana P0–P6, dan grand plan P3c–P7 (historis). |
 | `PROJECT_STATUS.md` | Baca entri teratas saja. |
 
 PDF berisi gambar JPEG tertanam (bukan teks/vektor). D0 diperiksa visual oleh Claude pada 6 November 2026; tiga PDF layar belum diperiksa ulang pada P0.
@@ -35,7 +38,7 @@ PDF berisi gambar JPEG tertanam (bukan teks/vektor). D0 diperiksa visual oleh Cl
 3. **Teks yang dipakai assertion tes** hanya diubah bersama tesnya di bagian kerja yang sama, dicatat lama → baru.
 4. **Server statis** (`server.mjs`, daftar berkas yang diizinkan) hanya untuk mengizinkan CSS/font/ikon baru. Header keamanan, CORS, dan rute API tidak diubah.
 5. **Kejujuran data:** tidak menampilkan angka, grafik, atau fitur yang tidak didukung API. Grafik fixture hanya di prototipe/galeri sampai endpoint agregat disetujui. Tujuan navigasi yang belum punya rute (Riwayat, Jadwal Mentor, dll.) disembunyikan dan dicatat.
-6. **Halaman legacy** (`admin.html`, `styles.css`) di luar lingkup kecuali dalam P2 (lepas `styles.css` dari jalur Mentor) dan P5.
+6. **Halaman legacy:** `admin.html` dan `styles.css` sudah dihapus (pensiun admin lama, entri `PROJECT_STATUS.md` 19 November 2026). Halaman legacy lain di luar lingkup kecuali disebut eksplisit.
 7. Tanpa dependensi npm, framework, CDN, atau build step. Tetap vanilla HTML/CSS/ES modules.
 8. Tidak commit, merge, push, atau deploy tanpa izin eksplisit.
 
@@ -61,10 +64,10 @@ Kuning dan biru muda **tidak pernah** menjadi warna teks. Latar krem dilarang.
 
 | Peran | Ukuran | Pemakaian | Token sekarang |
 |---|---|---|---|
-| Hero | Baloo 2 800 48/52 | Satu angka utama di kartu merah | **belum ada** |
+| Hero | Baloo 2 800 48/52 | Satu angka utama di kartu merah | `--type-hero` |
 | Display | Baloo 2 800 32/36 | Sapaan beranda, angka ubin besar, judul konten desktop | `--type-greeting`, `--type-stat` |
 | Judul | Baloo 2 800 28/32 | Judul layar, nama sekolah di kartu | `--type-screen` |
-| Subjudul | Baloo 2 700 24/28 | Angka ubin, judul panel | **belum ada** |
+| Subjudul | Baloo 2 700 24/28 | Angka ubin, judul panel | `--type-subtitle` |
 | Bagian | Baloo 2 700 20/24 | Judul bagian dan kartu | `--type-title` |
 | Isi | Nunito Sans 800/600 16/20 | Nama baris, tombol, isian (min. 16 agar iOS tidak memperbesar) | `--type-button` 800 16/20; `--type-body` **400 16/24 berbeda** |
 | Kecil | Nunito Sans 600 14/20 | Keterangan, chip, tab | `--type-caption` |
@@ -105,7 +108,7 @@ Hindari: judul di atas 32 selain hero 48; teks di bawah 12. Sentence case. Angka
 
 ### 3.7 Visualisasi
 
-Cincin untuk proporsi (mis. 18/24 hadir: cincin kuning di atas hitam), batang kapsul untuk tren; periode terakhir kuning bertepi tinta, lainnya biru; angka di dalam atau di bawah. Nilai selalu ditulis sebagai angka. Grafik fixture diberi label contoh; grafik operasional menunggu P6.
+Cincin untuk proporsi (mis. 18/24 hadir: cincin kuning di atas hitam), batang kapsul untuk tren; periode terakhir kuning bertepi tinta, lainnya biru; angka di dalam atau di bawah. Nilai selalu ditulis sebagai angka. Grafik fixture diberi label contoh. Grafik operasional dasbor kehadiran (P6c) memakai `ui/msa-charts.js` dengan data API berizin dan tabel `sr-only` sebagai alternatif teks.
 
 ### 3.8 Peta layar Pil
 
@@ -148,14 +151,14 @@ Sumber audit 4–5: laporan `docs/status/2026-11-06-codex-p0-acuan-pil.md`.
 
 ## 6. Prototipe lain
 
-`ui-absen.html` (Geist, krem) dan `ui-review.html` **bukan acuan**; status **menunggu keputusan pengguna (pensiun/arsip)**, tidak dihapus. `ui/pil-charts.js`, `ui/absen-charts.js`, `ui/review-charts.js` identik (SHA-256 sama); konsolidasi di P1.
+`ui-absen.html` (Geist, krem) dan `ui-review.html` **bukan acuan**; status **menunggu keputusan pengguna (pensiun/arsip)**, tidak dihapus. `ui/pil-charts.js`, `ui/absen-charts.js`, `ui/review-charts.js` masih identik (SHA-256 sama, diperiksa 1 Desember 2026); konsolidasi ketiganya belum dilakukan. Halaman operasional memakai modul terpisah `ui/msa-charts.js` (P6c).
 
 ## 7. Verifikasi per fase
 
 - Fase yang mengubah kode: `npm.cmd run check`, `npm.cmd test`, `git diff --check`; plus `node tests/pil-browser.mjs` dan `node --test tests/ui-tokens.test.mjs` sesuai area.
 - Suite area: masuk/daftar → `tests/msa-portal-focus*.mjs`, `tests/msa-portal-browser.mjs`, `tests/auth-pilot-browser.mjs`, `node tests/stage3.mjs --a2-2` dan `--visual`; Mentor → `--a2-3`, `--a2-4a`; portal → `--a1`, `--stage8`, `--stage9b2`, `--a2-4b`, `--a2-4c`; akhir → `npm.cmd run test:stage6`.
 - Tangkapan Chrome 360/390/768/1365 sebelum/sesudah: tanpa overflow horizontal, target ≥48, cincin fokus terlihat di putih/merah/hitam, label filter utuh, nonaktif jelas, reduced motion, konten tidak tertutup nav/bilah aksi/keyboard. Namespace `test-*`, data fiktif, port terisolasi.
-- Tes gagal tidak diatasi dengan menambah timeout atau melemahkan assertion. Catat yang belum diuji: perangkat fisik, Safari/iOS, screen reader, emulator, cache PWA.
+- Tes gagal tidak diatasi dengan menambah timeout atau melemahkan assertion. Catat yang belum diuji: perangkat fisik, Safari/iOS, screen reader, emulator.
 - Laporan `docs/status/` mengikuti template: kontrak berubah, kebutuhan integrasi, serah terima, hook/teks tes lama → baru.
 
 ## 8. Prinsip desain dan UX (dipindah dari `AGENTS.md`)
