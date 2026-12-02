@@ -1,5 +1,20 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 2 Desember 2026 — Tindak lanjut UI S1–S4: halo Mentor, `.ui-state` dan rekonsiliasi BRIEF
+
+**Halo login Mentor (`0d6c581`), `.ui-state` users/core (`15fdf5e`) dan access (`368247c`), rekonsiliasi BRIEF (`a0611d3`): IMPLEMENTED (tampilan dan tes saja); verifikasi manual: belum.** Menutup temuan terbuka dari entri S1–S4. Tidak ada perubahan `backend/`, auth, hook, teks, route atau API.
+
+- **Halo login Mentor:** satu aturan `.ui-auth :is(.ui-btn,input,select):focus-visible` di `ui/msa-auth.css`; terukur di Chrome pada kata sandi, tombol tampilkan kata sandi dan tombol masuk. Kolom nama pengguna belum dibaca ulang setelah transisi; lebar 360 px dan dasbor Mentor belum diukur ([laporan](docs/status/2026-11-30-claude-mentor-login-focus-halo.md)).
+- **`.ui-state` untuk `msa-users` dan `msa-core`:** status memuat, galat, kosong dan ditolak. Satu edit tes: syarat tunggu `tests/msa-portal-browser.mjs:202` menjadi `#msa-list [data-user]` agar status memuat tidak meloloskannya terlalu dini. `msa-portal-browser`, `stage3 --stage8` dan tes data terburuk PASS ([laporan](docs/status/2026-11-30-claude-ui-state-users-core.md)).
+- **`.ui-state` untuk `msa-access` (Codex gpt-6.2-sol):** empat status memuat/kosong; tes penjaga statis baru `tests/ui-state-markup.test.mjs` untuk enam halaman; `msa-access-browser` PASS ([laporan](docs/status/2026-12-01-codex-sol-ui-state-access.md)).
+- **BRIEF:** `docs/ui-overhaul/BRIEF.md` disesuaikan dengan entri ini (tabel fase dengan kolom Status, token Hero/Subjudul, halaman legacy yang sudah dihapus, modul grafik operasional); audit 4–5 ditutup untuk halaman aktif ([laporan](docs/status/2026-12-01-antigravity-hydrogen-brief-reconcile.md)).
+- **Tes (dijalankan orkestrator, 1 Desember):** `npm.cmd run check` PASS (287 berkas); `npm.cmd test` 411/411; `git diff --check` bersih.
+- **Catatan proses:** worker Antigravity yang memanggil tool shell membatalkan seluruh run dan menghasilkan "empty response" (tiga run 1 Desember gagal karena brief memuat perintah akseptasi); prompt yang melarang shell berhasil. `delegate.mjs` harus dipanggil sebagai satu perintah polos agar tidak terkena `SCOPE_CONFLICT`.
+- **Terbuka (keputusan pengguna):** teks catatan ATT-2, tiga pertanyaan workbook (§4), H2, nilai `--type-body`, nasib `ui-absen`/`ui-review`, konsolidasi tiga berkas grafik identik.
+- **Belum diuji:** tampilan visual status baru, perangkat fisik, Safari/iOS, pembaca layar.
+
+Produksi: NO-GO.
+
 ## 29 November 2026 (2) — Tahap UI S1–S4 (Antigravity)
 
 **Tahap UI S1–S4 (`44bd724`; ringkasan `7f1e2a9`): IMPLEMENTED (tampilan dan tes saja); verifikasi manual: belum.** Dikerjakan Antigravity (Neon dan Hydrogen) dari [brief handoff](docs/status/2026-11-29-claude-opus-handoff-agy-ui-stages.md); diff dibaca ulang oleh orkestrator Claude.
