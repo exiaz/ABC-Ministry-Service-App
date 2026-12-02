@@ -9,12 +9,10 @@ import {visualPublicRoute} from './backend/msa-visual-public.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.PORT||4173);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.md':'text/plain; charset=utf-8','.woff2':'font/woff2','.ttf':'font/ttf','.txt':'text/plain; charset=utf-8'};
-// Hanya modul yang diimpor halaman terlayani (login Mentor, pratinjau absen); PWA lama sudah dihapus.
+// Hanya modul yang diimpor halaman terlayani (login Mentor); PWA lama sudah dihapus. Pratinjau absen diarsipkan ke archive/ui-prototypes/ (2 Des 2026).
 const allowed=new Set(['data.js','student-data.js','dates.js','group-config.js','service-config.js','scheduling.js','service-ui.js','mentor-config.js','assignments.js','icon.svg','assets/abc-movement-logo.png']);
 allowed.add('msa-brand.js');
 allowed.add('msa-session.js');
-// Pratinjau mandiri dengan data fiktif; tidak terhubung ke API absensi.
-for(const file of ['ui-absen.html','ui/absen-charts.js','ui/absen-data.js','ui/absen-kit.css','ui/absen.css','ui/absen.js','assets/fonts/geist-variable.ttf','assets/fonts/geist-mono-variable.ttf','assets/fonts/OFL-Geist.txt'])allowed.add(file);
 // UI overhaul: token, komponen, font dan ikon self-host (tanpa halaman aplikasi).
 for(const file of ['ui/msa-tokens.css','ui/msa-components.css','ui/msa-admin.css','ui/msa-auth.css','assets/fonts/baloo2-latin.woff2','assets/fonts/nunito-sans-latin.woff2','assets/icons/ui-sprite.svg'])allowed.add(file);
 for(const file of ['msa-visual.js','msa-visual.css','msa-visual.json','assets/msa-visual-default.jpg','assets/msa-visual-welcome.jpg','assets/msa-visual-auth.jpg','assets/msa-visual-dashboard.jpg','assets/msa-visual-program.jpg','assets/msa-visual-campaign.jpg'])allowed.add(file);
@@ -23,7 +21,7 @@ export function createPrototypeServer({mentorMode=false,review=false,apiOrigin='
   if(mentorMode)localOrigin(apiOrigin);
   const assets=new Set([...allowed,'pairing-client.js','device-storage.js','secure-mentor.js','mentor-attendance.js']);
   // Tinjauan hanya pada server mandiri; root Mentor dan pemanggil legacy tetap tertutup.
-  if(review&&!mentorMode)for(const file of ['index.html','ui-review.html','ui/pil.js','ui/pil-data.js','ui/pil.css','ui/pil-kit.css','ui/pil-charts.js','ui/review.js','ui/review-data.js','ui/review.css','ui/review-kit.css','ui/review-charts.js','docs/ui-overhaul/C10-preview.png','docs/ui-overhaul/BRIEF.md'])assets.add(file);
+  if(review&&!mentorMode)for(const file of ['index.html','ui/pil.js','ui/pil-data.js','ui/pil.css','ui/pil-kit.css','ui/pil-charts.js'])assets.add(file);
   return http.createServer(async(req,res)=>{try{
     const url=new URL(req.url,'http://localhost'),name=decodeURIComponent(url.pathname).replace(/^\//,'')||(review&&!mentorMode?'index.html':'');
     if(await visualPublicRoute(req,res,url,mentorMode?visual:undefined))return;

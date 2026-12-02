@@ -205,7 +205,7 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 | 2 | ✅ Lengkapi 2C Assignment Manager (selesai 21 Nov) | Worker Claude | — | Katalog supervisor program + `canChange` per kelompok `ee3e882`; pemetaan Kelompok→program bertanggal efektif `95c6f7b` |
 | 3 | ✅ Paket "mutasi Mentor/PIC program" (label 2D, ditutup 21 Nov tanpa kode baru) | Orkestrator | — | Akses HTTP PIC program sudah ada sejak `872f5b0` (di balik flag AUTHZ + namespace `test-`); dialog PIC lengkap. Verifikasi `stage3 --program-pic` 4/4 dan `--assignments` 5/5 dengan flag ([scan](2026-11-21-claude-haiku-scan-2d.md)). Keputusan terbuka: gerbang `test-` untuk produksi; dasbor/agenda untuk PIC program |
 | 4 | ✅ 2B Event diperluas (selesai 22 Nov, lingkup `test-` + flag AUTHZ) | Worker Claude | 2A (selesai) | Backend `dcf273b` (field event, katalog cerita, izin `stories:*`); UI `b0b72d4` (formulir/detail, `msa-stories.html`); verifikasi `a1d93e9`: `stage3 --stories` API 2/2 + Chrome 360 px 1/1 ([laporan](2026-11-22-claude-sonnet-2b-verify.md)). Keterbatasan: pelayanan seri mengisi field 2B lewat sunting; composite index produksi belum dibuktikan |
-| 5 | Keputusan pengguna | Pengguna | — | Flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3` di luar pilot (unit + `stage3 --assignments` dengan flag kini PASS, `7c3848b`); keputusan H2; tiga pertanyaan workbook (§4); penghapusan worktree `agent/*` |
+| 5 | ✅ Keputusan pengguna (dijawab 2 Des) | Pengguna | — | Semua usul di [daftar keputusan terbuka](2026-12-02-claude-keputusan-terbuka.md) diterima; isi, alasan dan cara mengubah: [register keputusan](../msa-plan/KEPUTUSAN.md). Flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3` tetap mati sampai Production Readiness (D3); penghapusan worktree `agent/*` hanya per nama dengan persetujuan (D5) |
 | 6 | Uji manual pengguna | Pengguna | — | Perangkat fisik, Safari/iOS, pembaca layar; cek juga nama PIC dan tombol "Salin kode" |
 | 7 | 2F Rundown | Worker per paket | Keputusan 27 Nov (selesai) | [Spesifikasi 2F](../msa-plan/SPEC-2F-rundown.md): paket 2F-1 backend → 2F-2 template/salin → 2F-3 UI Master → 2F-4 UI Field → 2F-5 verifikasi; varian M5 dipilih 27 Nov. Selesai 28 Nov (`5f5b4f7`, `da1f340`, `d8925ba`, `655725b`, `9c49684`); `stage3 --rundown` PASS (unit, HTTP, Chrome 360/1365). Belum diuji: perangkat fisik, Safari/iOS, pembaca layar, kontras terukur, berbagi/cetak native |
 | 8 | Ditunda | — | Keputusan pengguna | 2G/2H-c (layar G–H M5 sudah ada), Fase 3–4, impor sisa |
@@ -268,7 +268,7 @@ Diputuskan 14 November 2026:
 4. ✅ Workbook riwayat diberikan (struktur di §4 Fase 2).
 5. ✅ Batas paralel diserahkan ke orkestrator: dua penulis.
 
-Masih terbuka: worker untuk H1; tiga pertanyaan workbook di §4 (sebelum 2G).
+Masih terbuka: worker untuk H1. Diputuskan 2 Desember 2026 (ikut usul orkestrator): tiga pertanyaan workbook (C1–C3, pertanyaan usulan karena teks aslinya tidak ditemukan), keputusan H2 (B1–B6) dan D1–D7; lihat [register keputusan](../msa-plan/KEPUTUSAN.md).
 
 ## Kontrak yang berubah
 

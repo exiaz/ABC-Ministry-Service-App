@@ -24,6 +24,7 @@ Keputusan pengguna (6 November 2026): **Pil satu-satunya arah visual; C10 histor
 | `ui/msa-tokens.css` | Sumber nilai token di kode. Bila berbeda dari D0, catat dan selaraskan di P1; jangan membuat standar kedua. |
 | `index.html` + `ui/pil*` | Referensi implementasi hidup dengan fixture, bukan halaman operasional. |
 | `.taste/brand.json`, `.taste/page.json` | Blueprint grid dan catatan pemeriksaan PDF terdahulu. |
+| `.taste/brief.json` | Catatan permintaan lama ("mockup terbaru"). **Bukan sumber arah:** bila bertentangan, dokumen ini (Pil) yang berlaku (keputusan pengguna D6, 2 Desember 2026). Berkas itu sengaja tidak diubah. |
 | `C10-lembar-komponen.pdf`, `C10-preview.png`, `C10-ADDENDUM.md` | **Historis.** Disimpan, bukan acuan pekerjaan baru. |
 | `AGENTS.md`, `MASTER_BRIEF.md` | Aturan kerja/domain; menang bila bertentangan. |
 | `INVENTORY.md`, `docs/status/2026-11-06-claude-rencana-ui-ux.md`, `docs/status/2026-11-10-claude-grand-plan-ui.md` | Peta hook/teks tes historis, rencana P0–P6, dan grand plan P3c–P7 (historis). |
@@ -142,7 +143,7 @@ Pasangan baru atau latar berbeda wajib dihitung ulang.
 |---|---|---|
 | Audit 4 (P2) | Cincin fokus `var(--chart-1)` di `ui/pil.css` hanya 2,44:1 di panel gelap, 1,16:1 di panel merah. **Ditutup untuk halaman portal aktif (29 Nov 2026, diukur di Chrome 360×800 dan 1365×900):** `--focus-ring` `#1d5f99` di `ui/msa-tokens.css` lulus 3:1 di putih (6,67), abu (6,17), biru pucat (5,39) dan kuning (5,45); `ui/msa-components.css` menambah halo putih 2 px (5,74 lawan merah), dan aturan `:focus-visible` di `msa-shell.css`, `ui/msa-rundown.css`, serta `ui/msa-admin.css` kini mempertahankan halo putih pada seluruh kontrol halaman portal aktif (`msa-portal`, `msa-dashboard`, `msa-rundown`, `msa-rundown-field`, `msa-access`, `msa-events`). Panel merah/gelap hanya ada di `ui-gallery.html`; `dash-focus` dan `msa-org-card` tidak punya kontrol. **Ditutup (30 Nov 2026, kontrol login):** `mentor-account.html` / `ui/msa-auth.css` kehilangan halo karena `box-shadow:none`; aturan `.ui-auth :is(.ui-btn,input,select):focus-visible` menambah halo putih 2 px, terukur di Chrome (cincin `rgb(29, 95, 153)` + halo putih setelah transisi). Kontrol dasbor Mentor di luar `.ui-auth` belum diukur. **Aturan:** kontrol yang bisa difokus di atas panel merah atau gelap wajib memakai halo atau cincin terang. | P1 |
 | Audit 5 (P3) | `.btn.primary` (0,2,0) mengalahkan `button:disabled` (0,1,1): tombol nonaktif tetap merah. D0 menetapkan nonaktif abu + alasan. **Ditutup untuk `.ui-btn` (29 Nov 2026):** `ui/msa-components.css:223` memakai `--disabled-bg`/`--disabled-ink` untuk `:disabled` dan `[aria-disabled="true"]` | P1 |
-| Token vs D0 | `--type-hero` (800 48/52) dan `--type-subtitle` (700 24/28) sudah ada di `ui/msa-tokens.css:25-26`; `--type-body` 400 16/24 vs D0 Isi 600 16/20 masih terbuka (keputusan pengguna) | P1 |
+| Token vs D0 | `--type-hero` (800 48/52) dan `--type-subtitle` (700 24/28) sudah ada di `ui/msa-tokens.css:25-26`; `--type-body` tetap 400 16/24 (keputusan pengguna D1, 2 Desember 2026, demi keterbacaan paragraf panjang); beda dengan D0 Isi 600 16/20 disengaja | P1 |
 | Prototipe vs token | `#868485` (prototipe) vs `--control-border` `#857a76`; warna status prototipe (positif/galat/peringatan) belum jadi token bersama | P1 |
 | D0 vs `AGENTS.md` | Chip 44 → area sentuh 48 | P1 |
 | D0 vs mockup layar | Komposisi layar menang (mis. fokus gelap pada Absensi tidak dipaksa jadi kartu merah); a11y dan keamanan tetap wajib | semua |
@@ -151,7 +152,7 @@ Sumber audit 4–5: laporan `docs/status/2026-11-06-codex-p0-acuan-pil.md`.
 
 ## 6. Prototipe lain
 
-`ui-absen.html` (Geist, krem) dan `ui-review.html` **bukan acuan**; status **menunggu keputusan pengguna (pensiun/arsip)**, tidak dihapus. `ui/pil-charts.js`, `ui/absen-charts.js`, `ui/review-charts.js` masih identik (SHA-256 sama, diperiksa 1 Desember 2026); konsolidasi ketiganya belum dilakukan. Halaman operasional memakai modul terpisah `ui/msa-charts.js` (P6c).
+`ui-absen.html` (Geist, krem) dan `ui-review.html` **bukan acuan**. **Diarsipkan 2 Desember 2026 (keputusan pengguna D2):** kedua halaman beserta `ui/absen*`, `ui/review*`, font Geist, `tests/review.test.mjs` dan `tests/review-browser.mjs` dipindah ke `archive/ui-prototypes/` dan tidak lagi disajikan server. Cara memulihkan: `archive/ui-prototypes/README.md`. Salinan grafik yang tersisa di `ui/` hanya `ui/pil-charts.js` (dikunci identik dengan `.taste/app-kit/charts.js` oleh `tests/pil.test.mjs`), jadi konsolidasi tiga berkas grafik tidak diperlukan lagi. Halaman operasional memakai modul terpisah `ui/msa-charts.js` (P6c).
 
 ## 7. Verifikasi per fase
 

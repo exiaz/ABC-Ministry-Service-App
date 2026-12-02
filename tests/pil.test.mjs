@@ -26,8 +26,8 @@ test('Pil entry serves exact public assets, archives the prior review, and keeps
  const server=createPrototypeServer({review:true});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const base='http://127.0.0.1:'+server.address().port;
  try{
-  for(const path of ['/','/ui/pil.js','/ui/pil-data.js','/ui/pil.css','/ui/pil-kit.css','/ui/pil-charts.js','/assets/msa-auth-documentation.png','/ui-review.html']){const response=await fetch(base+path);assert.equal(response.status,200,path);await response.arrayBuffer();}
-  for(const path of ['/.env','/.taste/page.json','/AGENTS.md','/backend/msa-portal-session.mjs','/mentor-account.html','/api/portal/login'])assert.equal((await fetch(base+path)).status,404,path);
+  for(const path of ['/','/index.html','/ui/pil.js','/ui/pil-data.js','/ui/pil.css','/ui/pil-kit.css','/ui/pil-charts.js','/assets/msa-auth-documentation.png']){const response=await fetch(base+path);assert.equal(response.status,200,path);await response.arrayBuffer();}
+  for(const path of ['/.env','/.taste/page.json','/AGENTS.md','/backend/msa-portal-session.mjs','/mentor-account.html','/api/portal/login','/ui-review.html','/ui/review.js','/ui-absen.html','/docs/ui-overhaul/BRIEF.md','/docs/ui-overhaul/C10-preview.png'])assert.equal((await fetch(base+path)).status,404,path);
   const charts=await readFile(new URL('../ui/pil-charts.js',import.meta.url));assert.deepEqual(charts,await readFile(new URL('../.taste/app-kit/charts.js',import.meta.url)));
   const css=await readFile(new URL('../ui/pil-kit.css',import.meta.url),'utf8');assert(css.startsWith('/* tasteskill v2.5 app.css (MIT License'));assert(!css.includes('"Inter"'));
  }finally{await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});}
