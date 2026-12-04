@@ -4,7 +4,9 @@
 import {historyHeaders} from './msa-sheet-templates.mjs';
 
 export const columnIds=['service_date','start_time','organization_name','program_name','period','service_name','partner_name','partner_contact','location','theme','puppet_story','activity_type','internal_pic','team_names','team_count','children_count','adults_count','documentation_url','workbook_url','notes','event_id','time_notes','attendance_session_id'];
-const textLimits={organization_name:180,program_name:120,period:60,service_name:120,partner_name:180,partner_contact:200,location:180,theme:200,puppet_story:300,activity_type:200,internal_pic:200,team_names:500,notes:2000,time_notes:120};
+// Limits match the event model (eventInput/extraInput) so an imported event stays editable.
+const textLimits={organization_name:180,program_name:120,period:60,service_name:120,partner_name:180,partner_contact:200,location:180,theme:120,puppet_story:300,activity_type:80,internal_pic:200,team_names:500,notes:1000,time_notes:200};
+const singleLine=new Set(['organization_name','program_name','period','service_name','partner_name','location','theme','activity_type']);
 const counts=['team_count','children_count','adults_count'];
 const urls=['documentation_url','workbook_url'];
 const idPattern=/^[A-Za-z0-9_-]{1,128}$/;
@@ -27,10 +29,11 @@ function findHeader(rows){
 
 function validDate(y,m,d){const t=new Date(Date.UTC(y,m-1,d));return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d&&y>=2000&&y<=2100;}
 const iso=(y,m,d)=>String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+const cellType=cell=>cell?.type==='formula'?cell.cachedType:cell?.type;
 export function parseDate(cell,date1904=false){
-  const text=cellText(cell);
+  const text=cellText(cell),type=cellType(cell);
   if(!text)return {blank:true};
-  if(cell&&!textTypes.has(cell.type)){
+  if(cell&&!textTypes.has(type)){
     const serial=Number(text);
     if(!Number.isFinite(serial)||serial<1)return {error:'date-invalid'};
     const t=new Date((date1904?Date.UTC(1904,0,1):Date.UTC(1899,11,30))+Math.floor(serial)*864e5);
@@ -43,9 +46,9 @@ export function parseDate(cell,date1904=false){
   return validDate(y,m,d)?{value:iso(y,m,d)}:{error:'date-invalid'};
 }
 export function parseTime(cell){
-  const text=cellText(cell);
+  const text=cellText(cell),type=cellType(cell);
   if(!text)return {blank:true};
-  if(cell&&!textTypes.has(cell.type)){
+  if(cell&&!textTypes.has(type)){
     const fraction=Number(text);
     if(!Number.isFinite(fraction)||fraction<0||fraction>=1)return {error:'time-invalid'};
     const minutes=Math.round(fraction*1440);
@@ -67,9 +70,9 @@ function parseUrl(cell){
   let u;try{u=new URL(text);}catch{return {error:'url-invalid'};}
   return text.length<=500&&!/[\s\p{Cc}]/u.test(text)&&['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?{value:text}:{error:'url-invalid'};
 }
-function parseText(cell,max){
+function parseText(cell,max,oneLine=false){
   const text=cellText(cell);
-  if(/[\p{Cc}\p{Cf}\p{Cs}]/u.test(text.replace(/\n/g,'')))return {error:'text-invalid'};
+  if(/[\p{Cc}\p{Cf}\p{Cs}]/u.test(oneLine?text:text.replace(/\r?\n|\t/g,'')))return {error:'text-invalid'};
   return text.length>max?{error:'text-too-long'}:{value:text||null};
 }
 
@@ -96,10 +99,11 @@ export function parseRiwayatRows(rows,headerIndex,{date1904=false,existingKeys=n
       else if(counts.includes(id)||id==='children_count'||id==='adults_count')r=parseCount(cell);
       else if(urls.includes(id))r=parseUrl(cell);
       else if(id==='event_id'||id==='attendance_session_id'){const t=cellText(cell);r=!t?{value:null}:idPattern.test(t)?{value:t}:{error:'id-invalid'};}
-      else r=parseText(cell,textLimits[id]);
+      else r=parseText(cell,textLimits[id],singleLine.has(id));
       if(r.error){fail(id,r.error);row[id]=null;}else row[id]=r.value;
     });
     if(!row.service_name&&!errors.some(e=>e.column==='service_name'))fail('service_name','required');
+    else if(row.service_name&&row.service_name.length<2)fail('service_name','text-too-short');
     if(row.service_date){
       const derived=derivePeriod(row.service_date,row.program_name);
       if(derived.review)review.push({column:'period',code:derived.review});

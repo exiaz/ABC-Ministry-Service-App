@@ -26,6 +26,8 @@ test('hidden tab is skipped by default, attendance matrix and unknown tabs are r
   assert.equal(out.tabs[1].rows.length,0);
 });
 test('errors are explicit: bad date, count, url, too long, missing name; nothing is truncated',async()=>{
+  const short=await load([sheet('R',[historyHeaders,line({...good,service_name:'X'}),line({...good,service_date:'03/12/2025',theme:'Baris\nkedua'})])]);
+  assert.deepEqual(short.tabs[0].rows.map(r=>r.errors.map(e=>e.code)),[['text-too-short'],['text-invalid']]);
   const bad=line({...good,service_date:'31/02/2025',children_count:-3,adults_count:'abc',documentation_url:'javascript:alert(1)',service_name:'x'.repeat(121)});
   const none=line({...good,service_name:''});
   const out=await load([sheet('Riwayat',[historyHeaders,bad,none])]);
@@ -35,7 +37,7 @@ test('errors are explicit: bad date, count, url, too long, missing name; nothing
   const csv=errorReportCsv(out);assert.ok(csv.startsWith('tab,row,column,code'));assert.equal(csv.includes('Kontak Fiktif'),false);assert.equal(errorReport(out).length,6);
 });
 test('missing date and period mismatch need review; empty participants stay null',async()=>{
-  const out=await load([sheet('R',[historyHeaders,line({...good,service_date:'',children_count:''}),line({...good,service_date:'05/12/2025',period:'Natal 2024',service_name:'B',partner_name:'Lain'})])]);
+  const out=await load([sheet('R',[historyHeaders,line({...good,service_date:'',children_count:''}),line({...good,service_date:'05/12/2025',period:'Natal 2024',service_name:'Natal B',partner_name:'Lain'})])]);
   const [a,b]=out.tabs[0].rows;
   assert.equal(a.status,'perlu-ditinjau');assert.equal(a.event.children_count,null);assert.equal(a.event.period,null);
   assert.equal(b.status,'perlu-ditinjau');assert.deepEqual(b.review,[{column:'period',code:'period-mismatch'}]);
@@ -53,7 +55,11 @@ test('date, time and period helpers',()=>{
   assert.deepEqual(parseDate({type:'n',value:'45992'}),{value:'2025-12-01'});
   assert.deepEqual(parseDate({type:'s',value:'1/2/2025'}),{value:'2025-02-01'});
   assert.equal(parseDate({type:'s',value:'2025-02-01'}).error,'date-invalid');
+  assert.deepEqual(parseDate({type:'formula',cachedType:'n',value:'45992'}),{value:'2025-12-01'});
+  assert.deepEqual(parseDate({type:'formula',cachedType:'s',value:'01/12/2025'}),{value:'2025-12-01'});
   assert.deepEqual(parseTime({type:'n',value:'0.5'}),{value:'12:00'});
+  assert.deepEqual(parseTime({type:'formula',cachedType:'n',value:'0.5'}),{value:'12:00'});
+  assert.deepEqual(parseTime({type:'formula',cachedType:'str',value:'09:30'}),{value:'09:30'});
   assert.equal(parseTime({type:'n',value:'1'}).error,'time-invalid');
   assert.deepEqual(parseTime({type:'s',value:'9:30'}),{value:'09:30'});
   assert.deepEqual(derivePeriod('2026-01-10','Natal'),{value:'Natal 2025'});

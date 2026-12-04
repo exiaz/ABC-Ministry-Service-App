@@ -9,7 +9,7 @@ export const eventTimezones=Object.freeze({'Asia/Jakarta':7,'Asia/Makassar':8,'A
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
 const clean=(v,max)=>typeof v==='string'&&v.trim().length>=2&&v.length<=max&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(v);
 // Display name only (never profile or phone); falls back to the masked membership ID when the membership or account is gone.
-export async function picName(tx,root,id){const m=(await tx.get(root.collection('msaCoreMemberships').doc(id))).data(),a=m?.uid&&(await tx.get(root.collection('msaAccounts').doc(m.uid))).data();return a?.fullName??a?.username??'Anggota '+id.slice(0,8);}
+export async function picName(tx,root,id){if(!id)return null;const m=(await tx.get(root.collection('msaCoreMemberships').doc(id))).data(),a=m?.uid&&(await tx.get(root.collection('msaAccounts').doc(m.uid))).data();return a?.fullName??a?.username??'Anggota '+id.slice(0,8);}
 export function eventDate(value){
   if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<'2000-01-01'||value>'2100-12-31'||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)fail(400,'Tanggal pelayanan tidak valid (2000–2100).');return value;
 }

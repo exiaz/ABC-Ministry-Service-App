@@ -16,6 +16,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   if(await storiesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownTemplatesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await importsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   const kindPath='/api/stage9a/partner-kinds',base=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/partners(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/(contacts)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?)?$/;
   const kinds=url.pathname===kindPath||url.pathname.startsWith(kindPath+'/'),match=base.exec(url.pathname);
   if(!kinds&&!match)return false;
@@ -185,4 +186,24 @@ export async function rundownTemplatesRoute({req,url,authorization,local,adminAu
     send(200,await api.saveTemplate(actor,org,templateId,await json(req,262144)));return true;
   }
   fail(405,'Metode template tidak diizinkan.');
+}
+
+// 2G-3: history import preview/commit carry up to 5 MB base64 XLSX (~7.5 MB JSON).
+export async function importsRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/imports(?:\/(preview|commit|([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/rollback))?$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org,action,batchId]=match,a1=adminAuthentication?.a1,api=a1?.imports;
+  if(!local||!api)fail(503,'Impor riwayat uji tidak aktif.');
+  requireAdminOrigin(req);api.enabled();
+  const legacy=await adminAuthentication.authorize(authorization);let actor;
+  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
+  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  if([...url.searchParams.keys()].length)fail(400,'Parameter impor tidak valid.');
+  if(req.method==='GET'&&!action){send(200,await api.list(actor,org));return true;}
+  if(req.method==='POST'&&action){
+    const body=()=>json(req,action==='rollback'?4096:7500000);
+    if(action==='preview'||action==='commit'){send(200,await api[action](actor,org,await body()));return true;}
+    if(batchId){send(200,await api.rollback(actor,org,batchId,await body()));return true;}
+  }
+  fail(405,'Metode impor tidak diizinkan.');
 }

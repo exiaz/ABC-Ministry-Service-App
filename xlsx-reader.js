@@ -1,6 +1,6 @@
 // Bounded OOXML reader for student import. Uses browser XML and native ZIP decompression.
 const limit=20*1024*1024,expandedLimit=64*1024*1024;
-export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFromString(text,'application/xml'),cellTypes=false,allSheets=false,maxRows=allSheets?2000:5004,maxSheets=40,maxBytes=allSheets?5*1024*1024:limit}={}){
+export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFromString(text,'application/xml'),cellTypes=false,allSheets=false,maxRows=allSheets?2000:5004,maxSheets=40,maxBytes=allSheets?5*1024*1024:limit,allowFormulas=false}={}){
   const bytes=new Uint8Array(input instanceof ArrayBuffer?input:await input.arrayBuffer());
   if(bytes.length>Math.min(limit,maxBytes)||bytes.length<22)throw Error('Berkas XLSX harus valid dan maksimal 20 MB.');
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),decoder=new TextDecoder('utf-8',{fatal:true});
@@ -56,7 +56,8 @@ export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFr
       if(allSheets?++rowTotal>maxRows:rows.length>=maxRows)throw Error(allSheets?'Maksimal '+maxRows+' baris dalam satu impor.':'Maksimal 5000 siswa dalam satu impor.');
       const cells=[];
       for(const cell of row.getElementsByTagNameNS('*','c')){
-        if(cell.getElementsByTagNameNS('*','f').length)throw Error('Impor hanya menerima nilai, bukan formula. Salin sebagai nilai di Excel terlebih dahulu.');
+        const formula=cell.getElementsByTagNameNS('*','f').length>0;
+        if(formula&&!(allowFormulas&&cellTypes))throw Error('Impor hanya menerima nilai, bukan formula. Salin sebagai nilai di Excel terlebih dahulu.');
         const ref=cell.getAttribute('r'),match=/^([A-Z]+)\d+$/.exec(ref||'');
         if(!match)throw Error('Referensi sel XLSX tidak valid.');
         let column=0;for(const char of match[1])column=column*26+char.charCodeAt(0)-64;column--;
@@ -65,7 +66,8 @@ export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFr
         if(cellTypes&&type==='s'&&(!/^\d+$/.test(value)||strings[Number(value)]===undefined))throw Error('Referensi string XLSX tidak valid.');
         if(cellTypes&&(column<0||Object.hasOwn(cells,column)))throw Error('Referensi sel XLSX berulang.');
         const content=type==='s'?strings[Number(value)]??'':type==='inlineStr'?[...cell.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join(''):value;
-        cells[column]=cellTypes?{type,value:content}:content;
+        // allowFormulas: the cached result is kept and marked, so the caller decides; formulas are never evaluated.
+        cells[column]=cellTypes?(formula?{type:'formula',cachedType:type,value:content}:{type,value:content}):content;
       }
       rows.push(cells);
     }
