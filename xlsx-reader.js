@@ -1,8 +1,8 @@
 // Bounded OOXML reader for student import. Uses browser XML and native ZIP decompression.
 const limit=20*1024*1024,expandedLimit=64*1024*1024;
-export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFromString(text,'application/xml'),cellTypes=false}={}){
+export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFromString(text,'application/xml'),cellTypes=false,allSheets=false,maxRows=allSheets?2000:5004,maxSheets=40,maxBytes=allSheets?5*1024*1024:limit}={}){
   const bytes=new Uint8Array(input instanceof ArrayBuffer?input:await input.arrayBuffer());
-  if(bytes.length>limit||bytes.length<22)throw Error('Berkas XLSX harus valid dan maksimal 20 MB.');
+  if(bytes.length>Math.min(limit,maxBytes)||bytes.length<22)throw Error('Berkas XLSX harus valid dan maksimal 20 MB.');
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),decoder=new TextDecoder('utf-8',{fatal:true});
   let end=-1;
   for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(view.getUint32(i,true)===0x06054b50){end=i;break;}
@@ -40,32 +40,42 @@ export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFr
     if(doc.getElementsByTagNameNS('*','parsererror').length)throw Error('XML pada XLSX rusak.');return doc;
   }
   const workbook=await xml('xl/workbook.xml'),relationships=await xml('xl/_rels/workbook.xml.rels');
-  const sheet=workbook.getElementsByTagNameNS('*','sheet')[0];
-  if(!sheet)throw Error('Tidak ada worksheet.');
-  const relationship=[...relationships.getElementsByTagNameNS('*','Relationship')].find(r=>r.getAttribute('Id')===(sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sheet.getAttribute('r:id')));
-  if(!relationship||relationship.getAttribute('TargetMode')==='External')throw Error('Worksheet eksternal tidak didukung.');
-  let target=relationship.getAttribute('Target');
-  if(target.startsWith('/'))target=target.slice(1);else target='xl/'+target.replace(/^\.\//,'');
-  if(target.includes('..'))throw Error('Lokasi worksheet tidak valid.');
+  const sheetNodes=[...workbook.getElementsByTagNameNS('*','sheet')];
+  if(!sheetNodes.length)throw Error('Tidak ada worksheet.');
+  if(allSheets&&sheetNodes.length>maxSheets)throw Error('Maksimal '+maxSheets+' tab dalam satu berkas.');
   const shared=await xml('xl/sharedStrings.xml',true),strings=shared?[...shared.getElementsByTagNameNS('*','si')].map(si=>[...si.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join('')):[];
-  const worksheet=await xml(target),rows=[];
-  for(const row of worksheet.getElementsByTagNameNS('*','row')){
-    if(rows.length>=5004)throw Error('Maksimal 5000 siswa dalam satu impor.');
-    const cells=[];
-    for(const cell of row.getElementsByTagNameNS('*','c')){
-      if(cell.getElementsByTagNameNS('*','f').length)throw Error('Impor hanya menerima nilai, bukan formula. Salin sebagai nilai di Excel terlebih dahulu.');
-      const ref=cell.getAttribute('r'),match=/^([A-Z]+)\d+$/.exec(ref||'');
-      if(!match)throw Error('Referensi sel XLSX tidak valid.');
-      let column=0;for(const char of match[1])column=column*26+char.charCodeAt(0)-64;column--;
-      if(column>=50)throw Error('Maksimal 50 kolom untuk impor siswa.');
-      const type=cell.getAttribute('t'),value=cell.getElementsByTagNameNS('*','v')[0]?.textContent||'';
-      if(cellTypes&&type==='s'&&(!/^\d+$/.test(value)||strings[Number(value)]===undefined))throw Error('Referensi string XLSX tidak valid.');
-      if(cellTypes&&(column<0||Object.hasOwn(cells,column)))throw Error('Referensi sel XLSX berulang.');
-      const content=type==='s'?strings[Number(value)]??'':type==='inlineStr'?[...cell.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join(''):value;
-      cells[column]=cellTypes?{type,value:content}:content;
+  let rowTotal=0;
+  async function readSheet(sheet){
+    const relationship=[...relationships.getElementsByTagNameNS('*','Relationship')].find(r=>r.getAttribute('Id')===(sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sheet.getAttribute('r:id')));
+    if(!relationship||relationship.getAttribute('TargetMode')==='External')throw Error('Worksheet eksternal tidak didukung.');
+    let target=relationship.getAttribute('Target');
+    if(target.startsWith('/'))target=target.slice(1);else target='xl/'+target.replace(/^\.\//,'');
+    if(target.includes('..'))throw Error('Lokasi worksheet tidak valid.');
+    const worksheet=await xml(target),rows=[];
+    for(const row of worksheet.getElementsByTagNameNS('*','row')){
+      if(allSheets?++rowTotal>maxRows:rows.length>=maxRows)throw Error(allSheets?'Maksimal '+maxRows+' baris dalam satu impor.':'Maksimal 5000 siswa dalam satu impor.');
+      const cells=[];
+      for(const cell of row.getElementsByTagNameNS('*','c')){
+        if(cell.getElementsByTagNameNS('*','f').length)throw Error('Impor hanya menerima nilai, bukan formula. Salin sebagai nilai di Excel terlebih dahulu.');
+        const ref=cell.getAttribute('r'),match=/^([A-Z]+)\d+$/.exec(ref||'');
+        if(!match)throw Error('Referensi sel XLSX tidak valid.');
+        let column=0;for(const char of match[1])column=column*26+char.charCodeAt(0)-64;column--;
+        if(column>=50)throw Error('Maksimal 50 kolom untuk impor siswa.');
+        const type=cell.getAttribute('t'),value=cell.getElementsByTagNameNS('*','v')[0]?.textContent||'';
+        if(cellTypes&&type==='s'&&(!/^\d+$/.test(value)||strings[Number(value)]===undefined))throw Error('Referensi string XLSX tidak valid.');
+        if(cellTypes&&(column<0||Object.hasOwn(cells,column)))throw Error('Referensi sel XLSX berulang.');
+        const content=type==='s'?strings[Number(value)]??'':type==='inlineStr'?[...cell.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join(''):value;
+        cells[column]=cellTypes?{type,value:content}:content;
+      }
+      rows.push(cells);
     }
-    rows.push(cells);
+    return rows;
   }
-  const date1904=workbook.getElementsByTagNameNS('*','workbookPr')[0]?.getAttribute('date1904');
-  return {rows,date1904:date1904==='1'||date1904==='true',sheetName:sheet.getAttribute('name')};
+  const date1904=workbook.getElementsByTagNameNS('*','workbookPr')[0]?.getAttribute('date1904'),is1904=date1904==='1'||date1904==='true';
+  if(allSheets){
+    const sheets=[];
+    for(const node of sheetNodes){const state=node.getAttribute('state');sheets.push({name:node.getAttribute('name'),hidden:state==='hidden'||state==='veryHidden',rows:await readSheet(node)});}
+    return {sheets,date1904:is1904};
+  }
+  return {rows:await readSheet(sheetNodes[0]),date1904:is1904,sheetName:sheetNodes[0].getAttribute('name')};
 }
