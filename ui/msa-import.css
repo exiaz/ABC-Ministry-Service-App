@@ -1,0 +1,96 @@
+.msa-import #partners-root {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.msa-import .import-progress {
+  margin-block: var(--space-3);
+  color: var(--ink-muted);
+}
+
+.msa-import .import-panel,
+.msa-import .ptn-form {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.msa-import :is(.import-panel, .import-feedback) :is(h2, h3, p, ul, dl) {
+  margin-block: 0;
+}
+
+.msa-import .import-panel {
+  margin-bottom: var(--space-4);
+}
+
+.msa-import .import-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.msa-import .import-item {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--surface-soft);
+  border-radius: var(--radius-lg);
+}
+
+.msa-import .import-counts {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+}
+
+.msa-import .import-counts dd {
+  margin: 0;
+  font: var(--type-title);
+}
+
+.msa-import .import-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.msa-import input[type="checkbox"] {
+  flex: 0 0 48px;
+  width: 48px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+body.msa-import :is(.ui-btn, input, select, textarea, .import-check) {
+  min-height: 48px;
+  max-width: 100%;
+}
+
+.msa-import :is(.ui-input, .ui-select, .ui-textarea) {
+  min-width: 0;
+  width: 100%;
+}
+
+.msa-import :is(.ui-btn, input, select, textarea):focus-visible {
+  outline: 3px solid var(--focus-ring, #1d5f99);
+  outline-offset: 2px;
+}
+
+.msa-import .import-file::file-selector-button {
+  min-height: 48px;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.msa-import .import-feedback:not(:empty) {
+  margin-block: var(--space-3);
+}
+
+@media (min-width: 768px) {
+  .msa-import .import-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
