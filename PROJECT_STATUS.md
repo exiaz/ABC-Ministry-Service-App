@@ -1,5 +1,18 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 6 Desember 2026 — 2G impor riwayat, 2H-c rekap riwayat, 2H-b workbook per pelayanan
+
+**2G (1–5), 2H-c (1–3) dan 2H-b (1–2): IMPLEMENTED (lingkup `test-` + flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3`; rekap juga `ABC_MSA_STAGE9A`); verifikasi manual: belum.** Entri ini merangkum commit sejak 2 Desember.
+
+- **2G impor riwayat (4 Desember; `bbf870c`, `699b5a2`, `b8fbdc4`, `ef5eed9`, `1fb4431`):** pembaca XLSX semua tab dengan flag tersembunyi dan batas keras, parser dan pemetaan riwayat, API pratinjau/commit/pembatalan dengan izin `history:import`, wizard `msa-import.html`, verifikasi emulator dan Chrome (`stage3 --imports` PASS). Kontak mitra tidak pernah disimpan dari impor ([laporan 2G-5](docs/status/2026-12-04-antigravity-2g5-verify.md)).
+- **2H-c rekap riwayat (6 Desember; `22c5a58`, `8f9adc3`, `9194073`, `75ee668`):** `GET …/recap` dan `/recap/export` (`rekap-riwayat.xlsx`, kolom A:W, kolom H kontak selalu kosong); halaman `msa-recap.html` dengan filter, total kosong ≠ nol, lencana "Hasil impor", kartu per tahun di ponsel dan tabel di desktop; kontak mitra hanya di JSON dengan `partner-contact:read`. Keputusan pengguna 6 Desember: pemegang `history:import` (Pengelola) boleh membaca rekap seluruh organisasi tanpa `events:read`. `stage3 --recap` PASS ([spesifikasi](docs/msa-plan/SPEC-2H-c-rekap.md), laporan [API](docs/status/2026-12-06-claude-2hc1-recap-api.md), [UI](docs/status/2026-12-06-claude-2hc2-recap-ui.md), [verifikasi](docs/status/2026-12-06-claude-2hc3-recap-verify.md)).
+- **2H-b workbook per pelayanan (6 Desember; `602a818`, `e42f642`):** keputusan pengguna 6 Desember memilih workbook terisi per pelayanan. `GET …/events/:eventId/rundown/workbook[?source=published]` mengisi template perencanaan (RINGKASAN, RUNDOWN, KELOMPOK, TIM, KEBUTUHAN, REKAP) dengan rumus tetap utuh; editor mendapat draf, pembaca dan halaman Field mendapat versi terbit; status selalu `DRAF`; TIM hanya dengan `team:read`; kontak tidak pernah diekspor. Tombol "Unduh workbook (XLSX)" di Master dan Field. Bug yang ditemukan uji emulator: `workbook` belum ada di wrapper `api.rundown` (`backend/msa-auth.mjs`), sudah diperbaiki. `stage3 --workbook` dan `--rundown` PASS ([spesifikasi](docs/msa-plan/SPEC-2H-b-workbook.md), [laporan](docs/status/2026-12-06-claude-2hb-workbook.md)).
+- **Tes (dijalankan orkestrator, 6 Desember):** `npm.cmd run check` PASS (301 berkas); `npm.cmd test` 439/439; `stage3 --recap`, `--workbook`, `--rundown` PASS.
+- **Catatan proses:** 2H-c dan 2H-b dikerjakan worker Claude (Sonnet) dari brief orkestrator; diff dibaca dan tes dijalankan ulang oleh orkestrator; commit dan push ke `origin/development` atas izin pengguna.
+- **Belum diuji:** membuka workbook dan ekspor rekap di Excel/Google Sheets secara manual (hitung ulang rumus, dropdown); file workbook riwayat asli; perangkat fisik, Safari/iOS, pembaca layar. Blok Persiapan di workbook dihitung dari agenda "Persiapan Tim", sedangkan MSA memakai batas persiapan pilihan (shortcut spesifikasi).
+
+Produksi: NO-GO.
+
 ## 2 Desember 2026 — Tindak lanjut UI S1–S4: halo Mentor, `.ui-state` dan rekonsiliasi BRIEF
 
 **Halo login Mentor (`0d6c581`), `.ui-state` users/core (`15fdf5e`) dan access (`368247c`), rekonsiliasi BRIEF (`a0611d3`): IMPLEMENTED (tampilan dan tes saja); verifikasi manual: belum.** Menutup temuan terbuka dari entri S1–S4. Tidak ada perubahan `backend/`, auth, hook, teks, route atau API.

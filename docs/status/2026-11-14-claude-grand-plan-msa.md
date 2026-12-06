@@ -208,7 +208,10 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 | 5 | ✅ Keputusan pengguna (dijawab 2 Des) | Pengguna | — | Semua usul di [daftar keputusan terbuka](2026-12-02-claude-keputusan-terbuka.md) diterima; isi, alasan dan cara mengubah: [register keputusan](../msa-plan/KEPUTUSAN.md). Flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3` tetap mati sampai Production Readiness (D3); penghapusan worktree `agent/*` hanya per nama dengan persetujuan (D5) |
 | 6 | Uji manual pengguna | Pengguna | — | Perangkat fisik, Safari/iOS, pembaca layar; cek juga nama PIC dan tombol "Salin kode" |
 | 7 | 2F Rundown | Worker per paket | Keputusan 27 Nov (selesai) | [Spesifikasi 2F](../msa-plan/SPEC-2F-rundown.md): paket 2F-1 backend → 2F-2 template/salin → 2F-3 UI Master → 2F-4 UI Field → 2F-5 verifikasi; varian M5 dipilih 27 Nov. Selesai 28 Nov (`5f5b4f7`, `da1f340`, `d8925ba`, `655725b`, `9c49684`); `stage3 --rundown` PASS (unit, HTTP, Chrome 360/1365). Belum diuji: perangkat fisik, Safari/iOS, pembaca layar, kontras terukur, berbagi/cetak native |
-| 8 | Ditunda | — | Keputusan pengguna | 2G/2H-c (layar G–H M5 sudah ada), Fase 3–4, impor sisa |
+| 8 | ✅ 2G impor riwayat (selesai 4 Des) | Antigravity / Codex Sol | Keputusan 2 Des (B1–B6, C1) | `bbf870c`, `699b5a2`, `b8fbdc4`, `ef5eed9`, `1fb4431`; `stage3 --imports` PASS |
+| 9 | ✅ 2H-c rekap riwayat (selesai 6 Des) | Worker Claude | 2G | [Spesifikasi](../msa-plan/SPEC-2H-c-rekap.md); `22c5a58`, `8f9adc3`, `9194073`, `75ee668` (pemegang `history:import` boleh membaca rekap, keputusan 6 Des); `stage3 --recap` PASS |
+| 10 | ✅ 2H-b workbook per pelayanan (selesai 6 Des) | Worker Claude | 2H-c (C3) | Keputusan 6 Des: workbook terisi per pelayanan. [Spesifikasi](../msa-plan/SPEC-2H-b-workbook.md); `602a818`, `e42f642`; `stage3 --workbook` PASS. Belum: uji manual di Excel/Sheets |
+| 11 | Ditunda | — | Keputusan pengguna | Fase 3–4, impor sisa, proyeksi langsung ke Google Sheets (Fase 5) |
 
 **Selesai sejak 14 November** (paket → commit; sumber scan §2):
 - 1C-M2 `msa-authz` di Stage 8/9 di balik flag → `0de3bc1`, `4bad49f`.
