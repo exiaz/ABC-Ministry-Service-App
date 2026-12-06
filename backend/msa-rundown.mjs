@@ -310,13 +310,13 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
         return fieldView(v,ctx.event,label);});
     },
     // Read-only planning workbook (spec 2H-b). Editors get the draft, readers the published version; TIM needs team:read. Contacts are never read.
-    async workbook(actor,org,eventId){enabled();
+    async workbook(actor,org,eventId,{published=false}={}){enabled();
       const data=await db.runTransaction(async tx=>{const at=now(),ctx=await access(tx,actor,org,eventId,'rundown:read',at);
         const can=async p=>{try{await access(tx,actor,org,eventId,p,at);return true;}catch(e){if(e.status===403)return false;throw e;}};
         const editor=await can('rundown:edit'),team=await can('team:read'),event=ctx.event;
         const d=(await tx.get(col('msaRundowns').doc(eventId))).data(),own=d?.organizationId===org?d:null;
         let rundown=null;
-        if(editor)rundown=own;
+        if(editor&&!published)rundown=own;
         else{const n=own?.publishedVersion,v=n?(await tx.get(col('msaRundownVersions').doc(eventId+'__v'+n))).data():null;if(!v||v.organizationId!==org)fail(404,'Susunan acara belum terbit.');rundown=v;}
         const name=async(c,key)=>key?(await tx.get(col(c).doc(key))).data()?.name:undefined;
         const storyNames=[];for(const s of Array.isArray(event.storyIds)?event.storyIds.slice(0,50):[]){const n=id(s)?await name('msaStories',s):undefined;if(typeof n==='string')storyNames.push(n);}

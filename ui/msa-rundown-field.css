@@ -37,3 +37,7 @@ body.msa-field .fld-share .ui-btn:disabled{opacity:.55}
   body.msa-field .fld-list{gap:4px}
   body.msa-field .fld-mark{display:none}
 }
+body.msa-field .fld-wb{display:grid;gap:var(--space-2);justify-items:start;margin:var(--space-3) 0}
+body.msa-field .fld-wb .ptn-text{margin:0}
+body.msa-field .fld-wb [role=alert]:empty{display:none}
+body.msa-field .fld-wb [role=alert]{padding:var(--space-3);border:2px solid var(--primary);border-radius:var(--radius-lg);overflow-wrap:anywhere}

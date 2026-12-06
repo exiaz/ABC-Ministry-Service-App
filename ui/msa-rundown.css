@@ -74,3 +74,7 @@ body.msa-rundown .rdn-create section{padding:var(--space-4)}
 body.msa-rundown .rdn-create h2{margin:0 0 var(--space-2);font:var(--type-title)}
 @media (prefers-reduced-motion:reduce){body.msa-rundown *{transition:none!important}}
 @media (min-width:600px){body.msa-rundown .rdn-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+body.msa-rundown .rdn-wb{display:grid;gap:var(--space-2);justify-items:start;margin:var(--space-3) 0}
+body.msa-rundown .rdn-wb .ptn-text{margin:0}
+body.msa-rundown .rdn-wb [role=alert]:empty{display:none}
+body.msa-rundown .rdn-wb [role=alert]{padding:var(--space-3);border:2px solid var(--primary);border-radius:var(--radius-lg);overflow-wrap:anywhere}

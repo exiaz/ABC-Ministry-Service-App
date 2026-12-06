@@ -153,13 +153,15 @@ export async function rundownRoute({req,url,authorization,local,adminAuthenticat
   const legacy=await adminAuthentication.authorize(authorization);let actor;
   if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
   else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
-  if([...url.searchParams.keys()].length)fail(400,'Parameter susunan acara tidak valid.');
+  // Only the workbook takes one parameter: source=published (Field page exports the published version, also for editors).
+  const params=[...url.searchParams],published=action==='workbook'&&params.length===1&&params[0][0]==='source'&&params[0][1]==='published';
+  if(params.length&&!published)fail(400,'Parameter susunan acara tidak valid.');
   const body=()=>json(req,262144);
   if(req.method==='GET'){
     if(number!==undefined&&action!=='versions')fail(404,'Tidak ditemukan.');
     if(!action){send(200,await api.get(actor,org,eventId));return true;}
     if(action==='field'){send(200,await api.field(actor,org,eventId));return true;}
-    if(action==='workbook'&&number===undefined){sendWorkbook(send,await api.workbook(actor,org,eventId),'perencanaan-'+eventId+'.xlsx');return true;}
+    if(action==='workbook'&&number===undefined){sendWorkbook(send,await api.workbook(actor,org,eventId,{published}),'perencanaan-'+eventId+'.xlsx');return true;}
     if(action==='versions'){send(200,number===undefined?await api.versions(actor,org,eventId):await api.version(actor,org,eventId,Number(number)));return true;}
   }
   if(req.method==='POST'&&number===undefined){

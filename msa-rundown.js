@@ -19,6 +19,25 @@ const tplBase=()=>API+'organizations/'+encodeURIComponent(org)+'/rundown-templat
 const dots=t=>t?String(t).replace(':','.'):'—';
 const when=iso=>iso?new Date(iso).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB':'—';
 const readOnly=()=>event?.status==='cancelled';
+// Workbook download (2H-b-2): exports the stored draft, so it is blocked while the form has unsaved edits.
+let wbBusy=false,wbError='';
+const wbHtml=()=>'<div id="rdn-wb" class="rdn-wb"><button type="button" class="ui-btn ui-btn--gray" data-act="workbook"'+(dirty||wbBusy?' disabled':'')+'>'+icon('chevron-down')+(wbBusy?'Menyiapkan workbook…':'Unduh workbook (XLSX)')+'</button><p class="ptn-text">Kontak mitra tidak ikut diekspor.'+(dirty?' Simpan perubahan sebelum mengunduh workbook.':'')+'</p><div role="alert">'+(wbError?esc(wbError):'')+'</div></div>';
+async function downloadWorkbook(){
+  if(wbBusy||dirty)return;
+  wbBusy=true;wbError='';refreshWb();
+  try{
+    const response=await msaFetch(base()+'/workbook',{signal:AbortSignal.timeout(30000)});
+    if(!response.ok){
+      const data=await response.json().catch(()=>null);
+      wbError=response.status===403||response.status===401?'Akun Anda tidak punya izin untuk mengunduh workbook.':data?.error||'Workbook gagal diunduh. Silakan coba lagi.';
+    }else{
+      const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');
+      a.href=url;a.download='perencanaan-'+eventId+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }
+  }catch{wbError='Server tidak menjawab. Silakan coba lagi.';}
+  wbBusy=false;refreshWb();$('rdn-wb')?.querySelector('button')?.focus();
+}
+function refreshWb(){const old=$('rdn-wb');if(old)old.outerHTML=wbHtml();}
 
 async function api(path,options={}){
   const response=await msaFetch(path,{...options,signal:AbortSignal.timeout(15000)});
@@ -152,7 +171,7 @@ function listPanel(name){
 }
 function main(){
   const tabs=[['rundown','Rundown'],['groups','Kelompok & mentor'],['supplies','Barang'],['evaluation','Evaluasi']];
-  return head()+banners()+summary()+'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--gray" data-act="history">'+icon('history')+'Riwayat versi</button><button type="button" class="ui-btn ui-btn--gray" data-act="template">'+icon('file-pen')+'Simpan sebagai template</button></div>'
+  return head()+banners()+summary()+'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--gray" data-act="history">'+icon('history')+'Riwayat versi</button><button type="button" class="ui-btn ui-btn--gray" data-act="template">'+icon('file-pen')+'Simpan sebagai template</button></div>'+wbHtml()
     +'<div class="ui-tabs" role="tablist" aria-label="Bagian susunan acara">'+tabs.map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="rdn-tab-'+k+'" aria-controls="rdn-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>'
     +'<div id="rdn-panel" role="tabpanel" aria-labelledby="rdn-tab-'+tab+'">'+(tab==='rundown'?headerPanel()+prepControl()+blocks()+(readOnly()?'':'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--secondary" data-act="add">'+icon('plus')+'Tambah butir</button></div>'):listPanel(tab))+'</div>'+savebar();
 }
@@ -177,6 +196,7 @@ function refreshBar(){
   const old=$('rdn-savebar');if(!old)return;
   old.outerHTML=savebar();
   const n=$('rdn-dirty');if(n)n.innerHTML=dirtyNote();
+  refreshWb();
 }
 
 // ---------- Layar F: buat ----------
@@ -377,6 +397,7 @@ root.addEventListener('click',e=>{
   if(a==='review')return void review();
   if(a==='history')return void history();
   if(a==='template')return templateSheet();
+  if(a==='workbook')return void downloadWorkbook();
   if(a==='blank')return void createFrom({type:'blank'});
   if(a==='use-template')return void createFrom({type:'template',id:t.dataset.id});
   if(a==='add')return openItem({agenda:'',minutes:null,pics:[],approval:'pending',briefAuto:false},doc.items.length);

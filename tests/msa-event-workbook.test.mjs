@@ -102,6 +102,11 @@ test('workbook: editor without any rundown still gets event fields and an empty 
   assert.equal(val(b,'RINGKASAN','B8'),'Pelayanan Fiktif');assert.equal(cell(b,'RUNDOWN','B9'),undefined);assert.equal(val(b,'RINGKASAN','B25'),'DRAF');
 });
 
+test('workbook: editor with published:true (Field page) gets the published version',async t=>{
+  const f=await seeded(t),b=await parse(await f.api.workbook(f.users.mgr,'org-a','ev-1',{published:true}));
+  assert.equal(val(b,'RUNDOWN','B9'),'Agenda Terbit');assert.ok(!everything(b).includes('Agenda Draf'));
+});
+
 test('workbook: rundown:read only gets the published version and no TIM',async t=>{
   const f=await seeded(t),b=await parse(await f.api.workbook(f.users.reader,'org-a','ev-1'));
   assert.equal(val(b,'RUNDOWN','B9'),'Agenda Terbit');assert.equal(val(b,'RINGKASAN','B19'),'Ayat Terbit');assert.equal(val(b,'KELOMPOK','B4'),'Kelompok Terbit');

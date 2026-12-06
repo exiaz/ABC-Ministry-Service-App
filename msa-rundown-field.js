@@ -73,6 +73,26 @@ function sheetHtml(m){
   return '<section id="fld-sheet" class="fld-sheet" aria-label="Field versi '+d.version+'"><h2 class="fld-title">'+esc(d.header.eventName)+'</h2><p class="fld-text">Versi '+d.version+' · diterbitkan '+esc(when(d.publishedAt))+'</p>'+metaHtml(d.header)+'<div id="fld-list">'+listHtml(m)+'</div></section>';
 }
 
+// ---------- Unduh workbook (2H-b-2): versi terbit terbaru, tanpa kontak mitra ----------
+let wbBusy=false,wbError='';
+const wbHtml=()=>'<div id="fld-wb" class="fld-wb"><button type="button" class="ui-btn ui-btn--secondary" data-act="workbook"'+(wbBusy?' disabled':'')+'>'+icon('chevron-down')+(wbBusy?'Menyiapkan workbook…':'Unduh workbook (XLSX)')+'</button><p class="ptn-text">Kontak mitra tidak ikut diekspor.</p><div role="alert">'+(wbError?esc(wbError):'')+'</div></div>';
+const refreshWb=()=>{const old=$('fld-wb');if(old)old.outerHTML=wbHtml();};
+async function downloadWorkbook(){
+  if(wbBusy)return;
+  wbBusy=true;wbError='';refreshWb();
+  try{
+    const response=await msaFetch(base().replace(/\/field$/,'/workbook?source=published'),{signal:AbortSignal.timeout(30000)});
+    if(!response.ok){
+      const data=await response.json().catch(()=>null);
+      wbError=response.status===403||response.status===401?'Akun Anda tidak punya izin untuk mengunduh workbook.':data?.error||'Workbook gagal diunduh. Silakan coba lagi.';
+    }else{
+      const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');
+      a.href=url;a.download='perencanaan-'+eventId+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }
+  }catch{wbError='Server tidak menjawab. Silakan coba lagi.';}
+  wbBusy=false;refreshWb();$('fld-wb')?.querySelector('button')?.focus();
+}
+
 // ---------- E3: bagikan ----------
 const canShareFiles=()=>{try{return typeof navigator.canShare==='function'&&typeof navigator.share==='function'&&navigator.canShare({files:[new File(['x'],'field.png',{type:'image/png'})]});}catch{return false;}};
 function shareHtml(){
@@ -173,7 +193,7 @@ function render(){
   else if(phase==='error')root.innerHTML=backHead()+stateHtml('Field gagal dimuat','Server tidak menjawab. Tidak ada yang berubah.',{alert:true,retry:true,back:true});
   else{
     const m=marks();
-    root.innerHTML=backHead(d.header.eventName)+'<div id="fld-now" class="fld-now">'+nowHtml(m)+'</div>'+sheetHtml(m)+shareHtml();
+    root.innerHTML=backHead(d.header.eventName)+'<div id="fld-now" class="fld-now">'+nowHtml(m)+'</div>'+sheetHtml(m)+wbHtml()+shareHtml();
     syncShare();timer=setInterval(tick,30000);
     if(location.hash==='#bagikan'){const h=$('fld-sh');h.tabIndex=-1;h.scrollIntoView();h.focus();}
   }
@@ -183,6 +203,7 @@ function tick(){if(phase!=='ready'||!$('fld-now'))return;const m=marks();$('fld-
 root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.act==='retry')return void load();
+  if(b.dataset.act==='workbook')return void downloadWorkbook();
   if(b.dataset.share&&!b.disabled)void share(b.dataset.share);
 });
 root.addEventListener('change',e=>{if(e.target.id==='fld-confirm')syncShare();});
