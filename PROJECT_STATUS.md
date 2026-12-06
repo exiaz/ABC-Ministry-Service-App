@@ -1,5 +1,17 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 6 Desember 2026 — 2D/2E UI: halaman Relawan dan Undangan relawan
+
+**2D/2E UI dan verifikasinya: IMPLEMENTED (lingkup `test-` + flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3`); verifikasi manual: belum.** API 2DR (`7523adb`) dan undangan + RSVP manual (`401b7e3`) sudah ada sebelumnya; paket ini menambah layarnya.
+
+- **UI (`a18b30c`):** `msa-volunteers.html` (menu "Relawan" bila ada `volunteers:read`): jumlah relawan aktif, filter, kartu dengan status ikon + teks, detail `#relawan=<uid>` dengan riwayat penugasan dan undangan, kontak hanya dimuat setelah "Tampilkan kontak", form profil/kontak dengan alasan + konfirmasi, "Tambah relawan". `msa-invitations.html?org=&event=` (dibuka dari detail pelayanan, "Kelola undangan"): ringkasan status, empat status terpisah Pesan/Undangan/Penugasan/Kehadiran, aksi hanya bila status mengizinkan, alur "Undang relawan" dengan pratinjau per orang; "Buka WhatsApp/email" membuka pesan di perangkat staf dan URL tidak ditulis ke halaman. MSA tidak mengirim pesan ([laporan UI](docs/status/2026-12-06-claude-2d2e-ui.md)).
+- **Verifikasi (`3985a23`):** e2e Chrome emulator untuk kedua halaman lewat `stage3 --volunteers` dan `--invitations`. Bug yang ditemukan dan diperbaiki: `/msa-invitations.html` dengan query string mendapat 404 (`admin-server.mjs`), dan halaman ditolak klien karena belum terdaftar sebagai sub-halaman Pelayanan (`msa-session.js`) ([laporan verifikasi](docs/status/2026-12-06-claude-2d2e-verify.md)).
+- **Tes (dijalankan orkestrator, 6 Desember):** `npm.cmd run check` PASS (309 berkas); `npm.cmd test` 439/439; smoke `tests/msa-volunteers-browser.mjs` dan `tests/msa-invitations-browser.mjs` OK; `stage3 --volunteers`, `--invitations`, `--rundown` PASS.
+- **Catatan proses:** halaman Relawan dan e2e-nya oleh worker Antigravity; halaman Undangan dan e2e-nya oleh worker Codex (percobaan pertama berhenti karena batas waktu, test ditulis di percobaan kedua). Diff dibaca, test diperbaiki dan dijalankan ulang oleh orkestrator; commit tanpa push.
+- **Belum diuji / terbuka:** varian mockup M4 belum pernah dipilih pengguna (halaman mengikuti pola Mitra/Rekap); form edit Relawan tampil untuk semua pembaca, penolakan tetap di server (403); halaman Undangan belum menampilkan nama pelayanan; perangkat fisik, Safari/iOS, pembaca layar; `tests/msa-portal-browser.mjs` tidak dijalankan (pilot interaktif).
+
+Produksi: NO-GO.
+
 ## 6 Desember 2026 — 2G impor riwayat, 2H-c rekap riwayat, 2H-b workbook per pelayanan
 
 **2G (1–5), 2H-c (1–3) dan 2H-b (1–2): IMPLEMENTED (lingkup `test-` + flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3`; rekap juga `ABC_MSA_STAGE9A`); verifikasi manual: belum.** Entri ini merangkum commit sejak 2 Desember.
