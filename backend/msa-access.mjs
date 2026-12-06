@@ -130,6 +130,7 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('stories:read'))modules.push({href:'/msa-stories.html',label:'Cerita'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('history:import'))modules.push({href:'/msa-import.html',label:'Impor riwayat'});
+      if(events&&process.env.ABC_MSA_AUTHZ_M3==='1'&&(allowed.includes('events:read')||programPic))modules.push({href:'/msa-recap.html',label:'Rekap riwayat'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&managesAssignments)modules.push({href:'/msa-assignments.html',label:'Penugasan'});
       if(allowed.includes('organization:read'))modules.push(coreModule);
       if(isSuper)modules.push(inspectorModule);

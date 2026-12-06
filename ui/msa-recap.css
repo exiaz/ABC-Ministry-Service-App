@@ -1,0 +1,134 @@
+.msa-recap #partners-root {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.msa-recap :is(.recap-filters, .recap-list, .recap-totals dl, .recap-facts) {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.msa-recap .recap-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  margin-block: var(--space-3);
+}
+
+.msa-recap .recap-export {
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+.msa-recap :is(.recap-note, .recap-when) {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.msa-recap .recap-feedback:not(:empty) {
+  margin-bottom: var(--space-3);
+}
+
+.msa-recap .recap-totals {
+  margin-bottom: var(--space-3);
+}
+
+.msa-recap .recap-totals dt,
+.msa-recap .recap-facts dt {
+  color: var(--ink-muted);
+  font: var(--type-caption);
+}
+
+.msa-recap .recap-totals dd {
+  margin: 0;
+  font: var(--type-title);
+}
+
+.msa-recap .recap-totals dd span {
+  font: var(--type-body);
+  color: var(--ink-muted);
+}
+
+.msa-recap .recap-facts dd {
+  margin: 0;
+}
+
+.msa-recap .recap-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.msa-recap .recap-year {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.msa-recap .recap-list {
+  list-style: none;
+  padding: 0;
+}
+
+.msa-recap .recap-card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--surface-soft);
+  border-radius: var(--radius-lg);
+}
+
+.msa-recap .recap-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.msa-recap .recap-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.msa-recap .recap-details .recap-facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.msa-recap .recap-table-wrap {
+  display: none;
+}
+
+body.msa-recap :is(.ui-btn, select, summary, a.ui-btn) {
+  min-height: 48px;
+  max-width: 100%;
+}
+
+.msa-recap :is(.ui-select, .ui-btn, summary, .recap-table-wrap):focus-visible {
+  outline: 3px solid var(--focus-ring, #1d5f99);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  .msa-recap .recap-cards {
+    display: none;
+  }
+
+  .msa-recap .recap-table-wrap {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    position: relative; /* contains absolutely positioned .ui-sr-only text */
+  }
+
+  .msa-recap .recap-table {
+    border-collapse: collapse;
+    min-width: max-content;
+  }
+
+  .msa-recap .recap-table :is(th, td) {
+    padding: var(--space-2);
+    border-bottom: 1px solid var(--control-border);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: normal;
+  }
+}

@@ -418,6 +418,6 @@ test('2E profile shows the events module for an active program PIC only',async t
   put(r,'msaCorePrograms','program-a',{id:'program-a',organizationId:r.org,name:'Program A',status:'active'});
   assert.deepEqual((await access.profile(r.actor)).organizations,[]);
   put(r,'msaAssignments','pic',picRow(r));
-  assert.deepEqual((await access.profile(r.actor)).organizations.map(o=>[o.id,o.modules.map(m=>m.href)]),[[r.org,['/msa-events.html']]]);
+  assert.deepEqual((await access.profile(r.actor)).organizations.map(o=>[o.id,o.modules.map(m=>m.href)]),[[r.org,['/msa-events.html','/msa-recap.html']]]);
   r.rows.get('msaAssignments/pic').validUntil=NOW;assert.deepEqual((await access.profile(r.actor)).organizations,[]);
 });

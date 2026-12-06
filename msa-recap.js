@@ -1,0 +1,183 @@
+import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+
+const root=document.getElementById('partners-root');
+const NETWORK_ERROR='Server tidak menjawab. Silakan coba lagi.';
+const DENIED='Akun Anda tidak punya izin untuk melihat rekap riwayat.';
+const ALL='',NONE='__none';
+const FIELDS=[['year','Tahun','year'],['programId','Program','program'],['period','Periode','period'],['partner','Mitra','partner'],['organization','Organisasi','organization']];
+let org,data,filters={year:ALL,programId:ALL,period:ALL,partner:ALL,organization:ALL},seq=0,exporting=false;
+const base=()=>'/api/stage9a/organizations/'+encodeURIComponent(org)+'/recap';
+const badge=(label,icon,style)=>`<span class="ui-badge ui-badge--${style}">${uiIcon(icon)}${label}</span>`;
+const stateHtml=(title,text='',error=false)=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}"><span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><h2 class="ui-state__title">${title}</h2>${text?`<p class="ui-state__text">${uiEsc(text)}</p>`:''}</div>`;
+const loading=()=>'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat rekap riwayat…</p></div>';
+const head=()=>`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a><div class="ptn-title"><h1>Rekap riwayat</h1><p>Riwayat pelayanan dari data MSA dan hasil impor.</p></div></header>`;
+const failText=error=>error instanceof TypeError||error.name==='TimeoutError'?NETWORK_ERROR:error.message;
+
+// Only active filters are sent; programId '' (NONE) means "tanpa program".
+function query(){
+  const params=new URLSearchParams();
+  for(const [key] of FIELDS){
+    const value=filters[key];
+    if(value===ALL)continue;
+    params.set(key,key==='programId'&&value===NONE?'':value);
+  }
+  return params.toString();
+}
+const hasFilter=()=>FIELDS.some(([key])=>filters[key]!==ALL);
+
+async function request(path){
+  const response=await msaFetch(base()+path,{signal:AbortSignal.timeout(30000)});
+  if(response.status===403||response.status===401)throw Object.assign(new Error(DENIED),{denied:true});
+  if(!response.ok){
+    const body=await response.json().catch(()=>null);
+    throw new Error(body?.error||'Permintaan gagal. Silakan coba lagi.');
+  }
+  return response;
+}
+
+const blank=label=>`<span aria-hidden="true">—</span><span class="ui-sr-only">${label} belum diisi</span>`;
+const count=(value,label)=>value==null?blank(label):uiEsc(value);
+const link=url=>/^https?:\/\//i.test(url??'')?`<a href="${uiEsc(url)}" target="_blank" rel="noopener noreferrer">Buka dokumentasi<span class="ui-sr-only"> (tab baru)</span></a>`:uiEsc(url??'');
+const text=value=>value?uiEsc(value):'';
+const badges=row=>(row.imported?badge('Hasil impor','circle-check','published'):'')+(row.status==='cancelled'?badge('Dibatalkan','ban','cancelled'):'');
+const when=row=>[row.date,row.weekday,row.time].filter(Boolean).map(uiEsc).join(' · ');
+
+function totalLine(label,total){
+  const note=`dari ${total.recorded} pelayanan yang tercatat${total.blank?`; ${total.blank} belum diisi`:''}`;
+  return `<div><dt>${label}</dt><dd>${uiEsc(total.sum)} <span>(${note})</span></dd></div>`;
+}
+
+function card(row){
+  const details=[['Tema',text(row.theme)],['Cerita boneka',text(row.puppetStory)],['Jenis kegiatan',text(row.activityType)],
+    ['Tim',row.team?`${uiEsc(row.team)}${row.teamCount?` (${uiEsc(row.teamCount)})`:''}`:''],['Dokumentasi',row.documentationUrl?link(row.documentationUrl):''],
+    ['Catatan',text(row.notes)],['Kontak mitra',row.partnerContact?uiEsc(row.partnerContact.name):'']].filter(([,value])=>value);
+  return `<li class="recap-card"><div class="ptn-card__top"><strong>${uiEsc(row.name||'Tanpa nama')}</strong><span class="recap-badges">${badges(row)}</span></div>
+    <p class="recap-when">${when(row)}</p>
+    <dl class="recap-facts"><div><dt>Program</dt><dd>${text(row.program)||'—'}</dd></div><div><dt>Mitra</dt><dd>${text(row.partner)||'—'}</dd></div>
+    <div><dt>Lokasi</dt><dd>${text(row.location)||'—'}</dd></div><div><dt>PIC</dt><dd>${text(row.pic)||'—'}</dd></div>
+    <div><dt>Anak</dt><dd>${count(row.children,'Anak')}</dd></div><div><dt>Dewasa</dt><dd>${count(row.adults,'Dewasa')}</dd></div></dl>
+    ${details.length?`<details class="recap-details"><summary>Detail</summary><dl class="recap-facts">${details.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></details>`:''}</li>`;
+}
+
+function cards(rows){
+  const years=[...new Set(rows.map(row=>row.year))];
+  return `<div class="recap-cards">${years.map(year=>`<section aria-labelledby="recap-year-${uiEsc(year??'x')}"><h2 class="recap-year" id="recap-year-${uiEsc(year??'x')}">${year==null?'Tanpa tahun':uiEsc(year)}</h2>
+    <ul class="recap-list">${rows.filter(row=>row.year===year).map(card).join('')}</ul></section>`).join('')}</div>`;
+}
+
+function table(rows,contacts){
+  const cols=['Tahun','Tanggal','Hari','Jam','Organisasi','Program','Mitra','Lokasi','Tema','Cerita boneka','Jenis kegiatan','PIC','Tim','Anak','Dewasa','Dokumentasi','Catatan',...contacts?['Kontak mitra']:[]];
+  return `<div class="recap-table-wrap" tabindex="0" role="region" aria-label="Tabel rekap riwayat"><table class="recap-table"><thead><tr>${cols.map(col=>`<th scope="col">${col}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>{
+    const cells=[text(row.year),text(row.date)+badges(row),text(row.weekday),text(row.time),text(row.organization),text(row.program),text(row.partner),text(row.location),
+      text(row.theme),text(row.puppetStory),text(row.activityType),text(row.pic),row.team?`${uiEsc(row.team)}${row.teamCount?` (${uiEsc(row.teamCount)})`:''}`:'',
+      count(row.children,'Anak'),count(row.adults,'Dewasa'),link(row.documentationUrl),text(row.notes)];
+    if(contacts)cells.push(row.partnerContact?uiEsc(row.partnerContact.name):'');
+    return `<tr>${cells.map(cell=>`<td>${cell}</td>`).join('')}</tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+
+function results(){
+  const {rows,totals,contactsIncluded}=data;
+  if(!rows.length)return stateHtml(hasFilter()?'Tidak ada hasil':'Belum ada riwayat pelayanan',hasFilter()?'Tidak ada pelayanan yang cocok dengan filter.':'');
+  return `<section class="ui-card recap-totals" aria-label="Total"><dl><div><dt>Pelayanan</dt><dd>${uiEsc(totals.services)}</dd></div>${totalLine('Anak',totals.children)}${totalLine('Dewasa',totals.adults)}</dl></section>
+    ${cards(rows)}${table(rows,contactsIncluded)}`;
+}
+
+function select(key,label,id,options){
+  const value=filters[key];
+  const extra=key==='programId'?[[NONE,'Tanpa program']]:[];
+  return `<div class="ui-field"><label class="ui-field__label" for="recap-${id}">${label}</label><select class="ui-select" id="recap-${id}" name="${key}"><option value="">Semua</option>${[...extra,...options].map(([v,l])=>`<option value="${uiEsc(v)}"${String(v)===value?' selected':''}>${uiEsc(l)}</option>`).join('')}</select></div>`;
+}
+
+function formHtml(f){
+  const opts={year:f.years.map(v=>[String(v),v]),programId:f.programs.map(p=>[p.id,p.name]),period:f.periods.map(v=>[v,v]),partner:f.partners.map(v=>[v,v]),organization:f.organizations.map(v=>[v,v])};
+  return `<form class="recap-filters" aria-label="Filter rekap">${FIELDS.map(([key,label,id])=>select(key,label,id,opts[key])).join('')}</form>`;
+}
+
+function exportBar(){
+  return `<div class="ptn-actions recap-export"><button type="button" class="ui-btn ui-btn--secondary" data-act="export"${exporting?' disabled':''}>Ekspor XLSX</button><p class="recap-note">Kontak mitra tidak ikut diekspor.</p></div><div class="recap-feedback"></div>`;
+}
+
+function showError(error,target){
+  target.innerHTML=stateHtml('Rekap riwayat gagal dimuat',failText(error),true)+`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button></div>`;
+}
+
+function denied(){
+  root.removeAttribute('aria-busy');
+  root.innerHTML=head()+stateHtml('Halaman ini tidak dapat Anda buka',DENIED,true);
+}
+
+async function loadRows(){
+  const mine=++seq,out=root.querySelector('#recap-results');
+  out.setAttribute('aria-busy','true');
+  out.innerHTML=loading();
+  try{
+    const response=await request('?'+query());
+    const next=await response.json();
+    if(mine!==seq)return;
+    data=next;
+    out.innerHTML=results();
+  }catch(error){
+    if(mine!==seq)return;
+    if(error.denied)return denied();
+    showError(error,out);
+  }finally{
+    if(mine===seq)out.removeAttribute('aria-busy');
+  }
+}
+
+async function initialize(){
+  root.setAttribute('aria-busy','true');
+  root.innerHTML=head()+loading();
+  try{
+    if(!org)throw new Error('Pilih organisasi di bagian atas halaman, lalu muat ulang.');
+    const response=await request('?'+query());
+    data=await response.json();
+    root.removeAttribute('aria-busy');
+    root.innerHTML=head()+formHtml(data.filters)+exportBar()+`<div id="recap-results" aria-live="polite">${results()}</div>`;
+  }catch(error){
+    if(error.denied)return denied();
+    root.removeAttribute('aria-busy');
+    root.innerHTML=head()+stateHtml('Rekap riwayat gagal dimuat',failText(error),true)+(org?`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button></div>`:'');
+  }
+}
+
+async function exportXlsx(button){
+  if(exporting)return;
+  exporting=true;
+  button.disabled=true;
+  const feedback=root.querySelector('.recap-feedback');
+  feedback.innerHTML='';
+  try{
+    const blob=await (await request('/export?'+query())).blob();
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='rekap-riwayat.xlsx';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }catch(error){
+    feedback.innerHTML=stateHtml('Ekspor gagal',error.denied?DENIED:failText(error),true);
+  }finally{
+    exporting=false;
+    button.disabled=false;
+  }
+}
+
+root.addEventListener('change',event=>{
+  const input=event.target;
+  if(!(input.name in filters))return;
+  filters[input.name]=input.value;
+  void loadRows();
+});
+
+root.addEventListener('submit',event=>event.preventDefault());
+
+root.addEventListener('click',event=>{
+  const control=event.target.closest('button[data-act]');
+  if(!control)return;
+  if(control.dataset.act==='export')void exportXlsx(control);
+  else if(control.dataset.act==='retry')void(root.querySelector('#recap-results')?loadRows():initialize());
+});
+
+void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id;await initialize();},{onDenied:denied});
