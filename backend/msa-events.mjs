@@ -157,6 +157,13 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
         const sizes=editable.size?await teamSizes(tx,org):null;        return {events:rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)).sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)).map(r=>editable.has(r.id)?editorView(r,teamOf(sizes,r.id)):view(r))};
       });
     },
+    // Same read scope as list: whole organization, or only rows of held programs (program PIC). Used by the history recap, which reads unbounded rows itself.
+    async readableRows(tx,actor,org,rows){
+      const scope=await readScope(tx,actor,org);if(scope===null)return rows;
+      const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[];
+      for(const r of rows){if(!scope.includes(r.programId))continue;if(viaProgramPic(snap,await eventResource(tx,snap,org,{row:r},programs),'events:read'))visible.push(r);}
+      return visible;
+    },
     async detail(actor,org,eventId){
       if(!id(eventId))fail(400,'ID pelayanan tidak valid.');return db.runTransaction(async tx=>{await access(tx,actor,org,'events:read',{eventId});const row=(await tx.get(events.doc(eventId))).data();if(!row||row.organizationId!==org)denied();const history=await bounded(tx,col('msaEventAudit').where('eventId','==',eventId));await access(tx,actor,org,'events:read',{eventId});
         const editor=await canEdit(tx,actor,org,{eventId}),project=editor?editorView:view;

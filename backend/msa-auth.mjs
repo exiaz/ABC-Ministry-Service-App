@@ -157,6 +157,12 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     api.imports.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Impor riwayat uji tidak aktif.');api.core.enabled();};
   }
   if(api.core&&process.env.ABC_MSA_STAGE9A==='1')api.events=createMsaEvents({db,root,auth,core:api.core,now});
+  if(api.events&&api.imports){
+    let recap;
+    const recapService=()=>recap??=import('./msa-recap.mjs').then(({createMsaRecap})=>createMsaRecap({db,root,auth,core:api.core,events:api.events,assertLocal,now}));
+    api.recap=Object.fromEntries(['list','exportXlsx'].map(name=>[name,async(...args)=>(await recapService())[name](...args)]));
+    api.recap.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Rekap riwayat uji tidak aktif.');api.core.enabled();};
+  }
   if(api.events&&process.env.ABC_MSA_STAGE9B1==='1')api.calendar=createMsaCalendar({db,root,core:api.core,events:api.events,now});
   if(api.calendar&&process.env.ABC_MSA_STAGE9B2==='1')api.scheduling=createMsaScheduling({db,root,core:api.core,events:api.events,calendar:api.calendar,now});
   if(api.scheduling)api.attendanceSummary=createMsaAttendanceSummary({db,root,accounts,enabled:()=>api.scheduling.enabled(),now});

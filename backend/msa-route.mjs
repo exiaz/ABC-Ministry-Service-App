@@ -1,5 +1,6 @@
 import {requireAdminOrigin} from './admin-session-http.mjs';
 import {fail} from './msa-accounts.mjs';
+import {sendWorkbook} from './msa-xlsx.mjs';
 
 async function json(req,limit=4096){
   if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type']??''))fail(400,'Permintaan harus berupa JSON.');
@@ -17,6 +18,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   if(await rundownRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownTemplatesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await importsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await recapRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   const kindPath='/api/stage9a/partner-kinds',base=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/partners(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/(contacts)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?)?$/;
   const kinds=url.pathname===kindPath||url.pathname.startsWith(kindPath+'/'),match=base.exec(url.pathname);
   if(!kinds&&!match)return false;
@@ -206,4 +208,22 @@ export async function importsRoute({req,url,authorization,local,adminAuthenticat
     if(batchId){send(200,await api.rollback(actor,org,batchId,await body()));return true;}
   }
   fail(405,'Metode impor tidak diizinkan.');
+}
+
+// 2H-c-1: history recap (JSON list and XLSX export). Read only; filters are validated again by the service.
+export async function recapRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/recap(\/export)?$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org,exported]=match,a1=adminAuthentication?.a1,api=a1?.recap;
+  if(!local||!api)fail(503,'Rekap riwayat uji tidak aktif.');
+  requireAdminOrigin(req);api.enabled();
+  const legacy=await adminAuthentication.authorize(authorization);let actor;
+  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
+  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  if(req.method!=='GET')fail(405,'Metode rekap tidak diizinkan.');
+  if([...url.searchParams.keys()].some(k=>url.searchParams.getAll(k).length!==1))fail(400,'Filter rekap tidak valid.');
+  const filter=Object.fromEntries(url.searchParams);
+  if(exported)sendWorkbook(send,await api.exportXlsx(actor,org,filter),'rekap-riwayat.xlsx');
+  else send(200,await api.list(actor,org,filter));
+  return true;
 }

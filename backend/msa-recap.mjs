@@ -1,0 +1,109 @@
+// 2H-c-1: history recap (JSON list and XLSX export) over msaServiceEvents, live and imported.
+// Spec: docs/msa-plan/SPEC-2H-c-rekap.md. Read only. Flags AUTHZ + M3 + STAGE9A and a test-* namespace.
+// Read scope is delegated to events.readableRows (same logic as events.list). Contacts: JSON only, never in the XLSX.
+import {buildWorkbook} from '../xlsx.js';
+import {fail} from './msa-accounts.mjs';
+import {authProvider} from './msa-core.mjs';
+import {loadSnapshot} from './msa-authz-store.mjs';
+import {evaluate} from './msa-authz.mjs';
+import {picName} from './msa-events.mjs';
+import {historyHeaders} from './msa-sheet-templates.mjs';
+
+export const recapLimits=Object.freeze({events:5000});
+const id=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
+const norm=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase();
+const days=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const weekday=date=>/^\d{4}-\d{2}-\d{2}$/.test(date??'')?days[new Date(date+'T00:00:00Z').getUTCDay()]:null;
+const contactKeys=['id','partnerId','organizationId','name','role','whatsapp','email','primary','status','revision'];
+const text=(v,max)=>typeof v==='string'&&v.length<=max&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(v);
+// Formula injection guard for text cells; same idea as safeCell in msa-xlsx.mjs.
+const safe=v=>v===null||v===undefined?'':typeof v==='number'?v:/^\s*[=+\-@]/u.test(String(v))?"'"+v:String(v);
+const bad=()=>fail(400,'Filter rekap tidak valid.');
+function parseFilter(filter){
+  if(!filter||typeof filter!=='object'||Array.isArray(filter)||Object.keys(filter).some(k=>!['year','programId','period','partner','organization'].includes(k)||typeof filter[k]!=='string'))bad();
+  const {year,programId,period,partner,organization}=filter;
+  if(year!==undefined&&!/^\d{4}$/.test(year)||programId!==undefined&&programId!==''&&!id(programId))bad();
+  if(period!==undefined&&!text(period,100)||partner!==undefined&&!text(partner,120)||organization!==undefined&&!text(organization,120))bad();
+  return {year:year===undefined?undefined:Number(year),programId,period:period===undefined?undefined:norm(period),partner:partner===undefined?undefined:norm(partner),organization:organization===undefined?undefined:norm(organization)};
+}
+const distinct=values=>[...new Set(values.filter(v=>typeof v==='string'&&v))].sort((a,b)=>a.localeCompare(b,'id'));
+function total(rows,key){
+  let sum=0,recorded=0,blank=0;
+  for(const r of rows){if(typeof r[key]==='number'){sum+=r[key];recorded++;}else blank++;}
+  return {sum,recorded,blank};
+}
+
+export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=Date.now}){
+  const col=n=>root.collection(n);
+  const enabled=()=>{
+    assertLocal();
+    if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Rekap riwayat uji tidak aktif.');
+    core.enabled();events.enabled();
+  };
+  // One transaction: reads only. Returns the readable rows (with the event id), the display rows and the contact flag.
+  async function load(tx,actor,org){
+    if(!id(org))fail(403,'Akses rekap riwayat ditolak.');
+    await events.readableRows(tx,actor,org,[]);
+    const snap=await tx.get(col('msaServiceEvents').where('organizationId','==',org).limit(recapLimits.events+1));
+    if(snap.size>recapLimits.events)fail(409,'Data pelayanan organisasi melebihi batas rekap.');
+    const all=snap.docs.map(d=>({...d.data(),id:d.id}));
+    const readable=await events.readableRows(tx,actor,org,all);
+    const programs=new Map((await core.authority.bounded(tx,col('msaCorePrograms').where('organizationId','==',org))).map(p=>[p.id,p.name]));
+    // Contacts need partner-contact:read at organization scope; a program PIC (partial scope) never gets them.
+    let contacts=false;
+    if(readable===all){
+      const {input}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now,providerCheck:authProvider(auth)});
+      contacts=evaluate({...input,permission:'partner-contact:read'}).allowed;
+    }
+    const pics=new Map(),rows=[];
+    for(const e of readable.sort((a,b)=>(a.startAt??0)-(b.startAt??0)||a.id.localeCompare(b.id))){
+      const f=e.importedFields??{};
+      if(e.picMembershipId&&!pics.has(e.picMembershipId))pics.set(e.picMembershipId,await picName(tx,root,e.picMembershipId));
+      const row={
+        id:e.id,year:/^\d{4}/.test(e.startDate??'')?Number(e.startDate.slice(0,4)):null,date:e.startDate??null,weekday:weekday(e.startDate),time:e.startTime??null,
+        organization:f.organizationName??null,program:programs.get(e.programId)??f.programName??null,programId:e.programId??null,period:f.period??null,name:e.name??null,
+        partner:e.partnerSnapshot?.name??f.partnerName??null,location:f.location??e.venue??null,theme:e.theme??null,puppetStory:f.puppetStory??null,activityType:e.activityType??null,
+        pic:f.internalPic??pics.get(e.picMembershipId)??null,team:f.teamNames??null,teamCount:f.teamCount??null,
+        children:typeof e.childrenServed==='number'?e.childrenServed:null,adults:typeof e.adultsServed==='number'?e.adultsServed:null,
+        documentationUrl:e.documentationUrl??null,notes:e.notes??null,workbookUrl:f.workbookUrl??null,timeNotes:e.timeNotes??null,sessionId:f.attendanceSessionId??null,imported:Boolean(e.imported),status:e.status??null
+      };
+      if(contacts&&e.partnerContactId){
+        const c=(await tx.get(col('msaPartnerContacts').doc(e.partnerContactId))).data();
+        if(c&&c.organizationId===org)row.partnerContact=Object.fromEntries(contactKeys.map(k=>[k,c[k]]));
+      }
+      rows.push(row);
+    }
+    return {rows,contacts,programs};
+  }
+  function apply(rows,f){
+    return rows.filter(r=>(f.year===undefined||r.year===f.year)&&(f.programId===undefined||r.programId===(f.programId||null))
+      &&(f.period===undefined||norm(r.period)===f.period)&&(f.partner===undefined||norm(r.partner)===f.partner)&&(f.organization===undefined||norm(r.organization)===f.organization));
+  }
+  // Internal columns (programId, workbookUrl, timeNotes, sessionId) feed filters and the XLSX only.
+  const publicRow=({programId,workbookUrl,timeNotes,sessionId,...r})=>r;
+  async function query(actor,org,filter){
+    enabled();const f=parseFilter(filter);
+    return db.runTransaction(async tx=>{
+      const {rows,contacts,programs}=await load(tx,actor,org),shown=apply(rows,f);
+      await events.readableRows(tx,actor,org,[]);
+      return {rows:shown,contacts,filters:{
+        years:[...new Set(rows.map(r=>r.year).filter(Number.isInteger))].sort((a,b)=>a-b),
+        programs:[...new Set(rows.map(r=>r.programId).filter(Boolean))].map(pid=>({id:pid,name:programs.get(pid)??rows.find(r=>r.programId===pid)?.program??pid})).sort((a,b)=>a.name.localeCompare(b.name,'id')),
+        periods:distinct(rows.map(r=>r.period)),partners:distinct(rows.map(r=>r.partner)),organizations:distinct(rows.map(r=>r.organization))}};
+    });
+  }
+  return {
+    enabled,
+    async list(actor,org,filter={}){
+      const {rows,contacts,filters}=await query(actor,org,filter);
+      return {rows:rows.map(publicRow),totals:{services:rows.length,children:total(rows,'children'),adults:total(rows,'adults')},filters,contactsIncluded:contacts};
+    },
+    // Contacts are never exported: column H stays blank.
+    async exportXlsx(actor,org,filter={}){
+      const {rows}=await query(actor,org,filter);
+      const sheetRows=rows.map(r=>[r.date,r.time,r.organization,r.program,r.period,r.name,r.partner,null,r.location,r.theme,r.puppetStory,r.activityType,r.pic,r.team,r.teamCount,r.children,r.adults,r.documentationUrl,r.workbookUrl,r.notes,r.id,r.timeNotes,r.sessionId].map(safe));
+      const book=await buildWorkbook([],{sheets:[{name:'Riwayat',rows:[historyHeaders,...sheetRows]}]});
+      return Buffer.from(await book.arrayBuffer());
+    }
+  };
+}
