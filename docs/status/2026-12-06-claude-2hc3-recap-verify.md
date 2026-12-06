@@ -19,5 +19,11 @@ No production code changed; no bug found.
 
 ## Serah terima
 - 2H-c (2H-c-1..3) complete in `test-*` behind `ABC_MSA_AUTHZ=1`, `ABC_MSA_AUTHZ_M3=1`, `ABC_MSA_STAGE9A=1`. Production: NO-GO.
-- Open decision: `org-manager` alone has no `events:read`, so a pure importer cannot open the recap.
 - Integrator: `PROJECT_STATUS.md` / grand plan queue update only on user request. Next queue item per grand plan §6 / KEPUTUSAN C3: 2H-b (multi-tab XLSX export).
+
+## Follow-up: recap access for importers (user decision, 6 December 2026)
+- User: "Ya, beri akses" — `org-manager` may open the recap.
+- `backend/msa-recap.mjs`: when the event read scope denies (403), an actor holding `history:import` at organization scope reads the whole organization (re-checks `actor.check()`). Contacts still follow `partner-contact:read`; XLSX never has contacts. `org-manager` did not get `events:read`, so the events module is unchanged.
+- `backend/msa-access.mjs`: module `/msa-recap.html` also for `history:import`.
+- Tests: new unit test (org-manager reads the same rows as a staff reader, export without contact); emulator test asserts manager 200 on `/recap` and `/recap/export` and the portal module.
+- Validation: `npm.cmd test` 430/430; `node tests/stage3.mjs --recap` PASS.

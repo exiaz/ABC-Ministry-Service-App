@@ -40,20 +40,28 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
     if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Rekap riwayat uji tidak aktif.');
     core.enabled();events.enabled();
   };
+  async function orgAllows(tx,actor,org,permission){
+    const {input}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now,providerCheck:authProvider(auth)});
+    return evaluate({...input,permission}).allowed;
+  }
+  // Event read scope, plus whole-organization read for history:import holders (user decision 6 Dec 2026: an importer may review the recap).
+  async function readableRows(tx,actor,org,rows){
+    try{return await events.readableRows(tx,actor,org,rows);}
+    catch(e){if(e.status!==403||!await actor.check()||!await orgAllows(tx,actor,org,'history:import'))throw e;return rows;}
+  }
   // One transaction: reads only. Returns the readable rows (with the event id), the display rows and the contact flag.
   async function load(tx,actor,org){
     if(!id(org))fail(403,'Akses rekap riwayat ditolak.');
-    await events.readableRows(tx,actor,org,[]);
+    await readableRows(tx,actor,org,[]);
     const snap=await tx.get(col('msaServiceEvents').where('organizationId','==',org).limit(recapLimits.events+1));
     if(snap.size>recapLimits.events)fail(409,'Data pelayanan organisasi melebihi batas rekap.');
     const all=snap.docs.map(d=>({...d.data(),id:d.id}));
-    const readable=await events.readableRows(tx,actor,org,all);
+    const readable=await readableRows(tx,actor,org,all);
     const programs=new Map((await core.authority.bounded(tx,col('msaCorePrograms').where('organizationId','==',org))).map(p=>[p.id,p.name]));
     // Contacts need partner-contact:read at organization scope; a program PIC (partial scope) never gets them.
     let contacts=false;
     if(readable===all){
-      const {input}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now,providerCheck:authProvider(auth)});
-      contacts=evaluate({...input,permission:'partner-contact:read'}).allowed;
+      contacts=await orgAllows(tx,actor,org,'partner-contact:read');
     }
     const pics=new Map(),rows=[];
     for(const e of readable.sort((a,b)=>(a.startAt??0)-(b.startAt??0)||a.id.localeCompare(b.id))){
@@ -85,7 +93,7 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
     enabled();const f=parseFilter(filter);
     return db.runTransaction(async tx=>{
       const {rows,contacts,programs}=await load(tx,actor,org),shown=apply(rows,f);
-      await events.readableRows(tx,actor,org,[]);
+      await readableRows(tx,actor,org,[]);
       return {rows:shown,contacts,filters:{
         years:[...new Set(rows.map(r=>r.year).filter(Number.isInteger))].sort((a,b)=>a-b),
         programs:[...new Set(rows.map(r=>r.programId).filter(Boolean))].map(pid=>({id:pid,name:programs.get(pid)??rows.find(r=>r.programId===pid)?.program??pid})).sort((a,b)=>a.name.localeCompare(b.name,'id')),

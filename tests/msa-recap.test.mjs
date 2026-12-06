@@ -110,6 +110,13 @@ test('recap read scope: program PIC sees only held program rows, no contacts',as
   assert.equal((await sheetRows(await f.api.exportXlsx(f.actor,'org-a'))).length,3);
 });
 
+test('recap read scope: history:import holder (org-manager) reads the whole organization',async t=>{
+  const f=fixture(t,{role:'org-manager'});seed(f);
+  const res=await f.api.list(f.actor,'org-a'),reader=fixture(t);seed(reader);
+  assert.deepEqual(res.rows.map(r=>r.id),(await reader.api.list(reader.actor,'org-a')).rows.map(r=>r.id));assert.ok(res.rows.some(r=>r.imported)&&res.rows.some(r=>!r.imported));
+  assert.equal(JSON.stringify(await sheetRows(await f.api.exportXlsx(f.actor,'org-a'))).includes(SECRET),false);
+});
+
 test('recap fails closed: no access 403, flags/namespace 503, more than 5000 events 409',async t=>{
   const none=fixture(t,{role:'volunteer'});seed(none);
   await rejects(()=>none.api.list(none.actor,'org-a'),403);await rejects(()=>none.api.exportXlsx(none.actor,'org-a'),403);

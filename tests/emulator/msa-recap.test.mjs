@@ -93,6 +93,9 @@ test('2H-c HTTP: recap list, filters, XLSX export without contacts, scopes, port
   const mods=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return (l.body.organizations.find(o=>o.id===coreOrgA)?.modules??[]).map(m=>m.href);};
   assert.ok((await mods(reader)).includes('/msa-recap.html'));assert.ok((await mods(pic)).includes('/msa-recap.html'));
   assert.ok(!(await mods(viewer)).includes('/msa-recap.html'));
+  // history:import holder (org-manager, no events:read) reads the recap and sees the module (user decision 6 Dec 2026).
+  assert.equal((await get('/recap',tok.manager)).status,200);assert.equal((await get('/recap/export',tok.manager)).status,200);
+  assert.ok((await mods(manager)).includes('/msa-recap.html'));
 
   // Flag off -> 503.
   const prior=process.env.ABC_MSA_AUTHZ_M3;process.env.ABC_MSA_AUTHZ_M3='0';
