@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {readFile} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+
+const require=createRequire(import.meta.url);
+let chromium;
+try{({chromium}=require('playwright'));}catch{
+  ({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));
+}
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const types={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
+const server=http.createServer(async(req,res)=>{
+  const file=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
+  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+  try{
+    let body=await readFile(file);
+    if(file.endsWith('.html')){
+      body=Buffer.from(String(body).replace('<body ','<body data-msa-portal="true" ')
+        .replace('</head>','<style>#msa-navigation{display:none!important}</style></head>'));
+    }
+    res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream'}).end(body);
+  }catch{res.writeHead(404).end();}
+});
+
+const base='/api/stage9a/organizations/test-org/events/test-ev/invitations';
+const common={channel:'whatsapp',reminderCount:0,invitationStatus:'pending',assignment:null};
+const invitations=[
+  {...common,volunteerUid:'test-draft',displayName:'Budi Santoso',messageStatus:'draft',revision:3},
+  {...common,volunteerUid:'test-opened',displayName:'Siti Aminah',messageStatus:'opened-by-staff',revision:7}
+];
+const candidates=[
+  {uid:'test-andi',displayName:'Andi Uji',eligible:true},
+  {uid:'test-ani',displayName:'Ani Uji',eligible:true},
+  {uid:'test-rina',displayName:'Rina Uji',eligible:false,reason:'consent'}
+];
+const target='https://wa.me/?text=pesan-uji';
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const reason='Konfirmasi untuk pengujian';
+const previews=[],posts=[],errors=[];
+let denied=false,browser;
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const pageUrl='http://127.0.0.1:'+server.address().port+'/msa-invitations.html?org=test-org';
+try{
+  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const page=await browser.newPage({locale:'id-ID',viewport:{width:360,height:800}});
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+    window.openCalls=[];
+    window.open=(...args)=>{window.openCalls.push(args);return null;};
+  });
+  await page.route('**/api/**',route=>{
+    const req=route.request(),url=new URL(req.url());
+    const pathname=url.pathname.replace('/api/portal/dispatch','');
+    const reply=(status,json)=>route.fulfill({status,json});
+    const org={id:'test-org',name:'Organisasi Uji',status:'active'};
+    if(pathname==='/api/portal/session')return reply(200,{
+      uid:'test-admin',role:'admin',expiresAt:Date.now()+3.6e6,modules:[],
+      organizations:[{...org,modules:[{href:'/msa-invitations.html',label:'Undangan'}]}]
+    });
+    if(pathname==='/api/stage9a/organizations')return reply(200,{organizations:[org]});
+    if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{invitations,counts:{pending:2}});
+    if(req.method()==='GET'&&pathname===base+'/candidates')return reply(200,{candidates});
+    if(pathname.startsWith(base+'/')){
+      const suffix=pathname.slice(base.length+1);
+      if(req.method()==='GET'&&suffix.endsWith('/preview')){
+        previews.push(suffix+url.search);
+        return reply(200,{text:'Pesan uji '+suffix.split('/')[0]});
+      }
+      if(req.method()==='POST'){
+        posts.push({suffix,body:req.postDataJSON()});
+        return reply(200,suffix.endsWith('/open')?{url:target}:{updated:true});
+      }
+    }
+    return reply(404,{});
+  });
+
+  const button=(scope,name)=>scope.getByRole('button',{name,exact:true});
+  const dialog=page.getByRole('dialog');
+  const confirm=async label=>{
+    await dialog.locator('[name="reason"]').fill(reason);
+    await dialog.locator('[name="confirm"]').check();
+    await button(dialog,label).click();
+    await dialog.waitFor({state:'hidden'});
+  };
+  const layout=async()=>{
+    for(const [width,height] of [[360,800],[768,900],[1365,900]]){
+      await page.setViewportSize({width,height});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false,'Overflow at '+width);
+      const small=await page.locator('#partners-root :is(a[href],button,input,select,textarea):visible').evaluateAll(controls=>
+        controls.map(el=>el.matches('[type=checkbox],[type=radio]')?el.closest('label')||el:el)
+          .filter(el=>el.offsetWidth<48||el.offsetHeight<48).map(el=>el.textContent.trim()||el.name));
+      assert.deepEqual(small,[],'Targets under 48px at '+width);
+    }
+    await page.setViewportSize({width:360,height:800});
+  };
+
+  await page.goto(pageUrl+'&event=test-ev');
+  const draft=page.locator('.inv-list li').filter({hasText:'Budi Santoso'});
+  for(const value of ['Pesan','Undangan','Penugasan','Kehadiran','Draf','Menunggu','Belum dicatat']){
+    await draft.getByText(value,{exact:true}).waitFor();
+  }
+  assert.equal(await button(draft,'Tandai sudah dikirim untuk Budi Santoso').count(),0);
+  const open=button(draft,'Buka WhatsApp untuk Budi Santoso');
+  await open.waitFor();
+  await layout();
+
+  await button(page,'Tandai sudah dikirim untuk Siti Aminah').click();
+  await confirm('Tandai sudah dikirim');
+  assert.equal(posts.length,1);
+  const sent=posts[0];
+  assert.equal(sent.suffix,'test-opened');
+  const {requestId,...sentFields}=sent.body;
+  assert.match(requestId,uuid);
+  assert.deepEqual(sentFields,{action:'mark-sent',expectedRevision:7,reason,confirmed:true});
+
+  await button(page,'Undang relawan').click();
+  const blocked=dialog.getByRole('checkbox',{name:/Rina Uji/});
+  await blocked.waitFor();
+  assert.ok(await blocked.isDisabled());
+  await dialog.getByText('Belum setuju dihubungi',{exact:true}).waitFor();
+  await layout();
+  await dialog.getByRole('checkbox',{name:'Andi Uji'}).check();
+  await dialog.getByRole('checkbox',{name:'Ani Uji'}).check();
+  await dialog.getByLabel('Kanal untuk Ani Uji').selectOption('email');
+  await button(dialog,'Pratinjau pesan').click();
+  for(const uid of ['test-andi','test-ani'])await dialog.getByText('Pesan uji '+uid,{exact:true}).waitFor();
+  assert.deepEqual(previews,['test-andi/preview?channel=whatsapp','test-ani/preview?channel=email']);
+  assert.equal(posts.length,1);
+  await confirm('Buat undangan');
+  assert.deepEqual(posts.slice(1).map(post=>post.suffix),['test-andi','test-ani']);
+  for(const {suffix,body} of posts.slice(1)){
+    const {requestId,...fields}=body;
+    assert.match(requestId,uuid);
+    assert.deepEqual(fields,{action:'create',channel:suffix==='test-andi'?'whatsapp':'email',expectedRevision:0,confirmed:true,reason});
+  }
+
+  await open.click();
+  await confirm('Buka WhatsApp');
+  assert.equal(posts[3]?.suffix,'test-draft/open');
+  assert.deepEqual(await page.evaluate(()=>window.openCalls),[[target,'_blank','noopener']]);
+  assert.equal(await page.evaluate(url=>document.body.innerHTML.includes(url),target),false);
+
+  await button(draft,'Catat jawaban untuk Budi Santoso').click();
+  await dialog.getByRole('radio',{name:'Tidak bisa'}).check();
+  await confirm('Catat jawaban');
+  assert.equal(posts.length,5);
+  assert.equal(posts[4].suffix,'test-draft');
+  assert.equal(posts[4].body.action,'rsvp');
+  assert.equal(posts[4].body.answer,'declined');
+
+  denied=true;
+  await page.goto(pageUrl+'&event=test-ev');
+  await page.getByText('Akun Anda tidak punya izin mengelola undangan pelayanan ini.',{exact:true}).waitFor();
+  await page.goto(pageUrl);
+  await page.getByText('Buka halaman ini dari detail pelayanan.',{exact:true}).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('UI 2E smoke: OK');
+}finally{
+  await browser?.close();
+  server.close();
+}

@@ -1,0 +1,75 @@
+.msa-invitations #partners-root {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.msa-invitations :is(.inv-summary, .inv-list, .inv-facts, .inv-form, .inv-previews) {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.msa-invitations :is(.inv-summary, .inv-facts) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.msa-invitations :is(.inv-summary, .inv-trigger) { margin-bottom: var(--space-3); }
+.msa-invitations :is(.inv-summary, .inv-facts) dd { margin: 0; }
+.msa-invitations .inv-summary dd { font: var(--type-title); }
+.msa-invitations :is(.inv-summary, .inv-facts) dt { font-weight: 600; }
+.msa-invitations .inv-list { list-style: none; padding: 0; }
+.msa-invitations .inv-card { display: grid; gap: var(--space-2); }
+.msa-invitations :is(.inv-card h2, .inv-dialog h2, .inv-previews h3, .inv-message) { margin: 0; }
+.msa-invitations .inv-card h2 { font: var(--type-title); }
+.msa-invitations .inv-table-wrap { display: none; }
+
+.msa-invitations :is(.inv-actions, .inv-status) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.msa-invitations .inv-status svg { width: 1em; height: 1em; flex: none; }
+.msa-invitations .inv-actions .ui-btn { white-space: normal; text-align: left; }
+.msa-invitations :is(.ui-btn, select, textarea, .inv-choice) { min-height: 48px; max-width: 100%; }
+.msa-invitations .ptn-head .ui-btn { min-width: 48px; }
+.msa-invitations :is(.ui-btn, select, textarea, input, .inv-table-wrap):focus-visible,
+.msa-invitations .inv-choice:has(input:focus-visible) {
+  outline: 3px solid var(--focus-ring, #1d5f99);
+  outline-offset: 2px;
+}
+
+.msa-invitations .inv-dialog {
+  box-sizing: border-box;
+  width: min(38rem, calc(100% - 2rem));
+  max-height: min(85vh, 48rem);
+  padding: var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface, #fff);
+  color: inherit;
+  overflow: auto;
+}
+
+.msa-invitations .inv-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.msa-invitations .inv-form fieldset { min-width: 0; margin: 0; }
+.msa-invitations .inv-form > .inv-fields { border: 0; padding: 0; display: grid; gap: var(--space-2); }
+.msa-invitations .inv-choice { display: flex; align-items: center; gap: var(--space-2); }
+.msa-invitations .inv-choice input { flex: none; }
+.msa-invitations .inv-message { white-space: pre-wrap; }
+.msa-invitations .inv-feedback:not(:empty) { margin-bottom: var(--space-3); }
+
+@media (min-width: 1024px) {
+  .msa-invitations .inv-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .msa-invitations .inv-list { display: none; }
+  .msa-invitations .inv-table-wrap { display: block; overflow-x: auto; }
+  .msa-invitations .inv-table { width: 100%; border-collapse: collapse; }
+  .msa-invitations .inv-table :is(th, td) {
+    padding: var(--space-2);
+    border-bottom: 1px solid var(--control-border);
+    text-align: left;
+    vertical-align: top;
+  }
+}

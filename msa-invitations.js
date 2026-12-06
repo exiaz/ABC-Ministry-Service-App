@@ -1,0 +1,277 @@
+import {msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+
+const root=document.getElementById('partners-root');
+const params=new URLSearchParams(location.search);
+const org=params.get('org')?.trim(),eventId=params.get('event')?.trim();
+const base='/api/stage9a/organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId)+'/invitations';
+const denied='Akun Anda tidak punya izin mengelola undangan pelayanan ini.';
+const contactDenied='Akun Anda tidak punya izin membuka kontak relawan.';
+const genericError='Permintaan gagal. Silakan coba lagi.';
+const messages={draft:'Draf','opened-by-staff':'Dibuka staf','marked-sent':'Ditandai terkirim',failed:'Gagal'};
+const statuses={pending:'Menunggu',accepted:'Bersedia',declined:'Tidak bisa',tentative:'Mungkin',expired:'Kedaluwarsa'};
+const channels={whatsapp:'WhatsApp',email:'Email'};
+const actions={'mark-sent':'Tandai sudah dikirim','mark-failed':'Tandai gagal',remind:'Kirim pengingat',rsvp:'Catat jawaban'};
+const labels=['Pesan','Undangan','Penugasan','Kehadiran'];
+const esc=uiEsc;
+const pathFor=uid=>'/'+encodeURIComponent(uid);
+const button=(label,attrs='')=>`<button type="button" class="ui-btn ui-btn--secondary" ${attrs}>${label}</button>`;
+const icon=name=>`<span aria-hidden="true">${uiIcon(name)}</span>`;
+const state=(message,error=false)=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}">
+  <span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><p class="ui-state__text">${esc(message)}</p></div>`;
+const loading=message=>`<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span>
+  <p class="ui-state__text">${message}</p></div>`;
+const badge=(label,symbol)=>`<span class="inv-status">${icon(symbol)}${label}</span>`;
+const reload=label=>button(label,'data-reload');
+let invitations=[];
+
+root.innerHTML=`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">${uiIcon('arrow-left')}</a>
+  <div class="ptn-title"><h1>Undangan relawan</h1></div></header>
+  <div class="inv-feedback" tabindex="-1" aria-live="polite"></div><div id="inv-content"></div>`;
+const content=root.querySelector('#inv-content'),feedback=root.querySelector('.inv-feedback');
+
+async function request(path='',body){
+  const response=await msaFetch(base+path,{
+    signal:AbortSignal.timeout(30000),
+    ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  });
+  const data=await response.json().catch(()=>null);
+  if(!response.ok){
+    const permissionMessage=path.endsWith('/open')&&response.status===403?contactDenied:denied;
+    const message=[401,403].includes(response.status)?permissionMessage:data?.error||genericError;
+    throw Object.assign(new Error(message),{status:response.status});
+  }
+  if(!data)throw new Error(genericError);
+  return data;
+}
+
+const errorText=error=>error instanceof TypeError||error.name==='TimeoutError'?'Server tidak menjawab. Silakan coba lagi.':error.message;
+const permissionError=error=>[401,403].includes(error.status);
+
+function rowActions(row,index){
+  const {messageStatus:message,invitationStatus:status,channel,displayName}=row;
+  const allowed=[];
+  if(['draft','opened-by-staff','failed'].includes(message))allowed.push(['open',channel==='email'?'Buka email':'Buka WhatsApp']);
+  if(message==='opened-by-staff')allowed.push(['mark-sent',actions['mark-sent']]);
+  if(['opened-by-staff','marked-sent'].includes(message))allowed.push(['mark-failed',actions['mark-failed']]);
+  if(['pending','tentative'].includes(status)&&['marked-sent','failed'].includes(message))allowed.push(['remind',actions.remind]);
+  allowed.push(['rsvp',actions.rsvp]);
+  return `<div class="inv-actions">${allowed.map(([action,label])=>button(label,
+    `data-action="${action}" data-row="${index}" aria-label="${esc(label+' untuk '+displayName)}"`)).join('')}</div>`;
+}
+
+function rowDetails(row){
+  const active=row.assignment?.status==='active';
+  return [
+    badge(messages[row.messageStatus]??'—',row.messageStatus==='failed'?'circle-alert':row.messageStatus==='marked-sent'?'circle-check':'info'),
+    badge(statuses[row.invitationStatus]??'—',row.invitationStatus==='accepted'?'circle-check':'info'),
+    badge(active?'Aktif':'—',active?'circle-check':'info'),
+    badge('Belum dicatat','info')
+  ];
+}
+
+function renderList(counts){
+  const cards=[],rows=[];
+  invitations.forEach((row,index)=>{
+    const values=rowDetails(row),controls=rowActions(row,index),name=esc(row.displayName);
+    const channel=channels[row.channel]??'—';
+    const reminder=row.reminderCount>0?`<br>Pengingat ke-${esc(row.reminderCount)}`:'';
+    cards.push(`<li class="ui-card inv-card"><h2>${name}</h2><div><strong>Kanal</strong> ${channel}${reminder}</div>
+      <dl class="inv-facts">${labels.map((label,i)=>`<div><dt>${label}</dt><dd>${values[i]}</dd></div>`).join('')}</dl>${controls}</li>`);
+    rows.push(`<tr><th scope="row">${name}</th><td>${channel}${reminder}</td>${values.map(value=>`<td>${value}</td>`).join('')}<td>${controls}</td></tr>`);
+  });
+  const summary=`<dl class="ui-card inv-summary" aria-label="Ringkasan undangan">${Object.entries(statuses)
+    .map(([key,label])=>`<div><dt>${label}</dt><dd>${esc(counts[key]??0)}</dd></div>`).join('')}</dl>`;
+  content.innerHTML=summary+button('Undang relawan','data-invite')+
+    (rows.length?`<ul class="inv-list" aria-label="Daftar undangan">${cards.join('')}</ul>
+      <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabel undangan"><table class="inv-table"><thead><tr>
+        ${['Relawan','Kanal',...labels,'Tindakan'].map(label=>`<th scope="col">${label}</th>`).join('')}
+      </tr></thead><tbody>${rows.join('')}</tbody></table></div>`:state('Belum ada undangan untuk pelayanan ini.'));
+}
+
+function showDenied(){
+  content.innerHTML=state(denied,true);
+  root.removeAttribute('aria-busy');
+}
+
+async function loadList(){
+  content.setAttribute('aria-busy','true');
+  content.innerHTML=loading('Memuat undangan…');
+  try{
+    const data=await request();
+    invitations=data.invitations;
+    renderList(data.counts);
+  }catch(error){
+    if(permissionError(error))showDenied();
+    else content.innerHTML=state(errorText(error),true)+reload(error.status===409?'Muat ulang':'Coba lagi');
+  }finally{
+    content.removeAttribute('aria-busy');
+    root.removeAttribute('aria-busy');
+  }
+}
+
+const confirmation=()=>`<label class="ui-field"><span class="ui-field__label">Alasan (5–300 karakter)</span>
+  <textarea class="ui-input" name="reason" required minlength="5" maxlength="300" rows="2"></textarea></label>
+  <label class="inv-choice"><input type="checkbox" name="confirm" required> Saya mengonfirmasi tindakan ini.</label>`;
+
+function dialogFor(title){
+  const dialog=document.createElement('dialog');
+  dialog.className='inv-dialog';
+  dialog.setAttribute('aria-labelledby','inv-dialog-title');
+  dialog.innerHTML=`<h2 id="inv-dialog-title" tabindex="-1" autofocus>${esc(title)}</h2><form class="inv-form">
+    <div class="inv-dialog-feedback" role="alert"></div><fieldset class="inv-fields" aria-label="Detail tindakan"></fieldset>
+    <div class="inv-actions">${button('Batal','data-cancel')}<button class="ui-btn ui-btn--primary" type="submit"></button></div></form>`;
+  const form=dialog.querySelector('form'),fields=form.querySelector('.inv-fields');
+  const localFeedback=form.querySelector('.inv-dialog-feedback'),submit=form.querySelector('[type="submit"]');
+  const cancel=form.querySelector('[data-cancel]');
+  let busy=false;
+  const setBusy=value=>{
+    busy=value;
+    fields.disabled=cancel.disabled=submit.disabled=value;
+    form.setAttribute('aria-busy',String(value));
+  };
+  const onSubmit=handler=>{form.onsubmit=async event=>{
+    event.preventDefault();
+    if(busy)return;
+    const values=new FormData(form);
+    const reason=values.get('reason')?.trim();
+    if(values.has('reason')&&reason.length<5){
+      localFeedback.textContent='Tulis alasan minimal 5 karakter.';
+      form.elements.reason.focus();
+      return;
+    }
+    localFeedback.textContent='';
+    setBusy(true);
+    try{await handler(values,reason);}
+    catch(error){localFeedback.textContent=errorText(error);}
+    finally{setBusy(false);}
+  };};
+  cancel.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  root.append(dialog);
+  dialog.showModal();
+  return {dialog,fields,submit,onSubmit,setBusy,localFeedback};
+}
+
+async function finish(dialog,html,{refresh=false,conflict=false}={}){
+  dialog.close();
+  feedback.innerHTML=html+(conflict?reload('Muat ulang'):'');
+  if(refresh)await loadList();
+  feedback.focus();
+}
+
+function openExternal(url){
+  let target;
+  try{target=new URL(url);}catch{throw new Error('Tautan pesan tidak valid.');}
+  if(target.protocol==='mailto:')location.href=url;
+  else if(target.origin==='https://wa.me'&&!target.username&&!target.password)window.open(url,'_blank','noopener');
+  else throw new Error('Tautan pesan tidak valid.');
+}
+
+function act(row,action,label){
+  const {dialog,fields,submit,onSubmit}=dialogFor(label+' untuk '+row.displayName);
+  fields.innerHTML=(action==='rsvp'?`<fieldset><legend>Jawaban relawan</legend>${['accepted','declined','tentative']
+    .map(answer=>`<label class="inv-choice"><input type="radio" name="answer" value="${answer}" required> ${statuses[answer]}</label>`).join('')}</fieldset>
+    <label class="ui-field"><span class="ui-field__label">Catatan (opsional)</span>
+    <textarea class="ui-input" name="note" maxlength="300" rows="2"></textarea></label>`:
+    action==='open'?'<p>Pesan dibuka di perangkat Anda. Anda yang mengirimnya.</p>':'')+confirmation();
+  submit.textContent=label;
+  onSubmit(async(values,reason)=>{
+    const body={requestId:crypto.randomUUID(),expectedRevision:row.revision,reason,confirmed:true};
+    if(action!=='open')body.action=action;
+    if(action==='rsvp'){
+      body.answer=values.get('answer');
+      const note=values.get('note').trim();
+      if(note)body.note=note;
+    }
+    try{
+      const result=await request(pathFor(row.volunteerUid)+(action==='open'?'/open':''),body);
+      if(action==='open')openExternal(result.url);
+    }catch(error){
+      await finish(dialog,state(errorText(error),true),{conflict:error.status===409});
+      return;
+    }
+    const message=action==='open'?'Pembukaan pesan dicatat. Kirim pesan dari aplikasi di perangkat Anda.':'Perubahan undangan disimpan.';
+    await finish(dialog,state(message),{refresh:true});
+  });
+}
+
+const candidateLabel=candidate=>[candidate.invited?'Sudah diundang':'',
+  candidate.reason==='inactive'?'Tidak aktif':candidate.reason==='consent'?'Belum setuju dihubungi':''].filter(Boolean).join(' · ');
+
+async function invite(){
+  const {dialog,fields,submit,onSubmit,setBusy,localFeedback}=dialogFor('Undang relawan');
+  const loadCandidates=async()=>{
+    fields.innerHTML=loading('Memuat calon relawan…');
+    localFeedback.textContent='';
+    setBusy(true);
+    let candidates;
+    try{({candidates}=await request('/candidates'));}
+    catch(error){
+      setBusy(false);
+      submit.hidden=true;
+      fields.innerHTML=state(errorText(error),true)+(permissionError(error)?'':button(error.status===409?'Muat ulang':'Coba lagi','data-candidates-retry'));
+      fields.querySelector('[data-candidates-retry]')?.addEventListener('click',loadCandidates);
+      return;
+    }
+    setBusy(false);
+    submit.hidden=!candidates.some(candidate=>candidate.eligible&&!candidate.invited);
+    submit.textContent='Pratinjau pesan';
+    fields.innerHTML=candidates.length?candidates.map((candidate,i)=>{
+      const available=candidate.eligible&&!candidate.invited;
+      const name=esc(candidate.displayName),status=candidateLabel(candidate);
+      return `<div class="ui-card"><label class="inv-choice"><input type="checkbox" name="candidate" value="${i}" ${available?'':'disabled'}>
+        <span>${name}${status?` <span class="inv-status">${icon('info')}${status}</span>`:''}</span></label>
+        ${available?`<label class="ui-field"><span class="ui-field__label">Kanal untuk ${name}</span><select class="ui-select" name="channel-${i}">
+          <option value="whatsapp">WhatsApp</option><option value="email"${candidate.preferredChannel==='email'?' selected':''}>Email</option></select></label>`:''}</div>`;
+    }).join(''):state('Tidak ada calon relawan.');
+    onSubmit(async values=>{
+      const selected=values.getAll('candidate').map(i=>({...candidates[Number(i)],channel:values.get('channel-'+i)}));
+      if(!selected.length)throw new Error('Pilih minimal satu relawan.');
+      const previews=[];
+      for(const person of selected){
+        try{previews.push(await request(pathFor(person.uid)+'/preview?channel='+person.channel));}
+        catch(error){
+          localFeedback.textContent=person.displayName+' — '+errorText(error);
+          if(error.status===409)await finish(dialog,state(localFeedback.textContent,true),{conflict:true});
+          return;
+        }
+      }
+      fields.innerHTML=`<div class="inv-previews">${previews.map((preview,i)=>`<section class="ui-card">
+        <h3>${esc(selected[i].displayName)} · ${channels[selected[i].channel]}</h3>
+        ${preview.subject?`<p><strong>Subjek</strong> ${esc(preview.subject)}</p>`:''}
+        <p class="inv-message">${esc(preview.text)}</p></section>`).join('')}</div>`+confirmation();
+      submit.textContent='Buat undangan';
+      onSubmit(async(_values,reason)=>{
+        const results=[];
+        let conflict=false;
+        for(const person of selected){
+          let message='Undangan dibuat.';
+          try{
+            await request(pathFor(person.uid),{requestId:crypto.randomUUID(),expectedRevision:0,reason,confirmed:true,action:'create',channel:person.channel});
+          }catch(error){message=errorText(error);conflict ||= error.status===409;}
+          results.push(`<li><strong>${esc(person.displayName)}</strong> — ${esc(message)}</li>`);
+        }
+        await finish(dialog,`<ul aria-label="Hasil pembuatan undangan">${results.join('')}</ul>`,{refresh:true,conflict});
+      });
+      submit.focus();
+    });
+  };
+  await loadCandidates();
+}
+
+root.addEventListener('click',event=>{
+  const control=event.target.closest('button');
+  if(!control)return;
+  if(control.hasAttribute('data-reload')){
+    feedback.innerHTML='';
+    void loadList();
+  }else if(control.hasAttribute('data-invite'))void invite();
+  else if(control.dataset.action)act(invitations[Number(control.dataset.row)],control.dataset.action,control.textContent);
+});
+
+if(org&&eventId)void resumeMsaSession(loadList,{onDenied:showDenied});
+else{
+  root.removeAttribute('aria-busy');
+  content.innerHTML=state('Buka halaman ini dari detail pelayanan.',true);
+}

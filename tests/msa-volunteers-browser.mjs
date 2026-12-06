@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {readFile} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+
+const require=createRequire(import.meta.url);
+let chromium;
+try{({chromium}=require('playwright'));}catch{
+  ({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));
+}
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const types={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
+const server=http.createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  const file=path.resolve(root,'.'+url.pathname);
+  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+  try{
+    let body=await readFile(file);
+    if(file.endsWith('.html')){
+      body=Buffer.from(String(body).replace('<body ','<body data-msa-portal="true" ')
+        .replace('</head>','<style>#msa-navigation{display:none!important}</style></head>'));
+    }
+    res.writeHead(200,{'Content-Type':types[path.extname(file)]??'application/octet-stream'}).end(body);
+  }catch{res.writeHead(404).end();}
+});
+
+const org='test-org',base='/api/stage9a/organizations/'+org+'/volunteers';
+const json=(route,status,value)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(value)});
+const volunteers=[
+  {id:'v-budi',uid:'v-budi',displayName:'Budi Santoso',status:'active',interests:['Musik'],skills:['Gitar'],preferredChannel:'whatsapp',contactAllowed:true,revision:3,updatedAt:1760000000000},
+  {id:'v-siti',uid:'v-siti',displayName:'Siti Aminah',status:'inactive',interests:['Cerita'],skills:['Boneka'],preferredChannel:'email',contactAllowed:false,revision:1,updatedAt:1759000000000}
+];
+const detailsByUid={
+  'v-budi':{
+    volunteer:{...volunteers[0],consent:{contact:true,note:'Setuju via formulir',recordedAt:1760000000000,recordedByReference:'ref123'},createdAt:1750000000000},
+    assignments:[{id:'asg-1',type:'event-team',resource:{type:'event',id:'evt-1',organizationId:org},validFrom:1760000000000,validUntil:1762000000000,status:'active'}],
+    invitations:[{id:'inv-1',eventId:'evt-1',channel:'whatsapp',messageStatus:'marked-sent',invitationStatus:'accepted',updatedAt:1760500000000}]
+  },
+  'v-siti':{
+    volunteer:{...volunteers[1],consent:{contact:false,note:'',recordedAt:1759000000000,recordedByReference:'ref456'},createdAt:1750000000000},
+    assignments:[],
+    invitations:[]
+  },
+  'v-new':{
+    volunteer:{id:'v-new',uid:'v-new',displayName:'Andi Pratama',status:'active',interests:[],skills:[],preferredChannel:'none',contactAllowed:false,revision:1,updatedAt:1761000000000,consent:{contact:false,note:'',recordedAt:1761000000000,recordedByReference:'ref789'},createdAt:1761000000000},
+    assignments:[],
+    invitations:[]
+  }
+};
+
+const requests=[],contactRequests=[],savePosts=[];
+let denied=false,contactDenied=false,browser;
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin='http://127.0.0.1:'+server.address().port;
+
+try{
+  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const page=await browser.newPage({locale:'id-ID',viewport:{width:360,height:800}});
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+
+  await page.route('**/api/**',route=>{
+    const url=new URL(route.request().url());
+    const pathname=url.pathname.replace('/api/portal/dispatch','');
+    const method=route.request().method();
+    if(pathname==='/api/portal/session')return json(route,200,{
+      uid:'u1',role:'admin',expiresAt:Date.now()+3.6e6,modules:[],
+      organizations:[{id:org,name:'Organisasi Uji',status:'active',modules:[{href:'/msa-volunteers.html',label:'Relawan'}]}]
+    });
+    if(pathname==='/api/stage9a/organizations')return json(route,200,{
+      organizations:[{id:org,name:'Organisasi Uji',permissions:['volunteers:read','volunteers:write','volunteer-contact:read']}]
+    });
+    if(pathname===base&&method==='GET'){
+      requests.push(pathname+url.search);
+      if(denied)return json(route,403,{error:'Akun Anda tidak punya izin untuk melihat direktori relawan.'});
+      return json(route,200,{activeCount:1,volunteers});
+    }
+    if(pathname===base+'/candidates'&&method==='GET'){
+      requests.push(pathname+url.search);
+      return json(route,200,{accounts:[{uid:'v-new',displayName:'Andi Pratama',hasProfile:false}]});
+    }
+    const contactMatch=pathname.match(new RegExp('^'+base+'/([^/]+)/contact$'));
+    if(contactMatch&&method==='GET'){
+      contactRequests.push(pathname);
+      if(contactDenied)return json(route,403,{error:'Kontak hanya untuk akun berizin.'});
+      return json(route,200,{contact:{uid:contactMatch[1],whatsapp:'+6281234567890',email:'budi@example.test',revision:2}});
+    }
+    const detailMatch=pathname.match(new RegExp('^'+base+'/([^/]+)$'));
+    if(detailMatch&&method==='GET'){
+      requests.push(pathname);
+      const data=detailsByUid[detailMatch[1]];
+      return data?json(route,200,data):json(route,404,{error:'Relawan tidak ditemukan.'});
+    }
+    if(detailMatch&&method==='POST'){
+      const body=JSON.parse(route.request().postData()||'{}');
+      savePosts.push({pathname,body});
+      return json(route,200,{updated:true,id:detailMatch[1],revision:(body.expectedRevision??0)+1});
+    }
+    return json(route,404,{error:'Tidak ada.'});
+  });
+
+  const layout=async name=>{
+    for(const [width,height] of [[360,800],[768,900],[1365,900]]){
+      await page.setViewportSize({width,height});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false,`${name}: overflow at ${width}px`);
+      assert.deepEqual(await page.locator('#partners-root :is(.ui-btn,button,select,.ui-input):visible')
+        .evaluateAll(controls=>controls.filter(control=>control.getBoundingClientRect().height<47.5).map(control=>control.id||control.textContent.trim())),[],`${name}: targets under 48px at ${width}px`);
+    }
+    await page.setViewportSize({width:360,height:800});
+  };
+
+  await page.goto(origin+'/msa-volunteers.html');
+  await page.getByRole('heading',{name:'Relawan',exact:true}).waitFor();
+  await page.getByText('1 relawan aktif').waitFor();
+  await page.locator('.vol-card strong',{hasText:'Budi Santoso'}).waitFor();
+  await page.locator('.vol-card strong',{hasText:'Siti Aminah'}).waitFor();
+  await page.getByText('Boleh dihubungi: Ya').waitFor();
+  await page.getByText('Boleh dihubungi: Tidak').waitFor();
+  await layout('Daftar');
+
+  await page.getByLabel('Cari nama',{exact:true}).fill('Budi');
+  await page.getByLabel('Status',{exact:true}).selectOption('active');
+  await page.getByLabel('Kanal',{exact:true}).selectOption('whatsapp');
+  await page.getByLabel('Minat',{exact:true}).fill('Musik');
+  await page.getByRole('button',{name:'Terapkan filter',exact:true}).click();
+  await page.waitForTimeout(150);
+  assert.equal(requests.at(-1),base+'?q=Budi&status=active&interest=Musik&channel=whatsapp');
+
+  await page.getByRole('button',{name:'Detail Budi Santoso',exact:true}).click();
+  await page.getByRole('heading',{name:'Budi Santoso',exact:true}).waitFor();
+  assert.equal(contactRequests.length,0);
+  await page.getByText('Status pesan').waitFor();
+  await page.getByText('Ditandai terkirim').waitFor();
+  await page.getByText('Status undangan').waitFor();
+  await page.getByText('Bersedia').waitFor();
+  assert.equal(await page.locator('a[href="/msa-invitations.html?org=test-org&event=evt-1"]').count(),1);
+  await layout('Detail');
+
+  await page.getByRole('button',{name:'Tampilkan kontak',exact:true}).click();
+  await page.getByText('+6281234567890').waitFor();
+  await page.getByText('budi@example.test').waitFor();
+  assert.equal(contactRequests.length,1);
+
+  await page.getByLabel('Minat (pisahkan dengan koma)',{exact:true}).fill('Musik, Boneka, Musik');
+  await page.getByLabel('Alasan perubahan',{exact:true}).fill('Perbarui minat relawan');
+  await page.getByLabel('Saya mengonfirmasi perubahan data relawan ini.',{exact:true}).check();
+  await page.getByRole('button',{name:'Simpan profil',exact:true}).click();
+  await page.getByText('Data relawan berhasil disimpan.').waitFor();
+  const saved=savePosts.at(-1).body;
+  assert.match(saved.requestId,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  assert.equal(saved.expectedRevision,3);
+  assert.equal(saved.reason,'Perbarui minat relawan');
+  assert.equal(saved.confirmed,true);
+  assert.deepEqual(saved.interests,['Musik','Boneka']);
+
+  contactDenied=true;
+  await page.getByRole('button',{name:'Kembali ke daftar',exact:true}).click();
+  await page.getByRole('button',{name:'Detail Siti Aminah',exact:true}).click();
+  await page.getByRole('heading',{name:'Siti Aminah',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Tampilkan kontak',exact:true}).click();
+  await page.getByText('Kontak hanya untuk akun berizin.').waitFor();
+
+  await page.getByRole('button',{name:'Kembali ke daftar',exact:true}).click();
+  await page.getByRole('button',{name:'Tambah relawan',exact:true}).click();
+  await page.getByLabel('Cari akun relawan',{exact:true}).fill('Andi');
+  await page.getByRole('button',{name:'Cari akun',exact:true}).click();
+  await page.getByRole('button',{name:'Pilih Andi Pratama',exact:true}).click();
+  await page.getByLabel('Alasan perubahan',{exact:true}).fill('Daftarkan relawan baru');
+  await page.getByLabel('Saya mengonfirmasi perubahan data relawan ini.',{exact:true}).check();
+  await page.getByRole('button',{name:'Simpan profil',exact:true}).click();
+  await page.getByText('Data relawan berhasil disimpan.').waitFor();
+  assert.equal(savePosts.at(-1).body.expectedRevision,0);
+  assert.equal(savePosts.at(-1).body.listedHere,true);
+
+  denied=true;
+  await page.goto(origin+'/msa-volunteers.html');
+  await page.getByRole('alert').getByText('Akun Anda tidak punya izin untuk melihat direktori relawan.').waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('UI 2D smoke: OK');
+}finally{
+  await browser?.close();
+  server.close();
+}
