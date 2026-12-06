@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {authzFixture,coreOrgA} from './msa-authz-fixture.mjs';
+
+const require=createRequire(import.meta.url);let chromium;
+try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
+
+// 2D-verify Chrome e2e for the volunteer directory page (fictional data, test-* namespace).
+const volunteerName='Relawan Uji Satu';
+const phone='+628123459999',mail='ui-relawan@example.test';
+const control=(patch={})=>({requestId:randomUUID(),expectedRevision:0,reason:'Perubahan relawan fiktif',confirmed:true,...patch});
+const profile=(patch={})=>control({status:'active',interests:['Musik'],skills:['Gitar'],preferredChannel:'whatsapp',consent:{contact:true,note:'Setuju dihubungi'},...patch});
+const base='/api/stage9a/organizations/'+coreOrgA+'/volunteers';
+
+test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact reveal, profile edit and denied view',{timeout:240000},async t=>{
+  const f=await authzFixture(t),manager=await f.account(),volunteer=await f.account(),viewer=await f.account();
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
+  await f.root.collection('msaAccounts').doc(volunteer.uid).update({fullName:volunteerName});
+  await f.putGrant('volui-manager',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  await f.putGrant('volui-member',volunteer.uid,'volunteer',f.orgScope(coreOrgA));
+  await f.putGrant('volui-viewer',viewer.uid,'org-viewer',f.orgScope(coreOrgA));
+  for(const u of [manager,viewer])assert.equal((await f.grant(u,coreOrgA,'viewer')).status,200);
+
+  const session=await f.signIn(manager),vPath=base+'/'+volunteer.uid;
+  assert.equal((await f.request(vPath,profile(),session.token)).status,200);
+  assert.equal((await f.request(vPath+'/contact',control({whatsapp:phone,email:mail}),session.token)).status,200);
+  await f.root.collection('msaAssignments').doc('tugas-relawan-ui').set({
+    id:'tugas-relawan-ui',uid:volunteer.uid,type:'event-pic',
+    resource:{type:'event',id:'e-ui',organizationId:coreOrgA},
+    status:'active',validFrom:Date.parse('2026-03-01T00:00:00Z'),validUntil:Date.parse('2026-04-01T00:00:00Z')
+  });
+
+  const login=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return l.cookie;};
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  try{
+    const open=async cookie=>{
+      const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});
+      await context.addCookies([{name:cookie.split('=')[0],value:cookie.slice(cookie.indexOf('=')+1),url:f.portalBase}]);
+      const page=await context.newPage(),errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      return {context,page,errors};
+    };
+    const noOverflow=async(page,name)=>{
+      for(const [width,height] of [[360,800],[768,1024],[1365,900]]){
+        await page.setViewportSize({width,height});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${name}: overflow at ${width}px`);
+      }
+      await page.setViewportSize({width:360,height:800});
+    };
+
+    // Manager: open volunteer directory via #modul nav.
+    const m=await open(await login(manager)),page=m.page;
+    await page.goto(f.portalBase+'/msa-events.html');
+    await page.locator('#modul > summary').click();
+    const link=page.locator('#msa-navigation a[href="/msa-volunteers.html"]',{hasText:'Relawan'});
+    await link.first().waitFor({state:'visible'});
+    await Promise.all([page.waitForURL('**/msa-volunteers.html'),link.first().click()]);
+    await page.getByRole('heading',{name:'Relawan',exact:true}).waitFor();
+    await page.locator('.vol-summary').waitFor();
+
+    // List assertions: count, volunteer name, contact consent, no contact leakage.
+    assert.match(await page.locator('.vol-summary').innerText(),/1\s+relawan aktif/);
+    const card=page.locator('.vol-card',{hasText:volunteerName});
+    await card.waitFor();
+    assert.ok((await card.innerText()).includes('Boleh dihubungi: Ya'));
+    const listHtml=await page.evaluate(()=>document.body.innerHTML);
+    assert.equal(listHtml.includes(phone),false);
+    assert.equal(listHtml.includes(mail),false);
+    await noOverflow(page,'Relawan list');
+
+    // Filter to inactive -> empty state, then reset to all.
+    await page.getByLabel('Status',{exact:true}).selectOption('inactive');
+    await page.getByRole('button',{name:'Terapkan filter',exact:true}).click();
+    await page.getByText('Tidak ada relawan yang cocok dengan filter.').waitFor();
+    await page.getByLabel('Status',{exact:true}).selectOption('');
+    await page.getByRole('button',{name:'Terapkan filter',exact:true}).click();
+    await card.waitFor();
+
+    // Open detail: hash route, assignment history, contact still hidden until requested.
+    await page.getByRole('button',{name:`Detail ${volunteerName}`,exact:true}).click();
+    await page.getByRole('heading',{name:volunteerName,exact:true}).waitFor();
+    assert.ok((await page.evaluate(()=>location.hash)).startsWith('#relawan='));
+    assert.ok((await page.locator('section[aria-labelledby="vol-assignments-heading"]').innerText()).includes('event-pic'));
+    const detailHtml=await page.evaluate(()=>document.body.innerHTML);
+    assert.equal(detailHtml.includes(phone),false);
+    assert.equal(detailHtml.includes(mail),false);
+
+    // Reveal separate contact on demand.
+    await page.getByRole('button',{name:'Tampilkan kontak',exact:true}).click();
+    const contactPanel=page.locator('section[aria-labelledby="vol-contact-heading"]');
+    await contactPanel.getByText(phone,{exact:true}).waitFor();
+    await contactPanel.getByText(mail,{exact:true}).waitFor();
+
+    // Edit profile interests and verify persistence via HTTP detail.
+    const form=page.locator('form[data-form="profile"]');
+    await form.locator('input[name="interests"]').fill('Musik, Doa');
+    await form.locator('textarea[name="reason"]').fill('Perbarui minat relawan fiktif');
+    await form.locator('input[name="confirmed"]').check();
+    await form.getByRole('button',{name:'Simpan profil',exact:true}).click();
+    await page.getByText('Data relawan berhasil disimpan.').waitFor();
+    const updated=await (await f.request(vPath,undefined,session.token)).json();
+    assert.deepEqual(updated.volunteer.interests,['Musik','Doa']);
+    assert.ok(updated.volunteer.revision>1);
+    await noOverflow(page,'Relawan detail');
+    assert.deepEqual(m.errors,[],'manager pageerror');
+    await m.context.close();
+
+    // Viewer without volunteers:read: no nav link and no volunteer data on direct navigation.
+    const v=await open(await login(viewer));
+    await v.page.goto(f.portalBase+'/msa-events.html');
+    await v.page.locator('#modul > summary').click();
+    assert.equal(await v.page.locator('#msa-navigation a[href="/msa-volunteers.html"]').count(),0);
+    assert.equal(await v.page.locator('#msa-navigation a',{hasText:'Relawan'}).count(),0);
+    const res=await v.page.goto(f.portalBase+'/msa-volunteers.html');
+    if(res&&res.status()<400&&v.page.url().includes('/msa-volunteers.html')){
+      await v.page.getByText('Akun Anda tidak punya izin untuk melihat direktori relawan.').waitFor();
+    }
+    const viewerHtml=await v.page.evaluate(()=>document.body.innerHTML);
+    assert.equal(viewerHtml.includes(volunteerName),false);
+    assert.equal(viewerHtml.includes(phone),false);
+    assert.deepEqual(v.errors,[],'viewer pageerror');
+    await v.context.close();
+  }finally{await browser.close();}
+});

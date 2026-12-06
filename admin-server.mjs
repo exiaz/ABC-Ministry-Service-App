@@ -91,7 +91,7 @@ export function createAdminServer({adminAuthentication,pairing,portal=false}){
       const candidate=url.pathname==='/'?'msa-portal.html':url.pathname.slice(1);
       const file=url.pathname==='/mentor-account.css'?'mentor-account.css':portal&&portalAssets.has(candidate)?candidate:assets.get(url.pathname);
       // Rundown pages take ?org=&event= ids read only by the page script; every API call is still authorized per request.
-      if(!file||url.search&&!['/msa-rundown.html','/msa-rundown-field.html'].includes(url.pathname)){send(404,'Tidak ditemukan.');return;}
+      if(!file||url.search&&!['/msa-rundown.html','/msa-rundown-field.html','/msa-invitations.html'].includes(url.pathname)){send(404,'Tidak ditemukan.');return;}
       let content;try{content=await readFile(path.join(root,file));}catch(e){if(e.code==='ENOENT'){send(404,'Tidak ditemukan.');return;}throw e;}
       if(portal&&file.endsWith('.html'))content=content.toString().replace(/<body\b/, '<body data-msa-portal="true"');
       if(portal&&file.endsWith('.html')&&file!=='msa-portal.html')content=content.toString().replace('</head>','<link rel="stylesheet" href="/msa-shell.css"></head>');
