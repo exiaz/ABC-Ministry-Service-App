@@ -145,7 +145,7 @@ export async function storiesRoute({req,url,authorization,local,adminAuthenticat
 
 // Rundown bodies carry up to 60 items, so they get a larger body limit than the 4 KB default.
 export async function rundownRoute({req,url,authorization,local,adminAuthentication,send}){
-  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/events\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/rundown(?:\/(create|publish|restore|field|versions)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/events\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/rundown(?:\/(create|publish|restore|field|versions|workbook)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
   if(!match)return false;
   const [,org,eventId,action,number]=match,a1=adminAuthentication?.a1,api=a1?.rundown;
   if(!local||!api)fail(503,'Susunan acara uji tidak aktif.');
@@ -159,6 +159,7 @@ export async function rundownRoute({req,url,authorization,local,adminAuthenticat
     if(number!==undefined&&action!=='versions')fail(404,'Tidak ditemukan.');
     if(!action){send(200,await api.get(actor,org,eventId));return true;}
     if(action==='field'){send(200,await api.field(actor,org,eventId));return true;}
+    if(action==='workbook'&&number===undefined){sendWorkbook(send,await api.workbook(actor,org,eventId),'perencanaan-'+eventId+'.xlsx');return true;}
     if(action==='versions'){send(200,number===undefined?await api.versions(actor,org,eventId):await api.version(actor,org,eventId,Number(number)));return true;}
   }
   if(req.method==='POST'&&number===undefined){

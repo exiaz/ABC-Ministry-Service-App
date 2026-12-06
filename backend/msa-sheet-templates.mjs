@@ -205,4 +205,34 @@ export function templateSheets(kind){
   if(!['planning','history','attendance'].includes(kind))throw Error('Jenis template tidak valid.');
   return {schemaVersion,format:`${kind==='history'?'riwayat':kind==='attendance'?'absensi':'planning'}-v2`,definedNames:names,sheets:({planning,history,attendance})[kind]()};
 }
+
+// Fills the planning template with one event (spec 2H-b §2). Pure: no Firestore, no contact data is ever read.
+// data: {event, organizationName, programName, picLabel, storyNames[], rundown|null, team|null}
+//   event: msaServiceEvents fields (id,name,startDate,startTime,venue,theme,partnerSnapshot{name},documentationUrl,activityType,targetChildren,targetAdults,childrenServed,adultsServed,evaluation,followUp,timeNotes)
+//   rundown: {header,itemOrder,items,groups,supplies,evaluation}; team: [{name,role,id}]
+export function planningWorkbook(data){
+  const spec=templateSheets('planning'),by=n=>spec.sheets.find(s=>s.name===n);
+  const txt=v=>typeof v==='string'&&v.trim()?v:null,num=v=>Number.isFinite(v)&&v>=0?v:null;
+  const clock=v=>{const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(v??'');return m?{value:(Number(m[1])*60+Number(m[2]))/1440,format:'time'}:null;};
+  const day=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v??'');return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])):null;};
+  const put=(s,r,c,v)=>at(s,r,c,[v===undefined||v===''?null:v]);
+  const e=data.event??{},r=data.rundown,h=r?.header??{};
+  const sum=by('RINGKASAN');
+  [[5,txt(data.organizationName)],[6,txt(data.programName)],[8,txt(e.name)],[9,day(e.startDate)],[10,clock(e.startTime)],[11,txt(e.partnerSnapshot?.name)],[12,null],[13,txt(e.venue)],[14,txt(data.picLabel)],[15,txt(h.timekeeper)],[16,txt(e.documentationUrl)??txt(h.documentation)],[17,txt(e.theme)],[19,txt(h.verse)],[21,txt(h.departurePlace)],[22,clock(h.departureTime)],[23,num(e.targetChildren)],[24,num(e.targetAdults)],[25,'DRAF'],[26,txt(e.id)],[37,(data.storyNames??[]).filter(txt).join(', ')],[38,txt(e.activityType)],[40,txt(e.timeNotes)]].forEach(([row,v])=>put(sum,row,2,v));
+  const run=by('RUNDOWN'),order=r?.itemOrder??[],status={pending:'Draf',approved:'Disetujui',skipped:'Dilewati'};
+  for(let row=9;row<=1008;row++){
+    const i=row-9,item=i<order.length?r.items[order[i]]:null;
+    if(!item){[1,2,6,14].forEach(c=>put(run,row,c,null));continue;}
+    put(run,row,1,i+1);put(run,row,2,txt(item.agenda));put(run,row,3,txt(item.detail));put(run,row,4,(item.pics??[]).map(p=>p.label).filter(txt).join(', '));put(run,row,5,txt(item.support));put(run,row,6,num(item.minutes));put(run,row,7,txt(item.needs));put(run,row,8,txt(item.cue));put(run,row,11,txt(item.brief));put(run,row,14,status[item.approval]??'Draf');put(run,row,15,order[i]);
+  }
+  const groups=by('KELOMPOK'),g=r?.groups??[];
+  g.forEach((x,i)=>{put(groups,4+i,2,txt(x.name));put(groups,4+i,3,txt(x.mentor));});
+  for(let row=4+g.length;row<=7;row++)put(groups,row,2,null);
+  (data.team??[]).forEach((m,i)=>{const s=by('TIM');put(s,4+i,2,txt(m.name));put(s,4+i,3,txt(m.role));put(s,4+i,6,txt(m.id));});
+  (r?.supplies??[]).forEach((x,i)=>{const s=by('KEBUTUHAN');put(s,4+i,2,txt(x.item));put(s,4+i,6,txt(x.preparedBy));put(s,4+i,7,x.ready?'Disiapkan':'Belum');put(s,4+i,8,txt(x.id));});
+  const recap=by('REKAP'),ev=r?.evaluation??[];
+  const joined=(first,lines)=>[txt(first),...lines].filter(Boolean).join('\n');
+  [[5,num(e.childrenServed)],[6,num(e.adultsServed)],[11,joined(e.evaluation,ev.map(x=>txt(x.aspect)&&txt(x.note)?`${x.aspect}: ${x.note}`:txt(x.aspect)??txt(x.note)))],[12,joined(e.followUp,ev.map(x=>txt(x.followUp)))],[13,txt(e.documentationUrl)]].forEach(([row,v])=>put(recap,row,2,v));
+  return buildWorkbook([],{sheets:spec.sheets,definedNames:spec.definedNames});
+}
 export function buildMsaTemplate(kind){const spec=templateSheets(kind);return buildWorkbook([],{sheets:spec.sheets,definedNames:spec.definedNames});}

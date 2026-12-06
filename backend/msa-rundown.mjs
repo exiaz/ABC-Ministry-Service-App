@@ -4,6 +4,8 @@ import {authProvider} from './msa-core.mjs';
 import {picName} from './msa-events.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {evaluate} from './msa-authz.mjs';
+import {planningWorkbook} from './msa-sheet-templates.mjs';
+const teamRoles={'event-pic':'PIC pelayanan','event-team':'Tim pelayanan','event-division':'Divisi'};
 
 export const LIMITS=Object.freeze({items:60,groups:30,supplies:60,evaluation:30,pics:10});
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
@@ -306,6 +308,28 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
         const n=d?.organizationId===org?d.publishedVersion:null,v=n?(await tx.get(col('msaRundownVersions').doc(eventId+'__v'+n))).data():null;
         if(!v)fail(404,'Susunan acara belum terbit.');const label=ctx.event.picMembershipId?await picName(tx,root,ctx.event.picMembershipId):undefined;await access(tx,actor,org,eventId,'rundown:read',at);
         return fieldView(v,ctx.event,label);});
+    },
+    // Read-only planning workbook (spec 2H-b). Editors get the draft, readers the published version; TIM needs team:read. Contacts are never read.
+    async workbook(actor,org,eventId){enabled();
+      const data=await db.runTransaction(async tx=>{const at=now(),ctx=await access(tx,actor,org,eventId,'rundown:read',at);
+        const can=async p=>{try{await access(tx,actor,org,eventId,p,at);return true;}catch(e){if(e.status===403)return false;throw e;}};
+        const editor=await can('rundown:edit'),team=await can('team:read'),event=ctx.event;
+        const d=(await tx.get(col('msaRundowns').doc(eventId))).data(),own=d?.organizationId===org?d:null;
+        let rundown=null;
+        if(editor)rundown=own;
+        else{const n=own?.publishedVersion,v=n?(await tx.get(col('msaRundownVersions').doc(eventId+'__v'+n))).data():null;if(!v||v.organizationId!==org)fail(404,'Susunan acara belum terbit.');rundown=v;}
+        const name=async(c,key)=>key?(await tx.get(col(c).doc(key))).data()?.name:undefined;
+        const storyNames=[];for(const s of Array.isArray(event.storyIds)?event.storyIds.slice(0,50):[]){const n=id(s)?await name('msaStories',s):undefined;if(typeof n==='string')storyNames.push(n);}
+        const out={event,organizationName:await name('msaCoreOrganizations',org),programName:event.programId?await name('msaCorePrograms',event.programId):undefined,picLabel:event.picMembershipId?await picName(tx,root,event.picMembershipId):undefined,storyNames,rundown,team:null};
+        if(team){
+          const q=col('msaAssignments').where('resource.organizationId','==',org).where('resource.id','==',eventId),rows=await tx.get(q.limit(201));
+          if(rows.size>200)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');
+          const live=rows.docs.map(x=>({...x.data(),id:x.id})).filter(a=>a.resource?.type==='event'&&typeof a.type==='string'&&a.type.startsWith('event-')&&a.status==='active'&&(typeof a.validFrom!=='number'||a.validFrom<=at)&&a.validUntil>at);
+          const accounts=new Map();for(const a of live)if(!accounts.has(a.uid))accounts.set(a.uid,(await tx.get(col('msaAccounts').doc(a.uid))).data());
+          out.team=live.map(a=>{const x=accounts.get(a.uid);return {name:x?.fullName??x?.username??'Anggota '+String(a.uid).slice(0,8),role:teamRoles[a.type]??a.type,id:a.id};}).sort((a,b)=>a.name.localeCompare(b.name,'id')||a.id.localeCompare(b.id));
+        }
+        await access(tx,actor,org,eventId,'rundown:read',at);return out;});
+      return Buffer.from(await planningWorkbook(data).arrayBuffer());
     }
   };
 }
