@@ -29,6 +29,15 @@ const profile=(patch={})=>control({status:'active',interests:['Musik'],skills:['
 const rejects=(fn,status)=>assert.rejects(fn,e=>e.status===status,String(status));
 const withVolunteer=(f,uid='v1',org='org-a')=>{f.account(uid);f.grant(uid,'volunteer',org);};
 
+test('volunteers: a reader without volunteers:write gets canWrite false on list and detail',async t=>{
+  const f=fixture(t,{role:'volunteer-reader'});withVolunteer(f);
+  f.put('msaRoles','volunteer-reader',{label:'Pembaca relawan',kind:'custom',status:'active',permissions:['volunteers:read'],allowedScopes:['organization'],revision:1});
+  f.put('msaVolunteers','v1',{id:'v1',uid:'v1',organizationIds:['org-a'],displayName:'Relawan v1',status:'active',interests:[],skills:[],preferredChannel:'none',consent:{contact:false,note:'',recordedAt:NOW,recordedBy:'user'},revision:1,createdAt:NOW,updatedAt:NOW});
+  assert.equal((await f.api.list(f.actor,'org-a')).canWrite,false);
+  assert.equal((await f.api.detail(f.actor,'org-a','v1')).canWrite,false);
+  await rejects(()=>f.api.save(f.actor,'org-a','v1',profile({expectedRevision:1})),403);
+});
+
 test('volunteers: staff create, read, update, deactivate and reactivate with idempotency and revisions',async t=>{
   const f=fixture(t),a=f.api,u=f.actor;withVolunteer(f);
   const v=profile(),first=await a.save(u,'org-a','v1',v);assert.equal(first.revision,1);assert.equal(first.id,'v1');
@@ -41,7 +50,7 @@ test('volunteers: staff create, read, update, deactivate and reactivate with ide
   await a.save(u,'org-a','v1',profile({expectedRevision:1,skills:['Gitar','Drum']}));assert.equal(f.data.get('msaVolunteers/'+first.id).consent.recordedAt,1);
   await a.save(u,'org-a','v1',profile({expectedRevision:2,consent:{contact:false}}));assert.equal(f.data.get('msaVolunteers/'+first.id).consent.recordedAt,NOW);
   await a.save(u,'org-a','v1',profile({expectedRevision:3,status:'inactive',consent:{contact:false}}));
-  const list=await a.list(u,'org-a',{status:'inactive'});assert.equal(list.activeCount,0);assert.deepEqual(list.volunteers.map(r=>[r.uid,r.contactAllowed]),[['v1',false]]);
+  const list=await a.list(u,'org-a',{status:'inactive'});assert.equal(list.activeCount,0);assert.equal(list.canWrite,true);assert.equal((await a.detail(u,'org-a','v1')).canWrite,true);assert.deepEqual(list.volunteers.map(r=>[r.uid,r.contactAllowed]),[['v1',false]]);
   await a.save(u,'org-a','v1',profile({expectedRevision:4,status:'active',consent:{contact:false}}));
   assert.equal((await a.list(u,'org-a',{q:'relawan',interest:'musik',channel:'whatsapp'})).volunteers.length,1);
   assert.equal((await a.list(u,'org-a',{interest:'tidak ada'})).volunteers.length,0);

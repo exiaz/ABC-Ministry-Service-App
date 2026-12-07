@@ -93,7 +93,7 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
       await gate(tx,actor,org,eventId,at);
       const invitations=all.map(inv=>view(inv,event,at,names,assigned.get(inv.volunteerUid))).sort((a,b)=>a.displayName.localeCompare(b.displayName,'id')||a.volunteerUid.localeCompare(b.volunteerUid)),counts={};
       for(const r of invitations)counts[r.invitationStatus]=(counts[r.invitationStatus]??0)+1;
-      return {invitations,counts};
+      return {event:{id:event.id,name:event.name,startDate:event.startDate},invitations,counts};
     });},
     async candidates(actor,org,eventId){enabled();return db.runTransaction(async tx=>{
       const at=now();await gate(tx,actor,org,eventId,at,['volunteers:read']);

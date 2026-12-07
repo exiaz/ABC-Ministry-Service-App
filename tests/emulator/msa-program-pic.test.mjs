@@ -28,7 +28,7 @@ test('2E HTTP: program PIC reads, creates and edits services in its own program 
   assert.equal((await f.get(f.eventBase(coreOrgB))).status,403);
   const catalog=await (await f.get('/api/stage9a/organizations')).json();assert.deepEqual(catalog.organizations.map(o=>[o.id,o.permissions]),[[coreOrgA,['events:read','events:create','events:edit']]]);
   const options=await (await f.get(orgBase(coreOrgA)+'/options')).json();assert.deepEqual(options.programs.map(p=>p.id),['program-a']);
-  const portal=await f.portalLogin(f.u);assert.equal(portal.response.status,200);assert.deepEqual(portal.body.organizations.find(o=>o.id===coreOrgA)?.modules.map(m=>m.href),['/msa-events.html']);
+  const portal=await f.portalLogin(f.u);assert.equal(portal.response.status,200);assert.deepEqual(portal.body.organizations.find(o=>o.id===coreOrgA)?.modules.map(m=>m.href),['/msa-events.html','/msa-recap.html']);
   // Baca detail.
   const detail=await f.get(f.eventBase(coreOrgA)+'/event-a');assert.equal(detail.status,200);assert.equal((await detail.json()).event.programId,'program-a');
   for(const id of ['event-b','event-none','missing-event'])assert.equal((await f.get(f.eventBase(coreOrgA)+'/'+id)).status,403,id);

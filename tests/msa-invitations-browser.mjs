@@ -62,7 +62,7 @@ try{
       organizations:[{...org,modules:[{href:'/msa-invitations.html',label:'Undangan'}]}]
     });
     if(pathname==='/api/stage9a/organizations')return reply(200,{organizations:[org]});
-    if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{invitations,counts:{pending:2}});
+    if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{event:{id:'test-ev',name:'Pelayanan Uji Natal',startDate:'2026-12-20'},invitations,counts:{pending:2}});
     if(req.method()==='GET'&&pathname===base+'/candidates')return reply(200,{candidates});
     if(pathname.startsWith(base+'/')){
       const suffix=pathname.slice(base.length+1);
@@ -99,6 +99,7 @@ try{
   };
 
   await page.goto(pageUrl+'&event=test-ev');
+  await page.locator('.ptn-title p',{hasText:'Pelayanan Uji Natal · 20 Desember 2026'}).waitFor();
   const draft=page.locator('.inv-list li').filter({hasText:'Budi Santoso'});
   for(const value of ['Pesan','Undangan','Penugasan','Kehadiran','Draf','Menunggu','Belum dicatat']){
     await draft.getByText(value,{exact:true}).waitFor();

@@ -62,6 +62,8 @@ test('2E Chrome: invite volunteers, open WhatsApp, record sending and RSVP, deny
         page.locator('#event-list [data-event="'+eventId+'"]').click()
       ]);
       await page.locator('#event-detail').getByRole('heading',{name:eventName,exact:true}).waitFor();
+      // The detail fires follow-up requests (rundown/field); closing mid-request leaves a transaction open and db.terminate() in teardown hangs.
+      await page.waitForLoadState('networkidle');
       return result.status();
     };
     const link=page=>page.locator('#event-invitations').getByRole('link',{name:'Kelola undangan',exact:true});

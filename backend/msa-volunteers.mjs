@@ -73,8 +73,8 @@ export function createMsaVolunteers({db,root,auth,core,assertLocal=()=>{},now=Da
     async list(actor,org,filter={}){enabled();
       if(!filter||Object.keys(filter).some(k=>!['q','status','interest','channel'].includes(k))||Object.values(filter).some(v=>!text(v,0,120))||filter.status&&!['active','inactive'].includes(filter.status)||filter.channel&&!channels.includes(filter.channel))fail(400,'Parameter relawan tidak valid.');
       return db.runTransaction(async tx=>{const at=now();await access(tx,actor,org,'volunteers:read',at);
-        const all=await rows(tx,col('msaVolunteers').where('organizationIds','array-contains',org));await access(tx,actor,org,'volunteers:read',at);
-        return {activeCount:all.filter(r=>r.status==='active').length,volunteers:all.filter(r=>(!filter.q||normalized(r.displayName).includes(normalized(filter.q)))&&(!filter.status||r.status===filter.status)&&(!filter.channel||r.preferredChannel===filter.channel)&&(!filter.interest||r.interests.some(i=>normalized(i)===normalized(filter.interest)))).map(listView).sort((a,b)=>a.displayName.localeCompare(b.displayName,'id')||a.uid.localeCompare(b.uid))};
+        const all=await rows(tx,col('msaVolunteers').where('organizationIds','array-contains',org));const input=await access(tx,actor,org,'volunteers:read',at);
+        return {activeCount:all.filter(r=>r.status==='active').length,canWrite:evaluate({...input,permission:'volunteers:write'}).allowed,volunteers:all.filter(r=>(!filter.q||normalized(r.displayName).includes(normalized(filter.q)))&&(!filter.status||r.status===filter.status)&&(!filter.channel||r.preferredChannel===filter.channel)&&(!filter.interest||r.interests.some(i=>normalized(i)===normalized(filter.interest)))).map(listView).sort((a,b)=>a.displayName.localeCompare(b.displayName,'id')||a.uid.localeCompare(b.uid))};
       });
     },
     async detail(actor,org,uid){enabled();return db.runTransaction(async tx=>{
@@ -84,8 +84,8 @@ export function createMsaVolunteers({db,root,auth,core,assertLocal=()=>{},now=Da
         const event=(await tx.get(col('msaServiceEvents').doc(inv.eventId))).data();
         invitations.push({id:inv.id,eventId:inv.eventId,channel:inv.channel,messageStatus:inv.messageStatus,invitationStatus:event?expiredStatus(inv,event,at):inv.invitationStatus,updatedAt:inv.updatedAt});
       }
-      await access(tx,actor,org,'volunteers:read',at);
-      return {volunteer:{...listView(r),consent:{contact:r.consent.contact,note:r.consent.note,recordedAt:r.consent.recordedAt,recordedByReference:hash(r.consent.recordedBy).slice(0,16)},createdAt:r.createdAt},assignments:assigned.filter(a=>a.resource?.organizationId===org).sort((a,b)=>(b.validFrom??0)-(a.validFrom??0)).map(assignmentView),invitations};
+      const input=await access(tx,actor,org,'volunteers:read',at);
+      return {canWrite:evaluate({...input,permission:'volunteers:write'}).allowed,volunteer:{...listView(r),consent:{contact:r.consent.contact,note:r.consent.note,recordedAt:r.consent.recordedAt,recordedByReference:hash(r.consent.recordedBy).slice(0,16)},createdAt:r.createdAt},assignments:assigned.filter(a=>a.resource?.organizationId===org).sort((a,b)=>(b.validFrom??0)-(a.validFrom??0)).map(assignmentView),invitations};
     });},
     async candidates(actor,org,{q=''}={}){enabled();if(!text(q,2,120))fail(400,'Isi pencarian minimal dua karakter.');
       return db.runTransaction(async tx=>{

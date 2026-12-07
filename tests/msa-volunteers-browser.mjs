@@ -52,7 +52,7 @@ const detailsByUid={
 };
 
 const requests=[],contactRequests=[],savePosts=[];
-let denied=false,contactDenied=false,browser;
+let denied=false,contactDenied=false,readOnly=false,browser;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 
@@ -76,7 +76,7 @@ try{
     if(pathname===base&&method==='GET'){
       requests.push(pathname+url.search);
       if(denied)return json(route,403,{error:'Akun Anda tidak punya izin untuk melihat direktori relawan.'});
-      return json(route,200,{activeCount:1,volunteers});
+      return json(route,200,{activeCount:1,canWrite:!readOnly,volunteers});
     }
     if(pathname===base+'/candidates'&&method==='GET'){
       requests.push(pathname+url.search);
@@ -92,7 +92,7 @@ try{
     if(detailMatch&&method==='GET'){
       requests.push(pathname);
       const data=detailsByUid[detailMatch[1]];
-      return data?json(route,200,data):json(route,404,{error:'Relawan tidak ditemukan.'});
+      return data?json(route,200,{...data,canWrite:!readOnly}):json(route,404,{error:'Relawan tidak ditemukan.'});
     }
     if(detailMatch&&method==='POST'){
       const body=JSON.parse(route.request().postData()||'{}');
@@ -174,6 +174,18 @@ try{
   await page.getByText('Data relawan berhasil disimpan.').waitFor();
   assert.equal(savePosts.at(-1).body.expectedRevision,0);
   assert.equal(savePosts.at(-1).body.listedHere,true);
+
+  // Read-only actor: the server says canWrite:false, so no write controls appear.
+  readOnly=true;contactDenied=false;
+  await page.goto(origin+'/msa-volunteers.html');
+  await page.locator('.vol-card strong',{hasText:'Budi Santoso'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Tambah relawan',exact:true}).count(),0);
+  await page.getByRole('button',{name:'Detail Budi Santoso',exact:true}).click();
+  await page.getByRole('heading',{name:'Budi Santoso',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Simpan profil',exact:true}).count(),0);
+  await page.getByRole('button',{name:'Tampilkan kontak',exact:true}).click();
+  await page.getByText('+6281234567890').waitFor();
+  assert.equal(await page.getByRole('button',{name:'Simpan kontak',exact:true}).count(),0);
 
   denied=true;
   await page.goto(origin+'/msa-volunteers.html');

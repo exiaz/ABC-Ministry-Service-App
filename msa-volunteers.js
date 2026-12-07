@@ -24,7 +24,7 @@ const INV_STATUS={
   expired:'Kedaluwarsa'
 };
 
-let org,canWrite=true,seq=0,saving=false;
+let org,canWrite=false,seq=0,saving=false;
 let filters={q:'',status:'',channel:'',interest:''};
 let listData={activeCount:0,volunteers:[]};
 let view='list',selectedUid=null,detailData=null;
@@ -377,6 +377,7 @@ async function loadList(){
     const next=await api(q?'?'+q:'');
     if(mine!==seq)return;
     listData=next;
+    canWrite=next.canWrite===true;
     renderList();
   }catch(error){
     if(mine!==seq)return;
@@ -407,6 +408,7 @@ async function openDetail(uid,{keepFeedback=false,focusId=''}={}){
     const next=await api('/'+encodeURIComponent(uid));
     if(mine!==seq)return;
     detailData=next;
+    canWrite=next.canWrite===true;
     renderDetail(focusId);
   }catch(error){
     if(mine!==seq)return;
@@ -660,9 +662,6 @@ async function initialize(){
     const active=msaActiveOrganization();
     org=active?.id;
     if(!org)throw new Error('Pilih organisasi di bagian atas halaman, lalu muat ulang.');
-    if(Array.isArray(active?.permissions)){
-      canWrite=active.permissions.includes('volunteers:write');
-    }
     const hashUid=parseHashUid();
     if(hashUid){
       await openDetail(hashUid);

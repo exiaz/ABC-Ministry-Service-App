@@ -88,6 +88,14 @@ function renderList(counts){
       </tr></thead><tbody>${rows.join('')}</tbody></table></div>`:state('Belum ada undangan untuk pelayanan ini.'));
 }
 
+function showEvent(event){
+  if(!event?.name)return;
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(event.startDate??'')?new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'UTC'}).format(new Date(event.startDate+'T00:00:00Z')):'';
+  const title=root.querySelector('.ptn-title');
+  title.querySelector('p')?.remove();
+  title.insertAdjacentHTML('beforeend',`<p>${esc([event.name,date].filter(Boolean).join(' · '))}</p>`);
+}
+
 function showDenied(){
   content.innerHTML=state(denied,true);
   root.removeAttribute('aria-busy');
@@ -99,6 +107,7 @@ async function loadList(){
   try{
     const data=await request();
     invitations=data.invitations;
+    showEvent(data.event);
     renderList(data.counts);
   }catch(error){
     if(permissionError(error))showDenied();

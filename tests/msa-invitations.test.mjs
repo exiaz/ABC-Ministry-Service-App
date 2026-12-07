@@ -65,6 +65,7 @@ test('invitations: full manual flow with separate message, invitation, assignmen
   const list=await a.list(u,'org-a','e1'),r1=list.invitations.find(r=>r.volunteerUid==='v1');
   assert.deepEqual([r1.messageStatus,r1.invitationStatus,r1.assignment,r1.attendance],['marked-sent','declined',{id:'tim',type:'event-team',status:'active'},'not-recorded']);assert.equal(list.invitations.find(r=>r.volunteerUid==='v2').assignment,null);
   assert.equal(list.counts.declined,1);assert.equal(list.counts.pending,2);
+  assert.deepEqual(list.event,{id:'e1',name:'Pelayanan Raya Fiktif',startDate:'2026-12-02'});assert.ok(!JSON.stringify(list).includes(mail)&&!JSON.stringify(list).includes('Ruang Fiktif'));
   // Terkait relawan: ringkasan di detail.
   assert.deepEqual((await f.volunteers.detail(u,'org-a','v1')).invitations.map(i=>[i.eventId,i.messageStatus,i.invitationStatus]),[['e1','marked-sent','declined']]);
 });
