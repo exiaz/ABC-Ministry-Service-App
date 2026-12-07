@@ -211,7 +211,7 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 | 8 | ✅ 2G impor riwayat (selesai 4 Des) | Antigravity / Codex Sol | Keputusan 2 Des (B1–B6, C1) | `bbf870c`, `699b5a2`, `b8fbdc4`, `ef5eed9`, `1fb4431`; `stage3 --imports` PASS |
 | 9 | ✅ 2H-c rekap riwayat (selesai 6 Des) | Worker Claude | 2G | [Spesifikasi](../msa-plan/SPEC-2H-c-rekap.md); `22c5a58`, `8f9adc3`, `9194073`, `75ee668` (pemegang `history:import` boleh membaca rekap, keputusan 6 Des); `stage3 --recap` PASS |
 | 10 | ✅ 2H-b workbook per pelayanan (selesai 6 Des) | Worker Claude | 2H-c (C3) | Keputusan 6 Des: workbook terisi per pelayanan. [Spesifikasi](../msa-plan/SPEC-2H-b-workbook.md); `602a818`, `e42f642`; `stage3 --workbook` PASS. Belum: uji manual di Excel/Sheets |
-| 11 | ✅ 2D/2E UI relawan + undangan (selesai 6 Des) | Antigravity / Codex | API 2DR `7523adb`, undangan `401b7e3` | `a18b30c` (halaman), `3985a23` (e2e Chrome + perbaikan sub-halaman); `stage3 --volunteers` dan `--invitations` PASS. Varian M4 belum dipilih pengguna |
+| 11 | ✅ 2D/2E UI relawan + undangan (selesai 6 Des) | Antigravity / Codex | API 2DR `7523adb`, undangan `401b7e3` | `a18b30c` (halaman), `3985a23` (e2e Chrome + perbaikan sub-halaman); rapikan `dec165f` (`canWrite`, nama pelayanan; uji penerimaan Fase 2 10/10 PASS). Varian M4 belum dipilih pengguna |
 | 12 | Ditunda | — | Keputusan pengguna | Fase 3–4, impor sisa, proyeksi langsung ke Google Sheets (Fase 5) |
 
 **Selesai sejak 14 November** (paket → commit; sumber scan §2):
@@ -222,6 +222,7 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 - 2E akses event oleh PIC program → `872f5b0`; undangan + RSVP manual → `401b7e3`.
 - 2DR direktori relawan (API) → `7523adb`.
 - 2D/2E UI relawan dan undangan → `a18b30c`, verifikasi `3985a23`.
+- Rapikan 2D/2E dan uji penerimaan Fase 2 (10 suite `stage3`) → `dec165f`.
 - H3 template Sheets dan XLSX multi-tab (2H-b) → `04a2fb7`.
 - UI/UX overhaul P3c–P10 → lihat `PROJECT_STATUS.md` (19–20 November).
 - Perbaikan mock authz dan nama PIC → `7c3848b`.

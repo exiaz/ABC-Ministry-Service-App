@@ -1,5 +1,20 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 7 Desember 2026 — Rapikan 2D/2E dan uji penerimaan Fase 2
+
+**Rapikan 2D/2E (`dec165f`): IMPLEMENTED (lingkup `test-` + flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3`); uji penerimaan Fase 2: PASS 10/10; verifikasi manual: belum.**
+
+- **Relawan:** `GET …/volunteers` dan `…/volunteers/:uid` mengirim `canWrite` (hasil evaluasi `volunteers:write`). "Tambah relawan", "Simpan profil" dan "Simpan kontak" hanya tampil bila `canWrite:true`. Penolakan tetap ditegakkan server (403).
+- **Undangan:** `GET …/events/:eventId/invitations` mengirim `event:{id,name,startDate}` (tanpa venue atau kontak). Judul halaman menampilkan "Nama pelayanan · tanggal".
+- **Uji penerimaan Fase 2:** `stage3` untuk partners, stories, assignments, program-pic, rundown, imports, recap, workbook, volunteers dan invitations PASS. Dua perbaikan test:
+  - `tests/emulator/msa-program-pic.test.mjs`: ekspektasi modul portal PIC program kini memuat `/msa-recap.html`. Link itu sudah ditambahkan sejak 2H-c-2 (`8f9adc3`), tetapi test belum diperbarui.
+  - `tests/emulator/msa-invitations-ui.mjs`: race di teardown. Browser ditutup saat `GET …/rundown/field` masih berjalan, lalu `db.terminate()` macet sampai timeout. Helper `detail()` kini menunggu `networkidle`; tidak ada timeout atau assertion yang dilonggarkan.
+- **Tes (dijalankan orkestrator, 7 Desember):** `npm.cmd run check` PASS (309 berkas); unit relawan/undangan 11/11; smoke `tests/msa-volunteers-browser.mjs` dan `tests/msa-invitations-browser.mjs` OK; `npm.cmd test` 439/440 sebelum perbaikan test e2e (satu kegagalan di dialog WPF native yang flaky, lulus 3/3 saat diulang; tidak dijalankan ulang setelahnya). `node_modules` sempat terhapus di tengah run dan dipulihkan dengan `npm.cmd ci` dari lockfile.
+- **Catatan proses:** worker Antigravity dan Codex masing-masing gagal 2× (respons kosong; transport terputus) tanpa mengubah berkas. Orkestrator mengambil alih. Commit tanpa push ([laporan](docs/status/2026-12-07-claude-2de-tidy.md)).
+- **Belum diuji / terbuka:** varian mockup M4 belum dipilih pengguna; `tests/msa-portal-browser.mjs` tidak dijalankan (pilot interaktif). Test e2e lain yang menutup browser saat request masih berjalan bisa terkena race teardown yang sama. Perangkat fisik, Safari/iOS dan pembaca layar belum diuji.
+
+Produksi: NO-GO.
+
 ## 6 Desember 2026 — 2D/2E UI: halaman Relawan dan Undangan relawan
 
 **2D/2E UI dan verifikasinya: IMPLEMENTED (lingkup `test-` + flag `ABC_MSA_AUTHZ`/`ABC_MSA_AUTHZ_M3`); verifikasi manual: belum.** API 2DR (`7523adb`) dan undangan + RSVP manual (`401b7e3`) sudah ada sebelumnya; paket ini menambah layarnya.
@@ -8,7 +23,7 @@
 - **Verifikasi (`3985a23`):** e2e Chrome emulator untuk kedua halaman lewat `stage3 --volunteers` dan `--invitations`. Bug yang ditemukan dan diperbaiki: `/msa-invitations.html` dengan query string mendapat 404 (`admin-server.mjs`), dan halaman ditolak klien karena belum terdaftar sebagai sub-halaman Pelayanan (`msa-session.js`) ([laporan verifikasi](docs/status/2026-12-06-claude-2d2e-verify.md)).
 - **Tes (dijalankan orkestrator, 6 Desember):** `npm.cmd run check` PASS (309 berkas); `npm.cmd test` 439/439; smoke `tests/msa-volunteers-browser.mjs` dan `tests/msa-invitations-browser.mjs` OK; `stage3 --volunteers`, `--invitations`, `--rundown` PASS.
 - **Catatan proses:** halaman Relawan dan e2e-nya oleh worker Antigravity; halaman Undangan dan e2e-nya oleh worker Codex (percobaan pertama berhenti karena batas waktu, test ditulis di percobaan kedua). Diff dibaca, test diperbaiki dan dijalankan ulang oleh orkestrator; commit tanpa push.
-- **Belum diuji / terbuka:** varian mockup M4 belum pernah dipilih pengguna (halaman mengikuti pola Mitra/Rekap); form edit Relawan tampil untuk semua pembaca, penolakan tetap di server (403); halaman Undangan belum menampilkan nama pelayanan; perangkat fisik, Safari/iOS, pembaca layar; `tests/msa-portal-browser.mjs` tidak dijalankan (pilot interaktif).
+- **Belum diuji / terbuka:** varian mockup M4 belum pernah dipilih pengguna (halaman mengikuti pola Mitra/Rekap); form edit Relawan tampil untuk semua pembaca dan halaman Undangan belum menampilkan nama pelayanan (keduanya diperbaiki 7 Desember, `dec165f`); perangkat fisik, Safari/iOS, pembaca layar; `tests/msa-portal-browser.mjs` tidak dijalankan (pilot interaktif).
 
 Produksi: NO-GO.
 
