@@ -8,11 +8,14 @@ import {join} from 'node:path';
 import {authzFixture,coreOrgA} from './msa-authz-fixture.mjs';
 
 const require=createRequire(import.meta.url);
-let chromium;
-try{({chromium}=require('playwright'));}
-catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
+let chromium,webkit;
+try{({chromium,webkit}=require('playwright'));}
+catch{({chromium,webkit}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
 
-test('2F Chrome: event detail, Master, published Field and share confirmation',async t=>{
+const webkitPath=process.env.ABC_RUNDOWN_WEBKIT_PATH;
+const engine=webkitPath?'WebKit':'Chrome';
+
+test(`2F ${engine}: event detail, Master, published Field and share confirmation`,async t=>{
   const f=await authzFixture(t);
   const manager=await f.account();
   await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
@@ -46,7 +49,7 @@ test('2F Chrome: event detail, Master, published Field and share confirmation',a
   await json(rundownPath+'/create',{source:{type:'blank'}});
   const saved=await json(rundownPath,{...saveFields,expectedRevision:1,items});
   await json(rundownPath+'/publish',{
-    expectedRevision:saved.revision,reason:'Terbit untuk uji Chrome 2F',confirmed:true
+    expectedRevision:saved.revision,reason:'Terbit untuk uji browser 2F',confirmed:true
   });
 
   const login=await f.portalLogin(manager);
@@ -54,10 +57,10 @@ test('2F Chrome: event detail, Master, published Field and share confirmation',a
   const cookie=login.cookie;
   const viewports=[{width:360,height:800},{width:768,height:1024},{width:1365,height:900}];
   const screenshots=await mkdtemp(join(tmpdir(),'msa-rundown-ui-'));
-  t.diagnostic('Chrome screenshots: '+screenshots);
+  t.diagnostic(engine+' screenshots: '+screenshots);
 
-  const browser=await chromium.launch({
-    headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'
+  const browser=await (webkitPath?webkit:chromium).launch({
+    headless:true,executablePath:webkitPath||process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'
   });
   try{
     const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:viewports[0]});
@@ -108,14 +111,17 @@ test('2F Chrome: event detail, Master, published Field and share confirmation',a
     const field=page.locator('#field-root');
     await field.getByRole('heading',{name:'Penutup',exact:true}).waitFor({state:'visible',timeout:15000});
     assert.doesNotMatch(await field.innerText(),/Penutup Draf/);
-    const confirmation=field.locator('#fld-confirm');
+    const sharing=field.getByRole('region',{name:'Bagikan ke grup'});
+    const confirmation=sharing.getByRole('checkbox',{name:'Saya sudah memeriksa tidak ada nama lengkap atau data pribadi anak'});
     assert.equal(await confirmation.isChecked(),false);
     const shareButtons=field.locator('[data-share]');
     assert.ok(await shareButtons.count()>0,'Field share buttons are present');
     for(const button of await shareButtons.all()){
       assert.equal(await button.isDisabled(),true,await button.getAttribute('data-share'));
     }
-    await confirmation.check();
+    await confirmation.focus();
+    await page.keyboard.press('Space');
+    assert.equal(await confirmation.isChecked(),true);
     for(const action of ['download','pdf','copy']){
       assert.equal(await field.locator('[data-share="'+action+'"]').isEnabled(),true,action);
     }
@@ -123,6 +129,22 @@ test('2F Chrome: event detail, Master, published Field and share confirmation',a
       await page.setViewportSize(viewport);
       await capture('field',viewport);
     }
+
+    // Exercise copy when native clipboard permission is denied.
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'clipboard',{value:{
+        writeText:async()=>{throw new DOMException('Clipboard access denied','NotAllowedError');}
+      }});
+    });
+    await sharing.getByRole('button',{name:'Salin teks',exact:true}).press('Enter');
+    const fallback=sharing.getByRole('textbox',{name:'Teks untuk disalin manual'});
+    await fallback.waitFor({state:'visible'});
+    const copied=await fallback.inputValue();
+    assert.match(copied,/Pelayanan Fiktif 2F UI/);
+    assert.match(copied,/Penutup/);
+    assert.doesNotMatch(copied,/Penutup Draf/);
+    assert.match(await sharing.getByRole('status').innerText(),/salin secara manual/i);
+    assert.equal(await fallback.evaluate(input=>document.activeElement===input&&input.selectionStart===0&&input.selectionEnd===input.value.length),true);
     assert.deepEqual(errors,[]);
   }finally{
     await browser.close();
