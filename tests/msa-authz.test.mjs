@@ -40,6 +40,15 @@ test('access inspector is an active platform permission in the protected Superad
   assert.deepEqual(permissionCatalog['system:access:inspect'],{status:'active',allowedScopes:['platform']});
   assert.ok(systemRoles['platform-superadmin'].permissions.includes('system:access:inspect'));
 });
+
+test('inventory location permissions default only to platform Superadmin and organization manager',()=>{
+  for(const permission of ['inventory:locations:read','inventory:locations:manage']){
+    assert.deepEqual(permissionCatalog[permission],{status:'active',allowedScopes:['organization']});
+    const holders=Object.values(systemRoles).filter(role=>role.permissions.includes(permission));
+    assert.deepEqual(holders.map(role=>role.id).sort(),['org-manager','platform-superadmin']);
+  }
+  assert.equal(permissionCatalog['inventory:*'].status,'planned');
+});
 const delegation=()=>{
   const roles=[custom({id:'supervisor-test',permissions:[...systemRoles.supervisor.permissions]})];
   const giver={actor:actor('fictional-supervisor',{category:'supervisor'}),roles,grants:[grant('supervisor-test',{id:'supervisor-source',uid:'fictional-supervisor',validUntil:NOW+2000})]};

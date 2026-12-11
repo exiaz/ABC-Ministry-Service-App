@@ -135,6 +135,11 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     const service=()=>partners??=import('./msa-partners.mjs').then(({createMsaPartners})=>createMsaPartners({db,root,auth,core:api.core,assertLocal,now}));
     api.partners=Object.fromEntries(['kinds','saveKind','list','detail','save','contacts','saveContact'].map(name=>[name,async(...args)=>(await service())[name](...args)]));
     api.partners.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Direktori mitra uji tidak aktif.');api.core.enabled();};
+    let inventoryLocations;
+    const locationsService=()=>inventoryLocations??=import('./msa-inventory-locations.mjs')
+      .then(({createMsaInventoryLocations})=>createMsaInventoryLocations({db,root,auth,core:api.core,assertLocal,now}));
+    api.inventoryLocations=Object.fromEntries(['enabled','list','create','save'].map(name=>
+      [name,async(...args)=>(await locationsService())[name](...args)]));
     let stories;
     const storiesService=()=>stories??=import('./msa-stories.mjs').then(({createMsaStories})=>createMsaStories({db,root,auth,core:api.core,assertLocal,now}));
     api.stories=Object.fromEntries(['list','create','save'].map(name=>[name,async(...args)=>(await storiesService())[name](...args)]));

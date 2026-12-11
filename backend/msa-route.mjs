@@ -15,6 +15,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   if(await volunteersRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await invitationsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await storiesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await inventoryLocationsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownTemplatesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await importsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
@@ -128,15 +129,50 @@ export async function assignmentsRoute({req,url,authorization,local,adminAuthent
   fail(405,'Metode penugasan tidak diizinkan.');
 }
 
+async function catalogActor(adminAuthentication,authorization){
+  const legacy=await adminAuthentication.authorize(authorization);
+  if(legacy.kind==='ok')return {uid:legacy.uid,revision:legacy.revision,check:async()=>{
+    const fresh=await adminAuthentication.authorize(authorization);
+    return fresh.kind==='ok'&&fresh.uid===legacy.uid&&fresh.revision===legacy.revision;
+  }};
+  const a1=adminAuthentication.a1,actor=await a1.authorize(authorization);
+  return {...actor,check:async()=>{
+    try{
+      const fresh=await a1.authorize(authorization);
+      return fresh.uid===actor.uid&&fresh.revision===actor.revision;
+    }catch{return false;}
+  }};
+}
+
+async function inventoryLocationsRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/inventory-locations(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org,key]=match,api=adminAuthentication?.a1?.inventoryLocations;
+  if(!local||!api)fail(503,'Lokasi inventaris uji tidak aktif.');
+  requireAdminOrigin(req);
+  await api.enabled();
+  const actor=await catalogActor(adminAuthentication,authorization);
+  const selectedOrg=req.headers['x-msa-organization'];
+  if(selectedOrg!==undefined&&selectedOrg!==org)fail(403,'Organisasi lokasi tidak sesuai dengan pilihan aktif.');
+  const allowed=req.method==='GET'&&!key?['parentId','cursor','limit']:[];
+  for(const name of url.searchParams.keys()){
+    if(!allowed.includes(name)||url.searchParams.getAll(name).length!==1)fail(400,'Parameter lokasi tidak valid.');
+  }
+  if(req.method==='GET'&&!key)send(200,await api.list(actor,org,Object.fromEntries(url.searchParams)));
+  else if(req.method==='POST'){
+    const body=await json(req);
+    send(200,key?await api.save(actor,org,key,body):await api.create(actor,org,body));
+  }else fail(405,'Metode lokasi tidak diizinkan.');
+  return true;
+}
+
 export async function storiesRoute({req,url,authorization,local,adminAuthentication,send}){
   const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/stories(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
   if(!match)return false;
   const [,org,key]=match,a1=adminAuthentication?.a1,api=a1?.stories;
   if(!local||!api)fail(503,'Katalog cerita uji tidak aktif.');
   requireAdminOrigin(req);api.enabled();
-  const legacy=await adminAuthentication.authorize(authorization);let actor;
-  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const actor=await catalogActor(adminAuthentication,authorization);
   const filter=allowed=>{if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Parameter cerita tidak valid.');return Object.fromEntries(url.searchParams);};
   if(req.method==='GET'&&!key){send(200,await api.list(actor,org,filter(['status'])));return true;}
   if(req.method==='POST'){filter([]);send(200,key?await api.save(actor,org,key,await json(req)):await api.create(actor,org,await json(req)));return true;}

@@ -18,9 +18,10 @@ const names={
   'partners:read':'Baca mitra','partners:write':'Kelola mitra','partner-contact:read':'Baca kontak mitra','stories:read':'Baca katalog cerita','stories:write':'Kelola katalog cerita','history:import':'Impor riwayat pelayanan',
   'team:read':'Baca tim pelayanan','partners:kinds:manage':'Kelola jenis mitra','divisions:manage':'Kelola divisi','tags:define':'Kelola jenis tag','tags:assign':'Pasang tag akun',
   'volunteers:read':'Baca volunteer','volunteers:write':'Kelola volunteer','volunteer-contact:read':'Baca kontak volunteer',
-  'invitations:send':'Kirim undangan','inventory:*':'Kelola inventaris','finance:*':'Kelola keuangan'
+  'invitations:send':'Kirim undangan','inventory:*':'Kelola inventaris','finance:*':'Kelola keuangan',
+  'inventory:locations:read':'Baca lokasi inventaris','inventory:locations:manage':'Kelola lokasi inventaris'
 };
-const category=code=>code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
+const category=code=>code.startsWith('inventory:')?'Inventaris':code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
 const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}).format(value);
 const typeLabels={'event-pic':'PIC Pelayanan','event-team':'Tim Pelayanan',mentor:'Mentor','inventory-custodian':'Kustodian inventaris'};
 const scopeText=(scope,organizationName)=>({platform:'platform',organization:'organisasi '+organizationName,program:'program '+scope?.programId,event:'pelayanan '+scope?.eventId,location:'lokasi '+scope?.locationId,group:'kelompok '+scope?.groupId,resource:'sumber daya '+scope?.id}[scope?.type]??'organisasi '+organizationName);
