@@ -38,6 +38,17 @@ test('planningWorkbook puts event, rundown, groups, team, supplies and recap in 
   assert.ok(b.DAFTAR&&b.FIELD&&b.MULAI,'template tabs stay');
 });
 
+test('planningWorkbook adds each exported custom agenda once to the dropdown options',async()=>{
+  const withRepeatedAgenda={...rundown,itemOrder:['i1','i2','i3'],items:{...rundown.items,i3:item('Sambutan',5)}};
+  const b=await parse(planningWorkbook({...base,rundown:withRepeatedAgenda}));
+  const agendaOptions=b.DAFTAR.slice(1).map(row=>row[0]?.value);
+  for(const agenda of ['Sambutan','Penutup','Welcoming'])assert.equal(agendaOptions.filter(value=>value===agenda).length,1,agenda);
+  assert.equal(val(b,'RUNDOWN','B11'),'Sambutan');
+
+  const empty=await parse(planningWorkbook({...base,rundown:null}));
+  assert.ok(!empty.DAFTAR.some(row=>row[0]?.value==='Sambutan'));
+});
+
 test('planningWorkbook invents no preset agenda or class names and never exports a contact',async()=>{
   const gts=await parse(planningWorkbook(base));
   for(let r=11;r<=1008;r++)for(const c of ['A','B','F','N'])assert.equal(cell(gts,'RUNDOWN',c+r),undefined,c+r);

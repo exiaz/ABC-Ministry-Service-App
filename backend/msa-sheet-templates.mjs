@@ -21,13 +21,13 @@ const number=(s,range)=>validation(s,range,'decimal',['0','1E+12']);
 const integer=(s,range)=>validation(s,range,'whole',['0','1000000000']);
 const date=(s,range)=>{validation(s,range,'date',['1','2958465']);s.formats.push({range,format:'date'});};
 const time=(s,range)=>{validation(s,range,'decimal',['0','0.999999999']);s.formats.push({range,format:'time'});};
-function lists(planning=false){
+function lists(planning=false,customAgendas=[]){
   const cols=[['Segmen rundown','Persiapan','Doa','Welcoming','Gerak & Lagu','PAW','Ice Breaker','Aktivitas','Firman Tuhan','Mentoring','Kelas Besar','Games','Birthday Party','Makan','Foto Bersama'],['Program',...programs],['Organisasi',...organizations],['Status pelayanan','DRAF','FINAL'],['Status butir','Perlu diperiksa','Siap'],['Konfirmasi tim','Belum dihubungi','Menunggu','Ya','Tidak'],['Sumber kebutuhan','Inventaris','Beli','Pinjam','Donasi'],['Status kebutuhan','Belum','Disiapkan','Dibawa','Kembali'],['Status anak','Aktif','Tidak aktif']];
   const s=sheet('DAFTAR',1,cols.map(c=>c[0]),Array(9).fill(25));s.hidden=true;
   cols.forEach((col,j)=>col.forEach((v,i)=>at(s,i+1,j+1,[v])));
   at(s,1,11,historyHeaders);
   if(planning){
-  const agenda=[...new Set([...gtsAgenda,...pokcerAgenda,...cols[0].slice(1)])];
+  const agenda=[...new Set([...gtsAgenda,...pokcerAgenda,...cols[0].slice(1),...customAgendas])];
   agenda.forEach((v,i)=>at(s,i+2,1,[v]));
   ['Draf','Disetujui','Dilewati'].forEach((v,i)=>at(s,i+4,5,[v]));
   at(s,1,34,['Agenda Goes to School','Menit contoh GtS','Agenda Pojok Ceria']);
@@ -50,7 +50,7 @@ function sessions(){
   for(let r=2;r<=last;r++)at(s,r,9,[formula(`IF(COUNTA(A${r}:H${r})=0,"",IF(OR(A${r}="",B${r}="",C${r}="",D${r}=""),"Lengkapi ID event, ID sesi, tanggal dan lokasi",IF(COUNTIF(B$2:B$${last},B${r})>1,"ID sesi duplikat","")))`)]);
   return s;
 }
-function planning(){
+function planning(customAgendas=[]){
   const start=intro('Perencanaan',[
     'Buat salinan per event. Daftarkan ID event literal unik di Riwayat, lalu salin ke RINGKASAN B26. Reschedule tidak mengganti ID.',
     'Pilih Program di RINGKASAN B6 sebelum mengisi rundown. Agenda Goes to School/Pojok Ceria muncul dari DAFTAR. Agenda dan menit contoh GtS dapat ditimpa; periksa kembali jika mengganti program setelah menyunting.',
@@ -124,7 +124,7 @@ function planning(){
   at(recap,20,1,['Pemeriksaan header: tempel header Riwayat tujuan ke A21:W21 (hanya nilai).']);
   at(recap,23,1,['Pemeriksaan internal',formula('IF(SUMPRODUCT(--(A17:W17=DAFTAR!K1:AG1))=23,"Cocok","PERINGATAN: header berubah")')]);
   at(recap,24,1,['Pemeriksaan tujuan',formula('IF(COUNTA(A21:W21)=0,"Belum diperiksa: tempel header tujuan",IF(SUMPRODUCT(--(A17:W17=A21:W21))=23,"Cocok","PERINGATAN: header tujuan berbeda"))')]);
-  return [start,summary,rundown,field,team,needs,budget,recap,lists(true),groups];
+  return [start,summary,rundown,field,team,needs,budget,recap,lists(true,customAgendas),groups];
 }
 function history(){
   const start=intro('Riwayat',[
@@ -211,15 +211,17 @@ export function templateSheets(kind){
 //   event: msaServiceEvents fields (id,name,startDate,startTime,venue,theme,partnerSnapshot{name},documentationUrl,activityType,targetChildren,targetAdults,childrenServed,adultsServed,evaluation,followUp,timeNotes)
 //   rundown: {header,itemOrder,items,groups,supplies,evaluation}; team: [{name,role,id}]
 export function planningWorkbook(data){
-  const spec=templateSheets('planning'),by=n=>spec.sheets.find(s=>s.name===n);
   const txt=v=>typeof v==='string'&&v.trim()?v:null,num=v=>Number.isFinite(v)&&v>=0?v:null;
   const clock=v=>{const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(v??'');return m?{value:(Number(m[1])*60+Number(m[2]))/1440,format:'time'}:null;};
   const day=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v??'');return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])):null;};
   const put=(s,r,c,v)=>at(s,r,c,[v===undefined||v===''?null:v]);
   const e=data.event??{},r=data.rundown,h=r?.header??{};
+  const order=r?.itemOrder??[];
+  const customAgendas=order.map(id=>txt(r.items[id]?.agenda)).filter(Boolean);
+  const sheets=planning(customAgendas),by=n=>sheets.find(s=>s.name===n);
   const sum=by('RINGKASAN');
   [[5,txt(data.organizationName)],[6,txt(data.programName)],[8,txt(e.name)],[9,day(e.startDate)],[10,clock(e.startTime)],[11,txt(e.partnerSnapshot?.name)],[12,null],[13,txt(e.venue)],[14,txt(data.picLabel)],[15,txt(h.timekeeper)],[16,txt(e.documentationUrl)??txt(h.documentation)],[17,txt(e.theme)],[19,txt(h.verse)],[21,txt(h.departurePlace)],[22,clock(h.departureTime)],[23,num(e.targetChildren)],[24,num(e.targetAdults)],[25,'DRAF'],[26,txt(e.id)],[37,(data.storyNames??[]).filter(txt).join(', ')],[38,txt(e.activityType)],[40,txt(e.timeNotes)]].forEach(([row,v])=>put(sum,row,2,v));
-  const run=by('RUNDOWN'),order=r?.itemOrder??[],status={pending:'Draf',approved:'Disetujui',skipped:'Dilewati'};
+  const run=by('RUNDOWN'),status={pending:'Draf',approved:'Disetujui',skipped:'Dilewati'};
   for(let row=9;row<=1008;row++){
     const i=row-9,item=i<order.length?r.items[order[i]]:null;
     if(!item){[1,2,6,14].forEach(c=>put(run,row,c,null));continue;}
@@ -233,6 +235,6 @@ export function planningWorkbook(data){
   const recap=by('REKAP'),ev=r?.evaluation??[];
   const joined=(first,lines)=>[txt(first),...lines].filter(Boolean).join('\n');
   [[5,num(e.childrenServed)],[6,num(e.adultsServed)],[11,joined(e.evaluation,ev.map(x=>txt(x.aspect)&&txt(x.note)?`${x.aspect}: ${x.note}`:txt(x.aspect)??txt(x.note)))],[12,joined(e.followUp,ev.map(x=>txt(x.followUp)))],[13,txt(e.documentationUrl)]].forEach(([row,v])=>put(recap,row,2,v));
-  return buildWorkbook([],{sheets:spec.sheets,definedNames:spec.definedNames});
+  return buildWorkbook([],{sheets,definedNames:names});
 }
 export function buildMsaTemplate(kind){const spec=templateSheets(kind);return buildWorkbook([],{sheets:spec.sheets,definedNames:spec.definedNames});}
