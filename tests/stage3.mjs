@@ -25,7 +25,8 @@ const partnersOnly=process.argv[2]==='--partners';
 const storiesOnly=process.argv[2]==='--stories';
 const locationsOnly=process.argv[2]==='--inventory-locations';
 const itemsOnly=process.argv[2]==='--inventory-items';
-const batchesOnly=process.argv[2]==='--inventory-batches';
+const loansOnly=process.argv[2]==='--inventory-loans';
+const batchesOnly=process.argv[2]==='--inventory-batches'||loansOnly;
 const countsOnly=process.argv[2]==='--inventory-counts'||batchesOnly;
 const transfersOnly=process.argv[2]==='--inventory-transfers'||countsOnly;
 const stockOnly=process.argv[2]==='--inventory-stock'||transfersOnly;
@@ -33,7 +34,8 @@ const inventoryTests=['msa-inventory-stock.test.mjs','msa-inventory-items.test.m
 if(transfersOnly)inventoryTests.push('msa-inventory-transfers.test.mjs');
 if(countsOnly)inventoryTests.push('msa-inventory-counts.test.mjs');
 if(batchesOnly)inventoryTests.push('msa-inventory-batches.test.mjs');
-const inventoryLabel=batchesOnly?'API batch/FEFO, opname, transfer, stok, katalog dan lokasi':countsOnly?'API opname, transfer, stok, katalog dan lokasi':transfersOnly?'API transfer, stok, katalog dan lokasi':'API stok, katalog dan lokasi';
+if(loansOnly)inventoryTests.push('msa-inventory-loans.test.mjs');
+const inventoryLabel=loansOnly?'API inventaris Fase 3 (lokasi sampai peminjaman)':batchesOnly?'API batch/FEFO, opname, transfer, stok, katalog dan lokasi':countsOnly?'API opname, transfer, stok, katalog dan lokasi':transfersOnly?'API transfer, stok, katalog dan lokasi':'API stok, katalog dan lokasi';
 const rundownOnly=process.argv[2]==='--rundown';
 const importsOnly=process.argv[2]==='--imports';
 const recapOnly=process.argv[2]==='--recap';
@@ -58,7 +60,7 @@ async function main(){
   // Validate the caller's environment, but never import operational snapshots or
   // attach to its running emulators. Every test child gets disposable ports/data.
   const base=demoEnvironment();await checkPrerequisites();
-  if(process.argv.slice(2).some(arg=>!['--from-browser','--visual','--a1','--a2-1','--a2-2','--a2-3','--a2-4a','--a2-4b','--a2-4c','--stage8','--stage9a','--stage9b1','--stage9b2','--authz','--partners','--stories','--inventory-locations','--inventory-items','--inventory-stock','--inventory-transfers','--inventory-counts','--inventory-batches','--rundown','--imports','--recap','--workbook','--assignments','--program-pic','--volunteers','--invitations'].includes(arg))||process.argv.length>3)throw Error('Pilihan pengujian tidak valid.');
+  if(process.argv.slice(2).some(arg=>!['--from-browser','--visual','--a1','--a2-1','--a2-2','--a2-3','--a2-4a','--a2-4b','--a2-4c','--stage8','--stage9a','--stage9b1','--stage9b2','--authz','--partners','--stories','--inventory-locations','--inventory-items','--inventory-stock','--inventory-transfers','--inventory-counts','--inventory-batches','--inventory-loans','--rundown','--imports','--recap','--workbook','--assignments','--program-pic','--volunteers','--invitations'].includes(arg))||process.argv.length>3)throw Error('Pilihan pengujian tidak valid.');
   if(!fromBrowser){
     await run('Sintaks dan import',['tests/check.mjs']);
     const unit=(await readdir(path.join(ROOT,'tests'))).filter(name=>name.endsWith('.test.mjs')&&(!a1Only||name==='msa-accounts.test.mjs')).map(name=>'tests/'+name);

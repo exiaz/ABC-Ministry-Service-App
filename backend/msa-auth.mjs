@@ -157,6 +157,7 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     api.inventoryStock=inventoryService(stockService,['enabled','list','create']);
     api.inventoryTransfers=inventoryService(async options=>(await stockService(options)).transfers);
     api.inventoryCounts=inventoryService(async options=>(await stockService(options)).counts);
+    api.inventoryLoans=inventoryService(async options=>(await stockService(options)).loans);
     let stories;
     const storiesService=()=>stories??=import('./msa-stories.mjs').then(({createMsaStories})=>createMsaStories({db,root,auth,core:api.core,assertLocal,now}));
     api.stories=Object.fromEntries(['list','create','save'].map(name=>[name,async(...args)=>(await storiesService())[name](...args)]));

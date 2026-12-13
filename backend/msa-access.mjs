@@ -23,7 +23,8 @@ const names={
   'inventory:items:read':'Baca katalog barang','inventory:items:manage':'Kelola katalog barang',
   'inventory:stock:read':'Baca saldo dan riwayat stok','inventory:stock:record':'Catat barang masuk dan keluar',
   'inventory:transfers:read':'Baca transfer inventaris','inventory:transfers:manage':'Kelola transfer inventaris',
-  'inventory:counts:read':'Baca stock opname','inventory:counts:record':'Catat stock opname','inventory:counts:approve':'Setujui stock opname'
+  'inventory:counts:read':'Baca stock opname','inventory:counts:record':'Catat stock opname','inventory:counts:approve':'Setujui stock opname',
+  'inventory:loans:read':'Baca peminjaman barang','inventory:loans:request':'Ajukan peminjaman barang','inventory:loans:approve':'Setujui peminjaman barang','inventory:loans:release':'Keluarkan dan periksa barang pinjaman'
 };
 const category=code=>code.startsWith('inventory:')?'Inventaris':code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
 const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}).format(value);

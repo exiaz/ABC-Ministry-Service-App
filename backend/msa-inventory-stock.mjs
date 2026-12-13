@@ -4,6 +4,7 @@ import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {authProvider,coreMutationInput} from './msa-core.mjs';
 import {createInventoryTransfers} from './msa-inventory-transfers.mjs';
 import {createInventoryCounts} from './msa-inventory-counts.mjs';
+import {createInventoryLoans} from './msa-inventory-loans.mjs';
 
 const levels=['building','floor','room','rack'];
 const fields=['itemId','locationId','direction','quantity','acquisitionSource','batch','batchId','purpose','fefoException'];
@@ -32,8 +33,8 @@ function storedMovement(doc,org,itemId,locationId){
 }
 
 const batchFields=['batchId','batchCode','expiresOn','purpose','fefoException','recommendedBatchId'];
-const view=({id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at,transferId,countId,...rest})=>({
-  ...(transferId?{transferId}:{}),...(countId?{countId}:{}),
+const view=({id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at,transferId,countId,loanId,...rest})=>({
+  ...(transferId?{transferId}:{}),...(countId?{countId}:{}),...(loanId?{loanId}:{}),
   ...Object.fromEntries(batchFields.filter(key=>rest[key]!==undefined).map(key=>[key,rest[key]])),
   id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at
 });
@@ -101,7 +102,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   async function activePair(tx,org,itemId,locationId){
     const {item,location}=await readPair(tx,org,itemId,locationId);
     if(item.status!=='active')fail(409,'Barang inventaris tidak aktif.');
-    return {itemSnapshot:{name:item.name,unit:item.unit},locationPath:await activePath(tx,org,location),expiryTracked:item.expiryTracked===true};
+    return {itemSnapshot:{name:item.name,unit:item.unit},locationPath:await activePath(tx,org,location),expiryTracked:item.expiryTracked===true,itemType:item.type};
   }
   async function readLedger(tx,org,itemId,locationId){
     const previous=storedMovement((await tx.get(ledger(org,itemId,locationId).latest.limit(1))).docs[0],org,itemId,locationId);
@@ -109,7 +110,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   }
   // Read phase only: returns write(actor,at) for the caller to run after every read in the transaction.
   async function planMovement(tx,org,value,snapshot){
-    const {itemId,locationId,direction,quantity,acquisitionSource,transferId,countId,expectedRevision,batchFields:batch}=value;
+    const {itemId,locationId,direction,quantity,acquisitionSource,transferId,countId,loanId,expectedRevision,batchFields:batch}=value;
     const {collection,presence}=ledger(org,itemId,locationId);
     const previous=await readLedger(tx,org,itemId,locationId);
     if(expectedRevision!==undefined&&previous.revision!==expectedRevision)fail(409,'Stok sudah berubah. Muat ulang sebelum mencoba lagi.');
@@ -124,7 +125,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       tx.create(ref,{
         id:movementId,organizationId:org,itemId,locationId,direction,quantity,
         acquisitionSource:acquisitionSource??null,balance,revision,itemSnapshot:snapshot.itemSnapshot,locationPath:snapshot.locationPath,
-        ...(transferId?{transferId}:{}),...(countId?{countId}:{}),...(batch??{}),actorUid:actor.uid,at,reason:value.reason.trim()
+        ...(transferId?{transferId}:{}),...(countId?{countId}:{}),...(loanId?{loanId}:{}),...(batch??{}),actorUid:actor.uid,at,reason:value.reason.trim()
       });
       if(balance>0)tx.set(presence,{itemId,locationId});
       else tx.delete(presence);
@@ -259,5 +260,6 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   }
   const transfers=createInventoryTransfers({db,root,now,orgRef,enabled,access,activePair,appendMovement});
   const counts=createInventoryCounts({db,root,now,orgRef,enabled,access,activePair,activePath,validateLocation,readLedger,planMovement});
-  return {enabled,list,create,transfers,counts};
+  const loans=createInventoryLoans({db,root,now,orgRef,enabled,access,activePair,appendMovement});
+  return {enabled,list,create,transfers,counts,loans};
 }
