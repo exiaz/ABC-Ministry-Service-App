@@ -3,6 +3,7 @@ import {evaluate} from './msa-authz.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {authProvider,coreMutationInput} from './msa-core.mjs';
 import {createInventoryTransfers} from './msa-inventory-transfers.mjs';
+import {createInventoryCounts} from './msa-inventory-counts.mjs';
 
 const levels=['building','floor','room','rack'];
 const fields=['itemId','locationId','direction','quantity','acquisitionSource'];
@@ -24,8 +25,8 @@ function storedMovement(doc,org,itemId,locationId){
   return row;
 }
 
-const view=({id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at,transferId})=>({
-  ...(transferId?{transferId}:{}),
+const view=({id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at,transferId,countId})=>({
+  ...(transferId?{transferId}:{}),...(countId?{countId}:{}),
   id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at
 });
 
@@ -94,28 +95,39 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     if(item.status!=='active')fail(409,'Barang inventaris tidak aktif.');
     return {itemSnapshot:{name:item.name,unit:item.unit},locationPath:await activePath(tx,org,location)};
   }
-  // Called after all other transaction reads. Transfers use the live ledger revision.
-  async function appendMovement(tx,actor,org,at,value,snapshot,authorize){
-    const {itemId,locationId,direction,quantity,acquisitionSource,transferId,expectedRevision}=value;
-    const {collection,latest,presence}=ledger(org,itemId,locationId);
-    const previous=storedMovement((await tx.get(latest.limit(1))).docs[0],org,itemId,locationId);
-    const previousRevision=previous?.revision??0;
-    if(expectedRevision!==undefined&&previousRevision!==expectedRevision)fail(409,'Stok sudah berubah. Muat ulang sebelum mencoba lagi.');
-    const revision=previousRevision+1;
-    const balance=(previous?.balance??0)+(direction==='in'?quantity:-quantity);
+  async function readLedger(tx,org,itemId,locationId){
+    const previous=storedMovement((await tx.get(ledger(org,itemId,locationId).latest.limit(1))).docs[0],org,itemId,locationId);
+    return {balance:previous?.balance??0,revision:previous?.revision??0};
+  }
+  // Read phase only: returns write(actor,at) for the caller to run after every read in the transaction.
+  async function planMovement(tx,org,value,snapshot){
+    const {itemId,locationId,direction,quantity,acquisitionSource,transferId,countId,expectedRevision}=value;
+    const {collection,presence}=ledger(org,itemId,locationId);
+    const previous=await readLedger(tx,org,itemId,locationId);
+    if(expectedRevision!==undefined&&previous.revision!==expectedRevision)fail(409,'Stok sudah berubah. Muat ulang sebelum mencoba lagi.');
+    const revision=previous.revision+1;
+    const balance=previous.balance+(direction==='in'?quantity:-quantity);
     if(balance<0)fail(409,'Stok tidak mencukupi.');
     if(!balanceValid(balance)||!positive(revision))fail(409,'Batas pencatatan stok terlampaui.');
     const movementId=revisionId(revision),ref=collection.doc(movementId);
     if((await tx.get(ref)).exists)fail(409,'Stok sudah berubah. Muat ulang sebelum mencoba lagi.');
+    const result={updated:true,id:movementId,revision,balance};
+    return {result,write(actor,at){
+      tx.create(ref,{
+        id:movementId,organizationId:org,itemId,locationId,direction,quantity,
+        acquisitionSource:acquisitionSource??null,balance,revision,...snapshot,
+        ...(transferId?{transferId}:{}),...(countId?{countId}:{}),actorUid:actor.uid,at,reason:value.reason.trim()
+      });
+      if(balance>0)tx.set(presence,{itemId,locationId});
+      else tx.delete(presence);
+      return result;
+    }};
+  }
+  // Called after all other transaction reads. Transfers use the live ledger revision.
+  async function appendMovement(tx,actor,org,at,value,snapshot,authorize){
+    const plan=await planMovement(tx,org,value,snapshot);
     await authorize();
-    tx.create(ref,{
-      id:movementId,organizationId:org,itemId,locationId,direction,quantity,
-      acquisitionSource:acquisitionSource??null,balance,revision,...snapshot,
-      ...(transferId?{transferId}:{}),actorUid:actor.uid,at,reason:value.reason.trim()
-    });
-    if(balance>0)tx.set(presence,{itemId,locationId});
-    else tx.delete(presence);
-    return {updated:true,id:movementId,revision,balance};
+    return plan.write(actor,at);
   }
   async function create(actor,org,value){
     enabled();
@@ -181,5 +193,6 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     });
   }
   const transfers=createInventoryTransfers({db,root,now,orgRef,enabled,access,activePair,appendMovement});
-  return {enabled,list,create,transfers};
+  const counts=createInventoryCounts({db,root,now,orgRef,enabled,access,activePair,activePath,validateLocation,readLedger,planMovement});
+  return {enabled,list,create,transfers,counts};
 }
