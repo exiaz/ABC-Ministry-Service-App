@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {authzFixture,coreOrgA} from './msa-authz-fixture.mjs';
+const require=createRequire(import.meta.url);let chromium;
+try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
+
+// 4C Chrome evidence against the real portal admin server, 360 px and 768 px, fictional data only.
+test('4C Chrome: receipt workflow, petty cash payout and count variance across two accounts, denied state',{timeout:300000},async t=>{
+  for(const key of ['ABC_MSA_FINANCE_RECEIPTS','ABC_MSA_FINANCE_CASH']){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t),buyer=await f.account(),checker=await f.account(),viewer=await f.account();
+  for(const [name,account] of [['fin-a',buyer],['fin-b',checker]]){
+    await f.root.collection('msaAccounts').doc(account.uid).update({category:'staff'});
+    await f.putGrant(name,account.uid,'org-manager',f.orgScope(coreOrgA));
+  }
+  await f.putGrant('fin-v',viewer.uid,'org-viewer',f.orgScope(coreOrgA));
+  const token=(await f.signIn(buyer)).token;
+  const get=async path=>(await f.request('/api/stage9a/organizations/'+coreOrgA+'/finance-'+path,undefined,token)).json();
+  const login=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return l.cookie;};
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  try{
+    const open=async cookie=>{const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});await context.addCookies([{name:cookie.split('=')[0],value:cookie.slice(cookie.indexOf('=')+1),url:f.portalBase}]);const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));return {page,errors};};
+    const noOverflow=async(page,name)=>{
+      for(const [width,height] of [[360,800],[768,1024]]){
+        await page.setViewportSize({width,height});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,name+': horizontal overflow at '+width+' px');
+      }
+      await page.setViewportSize({width:360,height:800});
+    };
+    const submit=async(page,reason)=>{await page.locator('dialog #fin-reason').fill(reason);await page.locator('dialog [type=submit]').click();
+      await page.locator('dialog').waitFor({state:'detached',timeout:30000}).catch(async error=>{console.log('DIALOG-ERROR: '+await page.locator('dialog .ptn-err').innerText().catch(()=>''));throw error;});};
+    const waitText=(page,pattern)=>page.waitForFunction(source=>new RegExp(source).test(document.querySelector('#fin-panel')?.innerText??''),pattern.source,{timeout:30000});
+    const goto=async(page,hash)=>{await page.goto(f.portalBase+'/msa-finance.html#'+hash);await page.reload();await page.waitForSelector('#fin-tab-'+hash+'[aria-selected=true]',{timeout:30000});await page.waitForSelector('#fin-panel .ptn-tools',{timeout:30000});};
+    const a=await open(await login(buyer)),b=await open(await login(checker));
+    // Buyer opens the page from the navigation and records a receipt.
+    await a.page.goto(f.portalBase+'/msa-events.html');await a.page.waitForSelector('#msa-navigation',{timeout:30000});
+    const link=a.page.locator('#msa-navigation a[href="/msa-finance.html"]');
+    await a.page.locator('#modul > summary').click();await link.first().waitFor({state:'visible'});
+    await Promise.all([a.page.waitForURL('**/msa-finance.html'),link.first().click()]);
+    await a.page.waitForSelector('[data-act=rc-add]',{timeout:30000});
+    await a.page.locator('[data-act=rc-add]').click();
+    await a.page.locator('dialog #rc-vendor').fill('Toko Fiktif UI');await a.page.locator('dialog #rc-cat').fill('Konsumsi');
+    await a.page.locator('dialog #rc-d0').fill('Air mineral fiktif');await a.page.locator('dialog #rc-q0').fill('10');await a.page.locator('dialog #rc-p0').fill('3000');
+    await a.page.locator('dialog #rc-d1').fill('Baris tanpa harga');
+    await a.page.locator('dialog #fin-reason').fill('Belanja pelayanan fiktif');await a.page.locator('dialog [type=submit]').click();
+    await a.page.locator('dialog .ptn-err').waitFor({state:'visible'});
+    assert.match(await a.page.locator('dialog .ptn-err').innerText(),/baris 2/);
+    await a.page.locator('dialog #rc-d1').fill('');
+    await a.page.locator('dialog [type=submit]').click();await a.page.locator('dialog').waitFor({state:'detached',timeout:30000});
+    await waitText(a.page,/Rp\s?30\.000/);
+    assert.match(await a.page.locator('#fin-panel').innerText(),/1\s*Menunggu diperiksa/);
+    await noOverflow(a.page,'receipts');
+    // Checker forwards and approves.
+    await goto(b.page,'nota');
+    await b.page.locator('[data-act=rc-forward]').click();await submit(b.page,'Nota lengkap');await waitText(b.page,/Menunggu persetujuan/);
+    await b.page.locator('[data-act=rc-approve]').first().click();await submit(b.page,'Sesuai kebutuhan pelayanan');await waitText(b.page,/Disetujui/);
+    // Checker creates a fund and pays the receipt from it.
+    await goto(b.page,'kas');
+    await b.page.locator('[data-act=fund-add]').click();await b.page.locator('dialog #fd-name').fill('Kas Kantor Fiktif');await b.page.locator('dialog #fd-open').fill('100000');await submit(b.page,'Dana awal kas kantor');
+    await waitText(b.page,/Kas Kantor Fiktif/);
+    await b.page.locator('[data-act=fund-open]').first().click();await b.page.waitForSelector('#fin-h-buku');
+    await b.page.locator('[data-act=cash-pay]').click();await b.page.locator('dialog #cash-rc').waitFor();await submit(b.page,'Bayar nota air mineral');
+    await waitText(b.page,/Bayar nota · −Rp\s?30\.000/);
+    assert.match(await b.page.locator('#fin-h-buku').evaluate(h=>h.parentElement.innerText),/Rp\s?70\.000/);
+    const reconciled=(await get('receipts')).receipts[0];
+    assert.equal(reconciled.status,'reconciled');
+    await noOverflow(b.page,'cash');
+    // Buyer counts the cash short by 1.000; the checker approves the variance.
+    await goto(a.page,'kas');
+    await a.page.locator('[data-act=fund-open]').first().click();await a.page.waitForSelector('#fin-h-buku');
+    await a.page.locator('[data-act=cash-count]').click();await a.page.locator('dialog #cs-n').fill('69000');await submit(a.page,'Hitung kas sore');
+    await waitText(a.page,/Dana terkunci/);
+    await goto(b.page,'kas');
+    await b.page.locator('[data-act=fund-open]').first().click();await b.page.waitForSelector('#fin-h-buku');
+    await b.page.locator('[data-act=cash-approve]').click();await submit(b.page,'Selisih uang kembalian');
+    await waitText(b.page,/Penyesuaian selisih/);
+    const fund=(await get('cash')).funds[0];
+    assert.deepEqual([fund.balance,fund.pendingCount],[69000,null]);
+    assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+    // Viewer without finance permissions.
+    const v=await open(await login(viewer));
+    await v.page.goto(f.portalBase+'/msa-finance.html');await v.page.waitForSelector('.ptn-denied',{timeout:30000});
+    assert.equal(await v.page.locator('#msa-navigation a[href="/msa-finance.html"]').count(),0);
+    await noOverflow(v.page,'denied');
+    assert.deepEqual(v.errors,[]);
+  }finally{await browser.close();}
+});

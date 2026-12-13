@@ -1,0 +1,12 @@
+/* Keuangan (4C). Melengkapi ptn-* dari msa-partners.css; mobile-first 360 px. */
+.msa-finance .ui-tabs{margin-block:var(--space-3)}
+.msa-finance .fin-follow{list-style:none;margin:var(--space-3) 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space-2)}
+.msa-finance .fin-follow li{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-3)}
+.msa-finance .fin-follow__n{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+.msa-finance .ptn-history__item span{display:block;overflow-wrap:anywhere}
+.msa-finance .ui-banner{margin-block:var(--space-3)}
+.ptn-dialog .fin-lines{border:0;margin:0;padding:0;display:grid;gap:var(--space-3);min-width:0}
+.ptn-dialog .fin-lines legend{font-weight:700;margin-bottom:var(--space-2)}
+.ptn-dialog .fin-line{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);padding-bottom:var(--space-3);border-bottom:1px solid var(--control-border)}
+.ptn-dialog .fin-line>.ui-field:first-child{grid-column:1/-1}
+.ptn-dialog .fin-line .ui-input{min-width:0;width:100%}

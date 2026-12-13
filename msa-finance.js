@@ -1,0 +1,219 @@
+import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+
+// Keuangan Fase 4 (4C): nota pembelian (4A) dan kas kecil (4B). Server menegakkan izin, pemisahan tugas dan status;
+// tombol yang tampil bukan jaminan izin, jawaban 403/409 ditampilkan sebagai teks. Gaya: ptn-* (msa-partners.css) dan inv-* (msa-inventory.css).
+const root=document.getElementById('partners-root'),API='/api/stage9a/';
+const TABS=[['nota','Nota'],['kas','Kas kecil']];
+const STATUS={submitted:['Diajukan','history','draft'],missing_info:['Kurang lengkap','circle-alert','draft'],pending_verification:['Menunggu persetujuan','history','draft'],
+  approved:['Disetujui','circle-check','published'],rejected:['Ditolak','circle-x','cancelled'],reconciled:['Sudah dicocokkan','check','published']};
+const FOLLOW=[['submitted','Menunggu diperiksa'],['missingInfo','Kurang lengkap'],['pendingVerification','Menunggu persetujuan'],['approvedUnreconciled','Belum dicocokkan'],['missingProof','Nota fisik hilang']];
+const KIND={opening:'Saldo awal',replenish:'Isi ulang',payout:'Bayar nota',count:'Hitung kas (sesuai)','count-pending':'Hitung kas (ada selisih)',adjust:'Penyesuaian selisih','reject-variance':'Selisih ditolak'};
+const LINES=5;
+let org='',tab='nota',status='',receipts=null,funds=null,fund=null,seq=0;
+const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/finance-'+resource;
+const rupiah=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
+const dateText=value=>value?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(typeof value==='string'?new Date(value+'T00:00:00+07:00'):value):'';
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now());
+
+async function api(path,options={}){
+  const response=await msaFetch(path,{...options,signal:AbortSignal.timeout(15000)});
+  let data=null;try{data=await response.json();}catch{/* Badan bukan JSON. */}
+  return {response,data};
+}
+const post=(path,body)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+async function all(path,key,extra={}){
+  const rows=[];let cursor='',last=null;
+  do{
+    const {response,data}=await api(path+(path.includes('?')?'&':'?')+'limit=100'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
+    if(!response.ok||!Array.isArray(data?.[key]))throw Object.assign(Error(data?.error??'Gagal memuat'),{status:response.status});
+    rows.push(...data[key]);cursor=data.nextCursor??'';last=data;
+  }while(cursor);
+  Object.assign(extra,last);return rows;
+}
+function failText(response,data){
+  if(response.status===403)return data?.error&&/berbeda|Hanya/.test(data.error)?data.error:'Akun Anda tidak punya izin untuk tindakan ini.';
+  if(response.status===503)return 'Fitur keuangan uji belum aktif di server ini.';
+  return data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
+}
+const stateHtml=(title,text,{alert=false,retry=false}={})=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button>':'')+'</div>';
+const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Keuangan</h1><p>Nota pembelian dan kas kecil</p></div></header>';
+const statusBadge=s=>{const [label,icon,tone]=STATUS[s]??[s,'info','draft'];return '<span class="ui-badge ui-badge--'+tone+'">'+uiIcon(icon)+uiEsc(label)+'</span>';};
+function denied(){
+  root.removeAttribute('aria-busy');
+  root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+uiIcon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin melihat keuangan. Tidak ada data keuangan yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/">Kembali ke Beranda</a></div>';
+}
+function toast(text){
+  document.querySelector('.ptn-toast')?.remove();
+  const t=document.createElement('div');t.className='ptn-toast';t.setAttribute('role','status');t.textContent=text;document.body.append(t);setTimeout(()=>t.remove(),5000);
+}
+const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-field__label" for="'+id+'">'+label+'</label>'+control+(hint?'<p class="ui-field__hint" id="'+id+'-hint">'+hint+'</p>':'')+'</div>';
+const select=(id,name,options,value='')=>'<select id="'+id+'" name="'+name+'" class="ui-select" required>'+options.map(([k,l])=>'<option value="'+uiEsc(k)+'"'+(k===value?' selected':'')+'>'+uiEsc(l)+'</option>').join('')+'</select>';
+const money=(id,name,label,min=1)=>field(label+' (rupiah)',id,'<input id="'+id+'" name="'+name+'" class="ui-input" type="number" inputmode="numeric" min="'+min+'" step="1" required>');
+// requestId tetap selama satu lembar terbuka, sehingga kirim ulang setelah koneksi putus memakai pengajuan yang sama.
+function openSheet({title,text='',fields='',label,send}){
+  const requestId=crypto.randomUUID();
+  const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
+  d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
+    +field('Alasan','fin-reason','<textarea id="fin-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="2" aria-describedby="fin-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di riwayat.')
+    +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
+  d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('close',()=>d.remove());
+  const form=d.querySelector('form');
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const err=form.querySelector('.ptn-err'),button=form.querySelector('[type=submit]');
+    err.hidden=true;button.disabled=true;
+    try{
+      const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
+      const body=send(values,{requestId,confirmed:true,reason:values.reason});
+      if(body.error){err.textContent=body.error;err.hidden=false;return;}
+      const {response,data}=await post(body.path,body.value);
+      if(response.ok){d.close();toast(label+' berhasil.');await refresh();}
+      // Stale revision or status: reload the data so the next attempt starts from the current state.
+      else if(response.status===409){d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
+      else{err.textContent=failText(response,data);err.hidden=false;}
+    }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
+    finally{button.disabled=false;}
+  });
+  document.body.append(d);d.showModal();return d;
+}
+
+// ---------- Nota ----------
+function receiptForm(r={}){
+  const lines=r.lines??[];
+  return field('Penjual','rc-vendor','<input id="rc-vendor" name="vendor" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(r.vendor??'')+'">')
+    +field('Tanggal beli','rc-date','<input id="rc-date" name="purchaseDate" class="ui-input" type="date" required max="'+today()+'" value="'+uiEsc(r.purchaseDate??today())+'">')
+    +field('Kategori biaya','rc-cat','<input id="rc-cat" name="category" class="ui-input" required maxlength="60" autocomplete="off" value="'+uiEsc(r.category??'')+'">','Misalnya Konsumsi, Transportasi, Perlengkapan.')
+    +'<fieldset class="fin-lines"><legend>Barang (isi minimal satu baris)</legend>'+Array.from({length:LINES},(_,i)=>{const l=lines[i]??{};return '<div class="fin-line">'
+      +field('Uraian '+(i+1),'rc-d'+i,'<input id="rc-d'+i+'" name="d'+i+'" class="ui-input" maxlength="120" autocomplete="off" value="'+uiEsc(l.description??'')+'">')
+      +field('Jumlah','rc-q'+i,'<input id="rc-q'+i+'" name="q'+i+'" class="ui-input" type="number" inputmode="numeric" min="1" step="1" value="'+uiEsc(l.quantity??'')+'">')
+      +field('Harga satuan','rc-p'+i,'<input id="rc-p'+i+'" name="p'+i+'" class="ui-input" type="number" inputmode="numeric" min="0" step="1" value="'+uiEsc(l.unitPrice??'')+'">')+'</div>';}).join('')+'</fieldset>'
+    +field('Nota fisik','rc-proof',select('rc-proof','proof',[['kept','Nota asli disimpan'],['missing','Nota hilang / belum ada']],r.proof??'kept'))
+    +field('Catatan (opsional)','rc-notes','<textarea id="rc-notes" name="notes" class="ui-textarea" maxlength="1000" rows="2">'+uiEsc(r.notes??'')+'</textarea>','Total dihitung otomatis dari baris barang.');
+}
+function receiptBody(v){
+  const lines=[];
+  for(let i=0;i<LINES;i++){
+    if(!v['d'+i]&&!v['q'+i]&&!v['p'+i])continue;
+    if(!v['d'+i]||!v['q'+i]||v['p'+i]==='')return {error:'Lengkapi uraian, jumlah dan harga pada baris '+(i+1)+'.'};
+    lines.push({description:v['d'+i],quantity:Number(v['q'+i]),unitPrice:Number(v['p'+i])});
+  }
+  if(!lines.length)return {error:'Isi minimal satu baris barang.'};
+  return {vendor:v.vendor,purchaseDate:v.purchaseDate,category:v.category,lines,notes:v.notes,proof:v.proof};
+}
+function receiptSheet(r){
+  openSheet({title:r?'Ubah nota':'Catat nota pembelian',label:r?'Simpan perubahan':'Ajukan nota',fields:receiptForm(r??{}),
+    // Edit replaces the whole receipt; keep the linked service event that this form does not show.
+    send:(v,meta)=>{const body=receiptBody(v);if(body.error)return body;if(r?.eventId)body.eventId=r.eventId;
+      return r?{path:base('receipts')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'edit',...body}}:{path:base('receipts'),value:{...meta,expectedRevision:0,...body}};}});
+}
+function receiptAction(r,action){
+  const sheets={
+    'request-info':['Minta kelengkapan nota','Kirim permintaan','Tulis di alasan apa yang kurang. Pembeli lalu mengubah dan mengajukan ulang.'],
+    forward:['Teruskan untuk persetujuan','Teruskan',''],
+    approve:['Setujui nota','Setujui','Pembeli tidak dapat menyetujui notanya sendiri.'],
+    reject:['Tolak nota','Tolak','Penolakan bersifat final; pembelian lain dicatat sebagai nota baru.'],
+    reconcile:['Cocokkan dengan pembayaran','Simpan',"Isi referensi pembayaran, misalnya nomor transfer. Pembayaran dari kas kecil mencocokkan nota secara otomatis."]
+  }[action];
+  openSheet({title:sheets[0],label:sheets[1],text:sheets[2],fields:action==='reconcile'?field('Referensi pembayaran','rc-ref','<input id="rc-ref" name="reconcileRef" class="ui-input" required maxlength="120" autocomplete="off">'):'',
+    send:(v,meta)=>({path:base('receipts')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action,...(action==='reconcile'?{reconcileRef:v.reconcileRef}:{})}})});
+}
+const act=(name,id,label,primary)=>'<button type="button" class="ui-btn '+(primary?'ui-btn--primary':'ui-btn--gray')+'" data-act="'+name+'" data-id="'+uiEsc(id)+'">'+uiEsc(label)+'</button>';
+function receiptCard(r){
+  const actions={submitted:act('rc-forward',r.id,'Teruskan',true)+act('rc-request-info',r.id,'Minta kelengkapan')+act('rc-edit',r.id,'Ubah'),missing_info:act('rc-edit',r.id,'Ubah dan ajukan ulang',true),
+    pending_verification:act('rc-approve',r.id,'Setujui',true)+act('rc-reject',r.id,'Tolak'),approved:act('rc-reconcile',r.id,'Cocokkan')}[r.status]??'';
+  return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(r.vendor)+' · '+rupiah(r.total)+'</strong>'+statusBadge(r.status)+'</span>'
+    +'<span class="ptn-card__meta">'+uiEsc([dateText(r.purchaseDate),r.category,r.lines.length+' baris',r.proof==='missing'?'nota fisik hilang':'',r.reconcileRef?'ref '+r.reconcileRef:''].filter(Boolean).join(' · '))+'</span>'
+    +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
+}
+function receiptsPanel(){
+  if(!receipts)return '<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat…</p></div>';
+  if(receipts.error)return stateHtml('Nota tidak dapat ditampilkan',receipts.error,{alert:true,retry:true});
+  const f=receipts.followUp??{};
+  const stats='<ul class="fin-follow" aria-label="Tindak lanjut nota">'+FOLLOW.map(([k,l])=>'<li class="ui-card"><span class="fin-follow__n">'+(f[k]??0)+'</span><span>'+l+'</span></li>').join('')+'</ul>';
+  const chips='<div class="ptn-group"><p class="ptn-group__label" id="rc-g">Status</p><div class="ui-chip-row" role="group" aria-labelledby="rc-g">'+[['','Semua'],...Object.entries(STATUS).map(([k,[l]])=>[k,l])].map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+v+'" aria-pressed="'+(v===status)+'">'+l+'</button>').join('')+'</div></div>';
+  const rows=receipts.rows.filter(r=>!status||r.status===status).sort((a,b)=>(b.updatedAt??0)-(a.updatedAt??0));
+  return '<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="rc-add">'+uiIcon('plus')+'Catat nota</button></div>'+stats+chips
+    +(rows.length?'<ul class="ptn-list">'+rows.map(receiptCard).join('')+'</ul>':stateHtml(receipts.rows.length?'Tidak ada nota dengan status ini':'Belum ada nota','Catat nota pembelian dengan tombol Catat nota.'));
+}
+
+// ---------- Kas kecil ----------
+function fundsPanel(){
+  if(!funds)return '<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat…</p></div>';
+  if(funds.error)return stateHtml('Kas kecil tidak dapat ditampilkan',funds.error,{alert:true,retry:true});
+  const list='<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="fund-add">'+uiIcon('plus')+'Buat dana kas</button></div>'
+    +(funds.rows.length?'<ul class="ptn-list">'+funds.rows.map(x=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(x.name)+'</strong>'
+      +(x.pendingCount?'<span class="ui-badge ui-badge--draft">'+uiIcon('circle-alert')+'Selisih menunggu</span>':'')+'</span><span class="ptn-card__meta">Saldo '+rupiah(x.balance)+'</span>'
+      +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--gray" data-act="fund-open" data-id="'+uiEsc(x.id)+'" aria-pressed="'+(fund?.fund.id===x.id)+'">Buka buku kas<span class="ui-sr-only"> '+uiEsc(x.name)+'</span></button></div></li>').join('')+'</ul>'
+      :stateHtml('Belum ada dana kas','Buat dana kas dengan saldo awal; setiap perubahan saldo tercatat sebagai entri buku.'));
+  if(!fund)return list;
+  if(fund.error)return list+stateHtml('Buku kas gagal dimuat',fund.error,{alert:true});
+  const x=fund.fund,p=x.pendingCount;
+  const actions=p?act('cash-approve',x.id,'Setujui selisih',true)+act('cash-reject',x.id,'Tolak selisih'):act('cash-pay',x.id,'Bayar nota',true)+act('cash-replenish',x.id,'Isi ulang')+act('cash-count',x.id,'Hitung kas');
+  return list+'<section class="ptn-section" aria-labelledby="fin-h-buku"><h2 id="fin-h-buku" tabindex="-1">Buku kas: '+uiEsc(x.name)+'</h2>'
+    +'<div class="ui-stat-row"><div class="ui-stat ui-stat--blue"><span class="ui-stat__label">Saldo</span><span class="ui-stat__value">'+rupiah(x.balance)+'</span></div></div>'
+    +(p?'<div class="ui-banner" role="status">'+uiIcon('circle-alert')+'<p class="ui-banner__text">Hitung kas '+rupiah(p.counted)+' vs buku '+rupiah(p.expected)+' (selisih '+(p.variance>0?'+':'−')+rupiah(Math.abs(p.variance))+'). Dana terkunci sampai orang lain menyetujui atau menolak.</p></div>':'')
+    +'<div class="ptn-actions">'+actions+'</div>'
+    +(fund.entries.length?'<ul class="ptn-history">'+fund.entries.map(e=>'<li class="ptn-history__item"><div><strong>'+uiEsc(KIND[e.kind]??e.kind)+(e.amount?' · '+(e.direction==='in'?'+':'−')+rupiah(e.amount):'')+'</strong><span>'+uiEsc(dateText(e.at)+' · saldo '+rupiah(e.balance)+(e.receiptId?' · nota':''))+'</span><span>'+uiEsc(e.reason)+'</span></div></li>').join('')+'</ul>':'')
+    +'</section>';
+}
+async function openFund(id){
+  const {response,data}=await api(base('cash')+'?fundId='+encodeURIComponent(id)+'&limit=50');
+  fund=response.ok?data:{fund:{id},error:failText(response,data)};
+}
+async function payoutSheet(x){
+  const {response,data}=await api(base('receipts')+'?status=approved&limit=100');
+  if(!response.ok)return toast(failText(response,data));
+  const ready=data.receipts??[];
+  if(!ready.length)return toast('Belum ada nota yang disetujui dan belum dicocokkan.');
+  openSheet({title:'Bayar nota dari '+x.name,label:'Bayar',text:'Saldo '+rupiah(x.balance)+'. Nota yang dibayar otomatis tercatat sudah dicocokkan, sehingga tidak dapat dibayar dua kali.',
+    fields:field('Nota','cash-rc',select('cash-rc','receiptId',ready.map(r=>[r.id,r.vendor+' · '+rupiah(r.total)+' · '+dateText(r.purchaseDate)]))),
+    send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'payout',receiptId:v.receiptId}})});
+}
+
+// ---------- Kerangka ----------
+function render(){
+  root.removeAttribute('aria-busy');
+  root.innerHTML=head()+'<div class="ui-tabs" role="tablist" aria-label="Bagian keuangan">'+TABS.map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="fin-tab-'+k+'" aria-controls="fin-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>'
+    +'<div id="fin-panel" role="tabpanel" aria-labelledby="fin-tab-'+tab+'">'+(tab==='nota'?receiptsPanel():fundsPanel())+'</div>';
+}
+const reason=error=>error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':'Server tidak menjawab. Tidak ada yang berubah.';
+async function loadTab(){
+  if(tab==='nota'){try{const extra={};const rows=await all(base('receipts'),'receipts',extra);receipts={rows,followUp:extra.followUp};}catch(error){receipts={error:reason(error)};}}
+  else{try{funds={rows:await all(base('cash'),'funds')};if(fund?.fund?.id)await openFund(fund.fund.id);}catch(error){funds={error:reason(error)};}}
+}
+async function refresh(){const mine=++seq;await loadTab();if(mine===seq)render();}
+async function load(){
+  root.setAttribute('aria-busy','true');
+  if(!org){root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Organisasi belum dipilih','Pilih organisasi di bagian atas halaman, lalu muat ulang.',{alert:true});return;}
+  await loadTab();
+  const current=tab==='nota'?receipts:funds;
+  if(current?.error&&/izin/.test(current.error)){
+    // The page is denied only when neither section is readable.
+    const other=tab==='nota'?'kas':'nota';tab=other;await loadTab();
+    if((tab==='nota'?receipts:funds)?.error&&/izin/.test((tab==='nota'?receipts:funds).error))return denied();
+  }
+  render();
+}
+root.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);render();await refresh();document.getElementById('fin-tab-'+tab)?.focus();return;}
+  if(t.hasAttribute('data-filter')){status=t.dataset.filter;render();return;}
+  const a=t.dataset.act,r=receipts?.rows?.find(x=>x.id===t.dataset.id),x=funds?.rows?.find(y=>y.id===t.dataset.id)??fund?.fund;
+  if(a==='retry')return void refresh();
+  if(a==='rc-add')return receiptSheet(null);
+  if(a==='rc-edit')return receiptSheet(r);
+  if(a?.startsWith('rc-'))return receiptAction(r,a.slice(3));
+  if(a==='fund-add')return openSheet({title:'Buat dana kas',label:'Buat dana',fields:field('Nama dana','fd-name','<input id="fd-name" name="name" class="ui-input" required maxlength="120" autocomplete="off">','Misalnya Kas Kantor.')+money('fd-open','openingBalance','Saldo awal',0),
+    send:(v,meta)=>({path:base('cash'),value:{...meta,expectedRevision:0,name:v.name,openingBalance:Number(v.openingBalance)}})});
+  if(a==='fund-open'){await openFund(t.dataset.id);render();document.getElementById('fin-h-buku')?.focus();return;}
+  if(a==='cash-replenish')return openSheet({title:'Isi ulang '+x.name,label:'Isi ulang',fields:money('cs-amt','amount','Jumlah'),send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'replenish',amount:Number(v.amount)}})});
+  if(a==='cash-count')return openSheet({title:'Hitung kas '+x.name,label:'Simpan hitungan',text:'Hitung uang fisik. Bila berbeda dari buku ('+rupiah(x.balance)+'), dana terkunci sampai orang lain memutuskan selisihnya.',fields:money('cs-n','counted','Uang terhitung',0),
+    send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'count',counted:Number(v.counted)}})});
+  if(a==='cash-approve'||a==='cash-reject')return openSheet({title:a==='cash-approve'?'Setujui selisih kas':'Tolak selisih kas',label:a==='cash-approve'?'Setujui':'Tolak',
+    text:a==='cash-approve'?'Selisih dicatat sebagai entri penyesuaian.':'Saldo buku tetap; hitung ulang bila perlu.',send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:a==='cash-approve'?'approve-variance':'reject-variance'}})});
+  if(a==='cash-pay')return payoutSheet(x);
+});
+tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'nota';
+addEventListener('hashchange',async()=>{const next=location.hash.slice(1);if(!TABS.some(([k])=>k===next)||next===tab||!org)return;tab=next;render();await refresh();});
+void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id??'';await load();},{onDenied:()=>denied()});
