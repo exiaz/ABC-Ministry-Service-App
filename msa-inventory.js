@@ -9,8 +9,10 @@ const LEVEL={building:'Gedung',floor:'Lantai',room:'Ruang/Gudang',rack:'Rak'};
 const TYPE={durable:'Tahan lama',consumable:'Habis pakai'};
 const SOURCE={purchased:'Dibeli',donated:'Donasi',transferred:'Pindahan',other:'Lainnya'};
 const PURPOSE={distribute:'Dibagikan',dispose:'Dimusnahkan'};
-const TABS=[['stok','Stok'],['barang','Barang'],['lokasi','Lokasi']];
-let org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,seq=0;
+const TABS=[['stok','Stok'],['transfer','Transfer'],['opname','Opname'],['pinjam','Pinjam'],['barang','Barang'],['lokasi','Lokasi']];
+// Bagian alur kerja (3I-b): sumber API, kunci daftar dan izin baca yang dibutuhkan.
+const FLOWS={transfer:['transfers','transfers'],opname:['counts','counts'],pinjam:['loans','loans']};
+let org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,flows={},seq=0;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/inventory-'+resource;
 const dateText=value=>value?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(typeof value==='string'?new Date(value+'T00:00:00+07:00'):value):'';
 
@@ -177,15 +179,99 @@ function stockPanel(){
     +'<section class="ptn-section" aria-labelledby="inv-h-riwayat"><h2 id="inv-h-riwayat">Riwayat pergerakan</h2>'+(ledger.movements.length?'<ul class="ptn-history">'+ledger.movements.map(movementText).join('')+'</ul>'+(ledger.nextCursor?'<button type="button" class="ui-btn ui-btn--secondary" data-act="stock-more">Muat riwayat lebih lama</button>':''):'<p class="ptn-text">Belum ada pergerakan untuk barang ini di lokasi ini.</p>')+'</section>';
 }
 
+
+// ---------- Transfer, opname, pinjam (3I-b) ----------
+const nameOf=id=>items.find(i=>i.id===id)?.name??id;
+const unitOf=id=>items.find(i=>i.id===id)?.unit??'';
+const placeOf=id=>{const l=locations.find(x=>x.id===id);return l?pathOf(l):id;};
+const pathText=path=>Array.isArray(path)?path.map(p=>p.name).join(' › '):'';
+const STATUS={
+  requested:['Diminta','history','draft'],in_transit:['Dalam perjalanan','arrow-right','draft'],received:['Diterima','circle-check','published'],
+  open:['Sedang dihitung','list-checks','draft'],submitted:['Menunggu persetujuan','history','draft'],approved:['Disetujui','circle-check','published'],
+  rejected:['Ditolak','circle-x','cancelled'],cancelled:['Dibatalkan','ban','cancelled'],checked_out:['Sedang dipinjam','arrow-right','draft'],closed:['Selesai','circle-check','published']
+};
+const statusBadge=s=>{const [label,icon,tone]=STATUS[s]??[s,'info','draft'];return '<span class="ui-badge ui-badge--'+tone+'">'+uiIcon(icon)+uiEsc(label)+'</span>';};
+async function loadFlow(name){
+  const [resource,key]=FLOWS[name];
+  try{flows[name]={rows:await all(base(resource),key)};}
+  catch(error){flows[name]={error:error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':'Server tidak menjawab. Tidak ada yang berubah.'};}
+}
+const activeLocations=()=>locations.filter(l=>l.status==='active');
+const plainItems=durable=>items.filter(i=>i.status==='active'&&i.tracking==='quantity'&&!i.expiryTracked&&(!durable||i.type==='durable'));
+const locationOptions=()=>[['','Pilih lokasi…'],...activeLocations().map(l=>[l.id,pathOf(l)])];
+const itemOptions=durable=>[['','Pilih barang…'],...plainItems(durable).map(i=>[i.id,i.name+' ('+i.unit+')'])];
+const qty=(id,name='quantity',label='Jumlah',min=1)=>field(label,id,'<input id="'+id+'" name="'+name+'" class="ui-input" type="number" inputmode="numeric" min="'+min+'" step="1" required value="'+(min?'':'0')+'">');
+const act=(flow,id,label,primary)=>'<button type="button" class="ui-btn '+(primary?'ui-btn--primary':'ui-btn--gray')+'" data-flow="'+flow+'" data-id="'+uiEsc(id)+'">'+uiEsc(label)+'</button>';
+function transferCard(t){
+  const actions=t.status==='requested'?act('dispatch',t.id,'Kirim',true):t.status==='in_transit'?act('receive',t.id,'Terima',true)+act('report',t.id,'Laporkan selisih'):'';
+  return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(t.itemSnapshot?.name??nameOf(t.itemId))+' · '+t.quantity+' '+uiEsc(t.itemSnapshot?.unit??'')+'</strong>'+statusBadge(t.status)+'</span>'
+    +'<span class="ptn-card__meta">'+uiEsc(pathText(t.sourcePath)+' → '+pathText(t.destinationPath))+'</span>'
+    +(t.status!=='requested'?'<span class="ptn-card__meta">Diterima '+t.received+' dari '+t.quantity+(t.status==='in_transit'?' · dalam perjalanan '+(t.quantity-t.received):'')+'</span>':'')
+    +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
+}
+function countCard(c){
+  const lines=Object.values(c.lines??{});
+  const actions=c.status==='open'?act('count-record',c.id,'Catat hitungan',true)+(lines.length?act('count-submit',c.id,'Ajukan'):'')+act('count-cancel',c.id,'Batalkan'):c.status==='submitted'?act('count-approve',c.id,'Setujui',true)+act('count-reject',c.id,'Tolak'):'';
+  return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(pathText(c.locationPath))+'</strong>'+statusBadge(c.status)+'</span>'
+    +(lines.length?'<ul class="inv-lines">'+lines.map(l=>'<li><span>'+uiEsc(l.itemSnapshot?.name??nameOf(l.itemId))+'</span><span>hitung '+l.counted+' · buku '+l.expected+' · <strong>'+(l.variance===0?'sesuai':(l.variance>0?'lebih ':'kurang ')+Math.abs(l.variance))+'</strong></span></li>').join('')+'</ul>':'<span class="ptn-card__meta">Belum ada barang dihitung.</span>')
+    +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
+}
+function loanCard(l){
+  const actions=l.status==='requested'?act('loan-approve',l.id,'Setujui',true)+act('loan-reject',l.id,'Tolak')+act('loan-cancel',l.id,'Batalkan'):l.status==='approved'?act('loan-checkout',l.id,'Keluarkan',true)+act('loan-cancel',l.id,'Batalkan'):l.status==='checked_out'?act('loan-return',l.id,'Terima kembali',true):'';
+  const back=l.good+l.damaged+l.lost;
+  return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(nameOf(l.itemId))+' · '+l.quantity+' '+uiEsc(unitOf(l.itemId))+'</strong>'+statusBadge(l.status)+'</span>'
+    +'<span class="ptn-card__meta">'+uiEsc(placeOf(l.locationId)+' · kembali paling lambat '+dateText(l.dueOn))+'</span>'
+    +(back?'<span class="ptn-card__meta">Kembali baik '+l.good+' · rusak '+l.damaged+' · hilang '+l.lost+'</span>':'')
+    +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
+}
+function flowPanel(){
+  const data=flows[tab];
+  const add={transfer:['transfer-add','Minta transfer'],opname:['count-add','Mulai opname'],pinjam:['loan-add','Ajukan pinjaman']}[tab];
+  const tools='<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-flow="'+add[0]+'">'+uiIcon('plus')+add[1]+'</button></div>';
+  if(!data)return '<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat…</p></div>';
+  if(data.error)return stateHtml('Bagian ini tidak dapat ditampilkan',data.error,{alert:true,retry:true});
+  const rows=[...data.rows].sort((a,b)=>(b.updatedAt??0)-(a.updatedAt??0));
+  const card=tab==='transfer'?transferCard:tab==='opname'?countCard:loanCard;
+  const empty={transfer:['Belum ada transfer','Transfer memindahkan barang antarlokasi; penerima harus orang lain dari pengirim.'],opname:['Belum ada opname','Opname mencocokkan hitungan fisik dengan buku stok; penyetuju harus orang lain dari penghitung.'],pinjam:['Belum ada pinjaman','Pinjaman untuk barang tahan lama; pemeriksa harus orang lain dari peminjam.']}[tab];
+  return tools+(rows.length?'<ul class="ptn-list">'+rows.map(card).join('')+'</ul>':stateHtml(...empty));
+}
+function flowAction(kind,id){
+  const t=flows.transfer?.rows?.find(x=>x.id===id),c=flows.opname?.rows?.find(x=>x.id===id),l=flows.pinjam?.rows?.find(x=>x.id===id);
+  const step=(resource,row,action,extra={})=>v=>post(base(resource)+'/'+encodeURIComponent(row.id),{...v.meta,expectedRevision:row.revision,action,...extra(v)});
+  const sheet=(title,label,send,fields='',text='')=>openSheet({title,label,send,fields,text});
+  const none=()=>({});
+  switch(kind){
+    case 'transfer-add':return sheet('Minta transfer','Kirim permintaan',v=>post(base('transfers'),{...v.meta,expectedRevision:0,itemId:v.itemId,sourceId:v.sourceId,destinationId:v.destinationId,quantity:Number(v.quantity)}),
+      field('Barang','tr-item',select('tr-item','itemId',itemOptions(false)))+field('Dari','tr-src',select('tr-src','sourceId',locationOptions()))+field('Ke','tr-dst',select('tr-dst','destinationId',locationOptions()))+qty('tr-qty'),'Barang ber-batch (kedaluwarsa) belum dapat ditransfer.');
+    case 'dispatch':return sheet('Kirim '+t.quantity+' '+(t.itemSnapshot?.name??''),'Kirim',step('transfers',t,'dispatch',none),'','Stok di lokasi asal berkurang sekarang dan barang tercatat dalam perjalanan.');
+    case 'receive':return sheet('Terima barang','Catat penerimaan',step('transfers',t,'receive',v=>({quantity:Number(v.quantity)})),qty('tr-rcv','quantity','Jumlah diterima'),'Sisa dalam perjalanan: '+(t.quantity-t.received)+'. Pengirim tidak dapat mencatat penerimaan.');
+    case 'report':return sheet('Laporkan selisih','Kirim laporan',step('transfers',t,'report',v=>({quantity:Number(v.quantity)})),qty('tr-rep','quantity','Jumlah belum ditemukan'),'Laporan dicatat di riwayat; stok tidak berubah dan sisa tetap dalam perjalanan.');
+    case 'count-add':return sheet('Mulai opname','Mulai',v=>post(base('counts'),{...v.meta,expectedRevision:0,locationId:v.locationId}),field('Lokasi','ct-loc',select('ct-loc','locationId',locationOptions())));
+    case 'count-record':return sheet('Catat hitungan fisik','Simpan hitungan',step('counts',c,'record',v=>({itemId:v.itemId,counted:Number(v.counted)})),
+      field('Barang','ct-item',select('ct-item','itemId',itemOptions(false)))+qty('ct-n','counted','Jumlah terhitung',0),'Server membandingkan dengan saldo buku saat ini. Menghitung ulang barang yang sama mengganti hitungan sebelumnya.');
+    case 'count-submit':return sheet('Ajukan opname','Ajukan',step('counts',c,'submit',none),'','Setelah diajukan, hitungan tidak dapat diubah. Penyetuju harus orang lain dari penghitung.');
+    case 'count-cancel':return sheet('Batalkan opname','Batalkan opname',step('counts',c,'cancel',none),'','Stok tidak berubah.');
+    case 'count-approve':return sheet('Setujui opname','Setujui',step('counts',c,'approve',none),'','Selisih dicatat sebagai penyesuaian stok. Jika stok bergerak setelah dihitung, persetujuan ditolak dan barang perlu dihitung ulang.');
+    case 'count-reject':return sheet('Tolak opname','Tolak',step('counts',c,'reject',none),'','Stok tidak berubah.');
+    case 'loan-add':return sheet('Ajukan pinjaman','Kirim pengajuan',v=>post(base('loans'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:v.locationId,quantity:Number(v.quantity),dueOn:v.dueOn}),
+      field('Barang','ln-item',select('ln-item','itemId',itemOptions(true)))+field('Lokasi','ln-loc',select('ln-loc','locationId',locationOptions()))+qty('ln-qty')+field('Kembali paling lambat','ln-due','<input id="ln-due" name="dueOn" class="ui-input" type="date" required>'));
+    case 'loan-approve':return sheet('Setujui pinjaman','Setujui',step('loans',l,'approve',none),'','Peminjam tidak dapat menyetujui pinjamannya sendiri.');
+    case 'loan-reject':return sheet('Tolak pinjaman','Tolak',step('loans',l,'reject',none));
+    case 'loan-cancel':return sheet('Batalkan pinjaman','Batalkan pinjaman',step('loans',l,'cancel',none),'','Hanya peminjam yang dapat membatalkan.');
+    case 'loan-checkout':return sheet('Keluarkan barang','Keluarkan',step('loans',l,'checkout',none),'','Stok di lokasi berkurang sekarang.');
+    case 'loan-return':return sheet('Terima kembali dan periksa','Simpan pemeriksaan',step('loans',l,'return',v=>({good:Number(v.good),damaged:Number(v.damaged),lost:Number(v.lost)})),
+      qty('ln-good','good','Kembali baik',0)+qty('ln-dmg','damaged','Kembali rusak',0)+qty('ln-lost','lost','Hilang',0),'Belum kembali: '+(l.quantity-l.good-l.damaged-l.lost)+'. Barang baik dan rusak kembali ke stok; yang hilang tidak.');
+  }
+}
 // ---------- Kerangka ----------
 function render(){
   root.removeAttribute('aria-busy');
   root.innerHTML=head()+'<div class="ui-tabs" role="tablist" aria-label="Bagian inventaris">'+TABS.map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="inv-tab-'+k+'" aria-controls="inv-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>'
-    +'<div id="inv-panel" role="tabpanel" aria-labelledby="inv-tab-'+tab+'">'+(tab==='stok'?stockPanel():tab==='barang'?itemsPanel():locationsPanel())+'</div>';
+    +'<div id="inv-panel" role="tabpanel" aria-labelledby="inv-tab-'+tab+'">'+(tab==='stok'?stockPanel():tab==='barang'?itemsPanel():tab==='lokasi'?locationsPanel():flowPanel())+'</div>';
 }
 async function refresh(){
   const mine=++seq;
-  if(tab==='stok'){await loadLedger();}else{await Promise.all([loadLocations(),all(base('items'),'items').then(rows=>{items=rows;})]);}
+  if(tab==='stok'){await loadLedger();}else if(FLOWS[tab]){await loadFlow(tab);}else{await Promise.all([loadLocations(),all(base('items'),'items').then(rows=>{items=rows;})]);}
   if(mine===seq)render();
 }
 async function load(){
@@ -195,7 +281,7 @@ async function load(){
   try{
     const [rows]=await Promise.all([all(base('items'),'items'),loadLocations()]);
     if(mine!==seq)return;
-    items=rows;await loadLedger();render();
+    items=rows;await loadLedger();if(FLOWS[tab])await loadFlow(tab);render();
   }catch(error){
     if(mine!==seq)return;
     if([401,403].includes(error.status))return denied();
@@ -210,7 +296,8 @@ root.addEventListener('change',async e=>{
 });
 root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);render();document.getElementById('inv-tab-'+tab)?.focus();return;}
+  if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadLedger();render();document.getElementById('inv-tab-'+tab)?.focus();return;}
+  if(t.dataset.flow)return flowAction(t.dataset.flow,t.dataset.id);
   const act=t.dataset.act,byId=list=>list.find(x=>x.id===t.dataset.id);
   if(act==='retry')return void load();
   if(act==='loc-add')return locationSheet(null);
@@ -224,4 +311,9 @@ root.addEventListener('click',async e=>{
   if(act==='stock-more'){await loadLedger(true);render();}
 });
 tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'stok';
+// Back/forward and links that change only the hash switch the tab without a page reload.
+addEventListener('hashchange',async()=>{
+  const next=location.hash.slice(1);if(!TABS.some(([k])=>k===next)||next===tab||!org)return;
+  tab=next;if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadLedger();render();
+});
 void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id??'';await load();},{onDenied:()=>denied()});

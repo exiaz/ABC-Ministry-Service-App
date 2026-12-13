@@ -88,3 +88,77 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     assert.deepEqual(v.errors,[]);
   }finally{await browser.close();}
 });
+
+test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{timeout:300000},async t=>{
+  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_TRANSFERS','ABC_MSA_INVENTORY_COUNTS','ABC_MSA_INVENTORY_LOANS']){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t),first=await f.account(),second=await f.account();
+  for(const [name,account] of [['inv-a',first],['inv-b',second]]){
+    await f.root.collection('msaAccounts').doc(account.uid).update({category:'staff'});
+    await f.putGrant(name,account.uid,'org-manager',f.orgScope(coreOrgA));
+  }
+  const token=(await f.signIn(first)).token;
+  const post=async(path,value)=>{const r=await f.request(path,value,token);assert.equal(r.status,200,path+' '+await r.clone().text());return r.json();};
+  const base=resource=>'/api/stage9a/organizations/'+coreOrgA+'/inventory-'+resource;
+  const store=await post(base('locations'),body({name:'Gudang Sekolah Fiktif',type:'building',parentId:null,status:'active'}));
+  const castle=await post(base('locations'),body({name:'Kastil Fiktif',type:'building',parentId:null,status:'active'}));
+  const cable=await post(base('items'),body({name:'Kabel Fiktif',category:'Audio',type:'durable',unit:'buah',tracking:'quantity',acquisitionSource:'purchased',status:'active'}));
+  await post(base('stock'),body({itemId:cable.id,locationId:store.id,direction:'in',quantity:10,acquisitionSource:'purchased'}));
+  const balance=async locationId=>(await (await f.request(base('stock')+'?itemId='+cable.id+'&locationId='+locationId,undefined,token)).json()).balance;
+  const login=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return l.cookie;};
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  try{
+    const open=async cookie=>{const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});await context.addCookies([{name:cookie.split('=')[0],value:cookie.slice(cookie.indexOf('=')+1),url:f.portalBase}]);const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));return {page,errors};};
+    const noOverflow=async(page,name)=>{
+      for(const [width,height] of [[360,800],[768,1024]]){
+        await page.setViewportSize({width,height});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,name+': horizontal overflow at '+width+' px');
+      }
+      await page.setViewportSize({width:360,height:800});
+    };
+    const submit=async(page,reason)=>{await page.locator('dialog #inv-reason').fill(reason);await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached',timeout:30000});};
+    const goto=async(page,hash)=>{await page.goto(f.portalBase+'/msa-inventory.html#'+hash);await page.waitForSelector('#inv-tab-'+hash+'[aria-selected=true]',{timeout:30000});await page.waitForSelector('#inv-panel .ptn-tools',{timeout:30000});};
+    const text=page=>page.locator('#inv-panel').innerText();
+    const waitText=(page,pattern)=>page.waitForFunction(source=>new RegExp(source).test(document.querySelector('#inv-panel').innerText),pattern.source,{timeout:30000});
+    const a=await open(await login(first)),b=await open(await login(second));
+    // Transfer: A requests and dispatches; B receives.
+    await goto(a.page,'transfer');
+    await a.page.locator('[data-flow=transfer-add]').click();
+    await a.page.locator('dialog #tr-item').selectOption(cable.id);await a.page.locator('dialog #tr-src').selectOption(store.id);await a.page.locator('dialog #tr-dst').selectOption(castle.id);await a.page.locator('dialog #tr-qty').fill('4');
+    await submit(a.page,'Pindah kabel ke kastil');await waitText(a.page,/Diminta/);
+    await a.page.locator('[data-flow=dispatch]').click();await submit(a.page,'Kabel dikirim');await waitText(a.page,/Dalam perjalanan/);
+    assert.match(await text(a.page),/Gudang Sekolah Fiktif → Kastil Fiktif/);
+    await noOverflow(a.page,'transfer');
+    await goto(b.page,'transfer');
+    await b.page.locator('[data-flow=receive]').click();await b.page.locator('dialog #tr-rcv').fill('4');await submit(b.page,'Kabel diterima lengkap');
+    await waitText(b.page,/Diterima/);
+    assert.deepEqual([await balance(store.id),await balance(castle.id)],[6,4]);
+    // Stock count: A counts 5 at the store (book 6), B approves.
+    await goto(a.page,'opname');
+    await a.page.locator('[data-flow=count-add]').click();await a.page.locator('dialog #ct-loc').selectOption(store.id);await submit(a.page,'Opname bulanan fiktif');
+    await waitText(a.page,/Sedang dihitung/);
+    await a.page.locator('[data-flow=count-record]').click();await a.page.locator('dialog #ct-item').selectOption(cable.id);await a.page.locator('dialog #ct-n').fill('5');await submit(a.page,'Hitung rak kabel');
+    await waitText(a.page,/kurang 1/);
+    await a.page.locator('[data-flow=count-submit]').click();await submit(a.page,'Hitungan selesai');await waitText(a.page,/Menunggu persetujuan/);
+    await noOverflow(a.page,'count');
+    await goto(b.page,'opname');
+    await b.page.locator('[data-flow=count-approve]').click();await submit(b.page,'Selisih diterima');await waitText(b.page,/Disetujui/);
+    assert.equal(await balance(store.id),5);
+    // Loan: A requests 2 cables, B approves, releases and inspects the return.
+    await goto(a.page,'pinjam');
+    await a.page.locator('[data-flow=loan-add]').click();await a.page.locator('dialog #ln-item').selectOption(cable.id);await a.page.locator('dialog #ln-loc').selectOption(store.id);await a.page.locator('dialog #ln-qty').fill('2');await a.page.locator('dialog #ln-due').fill('2027-01-10');
+    await submit(a.page,'Pinjam untuk pelayanan fiktif');await waitText(a.page,/Diminta/);
+    await noOverflow(a.page,'loan');
+    await goto(b.page,'pinjam');
+    await b.page.locator('[data-flow=loan-approve]').click();await submit(b.page,'Disetujui untuk pelayanan');await waitText(b.page,/Disetujui/);
+    await b.page.locator('[data-flow=loan-checkout]').click();await submit(b.page,'Kabel dikeluarkan');await waitText(b.page,/Sedang dipinjam/);
+    assert.equal(await balance(store.id),3);
+    await b.page.locator('[data-flow=loan-return]').click();await b.page.locator('dialog #ln-good').fill('1');await b.page.locator('dialog #ln-lost').fill('1');await submit(b.page,'Satu kabel hilang di lokasi');
+    await waitText(b.page,/Selesai/);
+    assert.match(await text(b.page),/Kembali baik 1 · rusak 0 · hilang 1/);
+    assert.equal(await balance(store.id),4);
+    assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+  }finally{await browser.close();}
+});

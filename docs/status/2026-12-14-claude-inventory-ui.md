@@ -1,4 +1,4 @@
-# Fase 3I-a — Halaman Inventaris (lokasi, barang, stok dengan FEFO)
+# Fase 3I — Halaman Inventaris (3I-a lokasi/barang/stok FEFO, 3I-b transfer/opname/pinjam)
 
 Claude Opus (orkestrator, implementasi sendiri) · development · baseline `fe8a16a` · 14 Desember 2026. Produksi NO-GO.
 
@@ -27,9 +27,21 @@ Perbaikan selama uji: batch yang disarankan dan sekaligus segera kedaluwarsa kin
 
 Belum diuji: perangkat fisik, Safari/iOS, pembaca layar, kontras terukur, daftar >100 lokasi per tingkat dalam satu pemuatan.
 
+
+## Tambahan 3I-b (baseline `f5da6e0`)
+
+- Tab baru `#transfer`, `#opname`, `#pinjam` (urutan tab: Stok, Transfer, Opname, Pinjam, Barang, Lokasi). Setiap kartu menampilkan status sebagai badge ikon+teks dan hanya tombol yang sesuai status: transfer (Kirim, Terima, Laporkan selisih), opname (Catat hitungan dengan varians "lebih/kurang/sesuai", Ajukan, Batalkan, Setujui, Tolak), pinjam (Setujui, Tolak, Batalkan, Keluarkan, Terima kembali dengan jumlah baik/rusak/hilang).
+- Teks lembar menjelaskan pemisahan tugas (penerima ≠ pengirim, penyetuju ≠ penghitung, pemeriksa ≠ peminjam); server tetap yang menegakkan.
+- Halaman merespons `hashchange` (back/forward berpindah tab tanpa memuat ulang). Data tab dimuat ulang setiap kali tab dibuka.
+- Bagian yang ditolak (403) atau belum aktif (503) menampilkan pesan di panel tanpa menutup halaman.
+
+**Verifikasi 3I-b:** `node tests/stage3.mjs --inventory-ui` → unit 442/442, HTTP 15/15, **Chrome 2/2**. Alur dua akun: transfer 4 kabel (gudang 10 → 6, kastil 0 → 4), opname hitung 5 vs buku 6 → disetujui akun lain → saldo 5, pinjam 2 → keluar (saldo 3) → kembali 1 baik + 1 hilang → Selesai (saldo 4); tanpa overflow di 360/768 px dan tanpa error halaman. Perbaikan selama uji: penanganan `hashchange`.
+
+**Summary (3I-b)** `feat(inventory): add transfer, stock count and loan tabs to the inventory page`
+
 ## Serah terima
 
-3I-b (berikutnya): tab Transfer, Opname, Pinjam. Keterbatasan: belum ada ringkasan semua saldo per lokasi (API stok per pasangan barang+lokasi); sunting barang/lokasi (selain arsip) belum tersedia di UI.
+Keterbatasan: belum ada ringkasan semua saldo per lokasi (API stok per pasangan barang+lokasi); sunting barang/lokasi (selain arsip) belum tersedia di UI.
 
 **Summary** `feat(inventory): add inventory page for locations, items and FEFO stock`
 

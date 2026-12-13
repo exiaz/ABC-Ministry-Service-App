@@ -10,3 +10,5 @@
 .msa-inventory .ptn-history__item span{display:block;overflow-wrap:anywhere}
 .ptn-dialog .inv-check{display:flex;align-items:center;gap:var(--space-2);min-height:48px}
 .msa-inventory .inv-badges{display:flex;flex-wrap:wrap;gap:var(--space-1);justify-content:flex-end}
+.msa-inventory .inv-lines{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-1)}
+.msa-inventory .inv-lines li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);overflow-wrap:anywhere}
