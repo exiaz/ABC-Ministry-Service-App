@@ -136,6 +136,7 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('stories:read'))modules.push({href:'/msa-stories.html',label:'Cerita'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('volunteers:read'))modules.push({href:'/msa-volunteers.html',label:'Relawan'});
+      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_INVENTORY_LOCATIONS==='1'&&['inventory:locations:read','inventory:items:read','inventory:stock:read'].some(p=>allowed.includes(p)))modules.push({href:'/msa-inventory.html',label:'Inventaris'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('history:import'))modules.push({href:'/msa-import.html',label:'Impor riwayat'});
       if(events&&process.env.ABC_MSA_AUTHZ_M3==='1'&&(allowed.includes('events:read')||allowed.includes('history:import')||programPic))modules.push({href:'/msa-recap.html',label:'Rekap riwayat'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&managesAssignments)modules.push({href:'/msa-assignments.html',label:'Penugasan'});
