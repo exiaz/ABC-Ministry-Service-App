@@ -82,7 +82,7 @@ function fixture(t,{flags=true}={}){
     if(roleId)put('msaRoleGrants','g-'+uid,{id:'g-'+uid,uid,roleId,scope:{type:'organization',organizationId:'org-a'},status:'active',revision:1,accountRevision:1,identityRevision:1,validFrom:0});
     users[uid]={uid,revision:1,check:async()=>true};
   }
-  put('msaAssignments','asg-tm',{id:'asg-tm',uid:'tm',type:'event-team',resource:{type:'event',id:'ev-1',organizationId:'org-a'},scope:{type:'resource',resourceType:'event',id:'ev-1',organizationId:'org-a'},status:'active',revision:1,accountRevision:1,identityRevision:1,validFrom:0,validUntil:Date.now()+86400000,authority:'superadmin'});
+  put('msaAssignments','asg-tm',{id:'asg-tm',uid:'tm',type:'event-team',resource:{type:'event',id:'ev-1',organizationId:'org-a'},scope:{type:'resource',resourceType:'event',id:'ev-1',organizationId:'org-a'},status:'active',revision:1,accountRevision:1,identityRevision:1,validFrom:0,validUntil:1796529600000+86400000,authority:'superadmin'}); // fixed: must stay within the event's grace window, not wall-clock
   put('msaCorePrograms','prog-1',{id:'prog-1',organizationId:'org-a',name:'Goes to School',status:'active',revision:1});
   put('msaStories','st-1',{id:'st-1',organizationId:'org-a',name:'Cerita Fiktif'});
   put('msaServiceEvents','ev-1',{id:'ev-1',organizationId:'org-a',programId:'prog-1',status:'published',name:'Pelayanan Fiktif',startDate:'2026-12-06',startTime:'11:00',timezone:'Asia/Jakarta',startAt:1796529600000,theme:'Tema Fiktif',storyIds:['st-1'],partnerSnapshot:{name:'Gereja Fiktif',contact:CONTACT},picMembershipId:'a'.repeat(64),revision:1});
