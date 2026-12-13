@@ -158,6 +158,10 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     api.inventoryTransfers=inventoryService(async options=>(await stockService(options)).transfers);
     api.inventoryCounts=inventoryService(async options=>(await stockService(options)).counts);
     api.inventoryLoans=inventoryService(async options=>(await stockService(options)).loans);
+    api.financeReceipts=inventoryService(async options=>{
+      const {createMsaFinanceReceipts}=await import('./msa-finance-receipts.mjs');
+      return createMsaFinanceReceipts(options);
+    });
     let stories;
     const storiesService=()=>stories??=import('./msa-stories.mjs').then(({createMsaStories})=>createMsaStories({db,root,auth,core:api.core,assertLocal,now}));
     api.stories=Object.fromEntries(['list','create','save'].map(name=>[name,async(...args)=>(await storiesService())[name](...args)]));

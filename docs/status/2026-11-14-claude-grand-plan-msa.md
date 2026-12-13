@@ -195,6 +195,10 @@ Gate tersendiri sebelum data nyata: pemilik data, hosting/TLS, sesi tahan restar
 
 ## 6. Antrean eksekusi berikutnya
 
+### Pembaruan 14 Desember 2026
+
+Fase 3 Inventaris MVP (API + UI) selesai di lingkup uji; lihat baris 13–15 tabel di bawah. Langkah berikutnya yang diusulkan orkestrator: (1) pengguna mereview [log keputusan Fase 3](2026-12-14-claude-keputusan-fase3.md) dan memilih opsi 3H; (2) uji manual halaman Inventaris di perangkat; (3) mulai Fase 4 dengan riset geofence (paket H) karena itu prasyarat absensi kantor, paralel dengan nota/kas kecil yang tidak bergantung riset.
+
 ### Antrean terbaru (21 November 2026)
 
 Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan oleh antrean 21 November ini. Dasar fakta: [scan Haiku](2026-11-21-claude-haiku-scan-grand-plan.md); urutan ditetapkan orkestrator. Rencana ini bukan izin implementasi: setiap paket tetap memerlukan persetujuan pengguna.
@@ -212,7 +216,10 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 | 9 | ✅ 2H-c rekap riwayat (selesai 6 Des) | Worker Claude | 2G | [Spesifikasi](../msa-plan/SPEC-2H-c-rekap.md); `22c5a58`, `8f9adc3`, `9194073`, `75ee668` (pemegang `history:import` boleh membaca rekap, keputusan 6 Des); `stage3 --recap` PASS |
 | 10 | ✅ 2H-b workbook per pelayanan (selesai 6 Des) | Worker Claude | 2H-c (C3) | Keputusan 6 Des: workbook terisi per pelayanan. [Spesifikasi](../msa-plan/SPEC-2H-b-workbook.md); `602a818`, `e42f642`; `stage3 --workbook` PASS. Belum: uji manual di Excel/Sheets |
 | 11 | ✅ 2D/2E UI relawan + undangan (selesai 6 Des) | Antigravity / Codex | API 2DR `7523adb`, undangan `401b7e3` | `a18b30c` (halaman), `3985a23` (e2e Chrome + perbaikan sub-halaman); rapikan `dec165f` (`canWrite`, nama pelayanan; uji penerimaan Fase 2 10/10 PASS). Varian M4 belum dipilih pengguna |
-| 12 | Ditunda | — | Keputusan pengguna | Fase 3–4, impor sisa, proyeksi langsung ke Google Sheets (Fase 5) |
+| 12 | Ditunda | — | Keputusan pengguna | Fase 4, impor sisa, proyeksi langsung ke Google Sheets (Fase 5) |
+| 13 | ✅ Fase 3 Inventaris MVP, API (selesai 14 Des, lingkup `test-` + flag per fitur) | Codex (3A–3D), Claude Opus (3E–3G) | — | 3A lokasi `1c00043`; 3B katalog, 3C buku besar, 3D transfer `c5b82fa`; 3E opname `1429b71`; 3F batch/FEFO `d1f703d`; 3G peminjaman `fe8a16a`. Spesifikasi `docs/msa-plan/SPEC-3A…3G`; keputusan orkestrator K1–K21 di [log keputusan Fase 3](2026-12-14-claude-keputusan-fase3.md) (menunggu review pengguna) |
+| 14 | ✅ Fase 3 UI M6–M7 (selesai 14 Des) | Claude Opus | 13 | `msa-inventory.html`: 3I-a Stok/Barang/Lokasi `f5da6e0`, 3I-b Transfer/Opname/Pinjam `144ea71`; Chrome 2/2. Tanpa mockup terpisah (K20) |
+| 15 | Terbuka (keputusan pengguna) | — | Review log keputusan | 3H kustodian/pemeriksa per lokasi (K19: opsi a peran sistem atau b penugasan per lokasi); 3F-2 transfer/opname barang ber-batch (K14); aset per unit (K15–K16); laporan donasi/pemakaian bulanan; ringkasan saldo per lokasi |
 
 **Selesai sejak 14 November** (paket → commit; sumber scan §2):
 - 1C-M2 `msa-authz` di Stage 8/9 di balik flag → `0de3bc1`, `4bad49f`.

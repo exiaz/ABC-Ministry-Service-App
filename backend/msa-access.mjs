@@ -24,9 +24,10 @@ const names={
   'inventory:stock:read':'Baca saldo dan riwayat stok','inventory:stock:record':'Catat barang masuk dan keluar',
   'inventory:transfers:read':'Baca transfer inventaris','inventory:transfers:manage':'Kelola transfer inventaris',
   'inventory:counts:read':'Baca stock opname','inventory:counts:record':'Catat stock opname','inventory:counts:approve':'Setujui stock opname',
-  'inventory:loans:read':'Baca peminjaman barang','inventory:loans:request':'Ajukan peminjaman barang','inventory:loans:approve':'Setujui peminjaman barang','inventory:loans:release':'Keluarkan dan periksa barang pinjaman'
+  'inventory:loans:read':'Baca peminjaman barang','inventory:loans:request':'Ajukan peminjaman barang','inventory:loans:approve':'Setujui peminjaman barang','inventory:loans:release':'Keluarkan dan periksa barang pinjaman',
+  'finance:receipts:read':'Baca nota pembelian','finance:receipts:submit':'Ajukan nota pembelian','finance:receipts:review':'Periksa dan cocokkan nota','finance:receipts:approve':'Setujui nota pembelian'
 };
-const category=code=>code.startsWith('inventory:')?'Inventaris':code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
+const category=code=>code.startsWith('inventory:')?'Inventaris':code.startsWith('finance:')?'Keuangan':code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
 const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}).format(value);
 const typeLabels={'event-pic':'PIC Pelayanan','event-team':'Tim Pelayanan',mentor:'Mentor','inventory-custodian':'Kustodian inventaris'};
 const scopeText=(scope,organizationName)=>({platform:'platform',organization:'organisasi '+organizationName,program:'program '+scope?.programId,event:'pelayanan '+scope?.eventId,location:'lokasi '+scope?.locationId,group:'kelompok '+scope?.groupId,resource:'sumber daya '+scope?.id}[scope?.type]??'organisasi '+organizationName);
