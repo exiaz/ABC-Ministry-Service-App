@@ -42,4 +42,7 @@ Claude Opus · `development`. Pada 13–14 Desember 2026 pengguna menyerahkan ak
 | K28 | Selisih hitung kas mengunci dana sampai disetujui/ditolak orang lain; penyesuaian adalah entri `adjust`. | Sama dengan opname (K4/K5): selisih tidak pernah ditimpa diam-diam. | Ganti dengan penyesuaian langsung. |
 | K29 | Delegasi ke Codex tidak dicoba lagi pada sesi ini. | Perintah bridge selalu memuat path repo (`--cwd`), sehingga guard memesan worktree untuk shell orkestrator dan worker bentrok. Menyembunyikan path agar lolos guard berarti melemahkan guard (dilarang). Rekomendasi: jalankan delegasi dari sesi Codex/terminal terpisah, atau perbaiki guard agar shell `delegate.mjs` tidak memesan worktree untuk worker-nya sendiri. | — |
 
+| K30 | **Absensi kantor (4D) hanya draf spesifikasi; tidak diimplementasikan sampai Anda menyetujui usulan A1–A8** di [SPEC-4D DRAF](../msa-plan/SPEC-4D-absensi-kantor-DRAF.md). | Menyangkut data lokasi pribadi staf (UU PDP): radius, retensi koordinat dan dasar pemrosesan adalah keputusan pemilik data, bukan keputusan teknis. Riset H1 sudah ada. | Setujui atau ubah A1–A8. |
+| K31 | Halaman Keuangan dan Inventaris memuat ulang data setelah jawaban 409, lalu menutup lembar dengan pesan server. | Lembar yang tetap terbuka membawa revisi lama sehingga setiap percobaan ulang gagal (ditemukan saat uji Chrome 4C). | — |
+
 Keputusan berikutnya ditambahkan di bawah tabel ini selama sesi.

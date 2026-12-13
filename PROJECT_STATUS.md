@@ -1,20 +1,23 @@
 # ABC Ministry Service App (MSA) — status revisi
 
-## 14 Desember 2026 — Fase 3 Inventaris MVP (API + UI) dan Fase 4A nota pembelian
+## 14 Desember 2026 — Fase 3 Inventaris MVP dan Fase 4 keuangan (nota, kas kecil, UI)
 
-**Fase 3 (3A–3G API, 3I UI): IMPLEMENTED (lingkup `test-` + flag per fitur, semua mati secara default); 4A API: IMPLEMENTED; verifikasi manual: belum. 3H ditunda untuk keputusan pengguna.**
+**Fase 3 (3A–3G API, 3I UI): IMPLEMENTED (lingkup `test-` + flag per fitur, semua mati secara default); 4A nota, 4B kas kecil, 4C UI Keuangan: IMPLEMENTED; verifikasi manual: belum. 3H dan 4D absensi kantor menunggu keputusan pengguna.**
 
-Pengguna menyerahkan akses dev dan keputusan kreatif kepada orkestrator Claude (13–14 Des). Setiap keputusan beserta alasan dan cara membatalkannya ada di [log keputusan](docs/status/2026-12-14-claude-keputusan-fase3.md) (K1–K25), menunggu review.
+Pengguna menyerahkan akses dev dan keputusan kreatif kepada orkestrator Claude (13–14 Des). Setiap keputusan beserta alasan dan cara membatalkannya ada di [log keputusan](docs/status/2026-12-14-claude-keputusan-fase3.md) (K1–K31), menunggu review.
 
 - **3B katalog, 3C buku besar stok, 3D transfer** (Codex, `c5b82fa`): saldo = jumlah pergerakan, tidak pernah ditimpa; transfer dengan status dalam perjalanan, penerimaan sebagian dan laporan selisih; penerima ≠ pengirim.
 - **3E stock opname** (`1429b71`): hitung per lokasi, varians, penyetuju ≠ penghitung, penyesuaian atomik bertanda `countId`; ditolak bila stok bergerak setelah dihitung.
 - **3F batch/kedaluwarsa/FEFO** (`d1f703d`, skenario 7): `expiryTracked` untuk barang habis pakai; rekomendasi batch paling awal kedaluwarsa, pengecualian FEFO teraudit, batch kedaluwarsa hanya keluar sebagai pemusnahan, peringatan ≤ 30 hari.
 - **3G peminjaman** (`fe8a16a`): permintaan → persetujuan → keluar → kembali dengan inspeksi baik/rusak/hilang; peminjam tidak dapat menyetujui/mengeluarkan/menginspeksi pinjamannya sendiri; "terakhir dipakai oleh" dari pengembalian terverifikasi.
 - **3I UI** `msa-inventory.html` (`f5da6e0`, `144ea71`): tab Stok (saldo, batch FEFO, riwayat, catat masuk/keluar), Transfer, Opname, Pinjam, Barang, Lokasi; modul portal "Inventaris" muncul hanya dengan flag dan izin baca inventaris.
-- **4A nota pembelian** (`a84b706`): status diajukan → kurang lengkap → menunggu verifikasi → disetujui/ditolak → dicocokkan; total dihitung server; hitungan tindak lanjut. Tanpa unggah berkas (K23) dan belum ada UI.
+- **4A nota pembelian** (`a84b706`): status diajukan → kurang lengkap → menunggu verifikasi → disetujui/ditolak → dicocokkan; total dihitung server; hitungan tindak lanjut. Tanpa unggah berkas (K23).
+- **4B kas kecil** (`852df7d`): buku besar per dana (saldo awal, isi ulang, bayar nota, penyesuaian); hanya nota disetujui yang dapat dibayar dan langsung `reconciled` (tanpa hitung ganda); selisih hitung kas mengunci dana sampai orang lain memutuskan.
+- **4C UI** `msa-finance.html` (`9d2a10c`): tab Nota (tindak lanjut, filter status, alur) dan Kas kecil (buku kas, bayar nota, hitung kas, keputusan selisih); modul portal "Keuangan". Jawaban 409 kini memuat ulang data di halaman Keuangan dan Inventaris.
+- **4D absensi kantor:** hanya [draf spesifikasi](docs/msa-plan/SPEC-4D-absensi-kantor-DRAF.md) dengan usulan A1–A8 (radius, retensi koordinat, pengecualian); tidak diimplementasikan (K30).
 - **Perbaikan tes** (`0a05433`): fixture `msa-event-workbook.test.mjs` memakai `validUntil` jam dinding yang melewati batas `eventGraceDays` sejak 13 Des; kini dikunci ke tanggal event fiktif.
-- **Tes (dijalankan orkestrator, 14 Des):** regresi penuh `node tests/stage3.mjs` setelah seluruh Fase 3: sintaks PASS, unit 442/442, integrasi 207/207, Chrome 13/13, portal 2/2, cold lifecycle PASS. Suite fitur: `--inventory-ui` (HTTP 15/15 + Chrome 2/2 di 360/768 px), `--finance-receipts` HTTP 2/2, unit authz 35/35.
-- **Catatan proses:** delegasi ke Codex `gpt-6.3-astra` gagal 2× (`SCOPE_CONFLICT`, reservasi worktree milik shell orkestrator sendiri); orkestrator mengerjakan 3E–4A sendiri. Commit tanpa push (D7).
+- **Tes (dijalankan orkestrator, 14 Des):** regresi penuh kedua `node tests/stage3.mjs` setelah 4A–4C: unit 442/442, integrasi 211/211, Chrome 13/13, portal 2/2, cold lifecycle PASS. Regresi penuh pertama setelah seluruh Fase 3: sintaks PASS, unit 442/442, integrasi 207/207, Chrome 13/13, portal 2/2, cold lifecycle PASS. Suite fitur: `--inventory-ui` (HTTP 15/15 + Chrome 2/2 di 360/768 px), `--finance-ui` (HTTP 4/4 + Chrome 1/1), unit authz 35/35.
+- **Catatan proses:** delegasi ke Codex `gpt-6.3-astra` gagal 2× (`SCOPE_CONFLICT`, reservasi worktree milik shell orkestrator sendiri); orkestrator mengerjakan 3E–4C sendiri (K29). Commit tanpa push (D7).
 - **Belum diuji / terbuka:** 3H kustodian per lokasi (K19, perlu pilihan a/b); transfer/opname barang ber-batch (K14); aset per unit; unggah nota; perangkat fisik, Safari/iOS, pembaca layar; indeks produksi Firestore.
 
 Produksi: NO-GO.

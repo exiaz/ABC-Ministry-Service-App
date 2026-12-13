@@ -197,7 +197,7 @@ Gate tersendiri sebelum data nyata: pemilik data, hosting/TLS, sesi tahan restar
 
 ### Pembaruan 14 Desember 2026
 
-Fase 3 Inventaris MVP (API + UI) selesai di lingkup uji; lihat baris 13–15 tabel di bawah. Langkah berikutnya yang diusulkan orkestrator: (1) pengguna mereview [log keputusan Fase 3](2026-12-14-claude-keputusan-fase3.md) dan memilih opsi 3H; (2) uji manual halaman Inventaris di perangkat; (3) mulai Fase 4 dengan riset geofence (paket H) karena itu prasyarat absensi kantor, paralel dengan nota/kas kecil yang tidak bergantung riset.
+Fase 3 Inventaris MVP (API + UI) selesai di lingkup uji; lihat baris 13–15 tabel di bawah. Langkah berikutnya yang diusulkan orkestrator: (1) pengguna mereview [log keputusan Fase 3](2026-12-14-claude-keputusan-fase3.md) dan memilih opsi 3H; (2) uji manual halaman Inventaris di perangkat; (3) Fase 4 nota/kas kecil/UI sudah selesai (baris 16); absensi kantor menunggu persetujuan usulan A1–A8 di draf SPEC-4D (baris 17).
 
 ### Antrean terbaru (21 November 2026)
 
@@ -219,6 +219,8 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 | 12 | Ditunda | — | Keputusan pengguna | Fase 4, impor sisa, proyeksi langsung ke Google Sheets (Fase 5) |
 | 13 | ✅ Fase 3 Inventaris MVP, API (selesai 14 Des, lingkup `test-` + flag per fitur) | Codex (3A–3D), Claude Opus (3E–3G) | — | 3A lokasi `1c00043`; 3B katalog, 3C buku besar, 3D transfer `c5b82fa`; 3E opname `1429b71`; 3F batch/FEFO `d1f703d`; 3G peminjaman `fe8a16a`. Spesifikasi `docs/msa-plan/SPEC-3A…3G`; keputusan orkestrator K1–K21 di [log keputusan Fase 3](2026-12-14-claude-keputusan-fase3.md) (menunggu review pengguna) |
 | 14 | ✅ Fase 3 UI M6–M7 (selesai 14 Des) | Claude Opus | 13 | `msa-inventory.html`: 3I-a Stok/Barang/Lokasi `f5da6e0`, 3I-b Transfer/Opname/Pinjam `144ea71`; Chrome 2/2. Tanpa mockup terpisah (K20) |
+| 16 | ✅ Fase 4 keuangan: 4A nota, 4B kas kecil, 4C UI (selesai 14 Des) | Claude Opus | 13 | `a84b706`, `852df7d`, `9d2a10c`; [SPEC-4A](../msa-plan/SPEC-4A-nota-pembelian.md), [SPEC-4B](../msa-plan/SPEC-4B-kas-kecil.md); Chrome 1/1. Unggah foto nota ditunda (K23) |
+| 17 | Menunggu keputusan pengguna | — | Usulan A1–A8 | 4D absensi kantor: [draf SPEC-4D](../msa-plan/SPEC-4D-absensi-kantor-DRAF.md) (K30); dasbor per tanggung jawab (Fase 4) belum dimulai |
 | 15 | Terbuka (keputusan pengguna) | — | Review log keputusan | 3H kustodian/pemeriksa per lokasi (K19: opsi a peran sistem atau b penugasan per lokasi); 3F-2 transfer/opname barang ber-batch (K14); aset per unit (K15–K16); laporan donasi/pemakaian bulanan; ringkasan saldo per lokasi |
 
 **Selesai sejak 14 November** (paket → commit; sumber scan §2):
