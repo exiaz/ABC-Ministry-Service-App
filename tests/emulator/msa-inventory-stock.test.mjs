@@ -1,0 +1,209 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
+import {hash} from '../../backend/msa-accounts.mjs';
+
+const stockFlag='ABC_MSA_INVENTORY_STOCK';
+const base=(org,resource)=>'/api/stage9a/organizations/'+org+'/inventory-'+resource;
+const meta=(expectedRevision=0)=>({requestId:randomUUID(),expectedRevision,reason:'Pergerakan fiktif untuk uji',confirmed:true});
+const itemFields={
+  name:'Susu Fiktif',category:'Konsumsi',type:'consumable',unit:'dus',
+  tracking:'quantity',acquisitionSource:'purchased',status:'active'
+};
+const buildingFields={name:'Gedung Fiktif',type:'building',parentId:null,status:'active'};
+const pairKey=(itemId,locationId)=>hash(JSON.stringify([itemId,locationId]));
+
+async function fixture(t){
+  const flags=[stockFlag,'ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_LOCATIONS'];
+  for(const flag of flags){
+    const prior=process.env[flag];
+    process.env[flag]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[flag];else process.env[flag]=prior;});
+  }
+  const f=await authzFixture(t),manager=await f.account(),reader=await f.account();
+  const read='inventory:stock:read';
+  const role=await f.role('stock-reader','Pembaca Stok Fiktif',[read]);
+  await f.putGrant('stock-manager-a',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  await f.putGrant('stock-manager-b',manager.uid,'org-manager',f.orgScope(coreOrgB));
+  await f.putGrant('stock-reader',reader.uid,role,f.orgScope(coreOrgA));
+  const writer=(await f.signIn(manager)).token,readerToken=(await f.signIn(reader)).token;
+  const raw=({resource='stock',org=coreOrgA,path='',value,token=writer}={})=>f.request(base(org,resource)+path,value,token);
+  async function request({status=200,...options}={}){
+    const response=await raw(options),result=await response.json();
+    assert.equal(response.status,status,JSON.stringify(result));
+    return result;
+  }
+  const item=(fields={},org=coreOrgA)=>request({resource:'items',org,value:{...meta(),...itemFields,...fields}});
+  const location=(fields={},org=coreOrgA)=>request({resource:'locations',org,value:{...meta(),...buildingFields,...fields}});
+  return {...f,request,raw,item,location,manager,reader,readerToken,writer,read};
+}
+
+const query=(pair,options={})=>'?'+new URLSearchParams({...pair,...options});
+const inbound=(pair,quantity,revision=0)=>({...meta(revision),...pair,direction:'in',quantity,acquisitionSource:'donated'});
+const outbound=(pair,quantity,revision)=>({...meta(revision),...pair,direction:'out',quantity});
+const orgDoc=(f,org=coreOrgA)=>f.root.collection('msaCoreOrganizations').doc(org);
+
+test('inventory stock HTTP: receipts, safe balance, history snapshots and archive guards across locations',async t=>{
+  const f=await fixture(t);
+  const item=await f.item();
+  const building=await f.location();
+  const floor=await f.location({name:'Lantai Fiktif',type:'floor',parentId:building.id});
+  const secondary=await f.location({name:'Gedung Cadangan Fiktif'});
+  const pair={itemId:item.id,locationId:floor.id},secondPair={...pair,locationId:secondary.id};
+  const path=query(pair);
+  assert.deepEqual(await f.request({path}),{balance:0,revision:0,movements:[],nextCursor:null});
+  await f.request({value:outbound(pair,1,0),status:409});
+  const receipt=inbound(pair,5),first=await f.request({value:receipt});
+  assert.deepEqual(first,{updated:true,id:'0000000000000001',revision:1,balance:5});
+  assert.deepEqual(await f.request({value:receipt}),first);
+  await f.request({value:{...receipt,quantity:6},status:409});
+  await f.request({value:{...receipt,...secondPair},status:409});
+  await f.request({value:inbound(secondPair,2)});
+
+  const itemPath='/'+item.id,locationPath='/'+floor.id;
+  const editItem=(fields,revision,status=200)=>f.request({
+    resource:'items',path:itemPath,value:{...meta(revision),...itemFields,...fields},status
+  });
+  const editFloor=(fields,revision,status=200)=>f.request({
+    resource:'locations',path:locationPath,
+    value:{...meta(revision),...buildingFields,name:'Lantai Fiktif',type:'floor',parentId:building.id,...fields},status
+  });
+  await editItem({status:'archived'},1,409);
+  await editFloor({status:'archived'},1,409);
+  process.env[stockFlag]='0';
+  await f.request({path,status:503});
+  await editItem({status:'archived'},1,409);
+  await editFloor({status:'archived'},1,409);
+  process.env[stockFlag]='1';
+
+  await editItem({name:'Susu Nama Baru'},1);
+  await editFloor({name:'Lantai Nama Baru'},1);
+  const invalid=[
+    {...inbound(pair,0,1)},{...inbound(pair,1.5,1)},{...inbound(pair,'2',1)},
+    {...inbound(pair,Number.MAX_SAFE_INTEGER+1,1)},{...inbound(pair,1,1),acquisitionSource:undefined},
+    {...inbound(pair,1,1),acquisitionSource:'unknown'},{...outbound(pair,1,1),acquisitionSource:'purchased'},
+    {...outbound(pair,1,1),acquisitionSource:null},{...inbound(pair,1,1),location:'extra'}
+  ];
+  for(const value of invalid)await f.request({value,status:400});
+  await f.request({value:inbound(pair,Number.MAX_SAFE_INTEGER,1),status:409});
+  await f.request({value:outbound(pair,6,1),status:409});
+  await f.request({value:outbound(pair,1,0),status:409});
+  await f.request({value:outbound(pair,5,1)});
+  const marker=orgDoc(f).collection('inventoryStockPresence');
+  assert.equal((await marker.doc(pairKey(pair.itemId,pair.locationId)).get()).exists,false);
+  assert.deepEqual((await marker.doc(pairKey(secondPair.itemId,secondPair.locationId)).get()).data(),secondPair);
+  await editFloor({name:'Lantai Nama Baru',status:'archived'},2);
+  await editItem({name:'Susu Nama Baru',status:'archived'},2,409);
+  await f.request({value:outbound(secondPair,2,1)});
+  await editItem({name:'Susu Nama Baru',status:'archived'},2);
+  await f.request({value:inbound(pair,1,2),status:409});
+  assert.deepEqual(await f.request({value:receipt}),first);
+  const history=await f.request({path});
+  assert.equal(history.balance,0);
+  assert.equal(history.revision,2);
+  const [issue,received]=history.movements;
+  assert.deepEqual(history.movements.map(row=>[row.direction,row.quantity,row.balance,row.acquisitionSource]),[
+    ['out',5,0,null],['in',5,5,'donated']
+  ]);
+  assert.deepEqual(received.itemSnapshot,{name:'Susu Fiktif',unit:'dus'});
+  assert.deepEqual(received.locationPath,[
+    {id:building.id,name:'Gedung Fiktif',type:'building'},{id:floor.id,name:'Lantai Fiktif',type:'floor'}
+  ]);
+  assert.equal(issue.itemSnapshot.name,'Susu Nama Baru');
+  assert.equal(issue.locationPath.at(-1).name,'Lantai Nama Baru');
+  assert.equal(issue.actorUid,undefined);
+  const journal=orgDoc(f).collection('inventoryStockPairs').doc(pairKey(pair.itemId,pair.locationId)).collection('movements');
+  assert.equal((await journal.get()).size,2);
+  assert.equal((await journal.doc(first.id).get()).data().actorUid,f.manager.uid);
+  for(const method of ['PATCH','DELETE']){
+    assert.equal((await fetch(f.base+base(coreOrgA,'stock'),{
+      method,headers:{Origin:f.base,Authorization:'Bearer '+f.writer}
+    })).status,405);
+  }
+});
+
+test('inventory stock HTTP: permissions, pair-scoped pagination and concurrent issues',async t=>{
+  const f=await fixture(t);
+  const item=await f.item(),location=await f.location(),backup=await f.location();
+  const pair={itemId:item.id,locationId:location.id},race={...pair,locationId:backup.id};
+  const individual=await f.item({type:'durable',tracking:'individual'});
+  await f.request({value:inbound({...pair,itemId:individual.id},1),status:409});
+  await f.request({value:inbound(pair,1),org:coreOrgB,status:404});
+  await f.request({path:query(pair),org:coreOrgB,token:f.readerToken,status:403});
+  await f.request({value:inbound(pair,1),token:f.readerToken,status:403});
+  await f.request({status:400});
+  await f.request({path:query(pair,{limit:101}),status:400});
+  const portal=await f.portalLogin(f.manager);
+  assert.equal(portal.response.status,200);
+  const via=organization=>f.portalGet(portal,base(coreOrgA,'stock')+query(pair),{dispatch:true,organization});
+  assert.equal((await via(coreOrgA)).status,200);
+  assert.equal((await via(coreOrgB)).status,403);
+
+  const organization=orgDoc(f),key=pairKey(pair.itemId,pair.locationId);
+  const journal=organization.collection('inventoryStockPairs').doc(key).collection('movements');
+  const batch=f.root.firestore.batch(),at=Date.now();
+  for(let revision=1;revision<=205;revision++){
+    const id=String(revision).padStart(16,'0');
+    batch.set(journal.doc(id),{
+      ...pair,id,organizationId:coreOrgA,direction:'in',quantity:1,acquisitionSource:'donated',
+      balance:revision,revision,itemSnapshot:{name:itemFields.name,unit:itemFields.unit},
+      locationPath:[{id:location.id,name:buildingFields.name,type:'building'}],actorUid:f.manager.uid,reason:'Data fiktif',at
+    });
+  }
+  batch.set(organization.collection('inventoryStockPresence').doc(key),pair);
+  await batch.commit();
+  const page1=await f.request({path:query(pair,{limit:100}),token:f.readerToken});
+  const page2=await f.request({path:query(pair,{limit:100,cursor:page1.nextCursor})});
+  const page3=await f.request({path:query(pair,{limit:100,cursor:page2.nextCursor})});
+  assert.deepEqual([page1,page2,page3].flatMap(page=>page.movements.map(row=>row.revision)),Array.from({length:205},(_,i)=>205-i));
+  assert.ok([page1,page2,page3].every(page=>page.revision===205&&page.balance===205));
+  assert.equal(page3.nextCursor,null);
+  await f.request({path:query(race,{cursor:page1.nextCursor}),status:400});
+  await f.request({org:coreOrgB,path:query(pair,{cursor:page1.nextCursor}),status:400});
+
+  const initial=inbound(race,5);
+  const [record,replay]=await Promise.all([f.request({value:initial}),f.request({value:initial})]);
+  assert.deepEqual(record,replay);
+  const attempts=[outbound(race,4,1),outbound(race,4,1)];
+  const responses=await Promise.all(attempts.map(value=>f.raw({value})));
+  assert.deepEqual(responses.map(response=>response.status).sort(),[200,409]);
+  const final=await f.request({path:query(race)});
+  assert.equal(final.balance,1);
+  assert.equal(final.revision,2);
+  assert.equal(final.movements.length,2);
+  await f.request({value:outbound(race,2,2),status:409});
+
+  await f.restriction('stock-reader-denied',f.reader.uid,f.read,f.orgScope(coreOrgA));
+  await f.request({path:query(pair),token:f.readerToken,status:403});
+  await f.restriction('stock-manager-read-denied',f.manager.uid,f.read,f.orgScope(coreOrgA));
+  await f.request({value:outbound(race,1,2),status:403});
+  await f.request({value:initial,status:403});
+  await f.setStatus('msaRestrictions','stock-manager-read-denied','revoked');
+  assert.deepEqual(await f.request({value:initial}),record);
+  await f.setStatus('msaRoleGrants','stock-manager-a','revoked');
+  await f.request({value:initial,status:403});
+  await f.request({path:query(race),status:403});
+  process.env.ABC_MSA_AUTHZ_M3='0';
+  await f.request({org:coreOrgB,path:query(pair),status:503});
+});
+
+test('the first receipt and archival cannot both succeed for the same item or location',async t=>{
+  const f=await fixture(t);
+  for(const resource of ['items','locations']){
+    const item=await f.item(),location=await f.location();
+    const pair={itemId:item.id,locationId:location.id};
+    const target=resource==='items'?item:location;
+    const fields=resource==='items'?itemFields:buildingFields;
+    const [receipt,archive]=await Promise.all([
+      f.raw({value:inbound(pair,3)}),
+      f.raw({resource,path:'/'+target.id,value:{...meta(1),...fields,status:'archived'}})
+    ]);
+    assert.deepEqual([receipt.status,archive.status].sort(),[200,409],resource);
+    const history=await f.request({path:query(pair)});
+    const master=await f.request({resource});
+    const row=master[resource].find(entry=>entry.id===target.id);
+    assert.equal(row.status,receipt.status===200?'active':'archived');
+    assert.equal(history.balance,receipt.status===200?3:0);
+  }
+});

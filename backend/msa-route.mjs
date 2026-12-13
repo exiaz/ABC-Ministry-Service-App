@@ -15,7 +15,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   if(await volunteersRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await invitationsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await storiesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
-  if(await inventoryLocationsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await inventoryRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownTemplatesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await importsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
@@ -144,25 +144,33 @@ async function catalogActor(adminAuthentication,authorization){
   }};
 }
 
-async function inventoryLocationsRoute({req,url,authorization,local,adminAuthentication,send}){
-  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/inventory-locations(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
+async function inventoryRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/inventory-(locations|items|stock|transfers)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
   if(!match)return false;
-  const [,org,key]=match,api=adminAuthentication?.a1?.inventoryLocations;
-  if(!local||!api)fail(503,'Lokasi inventaris uji tidak aktif.');
+  const [,org,collection,key]=match,a1=adminAuthentication?.a1;
+  const {api,label,filters,disabled}={
+    locations:{api:a1?.inventoryLocations,label:'lokasi',filters:['parentId'],disabled:'Lokasi inventaris uji tidak aktif.'},
+    items:{api:a1?.inventoryItems,label:'barang',filters:[],disabled:'Katalog barang uji tidak aktif.'},
+    transfers:{api:a1?.inventoryTransfers,label:'transfer',filters:['transferId'],disabled:'Transfer inventaris uji tidak aktif.'},
+    stock:{api:a1?.inventoryStock,label:'stok',filters:['itemId','locationId'],disabled:'Stok inventaris uji tidak aktif.'}
+  }[collection];
+  if(!local||!api)fail(503,disabled);
   requireAdminOrigin(req);
   await api.enabled();
   const actor=await catalogActor(adminAuthentication,authorization);
   const selectedOrg=req.headers['x-msa-organization'];
-  if(selectedOrg!==undefined&&selectedOrg!==org)fail(403,'Organisasi lokasi tidak sesuai dengan pilihan aktif.');
-  const allowed=req.method==='GET'&&!key?['parentId','cursor','limit']:[];
+  if(selectedOrg!==undefined&&selectedOrg!==org)fail(403,'Organisasi '+label+' tidak sesuai dengan pilihan aktif.');
+  if(collection==='stock'&&key)fail(405,'Riwayat stok tidak dapat diubah.');
+  const allowed=req.method==='GET'&&!key?[...filters,'cursor','limit']:[];
   for(const name of url.searchParams.keys()){
-    if(!allowed.includes(name)||url.searchParams.getAll(name).length!==1)fail(400,'Parameter lokasi tidak valid.');
+    if(!allowed.includes(name)||url.searchParams.getAll(name).length!==1)fail(400,'Parameter '+label+' tidak valid.');
   }
   if(req.method==='GET'&&!key)send(200,await api.list(actor,org,Object.fromEntries(url.searchParams)));
   else if(req.method==='POST'){
-    const body=await json(req);
+    // Allow the full item description and metadata in multibyte UTF-8.
+    const body=await json(req,collection==='items'?12288:4096);
     send(200,key?await api.save(actor,org,key,body):await api.create(actor,org,body));
-  }else fail(405,'Metode lokasi tidak diizinkan.');
+  }else fail(405,'Metode '+label+' tidak diizinkan.');
   return true;
 }
 

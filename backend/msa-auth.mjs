@@ -135,11 +135,27 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     const service=()=>partners??=import('./msa-partners.mjs').then(({createMsaPartners})=>createMsaPartners({db,root,auth,core:api.core,assertLocal,now}));
     api.partners=Object.fromEntries(['kinds','saveKind','list','detail','save','contacts','saveContact'].map(name=>[name,async(...args)=>(await service())[name](...args)]));
     api.partners.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Direktori mitra uji tidak aktif.');api.core.enabled();};
-    let inventoryLocations;
-    const locationsService=()=>inventoryLocations??=import('./msa-inventory-locations.mjs')
-      .then(({createMsaInventoryLocations})=>createMsaInventoryLocations({db,root,auth,core:api.core,assertLocal,now}));
-    api.inventoryLocations=Object.fromEntries(['enabled','list','create','save'].map(name=>
-      [name,async(...args)=>(await locationsService())[name](...args)]));
+    function inventoryService(load,methods=['enabled','list','create','save']){
+      let service;
+      const getService=()=>service??=load({db,root,auth,core:api.core,assertLocal,now});
+      return Object.fromEntries(methods.map(name=>
+        [name,async(...args)=>(await getService())[name](...args)]));
+    }
+    api.inventoryLocations=inventoryService(async options=>{
+      const {createMsaInventoryLocations}=await import('./msa-inventory-locations.mjs');
+      return createMsaInventoryLocations(options);
+    });
+    api.inventoryItems=inventoryService(async options=>{
+      const {createMsaInventoryItems}=await import('./msa-inventory-items.mjs');
+      return createMsaInventoryItems(options);
+    });
+    let stock;
+    const stockService=async options=>{
+      const {createMsaInventoryStock}=await import('./msa-inventory-stock.mjs');
+      return stock??=createMsaInventoryStock(options);
+    };
+    api.inventoryStock=inventoryService(stockService,['enabled','list','create']);
+    api.inventoryTransfers=inventoryService(async options=>(await stockService(options)).transfers);
     let stories;
     const storiesService=()=>stories??=import('./msa-stories.mjs').then(({createMsaStories})=>createMsaStories({db,root,auth,core:api.core,assertLocal,now}));
     api.stories=Object.fromEntries(['list','create','save'].map(name=>[name,async(...args)=>(await storiesService())[name](...args)]));

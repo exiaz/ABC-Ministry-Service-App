@@ -97,6 +97,12 @@ export function createMsaInventoryLocations({db,root,auth,core,assertLocal=()=>{
       if(old&&old.type!==nextFields.type)fail(400,'Tingkat lokasi inventaris tidak dapat diubah.');
       const moving=old&&old.parentId!==nextFields.parentId,archiving=nextFields.status==='archived';
       if(archiving&&(moving||old.activeChildCount>0))fail(409,'Lokasi tidak dapat dipindah saat diarsipkan atau masih memiliki anak aktif.');
+      if(archiving){
+        const presence=root.collection('msaCoreOrganizations').doc(org).collection('inventoryStockPresence');
+        if(!(await tx.get(presence.where('locationId','==',locationId).limit(1))).empty){
+          fail(409,'Lokasi masih menyimpan barang.');
+        }
+      }
       const previousAncestors=old?await ancestors(tx,org,old):[];
       const nextAncestors=!old||moving?await ancestors(tx,org,nextFields):previousAncestors;
       const next={

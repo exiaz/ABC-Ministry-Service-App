@@ -41,11 +41,25 @@ test('access inspector is an active platform permission in the protected Superad
   assert.ok(systemRoles['platform-superadmin'].permissions.includes('system:access:inspect'));
 });
 
-test('inventory location permissions default only to platform Superadmin and organization manager',()=>{
-  for(const permission of ['inventory:locations:read','inventory:locations:manage']){
+test('inventory permissions are independent and default only to Superadmin and manager',()=>{
+  const org=organization();
+  const target={type:'organization',id:org.id,organizationId:org.id,organization:org};
+  const permissions=['inventory:locations:read','inventory:locations:manage','inventory:items:read','inventory:items:manage',
+    'inventory:stock:read','inventory:stock:record','inventory:transfers:read','inventory:transfers:manage'];
+  const custodian=assignment({
+    type:'inventory-custodian',
+    resource:{type:'location',id:'rack-a',organizationId:org.id},
+    scope:{type:'resource',resourceType:'location',id:'rack-a',organizationId:org.id}
+  });
+  for(const permission of permissions){
+    assert.equal(allowed({resource:target,permission,assignments:[custodian]}),false);
     assert.deepEqual(permissionCatalog[permission],{status:'active',allowedScopes:['organization']});
     const holders=Object.values(systemRoles).filter(role=>role.permissions.includes(permission));
     assert.deepEqual(holders.map(role=>role.id).sort(),['org-manager','platform-superadmin']);
+    const role=custom({permissions:[permission]});
+    for(const requested of permissions){
+      assert.equal(allowed({resource:target,permission:requested,roles:[role],grants:[grant(role.id)]}),requested===permission);
+    }
   }
   assert.equal(permissionCatalog['inventory:*'].status,'planned');
 });

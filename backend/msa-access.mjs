@@ -19,7 +19,10 @@ const names={
   'team:read':'Baca tim pelayanan','partners:kinds:manage':'Kelola jenis mitra','divisions:manage':'Kelola divisi','tags:define':'Kelola jenis tag','tags:assign':'Pasang tag akun',
   'volunteers:read':'Baca volunteer','volunteers:write':'Kelola volunteer','volunteer-contact:read':'Baca kontak volunteer',
   'invitations:send':'Kirim undangan','inventory:*':'Kelola inventaris','finance:*':'Kelola keuangan',
-  'inventory:locations:read':'Baca lokasi inventaris','inventory:locations:manage':'Kelola lokasi inventaris'
+  'inventory:locations:read':'Baca lokasi inventaris','inventory:locations:manage':'Kelola lokasi inventaris',
+  'inventory:items:read':'Baca katalog barang','inventory:items:manage':'Kelola katalog barang',
+  'inventory:stock:read':'Baca saldo dan riwayat stok','inventory:stock:record':'Catat barang masuk dan keluar',
+  'inventory:transfers:read':'Baca transfer inventaris','inventory:transfers:manage':'Kelola transfer inventaris'
 };
 const category=code=>code.startsWith('inventory:')?'Inventaris':code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
 const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}).format(value);
