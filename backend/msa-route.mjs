@@ -145,10 +145,10 @@ async function catalogActor(adminAuthentication,authorization){
 }
 
 async function inventoryRoute({req,url,authorization,local,adminAuthentication,send}){
-  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/(inventory|finance)-(locations|items|stock|transfers|counts|loans|receipts)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/(inventory|finance)-(locations|items|stock|transfers|counts|loans|receipts|cash)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?$/.exec(url.pathname);
   if(!match)return false;
   const [,org,area,collection,key]=match,a1=adminAuthentication?.a1;
-  if((collection==='receipts')!==(area==='finance'))return false;
+  if(['receipts','cash'].includes(collection)!==(area==='finance'))return false;
   const {api,label,filters,disabled}={
     locations:{api:a1?.inventoryLocations,label:'lokasi',filters:['parentId'],disabled:'Lokasi inventaris uji tidak aktif.'},
     items:{api:a1?.inventoryItems,label:'barang',filters:[],disabled:'Katalog barang uji tidak aktif.'},
@@ -156,6 +156,7 @@ async function inventoryRoute({req,url,authorization,local,adminAuthentication,s
     counts:{api:a1?.inventoryCounts,label:'opname',filters:['countId'],disabled:'Opname inventaris uji tidak aktif.'},
     loans:{api:a1?.inventoryLoans,label:'peminjaman',filters:['loanId','itemId'],disabled:'Peminjaman inventaris uji tidak aktif.'},
     receipts:{api:a1?.financeReceipts,label:'nota',filters:['receiptId','status'],disabled:'Nota pembelian uji tidak aktif.'},
+    cash:{api:a1?.financeCash,label:'kas kecil',filters:['fundId'],disabled:'Kas kecil uji tidak aktif.'},
     stock:{api:a1?.inventoryStock,label:'stok',filters:['itemId','locationId'],disabled:'Stok inventaris uji tidak aktif.'}
   }[collection];
   if(!local||!api)fail(503,disabled);

@@ -48,7 +48,8 @@ test('inventory permissions are independent and default only to Superadmin and m
     'inventory:stock:read','inventory:stock:record','inventory:transfers:read','inventory:transfers:manage',
     'inventory:counts:read','inventory:counts:record','inventory:counts:approve',
     'inventory:loans:read','inventory:loans:request','inventory:loans:approve','inventory:loans:release',
-    'finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve'];
+    'finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve',
+    'finance:cash:read','finance:cash:manage','finance:cash:approve'];
   const custodian=assignment({
     type:'inventory-custodian',
     resource:{type:'location',id:'rack-a',organizationId:org.id},

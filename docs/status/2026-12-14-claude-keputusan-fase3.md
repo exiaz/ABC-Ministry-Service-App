@@ -37,4 +37,9 @@ Claude Opus · `development`. Pada 13–14 Desember 2026 pengguna menyerahkan ak
 | K24 | Total nota dihitung server dari baris (rupiah bulat); klien tidak dapat mengirim total. | Mencegah manipulasi dan selisih pembulatan; brief: "avoid double-counting" dan "no silent balance manipulation". | — |
 | K25 | Izin nota bawaan Superadmin dan Pengelola organisasi; penyetuju ≠ pembeli; penolakan final. | Konsisten dengan pola pemisahan tugas Fase 3; organisasi lain selalu ditolak (skenario 5). Kebijakan persetujuan yang dapat dikonfigurasi (mis. batas nominal) masuk Fase 5. | Tambah peran sistem "Keuangan". |
 
+| K26 | Kas kecil = buku besar per dana; saldo awal dicatat sebagai entri `opening`, bukan field yang dapat disunting. | Brief: "auditable transaction ledger", "no silent balance manipulation"; pola sama dengan buku besar stok 3C. | — |
+| K27 | Pembayaran dari kas hanya untuk nota 4A yang sudah disetujui; nota otomatis menjadi `reconciled` dalam transaksi yang sama. | Mencegah hitung ganda antara pembelian, klaim dan kas (brief §9). Klaim biaya staf = nota yang diajukan staf lalu dibayar dari kas. | Izinkan pengeluaran kas tanpa nota (perlu kategori "tanpa nota"). |
+| K28 | Selisih hitung kas mengunci dana sampai disetujui/ditolak orang lain; penyesuaian adalah entri `adjust`. | Sama dengan opname (K4/K5): selisih tidak pernah ditimpa diam-diam. | Ganti dengan penyesuaian langsung. |
+| K29 | Delegasi ke Codex tidak dicoba lagi pada sesi ini. | Perintah bridge selalu memuat path repo (`--cwd`), sehingga guard memesan worktree untuk shell orkestrator dan worker bentrok. Menyembunyikan path agar lolos guard berarti melemahkan guard (dilarang). Rekomendasi: jalankan delegasi dari sesi Codex/terminal terpisah, atau perbaiki guard agar shell `delegate.mjs` tidak memesan worktree untuk worker-nya sendiri. | — |
+
 Keputusan berikutnya ditambahkan di bawah tabel ini selama sesi.
