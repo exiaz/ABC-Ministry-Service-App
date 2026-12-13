@@ -85,7 +85,9 @@ export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,a
         if(old.status!==transitions[action][0])fail(409,'Tindakan tidak sesuai dengan status opname.');
         next={...old,lines:{...old.lines}};
         if(action==='record'){
-          const {itemSnapshot}=await activePair(tx,org,value.itemId,old.locationId);
+          const {itemSnapshot,expiryTracked}=await activePair(tx,org,value.itemId,old.locationId);
+          // shortcut: per-batch counts are not in the 3F pilot; count batch items per batch when that package lands.
+          if(expiryTracked)fail(409,'Opname barang yang dilacak per batch belum didukung.');
           if(!Object.hasOwn(old.lines,value.itemId)&&Object.keys(old.lines).length>=MAX_LINES)fail(409,'Satu opname paling banyak 50 barang.');
           const ledger=await readLedger(tx,org,value.itemId,old.locationId);
           changed={itemId:value.itemId,itemSnapshot,counted:value.counted,expected:ledger.balance,ledgerRevision:ledger.revision,

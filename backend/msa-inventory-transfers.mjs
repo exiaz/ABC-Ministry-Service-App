@@ -92,6 +92,8 @@ export function createInventoryTransfers({db,root,now,orgRef,enabled:stockEnable
       }else validateTransition(old,action,actor,value);
       const {itemId,sourceId,destinationId,quantity}=old??value;
       const source=await activePair(tx,org,itemId,sourceId);
+      // shortcut: batch-aware transfers are not in the 3F pilot; add batch selection here when transfers need FEFO stock.
+      if(source.expiryTracked)fail(409,'Transfer barang yang dilacak per batch belum didukung.');
       const destination=await activePair(tx,org,itemId,destinationId);
       const next=old?{...old}:{
         id,organizationId:org,itemId,sourceId,destinationId,quantity,received:0,

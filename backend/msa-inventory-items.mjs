@@ -5,15 +5,16 @@ import {evaluate} from './msa-authz.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {authProvider,coreMutationInput} from './msa-core.mjs';
 
-const fields=['name','category','description','type','unit','tracking','acquisitionSource','status'];
-const immutableFields=['type','unit','tracking'];
+const fields=['name','category','description','type','unit','tracking','acquisitionSource','status','expiryTracked'];
+const immutableFields=['type','unit','tracking','expiryTracked'];
 const id=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
 const text=(value,min,max)=>typeof value==='string'&&value.trim().length>=min&&value.length<=max&&
   !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value);
 const denied=()=>fail(403,'Akses katalog barang inventaris ditolak.');
 
-function validItem({name,category,description,type,unit,tracking,acquisitionSource,status}){
-  return text(name,1,120)&&text(category,1,120)&&text(description,0,1000)&&text(unit,1,40)&&
+// expiryTracked (3F): batch and expiry per movement, FEFO; consumables only. Missing on older rows means false.
+function validItem({name,category,description,type,unit,tracking,acquisitionSource,status,expiryTracked}){
+  return [undefined,true,false].includes(expiryTracked)&&(expiryTracked!==true||type==='consumable')&&text(name,1,120)&&text(category,1,120)&&text(description,0,1000)&&text(unit,1,40)&&
     ['durable','consumable'].includes(type)&&['individual','quantity'].includes(tracking)&&
     (type!=='consumable'||tracking==='quantity')&&['purchased','donated','transferred','other'].includes(acquisitionSource)&&
     ['active','archived'].includes(status);
@@ -28,8 +29,8 @@ function storedItem(doc,org){
   return row;
 }
 
-const view=({id,organizationId,name,category,description,type,unit,tracking,acquisitionSource,status,revision,createdAt,updatedAt})=>({
-  id,organizationId,name,category,description,type,unit,tracking,acquisitionSource,status,revision,createdAt,updatedAt
+const view=({id,organizationId,name,category,description,type,unit,tracking,acquisitionSource,status,expiryTracked,revision,createdAt,updatedAt})=>({
+  id,organizationId,name,category,description,type,unit,tracking,acquisitionSource,status,expiryTracked:expiryTracked===true,revision,createdAt,updatedAt
 });
 
 export function createMsaInventoryItems({db,root,auth,core,assertLocal=()=>{},now=Date.now}){
@@ -50,13 +51,13 @@ export function createMsaInventoryItems({db,root,auth,core,assertLocal=()=>{},no
     enabled();
     if(!id(org)||(key!==undefined&&!id(key)))fail(400,'ID barang inventaris tidak valid.');
     coreMutationInput(value,fields);
-    const {name,category,description='',type,unit,tracking,acquisitionSource,status}=value;
-    if(!validItem({name,category,description,type,unit,tracking,acquisitionSource,status})){
+    const {name,category,description='',type,unit,tracking,acquisitionSource,status,expiryTracked}=value;
+    if(!validItem({name,category,description,type,unit,tracking,acquisitionSource,status,expiryTracked})){
       fail(400,'Data barang inventaris tidak valid.');
     }
     const nextFields={
       name:name.trim(),category:category.trim(),description:description.trim(),
-      type,unit:unit.trim(),tracking,acquisitionSource,status
+      type,unit:unit.trim(),tracking,acquisitionSource,status,expiryTracked:expiryTracked===true
     };
     const creating=key===undefined;
     if(creating&&(value.expectedRevision!==0||status!=='active'))fail(400,'Barang baru harus aktif dan memakai revisi 0.');
@@ -83,8 +84,8 @@ export function createMsaInventoryItems({db,root,auth,core,assertLocal=()=>{},no
           fail(409,'Barang masih memiliki stok di lokasi penyimpanan.');
         }
       }
-      if(old&&immutableFields.some(field=>old[field]!==nextFields[field])){
-        fail(400,'Jenis, satuan, dan cara pencatatan barang tidak dapat diubah.');
+      if(old&&immutableFields.some(field=>(field==='expiryTracked'?old[field]===true:old[field])!==nextFields[field])){
+        fail(400,'Jenis, satuan, cara pencatatan dan pelacakan kedaluwarsa barang tidak dapat diubah.');
       }
       const next={
         ...nextFields,id:itemId,organizationId:org,revision:(old?.revision??0)+1,

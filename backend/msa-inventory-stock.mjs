@@ -6,7 +6,13 @@ import {createInventoryTransfers} from './msa-inventory-transfers.mjs';
 import {createInventoryCounts} from './msa-inventory-counts.mjs';
 
 const levels=['building','floor','room','rack'];
-const fields=['itemId','locationId','direction','quantity','acquisitionSource'];
+const fields=['itemId','locationId','direction','quantity','acquisitionSource','batch','batchId','purpose','fefoException'];
+const DAY=86400000,EXPIRY_WARNING_DAYS=30;
+const isoDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+const jakartaDate=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(at);
+const daysBetween=(from,to)=>Math.round((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/DAY);
+// FEFO order: earliest expiry first, then lot code, then id, so ties are deterministic.
+const fefo=(a,b)=>a.expiresOn.localeCompare(b.expiresOn)||a.code.localeCompare(b.code)||a.batchId.localeCompare(b.batchId);
 const sources=['purchased','donated','transferred','other'];
 const id=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
 const positive=value=>Number.isSafeInteger(value)&&value>0;
@@ -25,8 +31,10 @@ function storedMovement(doc,org,itemId,locationId){
   return row;
 }
 
-const view=({id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at,transferId,countId})=>({
+const batchFields=['batchId','batchCode','expiresOn','purpose','fefoException','recommendedBatchId'];
+const view=({id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at,transferId,countId,...rest})=>({
   ...(transferId?{transferId}:{}),...(countId?{countId}:{}),
+  ...Object.fromEntries(batchFields.filter(key=>rest[key]!==undefined).map(key=>[key,rest[key]])),
   id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at
 });
 
@@ -93,7 +101,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   async function activePair(tx,org,itemId,locationId){
     const {item,location}=await readPair(tx,org,itemId,locationId);
     if(item.status!=='active')fail(409,'Barang inventaris tidak aktif.');
-    return {itemSnapshot:{name:item.name,unit:item.unit},locationPath:await activePath(tx,org,location)};
+    return {itemSnapshot:{name:item.name,unit:item.unit},locationPath:await activePath(tx,org,location),expiryTracked:item.expiryTracked===true};
   }
   async function readLedger(tx,org,itemId,locationId){
     const previous=storedMovement((await tx.get(ledger(org,itemId,locationId).latest.limit(1))).docs[0],org,itemId,locationId);
@@ -101,7 +109,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   }
   // Read phase only: returns write(actor,at) for the caller to run after every read in the transaction.
   async function planMovement(tx,org,value,snapshot){
-    const {itemId,locationId,direction,quantity,acquisitionSource,transferId,countId,expectedRevision}=value;
+    const {itemId,locationId,direction,quantity,acquisitionSource,transferId,countId,expectedRevision,batchFields:batch}=value;
     const {collection,presence}=ledger(org,itemId,locationId);
     const previous=await readLedger(tx,org,itemId,locationId);
     if(expectedRevision!==undefined&&previous.revision!==expectedRevision)fail(409,'Stok sudah berubah. Muat ulang sebelum mencoba lagi.');
@@ -115,8 +123,8 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     return {result,write(actor,at){
       tx.create(ref,{
         id:movementId,organizationId:org,itemId,locationId,direction,quantity,
-        acquisitionSource:acquisitionSource??null,balance,revision,...snapshot,
-        ...(transferId?{transferId}:{}),...(countId?{countId}:{}),actorUid:actor.uid,at,reason:value.reason.trim()
+        acquisitionSource:acquisitionSource??null,balance,revision,itemSnapshot:snapshot.itemSnapshot,locationPath:snapshot.locationPath,
+        ...(transferId?{transferId}:{}),...(countId?{countId}:{}),...(batch??{}),actorUid:actor.uid,at,reason:value.reason.trim()
       });
       if(balance>0)tx.set(presence,{itemId,locationId});
       else tx.delete(presence);
@@ -129,14 +137,65 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     await authorize();
     return plan.write(actor,at);
   }
+  const batchBalances=org=>orgRef(org).collection('inventoryBatchBalances');
+  const batchKey=(itemId,locationId,batchId)=>hash(JSON.stringify([itemId,locationId,batchId]));
+  // Batch balances are a per-batch projection of the movement ledger, written in the same transaction as each movement.
+  async function pairBatches(tx,org,itemId,locationId){
+    const page=await tx.get(batchBalances(org).where('itemId','==',itemId).where('locationId','==',locationId));
+    // shortcut: reads every batch of one pair; add a composite index and paging if a pair holds hundreds of batches.
+    return page.docs.map(doc=>doc.data()).filter(row=>row.balance>0).sort(fefo);
+  }
+  function batchView(rows,at){
+    const today=jakartaDate(at),eligible=rows.find(row=>row.expiresOn>=today);
+    return rows.map(row=>{
+      const daysLeft=daysBetween(today,row.expiresOn);
+      return {batchId:row.batchId,code:row.code,expiresOn:row.expiresOn,balance:row.balance,daysLeft,
+        expired:daysLeft<0,expiringSoon:daysLeft>=0&&daysLeft<=EXPIRY_WARNING_DAYS,recommended:row===eligible};
+    });
+  }
+  // Read phase for an expiry-tracked movement; returns the batch fields and a write closure.
+  async function planBatch(tx,org,at,value){
+    const {itemId,locationId,direction,quantity}=value;
+    if(direction==='in'){
+      const code=value.batch.code.trim(),expiresOn=value.batch.expiresOn;
+      const batchId='batch-'+hash(JSON.stringify([itemId,code,expiresOn])).slice(0,24);
+      const ref=batchBalances(org).doc(batchKey(itemId,locationId,batchId));
+      const row=(await tx.get(ref)).data();
+      return {fields:{batchId,batchCode:code,expiresOn},write(movement){
+        tx.set(ref,{itemId,locationId,batchId,code,expiresOn,balance:(row?.balance??0)+quantity,lastMovementId:movement.id});
+      }};
+    }
+    const rows=await pairBatches(tx,org,itemId,locationId);
+    const chosen=rows.find(row=>row.batchId===value.batchId);
+    if(!chosen)fail(404,'Batch tidak ditemukan atau sudah habis di lokasi ini.');
+    if(chosen.balance<quantity)fail(409,'Stok batch tidak mencukupi.');
+    const today=jakartaDate(at),recommended=rows.find(row=>row.expiresOn>=today);
+    const fields={batchId:chosen.batchId,batchCode:chosen.code,expiresOn:chosen.expiresOn,purpose:value.purpose};
+    if(value.purpose==='distribute'){
+      if(chosen.expiresOn<today)fail(409,'Batch sudah kedaluwarsa. Catat sebagai pemusnahan.');
+      if(recommended.expiresOn!==chosen.expiresOn){
+        if(value.fefoException!==true)fail(409,'Gunakan batch yang kedaluwarsa paling awal (FEFO) atau catat pengecualian.');
+        Object.assign(fields,{fefoException:true,recommendedBatchId:recommended.batchId});
+      }
+    }
+    const ref=batchBalances(org).doc(batchKey(itemId,locationId,chosen.batchId));
+    return {fields,write(movement){tx.set(ref,{...chosen,balance:chosen.balance-quantity,lastMovementId:movement.id});}};
+  }
   async function create(actor,org,value){
     enabled();
     if(!id(org))fail(400,'ID organisasi tidak valid.');
     coreMutationInput(value,fields);
-    const {itemId,locationId,direction,quantity,acquisitionSource}=value;
+    const {itemId,locationId,direction,quantity,acquisitionSource,batch,batchId,purpose,fefoException}=value;
     if(!id(itemId)||!id(locationId)||!positive(quantity)||!['in','out'].includes(direction)||
       (direction==='in'?!sources.includes(acquisitionSource):Object.hasOwn(value,'acquisitionSource'))){
       fail(400,'Data pergerakan stok atau sumber penerimaan tidak valid.');
+    }
+    const batched=batch!==undefined||batchId!==undefined||purpose!==undefined||fefoException!==undefined;
+    if(batched&&(direction==='in'
+      ?batchId!==undefined||purpose!==undefined||fefoException!==undefined||!batch||typeof batch!=='object'||Array.isArray(batch)||
+        Object.keys(batch).some(key=>!['code','expiresOn'].includes(key))||!nameValid(batch.code??'')||batch.code.length>60||!isoDate(batch.expiresOn)
+      :batch!==undefined||!id(batchId)||!['distribute','dispose'].includes(purpose)||![undefined,true].includes(fefoException))){
+      fail(400,'Data batch atau kedaluwarsa tidak valid.');
     }
     const fingerprint=hash(JSON.stringify([org,fields.map(field=>value[field]),value.expectedRevision,value.reason]));
     return db.runTransaction(async tx=>{
@@ -151,7 +210,12 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
         return priorReceipt.result;
       }
       const snapshot=await activePair(tx,org,itemId,locationId);
-      const result=await appendMovement(tx,actor,org,at,value,snapshot,authorize);
+      if(snapshot.expiryTracked!==batched)fail(400,snapshot.expiryTracked
+        ?'Barang ini dilacak per batch: isi batch dan tanggal kedaluwarsa, atau pilih batch dan tujuan pengeluaran.'
+        :'Barang ini tidak dilacak per batch.');
+      const batchPlan=batched?await planBatch(tx,org,at,value):null;
+      const result=await appendMovement(tx,actor,org,at,{...value,batchFields:batchPlan?.fields},snapshot,authorize);
+      batchPlan?.write(result);
       tx.create(receipt,{fingerprint,result});
       return result;
     });
@@ -173,7 +237,8 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     return db.runTransaction(async tx=>{
       const at=now(),authorize=()=>access(tx,actor,org,at,'inventory:stock:read');
       await authorize();
-      await readPair(tx,org,itemId,locationId);
+      const {item}=await readPair(tx,org,itemId,locationId);
+      const batches=item.expiryTracked===true?batchView(await pairBatches(tx,org,itemId,locationId),at):undefined;
       let query=latest;
       if(position){
         const anchor=storedMovement(await tx.get(collection.doc(position)),org,itemId,locationId);
@@ -186,7 +251,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       const docs=page.docs.slice(0,pageSize);
       await authorize();
       return {
-        balance:movement?.balance??0,revision:movement?.revision??0,
+        balance:movement?.balance??0,revision:movement?.revision??0,...(batches?{batches}:{}),
         movements:docs.map(doc=>view(storedMovement(doc,org,itemId,locationId))),
         nextCursor:page.size>pageSize?cursorPrefix+docs.at(-1).id:null
       };

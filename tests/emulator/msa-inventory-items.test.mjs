@@ -68,7 +68,7 @@ test('inventory items HTTP: catalog validation, receipts, revision history and t
   assert.equal(byId.get(durableByCount.id).tracking,'quantity');
   assert.deepEqual(Object.keys(byId.get(durable.id)).sort(),[
     'id','organizationId','name','category','description','type','unit','tracking','acquisitionSource',
-    'status','revision','createdAt','updatedAt'
+    'status','expiryTracked','revision','createdAt','updatedAt'
   ].sort());
 
   const edit={expectedRevision:1,name:'Boneka Diperbarui',category:'Alat Peraga',acquisitionSource:'transferred'};
