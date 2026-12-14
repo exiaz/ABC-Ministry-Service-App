@@ -96,6 +96,8 @@ export const msaRoleLabel=role=>({superadmin:'Superadmin',admin:'Admin',pic:'Adm
 // Kerangka bersama halaman portal: sidebar terang (desktop), navigasi bawah + FAB (ponsel), menu akun, banner pilot.
 const spriteHref='/assets/icons/ui-sprite.svg#ui-i-',createKey='msa-can-create',bannerKey='msa-pilot-banner-closed';
 const navIcons={'/':'house','/msa-events.html':'clipboard-check','/msa-stories.html':'clipboard-check','/msa-events.html#kalender':'calendar-days','/msa-core.html':'school','/msa-users.html':'users','/msa-devices.html':'list-checks','/msa-accounts.html':'users','/msa-dashboard.html':'chart-column','/identity-review.html':'user','/account-recovery.html':'history','/migration-readiness.html':'list-checks','/visual-studio.html':'file-pen','/msa-access.html':'eye','/msa-partners.html':'school','/msa-partner-kinds.html':'list-checks','/msa-assignments.html':'users','/msa-volunteers.html':'users','/msa-recap.html':'chart-column','/msa-import.html':'file-pen','/msa-inventory.html':'list-checks','/msa-finance.html':'file-pen','/msa-office.html':'map-pin'};
+// Ikon modul dipakai bersama oleh navigasi dan ubin modul di Beranda; href tak dikenal memakai ikon info.
+export const msaModuleIcon=href=>navIcons[href]??'info';
 let navigationMedia,navigationMediaChange,shellCleanup,shellToken=0,createAllowed=false;
 const stored=(key,value)=>{try{if(value===undefined)return sessionStorage.getItem(key)==='1';value?sessionStorage.setItem(key,'1'):sessionStorage.removeItem(key);}catch{/* Hanya petunjuk tampilan; server tetap memeriksa izin. */}return false;};
 function icon(name,small){
