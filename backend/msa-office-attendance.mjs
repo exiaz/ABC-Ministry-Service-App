@@ -326,6 +326,22 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       return result;
     });
   }
+  // Account picker for the exceptions sheet: names and usernames only, for office:exceptions:manage holders.
+  // shortcut: scans msaAccounts in one read, move to an indexed search when accounts exceed a few thousand.
+  async function findAccounts(actor,org,q){
+    enabled();
+    if(!validId(org)||typeof q!=='string'||q.trim().length<2||q.length>80)fail(400,'Ketik minimal 2 huruf untuk mencari akun.');
+    const needle=q.trim().toLocaleLowerCase('id-ID');
+    return db.runTransaction(async tx=>{
+      await access(tx,actor,org,now(),'office:exceptions:manage');
+      const accounts=(await tx.get(root.collection('msaAccounts'))).docs.map(doc=>({...doc.data(),uid:doc.id}))
+        .filter(a=>a.uid!==actor.uid&&[a.fullName,a.username].some(v=>typeof v==='string'&&v.toLocaleLowerCase('id-ID').includes(needle)))
+        .slice(0,20).map(a=>({uid:a.uid,displayName:a.fullName??a.username??'Akun',username:a.username??''}));
+      await access(tx,actor,org,now(),'office:exceptions:manage');
+      return {accounts};
+    });
+  }
+
   async function pageOf(actor,org,filter,collection,permission,allowed){
     enabled();
     const {cursor,limit='50'}=filter;
@@ -336,8 +352,13 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       await access(tx,actor,org,now(),permission);
       let query=collection(org).orderBy(FieldPath.documentId());
       if(cursor!==undefined)query=query.startAfter(cursor);
-      const page=await tx.get(query.limit(size+1)),docs=page.docs.slice(0,size);
-      return {rows:docs.map(doc=>doc.data()),nextCursor:page.size>size?docs.at(-1).id:null};
+      const page=await tx.get(query.limit(size+1)),docs=page.docs.slice(0,size),rows=docs.map(doc=>doc.data());
+      const people={};
+      if(collection===exceptions)for(const uid of new Set(rows.map(row=>row.uid))){
+        const account=(await tx.get(root.collection('msaAccounts').doc(uid))).data();
+        people[uid]=account?.fullName??account?.username??'Akun';
+      }
+      return {rows,people,nextCursor:page.size>size?docs.at(-1).id:null};
     });
   }
 
@@ -345,6 +366,6 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
     sites:{enabled,list:async(actor,org,filter={})=>{const {rows,nextCursor}=await pageOf(actor,org,filter,sites,'office:sites:manage',['cursor','limit']);return {sites:rows,nextCursor};},
       create:(actor,org,value)=>saveSite(actor,org,undefined,value),save:saveSite},
     attendance:{enabled,list,create:checkIn,save:saveRecord},
-    exceptions:{enabled,list:async(actor,org,filter={})=>{const {rows,nextCursor}=await pageOf(actor,org,filter,exceptions,'office:exceptions:manage',['cursor','limit']);return {exceptions:rows,nextCursor};},
+    exceptions:{enabled,list:async(actor,org,filter={})=>{if(filter.q!==undefined)return findAccounts(actor,org,filter.q);const {rows,people,nextCursor}=await pageOf(actor,org,filter,exceptions,'office:exceptions:manage',['cursor','limit']);return {exceptions:rows,people,nextCursor};},
       create:(actor,org,value)=>saveException(actor,org,undefined,value),save:saveException}};
 }

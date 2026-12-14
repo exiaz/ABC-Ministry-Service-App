@@ -274,6 +274,6 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   }
   const transfers=createInventoryTransfers({db,root,now,orgRef,enabled,access,activePair,appendMovement});
   const counts=createInventoryCounts({db,root,now,orgRef,enabled,access:accessAt,activePair,activePath,validateLocation,readLedger,planMovement});
-  const loans=createInventoryLoans({db,root,now,orgRef,enabled,access,activePair,appendMovement});
+  const loans=createInventoryLoans({db,root,now,orgRef,enabled,access:accessAt,activePair,appendMovement});
   return {enabled,list,create,transfers,counts,loans};
 }

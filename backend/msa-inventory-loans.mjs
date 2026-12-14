@@ -56,7 +56,9 @@ export function createInventoryLoans({db,root,now,orgRef,enabled:stockEnabled,ac
     return db.runTransaction(async tx=>{
       const at=now();
       const permissions=[...readPermissions,...actionPermissions[action]];
-      const authorize=()=>{enabled();return access(tx,actor,org,at,...permissions);};
+      // Read the loan's location before authorizing so a custodian of that location can release it (K46).
+      const place=key===undefined?value.locationId:(await tx.get(loans(org).doc(key))).data()?.locationId;
+      const authorize=()=>{enabled();return access(tx,actor,org,at,validId(place)?place:null,...permissions);};
       await authorize();
       const requestKey=hash(actor.uid+':'+value.requestId);
       const receipt=root.collection('msaInventoryLoanReceipts').doc(requestKey);
@@ -134,15 +136,19 @@ export function createInventoryLoans({db,root,now,orgRef,enabled:stockEnabled,ac
 
   async function list(actor,org,filter={}){
     enabled();
-    const {loanId,itemId,cursor,limit='50'}=filter;
+    const {loanId,itemId,locationId,cursor,limit='50'}=filter;
     if(!validId(org)||(loanId!==undefined&&!validId(loanId))||(itemId!==undefined&&!validId(itemId))||(loanId&&itemId)||
+      (locationId!==undefined&&(!validId(locationId)||loanId!==undefined||itemId!==undefined))||
       (cursor!==undefined&&!validId(cursor))||typeof limit!=='string'||!/^\d{1,3}$/.test(limit)||Number(limit)<1||Number(limit)>100){
       fail(400,'Filter peminjaman tidak valid.');
     }
     const size=Number(limit);
     return db.runTransaction(async tx=>{
       const at=now();
-      await access(tx,actor,org,at,...readPermissions);
+      // itemId lists reveal "last used by" across locations, so they stay organization-scoped.
+      const place=locationId??(loanId?(await tx.get(loans(org).doc(loanId))).data()?.locationId:undefined);
+      const authorize=()=>access(tx,actor,org,at,validId(place)?place:null,...readPermissions);
+      await authorize();
       let collection=loans(org),loan;
       if(loanId){
         const ref=collection.doc(loanId);
@@ -152,6 +158,7 @@ export function createInventoryLoans({db,root,now,orgRef,enabled:stockEnabled,ac
       }
       let query=loan?collection.orderBy('revision','desc'):collection.orderBy(FieldPath.documentId());
       if(itemId)query=collection.where('itemId','==',itemId).orderBy(FieldPath.documentId());
+      if(locationId)query=collection.where('locationId','==',locationId).orderBy(FieldPath.documentId());
       if(cursor!==undefined){
         const anchor=await tx.get(collection.doc(cursor));
         if(!anchor.exists)fail(400,'Penanda halaman peminjaman tidak valid.');
@@ -167,7 +174,7 @@ export function createInventoryLoans({db,root,now,orgRef,enabled:stockEnabled,ac
         lastUsedBy=last?{uid:last.borrowerUid,loanId:last.id,returnedAt:last.lastReturnedAt}:null;
       }
       enabled();
-      await access(tx,actor,org,at,...readPermissions);
+      await authorize();
       const nextCursor=page.size>size?docs.at(-1).id:null;
       if(loan)return {loan,history:docs.map(doc=>doc.data()),nextCursor};
       return {loans:docs.map(doc=>validateStored(doc.data(),org,doc.id)),...(itemId?{lastUsedBy}:{}),nextCursor};

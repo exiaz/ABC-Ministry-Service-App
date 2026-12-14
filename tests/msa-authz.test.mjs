@@ -456,7 +456,7 @@ test('K19 custodian assignment covers its location and descendants only when ABC
       assert.equal(ok(other,permission),false,'sibling '+permission);
       assert.equal(ok(orgTarget,permission),false,'organization '+permission);
     }
-    for(const permission of ['inventory:counts:approve','inventory:transfers:manage','inventory:loans:release','inventory:items:manage','inventory:locations:manage'])
+    for(const permission of ['inventory:counts:approve','inventory:transfers:manage','inventory:loans:request','inventory:loans:approve','inventory:items:manage','inventory:locations:manage'])
       assert.equal(ok(room,permission),false,permission);
     assert.equal(ok(room,'inventory:stock:record',{...custody,validUntil:NOW+366*DAY}),false,'annual review bound');
     assert.equal(ok(place('room-a',['building-a','floor-a']),'inventory:stock:record',{...custody,resource:{...custody.resource,organizationId:'other-org'}}),false);

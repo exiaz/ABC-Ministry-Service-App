@@ -6,7 +6,7 @@ const root=document.getElementById('partners-root'),API='/api/stage9a/';
 const STATUS={present:['Hadir','circle-check','published'],review:['Perlu ditinjau','circle-alert','draft'],accepted:['Diterima','check','published'],rejected:['Ditolak','circle-x','cancelled']};
 const FLAG={'outside-radius':'di luar radius kantor','low-accuracy':'akurasi lokasi rendah','no-location':'tanpa lokasi','no-site':'titik kantor belum diatur'};
 const NOTICE_KEY='msa-office-notice';
-let org='',tab='saya',mine=null,queue=null,sites=null,policy=null,reviewer=false,seq=0;
+let org='',tab='saya',mine=null,queue=null,sites=null,exceptions=null,policy=null,reviewer=false,seq=0;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/office-'+resource;
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now());
 const clock=at=>at?new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(at):'—';
@@ -153,12 +153,55 @@ function siteSheet(s){
       return s?{path:base('sites')+'/'+encodeURIComponent(s.id),value:{...value,expectedRevision:s.revision}}:{path:base('sites'),value:{...value,expectedRevision:0}};}});
 }
 
+// ---------- Pengecualian (A5, hanya Superadmin) ----------
+const dayOf=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(ms);
+const startOf=day=>Date.parse(day+'T00:00:00+07:00');
+function exceptionsPanel(){
+  if(!exceptions)return spinner;
+  if(exceptions.error)return stateHtml('Pengecualian tidak dapat ditampilkan',exceptions.error,{alert:true,retry:true});
+  const now=Date.now(),live=x=>x.status==='active'&&x.validFrom<=now&&now<x.validUntil;
+  return '<p class="ptn-text">Pengecualian membuat absensi staf tidak ditandai walau di luar radius atau tanpa lokasi, misalnya untuk kerja lapangan. Setiap pengecualian berjangka (paling lama satu tahun), beralasan, dan tercatat.</p>'
+    +'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="exc-add">'+uiIcon('plus')+'Beri pengecualian</button></div>'
+    +(exceptions.rows.length?'<ul class="ptn-list">'+[...exceptions.rows].sort((a,b)=>b.validUntil-a.validUntil).map(x=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(exceptions.people?.[x.uid]??'Akun')+'</strong>'
+      +(live(x)?'<span class="ui-badge ui-badge--published">'+uiIcon('check')+'Berlaku</span>':x.status==='revoked'?'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+'Dicabut</span>':'<span class="ui-badge ui-badge--draft">'+uiIcon('history')+(now<x.validFrom?'Belum mulai':'Berakhir')+'</span>')+'</span>'
+      +'<span class="ptn-card__meta">'+uiEsc(dateText(dayOf(x.validFrom))+' – '+dateText(dayOf(x.validUntil-1)))+'</span><span class="ptn-card__meta">'+uiEsc('Alasan: '+x.reason)+'</span>'
+      +(x.status==='active'&&now<x.validUntil?'<div class="ptn-actions">'+act('exc-revoke',x.id,'Cabut<span class="ui-sr-only"> pengecualian '+uiEsc(exceptions.people?.[x.uid]??'')+'</span>')+'</div>':'')+'</li>').join('')+'</ul>'
+      :stateHtml('Belum ada pengecualian','Beri pengecualian hanya bila staf memang bekerja di luar kantor.'));
+}
+async function findAccounts(q){
+  const {response,data}=await api(base('exceptions')+'?q='+encodeURIComponent(q));
+  if(!response.ok||!Array.isArray(data?.accounts))throw Error(data?.error??'Akun belum dapat dicari.');
+  return data.accounts;
+}
+function exceptionSheet(){
+  const d=openSheet({title:'Beri pengecualian absensi',label:'Simpan pengecualian',text:'Cari akun staf, lalu isi masa berlaku. Anda tidak dapat memberi pengecualian untuk diri sendiri.',
+    fields:'<div class="ui-field"><label class="ui-field__label" for="ex-q">Cari akun (nama atau username)</label><div class="ptn-actions"><input id="ex-q" class="ui-input" minlength="2" maxlength="120" autocomplete="off"><button type="button" class="ui-btn ui-btn--gray" data-find>'+uiIcon('search')+'Cari</button></div></div>'
+      +field('Akun','ex-uid','<select id="ex-uid" name="uid" class="ui-select" required><option value="">Belum ada hasil pencarian</option></select>')
+      +field('Mulai','ex-from','<input id="ex-from" name="from" class="ui-input" type="date" required value="'+today()+'">')
+      +field('Sampai dengan','ex-until','<input id="ex-until" name="until" class="ui-input" type="date" required>','Termasuk tanggal ini. Paling lama satu tahun.')
+      +reasonField('Minimal 5 huruf, misalnya "Kerja lapangan proyek X". Dicatat di riwayat.'),
+    send:(v,meta)=>{
+      if(!v.uid)return {error:'Cari dan pilih akun staf dulu.'};
+      const validFrom=startOf(v.from),validUntil=startOf(v.until)+86400000;
+      if(!(validUntil>validFrom))return {error:'Tanggal berakhir harus sama dengan atau setelah tanggal mulai.'};
+      return {path:base('exceptions'),value:{...meta,expectedRevision:0,uid:v.uid,validFrom,validUntil}};
+    }});
+  const find=async()=>{
+    const q=d.querySelector('#ex-q').value.trim(),pick=d.querySelector('#ex-uid'),err=d.querySelector('.ptn-err');err.hidden=true;
+    if(q.length<2){err.textContent='Ketik minimal 2 huruf untuk mencari.';err.hidden=false;return;}
+    try{const rows=await findAccounts(q);pick.innerHTML=rows.length?rows.map(a=>'<option value="'+uiEsc(a.uid)+'">'+uiEsc(a.displayName+(a.username?' ('+a.username+')':''))+'</option>').join(''):'<option value="">Tidak ada akun yang cocok</option>';pick.focus();}
+    catch(error){err.textContent=error.message;err.hidden=false;}
+  };
+  d.querySelector('[data-find]').addEventListener('click',find);
+  d.querySelector('#ex-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void find();}});
+}
+
 function render(){
   root.removeAttribute('aria-busy');
-  const tabs=[['saya','Absensi saya'],...(reviewer?[['tinjau','Tinjauan']]:[]),...(sites&&!sites.error?[['kantor','Titik kantor']]:[])];
+  const tabs=[['saya','Absensi saya'],...(reviewer?[['tinjau','Tinjauan']]:[]),...(sites&&!sites.error?[['kantor','Titik kantor']]:[]),...(exceptions&&!exceptions.error?[['kecuali','Pengecualian']]:[])];
   if(!tabs.some(([k])=>k===tab))tab='saya';
   root.innerHTML=head()+(tabs.length>1?'<div class="ui-tabs" role="tablist" aria-label="Bagian absensi kantor">'+tabs.map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="of-tab-'+k+'" aria-controls="of-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>':'')
-    +'<div id="of-panel"'+(tabs.length>1?' role="tabpanel" aria-labelledby="of-tab-'+tab+'"':'')+'>'+(tab==='tinjau'?queuePanel():tab==='kantor'?sitesPanel():minePanel())+'</div>';
+    +'<div id="of-panel"'+(tabs.length>1?' role="tabpanel" aria-labelledby="of-tab-'+tab+'"':'')+'>'+(tab==='tinjau'?queuePanel():tab==='kantor'?sitesPanel():tab==='kecuali'?exceptionsPanel():minePanel())+'</div>';
 }
 const reason=error=>error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Absensi kantor belum aktif di server ini.':'Server tidak menjawab. Tidak ada yang berubah.';
 async function loadAll(){
@@ -166,6 +209,8 @@ async function loadAll(){
   if(reviewer){try{const extra={};queue={rows:await all(base('attendance')+'?status=review','records',extra)};queue.people=extra.people;}catch(error){queue={error:reason(error)};}}
   // Only an account that may manage office points sees that tab; a 403 here is not an error for staff.
   try{sites={rows:await all(base('sites'),'sites')};}catch(error){sites=error.status===403?null:{error:reason(error)};}
+  // Exceptions are Superadmin-only; a 403 simply hides the tab.
+  try{const extra={};exceptions={rows:await all(base('exceptions'),'exceptions',extra),people:extra.people};}catch(error){exceptions=error.status===403?null:{error:reason(error)};}
 }
 async function refresh(){const n=++seq;await loadAll();if(n===seq)render();}
 root.addEventListener('click',async e=>{
@@ -185,10 +230,13 @@ root.addEventListener('click',async e=>{
       +field('Jenis','lv-type','<select id="lv-type" name="leaveType" class="ui-select"><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="cuti">Cuti</option></select>')
       +reasonField('Minimal 5 huruf. Terlihat oleh supervisor.'),
     send:(v,meta)=>({path:base('attendance'),value:{...meta,expectedRevision:0,action:'leave',date:v.date,leaveType:v.leaveType}})});
+  if(a==='exc-add')return exceptionSheet();
+  if(a==='exc-revoke'){const x=exceptions.rows.find(y=>y.id===id);return openSheet({title:'Cabut pengecualian',label:'Cabut',text:'Absensi berikutnya kembali diperiksa radius dan lokasinya.',fields:reasonField('Minimal 5 huruf.'),
+    send:(v,meta)=>({path:base('exceptions')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'revoke'}})});}
   if(a==='site-add')return siteSheet(null);
   if(a==='site-edit')return siteSheet(sites.rows.find(s=>s.id===id));
 });
-tab=['saya','tinjau','kantor'].includes(location.hash.slice(1))?location.hash.slice(1):'saya';
+tab=['saya','tinjau','kantor','kecuali'].includes(location.hash.slice(1))?location.hash.slice(1):'saya';
 void resumeMsaSession(async()=>{
   org=msaActiveOrganization()?.id??'';
   if(!org){root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Organisasi belum dipilih','Pilih organisasi di bagian atas halaman, lalu muat ulang.',{alert:true});return;}

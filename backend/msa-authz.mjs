@@ -71,8 +71,9 @@ export const assignmentTypes=freeze({
   'inventory-custodian':{resourceType:'location',permissions:['inventory:*'],delegatable:true,reviewDays:365}
 });
 // K19 option (b), 14 Dec 2026: a custodian assignment grants this package on its location and every descendant location.
-// Off unless ABC_MSA_INVENTORY_CUSTODIAN=1; approvals, transfers, loans, catalog and locations stay organization-scoped.
-export const custodianPermissions=freeze(['inventory:stock:read','inventory:stock:record','inventory:counts:read','inventory:counts:record']);
+// Off unless ABC_MSA_INVENTORY_CUSTODIAN=1; approvals, transfers, loan requests, catalog and locations stay organization-scoped.
+// K46: the custodian hands out and inspects returns of approved loans from its locations (inventory:loans:release).
+export const custodianPermissions=freeze(['inventory:stock:read','inventory:stock:record','inventory:counts:read','inventory:counts:record','inventory:loans:read','inventory:loans:release']);
 export const custodianEnabled=()=>process.env.ABC_MSA_INVENTORY_CUSTODIAN==='1';
 
 export function validateRole(value){

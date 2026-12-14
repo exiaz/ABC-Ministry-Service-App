@@ -88,6 +88,14 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   await call({resource:'exceptions',who:'manager',value:{...meta(0,'Kerja lapangan fiktif'),uid:people.staffC.uid,...window},status:403});
   await call({resource:'exceptions',who:'root',value:{...meta(0,'Kerja lapangan fiktif'),uid:people.staffC.uid,validFrom:0,validUntil:400*86400000},status:400});
   const exception=await call({resource:'exceptions',who:'root',value:{...meta(0,'Kerja lapangan fiktif'),uid:people.staffC.uid,...window}});
+  const listed=await call({resource:'exceptions',who:'root'});
+  assert.deepEqual([listed.exceptions.map(row=>row.id),typeof listed.people[people.staffC.uid]],[[exception.id],'string']);
+  await call({resource:'exceptions',who:'supervisor',status:403});
+  await call({resource:'exceptions',who:'supervisor',path:'?q=staf',status:403});
+  await call({resource:'exceptions',who:'root',path:'?q=x',status:400});
+  const staffCName=(await f.root.collection('msaAccounts').doc(people.staffC.uid).get()).data().username;
+  const found=await call({resource:'exceptions',who:'root',path:'?q='+encodeURIComponent(staffCName)});
+  assert.ok(found.accounts.some(row=>row.uid===people.staffC.uid)&&found.accounts.every(row=>Object.keys(row).sort().join()==='displayName,uid,username'));
   const c=await checkIn('staffC',{});
   assert.deepEqual([c.status,c.flags],['present',[]]);
   assert.equal((await call({who:'staffC',path:'?recordId='+c.id})).record.checkIn.exceptionId,exception.id);

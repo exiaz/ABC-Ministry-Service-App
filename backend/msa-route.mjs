@@ -155,12 +155,12 @@ async function inventoryRoute({req,url,authorization,local,adminAuthentication,s
     items:{api:a1?.inventoryItems,label:'barang',filters:[],disabled:'Katalog barang uji tidak aktif.'},
     transfers:{api:a1?.inventoryTransfers,label:'transfer',filters:['transferId'],disabled:'Transfer inventaris uji tidak aktif.'},
     counts:{api:a1?.inventoryCounts,label:'opname',filters:['countId','locationId'],disabled:'Opname inventaris uji tidak aktif.'},
-    loans:{api:a1?.inventoryLoans,label:'peminjaman',filters:['loanId','itemId'],disabled:'Peminjaman inventaris uji tidak aktif.'},
+    loans:{api:a1?.inventoryLoans,label:'peminjaman',filters:['loanId','itemId','locationId'],disabled:'Peminjaman inventaris uji tidak aktif.'},
     receipts:{api:a1?.financeReceipts,label:'nota',filters:['receiptId','status'],disabled:'Nota pembelian uji tidak aktif.'},
     cash:{api:a1?.financeCash,label:'kas kecil',filters:['fundId'],disabled:'Kas kecil uji tidak aktif.'},
     sites:{api:a1?.officeSites,label:'titik kantor',filters:[],disabled:'Absensi kantor uji tidak aktif.'},
     attendance:{api:a1?.officeAttendance,label:'absensi kantor',filters:['recordId','uid','status'],disabled:'Absensi kantor uji tidak aktif.'},
-    exceptions:{api:a1?.officeExceptions,label:'pengecualian absensi',filters:[],disabled:'Absensi kantor uji tidak aktif.'},
+    exceptions:{api:a1?.officeExceptions,label:'pengecualian absensi',filters:['q'],disabled:'Absensi kantor uji tidak aktif.'},
     stock:{api:a1?.inventoryStock,label:'stok',filters:['itemId','locationId'],disabled:'Stok inventaris uji tidak aktif.'}
   }[collection];
   if(!local||!api)fail(503,disabled);

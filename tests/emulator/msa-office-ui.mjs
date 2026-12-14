@@ -73,6 +73,26 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await s.page.reload();await waitText(s.page,/Diterima[\s\S]*Rapat di gedung sebelah/);
     assert.deepEqual([m.errors,s.errors,v.errors],[[],[],[]]);
 
+    // A5: Superadmin grants and revokes an exception from the Pengecualian tab.
+    const rootAccount=await f.account();
+    await f.root.collection('msaAccounts').doc(rootAccount.uid).update({category:'staff',fullName:'Fiktif root'});
+    await f.putGrant('of-root',rootAccount.uid,'platform-superadmin',{type:'platform'});
+    assert.equal(await m.page.locator('#of-tab-kecuali').count(),0,'manager sees no exceptions tab');
+    const r=await open(await login(rootAccount));
+    await goto(r.page,'kecuali');
+    await r.page.locator('#of-tab-kecuali').click();
+    await r.page.locator('[data-act=exc-add]').click();
+    await r.page.locator('dialog #ex-q').fill('of-s');await r.page.locator('dialog [data-find]').click();
+    await r.page.waitForFunction(()=>/Fiktif of-s/.test(document.querySelector('dialog #ex-uid')?.innerText??''),null,{timeout:30000});
+    const until=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()+7*86400000);
+    await r.page.locator('dialog #ex-until').fill(until);
+    await submit(r.page,'Kerja lapangan fiktif');
+    await waitText(r.page,/Fiktif of-s[\s\S]*Berlaku[\s\S]*Kerja lapangan fiktif/);
+    await noOverflow(r.page,'exceptions');
+    await r.page.locator('[data-act=exc-revoke]').click();await submit(r.page,'Proyek lapangan selesai');
+    await waitText(r.page,/Dicabut/);
+    assert.deepEqual(r.errors,[]);
+
     // Account without office permissions.
     const x=await open(await login(viewer));
     await x.page.goto(f.portalBase+'/msa-office.html');await x.page.waitForSelector('.ptn-denied',{timeout:30000});
