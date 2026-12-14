@@ -301,7 +301,8 @@ async function save(){
   render();
 }
 async function reload(){
-  if(dirty&&!confirm('Perubahan Anda yang belum tersimpan akan dibuang. Lanjutkan memuat ulang?'))return;
+  // In-app confirmation instead of window.confirm, so it matches the other sheets and works in installed PWAs.
+  if(dirty)return void sheet('Buang perubahan dan muat ulang?','<p class="ptn-text">Perubahan Anda yang belum tersimpan akan dibuang, lalu versi terbaru dari server dimuat.</p>',{label:'Buang dan muat ulang',onSubmit:async(_f,d)=>{d.close();dirty=false;await reload();}});
   dirty=false;flags={...flags,conflict:false,offline:false,denied:false,message:''};rids.clear();await load();
 }
 
