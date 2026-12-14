@@ -13,7 +13,7 @@ const TABS=[['stok','Stok'],['transfer','Transfer'],['opname','Opname'],['pinjam
 // Bagian alur kerja (3I-b): sumber API, kunci daftar dan izin baca yang dibutuhkan.
 const FLOWS={transfer:['transfers','transfers'],opname:['counts','counts'],pinjam:['loans','loans']};
 // custody: K49 view for a location custodian without organization inventory permissions.
-let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,flows={},seq=0;
+let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,overview=null,flows={},seq=0;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/inventory-'+resource;
 const dateText=value=>value?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(typeof value==='string'?new Date(value+'T00:00:00+07:00'):value):'';
 
@@ -40,7 +40,10 @@ function failText(response,data){
 const badge=(ok,yes,no)=>ok?'<span class="ui-badge ui-badge--published">'+uiIcon('circle-check')+yes+'</span>':'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+no+'</span>';
 const stateHtml=(title,text,{alert=false,retry=false}={})=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button>':'')+'</div>';
 const tabs=()=>custody?TABS.filter(([k])=>['stok','opname','pinjam'].includes(k)):TABS;
-const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Inventaris</h1><p>'+(custody?'Lokasi yang Anda jaga':'Lokasi, barang dan stok organisasi')+'</p></div></header>';
+// Custodian: name the guarded top-level places so the keeper knows where they are responsible.
+const guarded=()=>{const ids=new Set(locations.map(l=>l.id));return locations.filter(l=>l.status==='active'&&!ids.has(l.parentId)).map(l=>l.name);};
+const guardedText=()=>{const names=guarded();return names.length?'Lokasi yang Anda jaga: '+names.slice(0,3).join(', ')+(names.length>3?' dan '+(names.length-3)+' lainnya':''):'Lokasi yang Anda jaga';};
+const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Inventaris</h1><p>'+uiEsc(custody?guardedText():'Lokasi, barang dan stok organisasi')+'</p></div></header>';
 function denied(){
   root.removeAttribute('aria-busy');
   root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+uiIcon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin melihat inventaris. Tidak ada data inventaris yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/">Kembali ke Beranda</a></div>';
@@ -148,8 +151,22 @@ function itemsPanel(){
 
 // ---------- Stok ----------
 const item=()=>items.find(i=>i.id===pick.itemId);
+// Location overview: with only a location picked, list items that have stock recorded at exactly that place.
+// shortcut: one stock request per active item (capped at OVERVIEW_MAX); replace with a server-side per-location summary
+// (the stock presence records already exist) before catalogs grow past a few dozen items.
+const OVERVIEW_MAX=30;
+async function loadOverview(mine){
+  if(!pick.locationId||pick.itemId){overview=null;return;}
+  if(overview?.locationId===pick.locationId&&overview.rows)return;
+  const locationId=pick.locationId,list=items.filter(i=>i.status==='active'&&i.tracking==='quantity'),checked=list.slice(0,OVERVIEW_MAX);
+  overview={locationId,loading:true};
+  const results=await Promise.all(checked.map(async i=>{try{const {response,data}=await api(base('stock')+'?itemId='+encodeURIComponent(i.id)+'&locationId='+encodeURIComponent(locationId)+'&limit=1');return response.ok?{item:i,balance:data?.balance??0,batches:data?.batches??null}:{failed:true};}catch{return {failed:true};}}));
+  if(mine!==seq||pick.locationId!==locationId||pick.itemId)return;
+  const failed=results.filter(r=>r.failed).length;
+  overview=failed===results.length&&results.length?{locationId,error:'Ringkasan lokasi belum dapat dimuat.'}:{locationId,rows:results.filter(r=>!r.failed&&r.balance>0),failed,unchecked:list.length-checked.length};
+}
 async function loadLedger(more=false,mine=seq){
-  if(!pick.itemId||!pick.locationId){ledger=null;return;}
+  if(!pick.itemId||!pick.locationId){ledger=null;await loadOverview(mine);return;}
   const current=ledger,itemId=pick.itemId,locationId=pick.locationId;
   const cursor=more&&current?.nextCursor?'&cursor='+encodeURIComponent(current.nextCursor):'';
   const {response,data}=await api(base('stock')+'?itemId='+encodeURIComponent(itemId)+'&locationId='+encodeURIComponent(locationId)+'&limit=20'+cursor);
@@ -187,16 +204,28 @@ function movementText(m){
   const extra=[m.acquisitionSource?SOURCE[m.acquisitionSource]:'',m.purpose?PURPOSE[m.purpose]:'',m.batchCode?'batch '+m.batchCode:'',m.fefoException?'pengecualian FEFO':''].filter(Boolean).join(' · ');
   return '<li class="ptn-history__item"><div><strong>'+(m.direction==='in'?'+':'−')+m.quantity+' · '+uiEsc(kind)+'</strong><span>'+uiEsc(m.reason)+'</span></div><div class="ptn-history__side"><span>'+uiEsc(dateText(m.at)+(extra?' · '+extra:''))+'</span><span class="ui-badge ui-badge--published">Saldo '+m.balance+'</span></div></li>';
 }
+function overviewPanel(){
+  const loc=locations.find(l=>l.id===pick.locationId),where=loc?pathOf(loc):'lokasi ini';
+  if(!overview||overview.loading)return '<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat barang di '+uiEsc(where)+'…</p></div>';
+  if(overview.error)return stateHtml('Ringkasan gagal dimuat',overview.error+' Anda tetap dapat memilih barang dari daftar di atas.',{alert:true,retry:true});
+  const notes=[overview.failed?overview.failed+' barang belum dapat diperiksa.':'',overview.unchecked?overview.unchecked+' barang lain belum diperiksa di ringkasan ini; pilih dari daftar Barang untuk melihatnya.':''].filter(Boolean).join(' ');
+  const body=overview.rows.length?'<ul class="ptn-history inv-overview">'+overview.rows.map(r=>{const expired=(r.batches??[]).some(b=>b.expired),soon=(r.batches??[]).some(b=>b.expiringSoon&&!b.expired);
+      return '<li class="ptn-history__item"><div><strong>'+uiEsc(r.item.name)+'</strong><span>'+r.balance+' '+uiEsc(r.item.unit)+(r.item.category?' · '+uiEsc(r.item.category):'')+'</span>'+(expired||soon?'<div class="inv-badges">'+(expired?'<span class="ui-badge ui-badge--cancelled">'+uiIcon('circle-alert')+'Ada yang kedaluwarsa</span>':'')+(soon?'<span class="ui-badge ui-badge--draft">'+uiIcon('history')+'Segera kedaluwarsa</span>':'')+'</div>':'')+'</div>'
+        +'<button type="button" class="ui-btn ui-btn--secondary" data-act="ov-item" data-id="'+uiEsc(r.item.id)+'">Buka<span class="ui-sr-only"> '+uiEsc(r.item.name)+'</span></button></li>';}).join('')+'</ul>'
+    :'<p class="ptn-text">Belum ada stok yang tercatat langsung di '+uiEsc(where)+'. Pilih barang di atas untuk mencatat barang masuk.</p>';
+  return '<section class="ptn-section" aria-labelledby="inv-h-overview"><h2 id="inv-h-overview">Barang di '+uiEsc(where)+'</h2>'+body+(notes?'<p class="ui-field__hint">'+uiEsc(notes)+'</p>':'')+'</section>';
+}
 function stockPanel(){
   const activeLocations=locations.filter(l=>l.status==='active'),activeItems=items.filter(i=>i.status==='active'&&i.tracking==='quantity');
   const picker='<div class="inv-pick">'+field('Lokasi','pick-loc',select('pick-loc','locationId',[['','Pilih lokasi…'],...activeLocations.map(l=>[l.id,pathOf(l)])],pick.locationId,' data-pick="locationId"'))
     +field('Barang','pick-item',select('pick-item','itemId',[['','Pilih barang…'],...activeItems.map(i=>[i.id,i.name+' ('+i.unit+')'])],pick.itemId,' data-pick="itemId"'))+'</div>';
-  if(!pick.itemId||!pick.locationId)return picker+stateHtml('Pilih lokasi dan barang','Saldo, batch dan riwayat tampil setelah keduanya dipilih.');
+  if(!pick.locationId)return picker+stateHtml('Pilih lokasi',pick.itemId?'Saldo, batch dan riwayat barang ini tampil setelah lokasinya dipilih.':'Pilih lokasi untuk melihat barang yang tersimpan di sana. Setelah itu pilih barang untuk mencatat masuk atau keluar.');
+  if(!pick.itemId)return picker+overviewPanel();
   if(!ledger)return picker+'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat stok…</p></div>';
   if(ledger.error)return picker+stateHtml('Stok gagal dimuat',ledger.error,{alert:true,retry:true});
   const i=item(),loc=locations.find(l=>l.id===pick.locationId);
   if(!i)return picker+stateHtml('Barang tidak ditemukan','Pilih barang aktif dari daftar untuk melihat saldo.');
-  return picker+'<section class="ptn-section" aria-labelledby="inv-h-saldo"><h2 id="inv-h-saldo" class="ui-sr-only">Saldo</h2><div class="inv-summary"><div class="inv-summary__metric"><span class="inv-summary__label">Saldo</span><p class="inv-summary__value">'+ledger.balance+' '+uiEsc(i.unit)+'</p><span class="inv-summary__context">'+uiEsc(i.name+(loc?' · '+pathOf(loc):''))+'</span></div>'
+  return picker+'<button type="button" class="ui-btn ui-btn--text inv-back" data-act="ov-back">'+uiIcon('arrow-left')+'Semua barang di lokasi ini</button><section class="ptn-section" aria-labelledby="inv-h-saldo"><h2 id="inv-h-saldo" class="ui-sr-only">Saldo</h2><div class="inv-summary"><div class="inv-summary__metric"><span class="inv-summary__label">Saldo</span><p class="inv-summary__value">'+ledger.balance+' '+uiEsc(i.unit)+'</p><span class="inv-summary__context">'+uiEsc(i.name+(loc?' · '+pathOf(loc):''))+'</span></div>'
     +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--primary" data-act="stock-in">'+uiIcon('plus')+'Catat masuk</button><button type="button" class="ui-btn ui-btn--dark" data-act="stock-out">Catat keluar</button></div></div></section>'
     +(ledger.batches?'<section class="ptn-section" aria-labelledby="inv-h-batch"><h2 id="inv-h-batch">Batch (urut kedaluwarsa)</h2>'+(ledger.batches.length?'<ul class="ptn-history">'+ledger.batches.map(b=>'<li class="ptn-history__item"><div><strong>'+uiEsc(b.code)+' · '+b.balance+' '+uiEsc(i.unit)+'</strong><span>Kedaluwarsa '+uiEsc(dateText(b.expiresOn))+(b.expired?' ('+(-b.daysLeft)+' hari lalu)':' ('+b.daysLeft+' hari lagi)')+'</span></div>'+'<span class="inv-badges">'+batchBadge(b)+'</span></li>').join('')+'</ul>':'<p class="ptn-text">Belum ada batch bersaldo.</p>')+'</section>':'')
     +'<section class="ptn-section" aria-labelledby="inv-h-riwayat"><h2 id="inv-h-riwayat">Riwayat pergerakan</h2>'+(ledger.movements.length?'<ul class="ptn-history">'+ledger.movements.map(movementText).join('')+'</ul>'+(ledger.nextCursor?'<button type="button" class="ui-btn ui-btn--secondary" data-act="stock-more">Muat riwayat lebih lama</button>':''):'<p class="ptn-text">Belum ada pergerakan untuk barang ini di lokasi ini.</p>')+'</section>';
@@ -316,7 +345,10 @@ async function load(){
       if(!tabs().some(([k])=>k===tab))tab='stok';
     }
     if(mine!==seq)return;
-    items=rows;await loadLedger(false,mine);if(FLOWS[tab])await loadFlow(tab);if(mine===seq)render();
+    items=rows;
+    // One active place (typical for a custodian): choose it so the keeper lands on what is stored there.
+    const places=locations.filter(l=>l.status==='active');if(!pick.locationId&&places.length===1)pick.locationId=places[0].id;
+    await loadLedger(false,mine);if(FLOWS[tab])await loadFlow(tab);if(mine===seq)render();
   }catch(error){
     if(mine!==seq)return;
     if([401,403].includes(error.status))return denied();
@@ -327,7 +359,7 @@ async function load(){
 root.addEventListener('change',async e=>{
   const key=e.target.dataset?.pick;if(!key)return;
   const mine=++seq;
-  pick[key]=e.target.value;ledger=null;render();await loadLedger(false,mine);if(mine!==seq)return;render();
+  pick[key]=e.target.value;ledger=null;if(key==='locationId')overview=null;render();await loadLedger(false,mine);if(mine!==seq)return;render();
   document.getElementById(key==='itemId'?'pick-item':'pick-loc')?.focus();
 });
 root.addEventListener('click',async e=>{
@@ -342,6 +374,7 @@ root.addEventListener('click',async e=>{
   if(act==='item-add')return itemSheet();
   if(act==='item-archive'){const i=byId(items);if(i)return archiveItem(i);return;}
   if(act==='item-stock'){const mine=++seq;pick.itemId=t.dataset.id;ledger=null;tab='stok';history.replaceState(null,'','#stok');render();await loadLedger(false,mine);if(mine===seq)render();return;}
+  if(act==='ov-item'||act==='ov-back'){const mine=++seq;pick.itemId=act==='ov-item'?t.dataset.id:'';ledger=null;overview=null;render();await loadLedger(false,mine);if(mine!==seq)return;render();(act==='ov-item'?root.querySelector('[data-act=ov-back]'):document.getElementById('pick-item'))?.focus();return;}
   if(act==='stock-in')return inSheet();
   if(act==='stock-out')return outSheet();
   if(act==='stock-more'){if(t.disabled)return;const mine=++seq;t.disabled=true;t.textContent='Memuat…';await loadLedger(true,mine);if(mine===seq)render();}
