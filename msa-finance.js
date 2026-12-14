@@ -154,10 +154,10 @@ function fundsPanel(){
   const x=fund.fund,p=x.pendingCount;
   const actions=p?act('cash-approve',x.id,'Setujui selisih',true)+act('cash-reject',x.id,'Tolak selisih'):act('cash-pay',x.id,'Bayar nota',true)+act('cash-replenish',x.id,'Isi ulang')+act('cash-count',x.id,'Hitung kas');
   return list+'<section class="ptn-section" aria-labelledby="fin-h-buku"><h2 id="fin-h-buku" tabindex="-1">Buku kas: '+uiEsc(x.name)+'</h2>'
-    +'<div class="ui-stat-row"><div class="ui-stat ui-stat--blue"><span class="ui-stat__label">Saldo</span><span class="ui-stat__value">'+rupiah(x.balance)+'</span></div></div>'
+    +'<div class="fin-summary"><div class="fin-summary__metric"><span class="fin-summary__label">Saldo</span><p class="fin-summary__value">'+rupiah(x.balance)+'</p></div>'
+    +'<div class="ptn-actions">'+actions+'</div></div>'
     +(p?'<div class="ui-banner" role="status">'+uiIcon('circle-alert')+'<p class="ui-banner__text">Hitung kas '+rupiah(p.counted)+' vs buku '+rupiah(p.expected)+' (selisih '+(p.variance>0?'+':'−')+rupiah(Math.abs(p.variance))+'). Dana terkunci sampai orang lain menyetujui atau menolak.</p></div>':'')
-    +'<div class="ptn-actions">'+actions+'</div>'
-    +(fund.entries.length?'<ul class="ptn-history">'+fund.entries.map(e=>'<li class="ptn-history__item"><div><strong>'+uiEsc(KIND[e.kind]??e.kind)+(e.amount?' · '+(e.direction==='in'?'+':'−')+rupiah(e.amount):'')+'</strong><span>'+uiEsc(dateText(e.at)+' · saldo '+rupiah(e.balance)+(e.receiptId?' · nota':''))+'</span><span>'+uiEsc(e.reason)+'</span></div></li>').join('')+'</ul>':'')
+    +(fund.entries.length?'<ul class="ptn-history">'+fund.entries.map(e=>'<li class="ptn-history__item"><div><strong>'+uiEsc(KIND[e.kind]??e.kind)+(e.amount?' · '+(e.direction==='in'?'+':'−')+rupiah(e.amount):'')+'</strong><span>'+uiEsc(e.reason)+'</span></div><div class="ptn-history__side"><span>'+uiEsc(dateText(e.at)+(e.receiptId?' · nota':''))+'</span><span class="ui-badge ui-badge--published">Saldo '+rupiah(e.balance)+'</span></div></li>').join('')+'</ul>':'')
     +'</section>';
 }
 async function openFund(id,mine=seq){

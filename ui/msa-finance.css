@@ -1,10 +1,17 @@
 /* Keuangan (4C). Melengkapi ptn-* dari msa-partners.css; mobile-first 360 px. */
-.msa-finance .ui-tabs{margin-block:var(--space-3)}
-.msa-finance .fin-follow{list-style:none;margin:var(--space-3) 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space-2)}
-.msa-finance .fin-follow li{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-3)}
-.msa-finance .fin-follow__n{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+body.msa-finance #msa-finance-page{max-width:960px}
+@media (min-width:1101px){body[data-msa-portal].msa-finance #msa-finance-page{margin-inline:0}}
+.msa-finance .fin-follow{list-style:none;margin:var(--space-4) 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:var(--space-3)}
+.msa-finance .fin-follow li{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-4);background:var(--surface-soft);border-radius:var(--radius-lg)}
+.msa-finance .fin-follow__n{font:var(--type-subtitle);font-variant-numeric:tabular-nums}
+.msa-finance .fin-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-4);padding:var(--space-5);border-radius:var(--radius-xl);background:var(--blue-pale);color:var(--ink);margin:var(--space-3) 0 var(--space-4)}
+.msa-finance .fin-summary__metric{display:grid;gap:var(--space-1);min-width:0}
+.msa-finance .fin-summary__label{font:var(--type-caption);color:var(--accent-3-text)}
+.msa-finance .fin-summary__value{font:var(--type-stat);margin:0;font-variant-numeric:tabular-nums}
+.msa-finance .fin-summary .ptn-actions{gap:var(--space-2)}
+.msa-finance .fin-summary .ui-btn--gray{background:var(--surface-100);border-color:var(--control-border)}
 .msa-finance .ptn-history__item span{display:block;overflow-wrap:anywhere}
-.msa-finance .ui-banner{margin-block:var(--space-3)}
+.msa-finance .ui-banner{margin-block:var(--space-3);border-radius:var(--radius-lg)}
 .ptn-dialog .fin-lines{border:0;margin:0;padding:0;display:grid;gap:var(--space-3);min-width:0}
 .ptn-dialog .fin-lines legend{font-weight:700;margin-bottom:var(--space-2)}
 .ptn-dialog .fin-line{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);padding-bottom:var(--space-3);border-bottom:1px solid var(--control-border)}

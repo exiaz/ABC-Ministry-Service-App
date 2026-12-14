@@ -185,7 +185,7 @@ function batchBadge(b){
 function movementText(m){
   const kind=m.countId?'Penyesuaian opname':m.transferId?(m.direction==='in'?'Terima transfer':'Kirim transfer'):m.loanId?(m.direction==='in'?'Kembali dari pinjaman':'Dipinjam'):m.direction==='in'?'Masuk':'Keluar';
   const extra=[m.acquisitionSource?SOURCE[m.acquisitionSource]:'',m.purpose?PURPOSE[m.purpose]:'',m.batchCode?'batch '+m.batchCode:'',m.fefoException?'pengecualian FEFO':''].filter(Boolean).join(' · ');
-  return '<li class="ptn-history__item"><div><strong>'+(m.direction==='in'?'+':'−')+m.quantity+' · '+uiEsc(kind)+'</strong><span>'+uiEsc(dateText(m.at)+(extra?' · '+extra:'')+' · saldo '+m.balance)+'</span><span>'+uiEsc(m.reason)+'</span></div></li>';
+  return '<li class="ptn-history__item"><div><strong>'+(m.direction==='in'?'+':'−')+m.quantity+' · '+uiEsc(kind)+'</strong><span>'+uiEsc(m.reason)+'</span></div><div class="ptn-history__side"><span>'+uiEsc(dateText(m.at)+(extra?' · '+extra:''))+'</span><span class="ui-badge ui-badge--published">Saldo '+m.balance+'</span></div></li>';
 }
 function stockPanel(){
   const activeLocations=locations.filter(l=>l.status==='active'),activeItems=items.filter(i=>i.status==='active'&&i.tracking==='quantity');
@@ -194,10 +194,10 @@ function stockPanel(){
   if(!pick.itemId||!pick.locationId)return picker+stateHtml('Pilih lokasi dan barang','Saldo, batch dan riwayat tampil setelah keduanya dipilih.');
   if(!ledger)return picker+'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat stok…</p></div>';
   if(ledger.error)return picker+stateHtml('Stok gagal dimuat',ledger.error,{alert:true,retry:true});
-  const i=item();
+  const i=item(),loc=locations.find(l=>l.id===pick.locationId);
   if(!i)return picker+stateHtml('Barang tidak ditemukan','Pilih barang aktif dari daftar untuk melihat saldo.');
-  return picker+'<section class="ptn-section" aria-labelledby="inv-h-saldo"><h2 id="inv-h-saldo" class="ui-sr-only">Saldo</h2><div class="ui-stat-row"><div class="ui-stat ui-stat--blue"><span class="ui-stat__label">Saldo</span><span class="ui-stat__value">'+ledger.balance+' '+uiEsc(i.unit)+'</span></div></div>'
-    +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--primary" data-act="stock-in">'+uiIcon('plus')+'Catat masuk</button><button type="button" class="ui-btn ui-btn--dark" data-act="stock-out">Catat keluar</button></div></section>'
+  return picker+'<section class="ptn-section" aria-labelledby="inv-h-saldo"><h2 id="inv-h-saldo" class="ui-sr-only">Saldo</h2><div class="inv-summary"><div class="inv-summary__metric"><span class="inv-summary__label">Saldo</span><p class="inv-summary__value">'+ledger.balance+' '+uiEsc(i.unit)+'</p><span class="inv-summary__context">'+uiEsc(i.name+(loc?' · '+pathOf(loc):''))+'</span></div>'
+    +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--primary" data-act="stock-in">'+uiIcon('plus')+'Catat masuk</button><button type="button" class="ui-btn ui-btn--dark" data-act="stock-out">Catat keluar</button></div></div></section>'
     +(ledger.batches?'<section class="ptn-section" aria-labelledby="inv-h-batch"><h2 id="inv-h-batch">Batch (urut kedaluwarsa)</h2>'+(ledger.batches.length?'<ul class="ptn-history">'+ledger.batches.map(b=>'<li class="ptn-history__item"><div><strong>'+uiEsc(b.code)+' · '+b.balance+' '+uiEsc(i.unit)+'</strong><span>Kedaluwarsa '+uiEsc(dateText(b.expiresOn))+(b.expired?' ('+(-b.daysLeft)+' hari lalu)':' ('+b.daysLeft+' hari lagi)')+'</span></div>'+'<span class="inv-badges">'+batchBadge(b)+'</span></li>').join('')+'</ul>':'<p class="ptn-text">Belum ada batch bersaldo.</p>')+'</section>':'')
     +'<section class="ptn-section" aria-labelledby="inv-h-riwayat"><h2 id="inv-h-riwayat">Riwayat pergerakan</h2>'+(ledger.movements.length?'<ul class="ptn-history">'+ledger.movements.map(movementText).join('')+'</ul>'+(ledger.nextCursor?'<button type="button" class="ui-btn ui-btn--secondary" data-act="stock-more">Muat riwayat lebih lama</button>':''):'<p class="ptn-text">Belum ada pergerakan untuk barang ini di lokasi ini.</p>')+'</section>';
 }

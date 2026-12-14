@@ -1,8 +1,16 @@
 /* Inventaris (3I-a). Melengkapi ptn-* dari msa-partners.css; mobile-first 360 px. */
-.msa-inventory .ui-tabs{margin-block:var(--space-3)}
-.msa-inventory .inv-pick{display:grid;gap:var(--space-3);margin-block:var(--space-3)}
-@media (min-width:720px){.msa-inventory .inv-pick{grid-template-columns:1fr 1fr}}
-.msa-inventory .inv-pick .ui-select{min-width:0;width:100%}
+body.msa-inventory #msa-inventory-page{max-width:960px}
+@media (min-width:1101px){body[data-msa-portal].msa-inventory #msa-inventory-page{margin-inline:0}}
+.msa-inventory .inv-pick{display:grid;gap:var(--space-4);margin:var(--space-4) 0;padding:var(--space-4);border-radius:var(--radius-xl);background:var(--surface-soft)}
+@media (min-width:640px){.msa-inventory .inv-pick{grid-template-columns:1fr 1fr;padding:var(--space-5)}}
+.msa-inventory .inv-pick .ui-select{min-width:0;width:100%;background-color:var(--surface-100)}
+.msa-inventory .inv-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-4);padding:var(--space-5);border-radius:var(--radius-xl);background:var(--blue-pale);color:var(--ink)}
+.msa-inventory .inv-summary__metric{display:grid;gap:var(--space-1);min-width:0}
+.msa-inventory .inv-summary__label{font:var(--type-caption);color:var(--accent-3-text)}
+.msa-inventory .inv-summary__value{font:var(--type-hero);margin:0;font-variant-numeric:tabular-nums}
+.msa-inventory .inv-summary__context{font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
+.msa-inventory .inv-summary .ptn-actions{gap:var(--space-3)}
+@media (max-width:560px){.msa-inventory .inv-summary .ptn-actions{width:100%}.msa-inventory .inv-summary .ptn-actions .ui-btn{flex:1 1 140px}}
 .msa-inventory .inv-depth-1{margin-inline-start:var(--space-3)}
 .msa-inventory .inv-depth-2{margin-inline-start:calc(var(--space-3)*2)}
 .msa-inventory .inv-depth-3{margin-inline-start:calc(var(--space-3)*3)}
