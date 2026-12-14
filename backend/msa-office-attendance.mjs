@@ -1,4 +1,4 @@
-import {FieldPath} from 'firebase-admin/firestore';
+import {FieldPath,Timestamp} from 'firebase-admin/firestore';
 import {fail,hash} from './msa-accounts.mjs';
 import {evaluate} from './msa-authz.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
@@ -25,6 +25,8 @@ export function distanceM(a,b){
   const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
   return 2*6371008.8*Math.asin(Math.min(1,Math.sqrt(h)));
 }
+// The production TTL policy on officeAttendanceRaw.expiresAt (firestore.indexes.json) deletes rows after this instant.
+const expiry=at=>Timestamp.fromMillis(at+OFFICE_POLICY.rawRetentionDays*DAY);
 const roundStep=value=>Math.round(value/OFFICE_POLICY.distanceStepM)*OFFICE_POLICY.distanceStepM;
 
 const siteFields=['name','latitude','longitude','radiusM','status'];
@@ -124,6 +126,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
   // Check-in: one record per staff member per Asia/Jakarta day. The server clock is the only time source.
   async function checkIn(actor,org,value){
     enabled();
+    if(value?.action==='leave')return requestLeave(actor,org,value);
     coreMutationInput(value,['latitude','longitude','accuracyM','privacyNotice']);
     if(value.expectedRevision!==0)fail(400,'Permintaan check-in tidak valid.');
     if(value.privacyNotice!==OFFICE_POLICY.noticeVersion)fail(400,'Setujui pemberitahuan privasi lokasi terlebih dahulu.');
@@ -135,7 +138,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       const {ref:receipt,prior}=await replay(tx,actor,'msaOfficeReceipts',value,fingerprint);
       if(prior)return prior.result;
       const date=jakartaDate(at),id='att-'+hash(JSON.stringify([actor.uid,date])).slice(0,24),ref=records(org).doc(id);
-      if((await tx.get(ref)).exists)fail(409,'Anda sudah check-in hari ini.');
+      if((await tx.get(ref)).exists)fail(409,'Absensi hari ini sudah tercatat.');
       const consentRef=orgRef(org).collection('officeConsents').doc(hash(actor.uid).slice(0,32));
       const consent=(await tx.get(consentRef)).data();
       const exception=await liveException(tx,org,actor.uid,at);
@@ -146,10 +149,35 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       if(consent?.version!==OFFICE_POLICY.noticeVersion)tx.set(consentRef,{uid:actor.uid,version:OFFICE_POLICY.noticeVersion,at});
       tx.set(ref,next);
       tx.create(ref.collection('history').doc('1'),{action:'check-in',revision:1,actorUid:actor.uid,at,status:next.status});
-      if(point)tx.set(raws(org).doc(id),{organizationId:org,recordId:id,uid:actor.uid,checkIn:{lat:point.lat,lng:point.lng},checkOut:null,expiresAt:at+OFFICE_POLICY.rawRetentionDays*DAY});
+      if(point)tx.set(raws(org).doc(id),{organizationId:org,recordId:id,uid:actor.uid,checkIn:{lat:point.lat,lng:point.lng},checkOut:null,expiresAt:expiry(at)});
       const response={id,revision:1,status:next.status,flags:result.flags};
       tx.create(receipt,{fingerprint,result:response});
       return response;
+    });
+  }
+
+  // Leave (izin/sakit/cuti) takes the day's slot without location; a supervisor accepts or rejects it.
+  async function requestLeave(actor,org,value){
+    coreMutationInput(value,['action','date','leaveType']);
+    const at=now(),date=value.date,offset=typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?(Date.parse(date+'T00:00:00Z')-Date.parse(jakartaDate(at)+'T00:00:00Z'))/DAY:NaN;
+    if(value.expectedRevision!==0||!['izin','sakit','cuti'].includes(value.leaveType)||!Number.isInteger(offset)||offset<-30||offset>90)
+      fail(400,'Pilih jenis izin dan tanggal (paling lama 30 hari lalu sampai 90 hari ke depan).');
+    const fingerprint=hash(JSON.stringify([org,'leave',date,value.leaveType,value.reason]));
+    return db.runTransaction(async tx=>{
+      const at=now();
+      await access(tx,actor,org,at,'office:attendance:record');
+      const {ref:receipt,prior}=await replay(tx,actor,'msaOfficeReceipts',value,fingerprint);
+      if(prior)return prior.result;
+      const id='att-'+hash(JSON.stringify([actor.uid,date])).slice(0,24),ref=records(org).doc(id);
+      if((await tx.get(ref)).exists)fail(409,'Tanggal ini sudah tercatat.');
+      const next={id,organizationId:org,uid:actor.uid,date,kind:'leave',leave:{type:value.leaveType,reason:value.reason.trim()},checkIn:null,checkOut:null,
+        correction:null,review:null,status:'review',revision:1,createdAt:at,updatedAt:at};
+      await access(tx,actor,org,at,'office:attendance:record');
+      tx.set(ref,next);
+      tx.create(ref.collection('history').doc('1'),{action:'leave',revision:1,actorUid:actor.uid,at,reason:value.reason.trim(),status:'review'});
+      const result={id,revision:1,status:'review'};
+      tx.create(receipt,{fingerprint,result});
+      return result;
     });
   }
 
@@ -176,14 +204,14 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       const next={...old,revision:old.revision+1,updatedAt:at};
       let rawPatch=null;
       if(action==='check-out'){
-        if(old.checkOut)fail(409,'Anda sudah check-out.');
+        if(old.checkOut||!old.checkIn)fail(409,old.checkIn?'Anda sudah check-out.':'Izin tidak memerlukan check-out.');
         const exception=await liveException(tx,org,actor.uid,at);
         next.checkOut={at,...await evaluateReading(tx,org,point,exception)};
         // A flagged check-out reopens review even after an earlier decision; the decision stays in history.
         if(next.checkOut.flags.length){next.status='review';next.review=null;}
         if(point){
           const rawRef=raws(org).doc(key),raw=(await tx.get(rawRef)).data();
-          rawPatch=()=>tx.set(rawRef,{organizationId:org,recordId:key,uid:actor.uid,checkIn:raw?.checkIn??null,checkOut:{lat:point.lat,lng:point.lng},expiresAt:at+OFFICE_POLICY.rawRetentionDays*DAY});
+          rawPatch=()=>tx.set(rawRef,{organizationId:org,recordId:key,uid:actor.uid,checkIn:raw?.checkIn??null,checkOut:{lat:point.lat,lng:point.lng},expiresAt:expiry(at)});
         }
       }else if(action==='request-correction'){
         // A6: the previous version stays in history; a new correction reopens review.
@@ -214,7 +242,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       const at=now();
       await access(tx,actor,org,at,'office:sites:manage');
       // shortcut: purges up to 400 rows per call; schedule repeated calls or a Firestore TTL policy on expiresAt for production.
-      const page=await tx.get(raws(org).where('expiresAt','<=',at).limit(400));
+      const page=await tx.get(raws(org).where('expiresAt','<=',Timestamp.fromMillis(at)).limit(400));
       await access(tx,actor,org,at,'office:sites:manage');
       page.docs.forEach(doc=>tx.delete(doc.ref));
       return {deleted:page.size,more:page.size===400};
@@ -238,7 +266,8 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
         if(!record||record.organizationId!==org||!reviewer&&record.uid!==actor.uid)fail(404,'Absensi kantor tidak ditemukan.');
         const history=(await tx.get(ref.collection('history').orderBy('revision','desc').limit(100))).docs.map(doc=>doc.data());
         const raw=reviewer?(await tx.get(raws(org).doc(recordId))).data():null;
-        return {record,history,...(raw&&raw.expiresAt>at?{coordinates:{checkIn:raw.checkIn,checkOut:raw.checkOut,expiresAt:raw.expiresAt}}:{})};
+        const until=raw?.expiresAt?.toMillis?.();
+        return {record,history,...(until>at?{coordinates:{checkIn:raw.checkIn,checkOut:raw.checkOut,expiresAt:until}}:{})};
       }
       // Without the review permission a person only ever sees their own records.
       const owner=reviewer?uid:actor.uid;
@@ -250,8 +279,14 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
         if(!anchor.exists)fail(400,'Penanda halaman absensi tidak valid.');
         query=query.startAfter(anchor);
       }
-      const page=await tx.get(query.limit(size+1)),docs=page.docs.slice(0,size);
-      return {policy:OFFICE_POLICY,records:docs.map(doc=>doc.data()),nextCursor:page.size>size?docs.at(-1).id:null};
+      const page=await tx.get(query.limit(size+1)),docs=page.docs.slice(0,size),rows=docs.map(doc=>doc.data());
+      // Reviewers need to know whose attendance they decide; only the display name is returned.
+      const people={};
+      if(reviewer)for(const uid of new Set(rows.map(row=>row.uid))){
+        const account=(await tx.get(root.collection('msaAccounts').doc(uid))).data();
+        people[uid]=account?.fullName??account?.username??'Staf';
+      }
+      return {policy:OFFICE_POLICY,reviewer,records:rows,...(reviewer?{people}:{}),nextCursor:page.size>size?docs.at(-1).id:null};
     });
   }
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
+import {Timestamp} from 'firebase-admin/firestore';
 import {OFFICE_POLICY} from '../../backend/msa-office-attendance.mjs';
 
 // Fictional data and fictional coordinates only. K30: SPEC-4D proposals A1-A8.
@@ -56,6 +57,8 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   await call({who:'staffB',path:'/'+b.id,value:{...meta(1),action:'review',outcome:'accepted'},status:403});
   const queue=await call({who:'supervisor',path:'?status=review'});
   assert.deepEqual(queue.records.map(row=>row.id),[b.id]);
+  assert.equal(queue.reviewer,true);
+  assert.equal(typeof queue.people[people.staffB.uid],'string');
   const bDetail=await call({who:'supervisor',path:'?recordId='+b.id});
   assert.deepEqual(bDetail.coordinates.checkIn,{lat:outside.latitude,lng:outside.longitude});
   assert.equal(bDetail.record.checkIn.distanceM%10,0);
@@ -63,7 +66,8 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   await call({who:'supervisor',path:'/'+a.id,value:{...meta(1),action:'review',outcome:'accepted'},status:409});
 
   // Staff see only their own records.
-  assert.deepEqual((await call({who:'staffA'})).records.map(row=>row.id),[a.id]);
+  const own=await call({who:'staffA'});
+  assert.deepEqual([own.records.map(row=>row.id),own.reviewer,own.people],[[a.id],false,undefined]);
   assert.deepEqual((await call({who:'staffA',path:'?uid='+people.staffB.uid})).records.map(row=>row.id),[a.id]);
   await call({who:'staffA',path:'?recordId='+b.id,status:404});
   await call({who:'staffA',path:'/'+b.id,value:{...meta(2),action:'request-correction'},status:403});
@@ -91,12 +95,22 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   assert.deepEqual((await call({who:'staffC',path:'/'+c.id,value:{...meta(1),action:'check-out'}})).flags,['no-location']);
 
   // A4: raw coordinates are deleted after retention; the rounded result stays.
-  await f.root.collection('msaCoreOrganizations').doc(coreOrgA).collection('officeAttendanceRaw').doc(b.id).update({expiresAt:Date.now()-1});
+  await f.root.collection('msaCoreOrganizations').doc(coreOrgA).collection('officeAttendanceRaw').doc(b.id).update({expiresAt:Timestamp.fromMillis(Date.now()-1)});
   await call({who:'staffA',path:'/retention',value:{...meta(0),action:'purge-raw'},status:403});
   assert.equal((await call({who:'manager',path:'/retention',value:{...meta(0),action:'purge-raw'}})).deleted,1);
   const purged=await call({who:'supervisor',path:'?recordId='+b.id});
   assert.equal(purged.coordinates,undefined);
   assert.equal(purged.record.checkIn.distanceM,bDetail.record.checkIn.distanceM);
+
+  // 4D-1b leave: takes the day's slot, needs review, cannot be decided by the requester.
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()+86400000);
+  await call({who:'staffA',value:{...meta(0,'Sakit demam fiktif'),action:'leave',date:day,leaveType:'liburan'},status:400});
+  await call({who:'staffA',value:{...meta(0,'Sakit demam fiktif'),action:'leave',date:'2020-01-01',leaveType:'sakit'},status:400});
+  const leave=await call({who:'staffA',value:{...meta(0,'Sakit demam fiktif'),action:'leave',date:day,leaveType:'sakit'}});
+  assert.equal(leave.status,'review');
+  await call({who:'staffA',value:{...meta(0,'Sakit demam fiktif'),action:'leave',date:day,leaveType:'izin'},status:409});
+  await call({who:'staffA',path:'/'+leave.id,value:{...meta(1),action:'check-out',...inside},status:409});
+  assert.equal((await call({who:'supervisor',path:'/'+leave.id,value:{...meta(1,'Surat dokter menyusul'),action:'review',outcome:'accepted'}})).status,'accepted');
 
   // Organization isolation.
   await call({who:'staffA',org:coreOrgB,status:403});
