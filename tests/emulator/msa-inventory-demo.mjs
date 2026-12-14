@@ -49,7 +49,7 @@ try{
 
   // Start page with one button per demo account. Passwords stay in this process; the page only posts a role name.
   const roles=[
-    {key:'kustodian',badge:'Fokus K49 · Kustodian',variant:'primary',text:'Hanya Gudang Kastil dan Rak A: catat stok, buat opname, keluarkan proyektor yang sudah disetujui.'},
+    {key:'kustodian',badge:'Penjaga satu gudang',variant:'primary',text:'Hanya Gudang Kastil dan Rak A: catat stok, buat opname, keluarkan proyektor yang sudah disetujui.'},
     {key:'pengelola',badge:'Akses penuh organisasi',variant:'secondary',text:'Semua gudang, barang dan lokasi. Dapat mengelola katalog dan mengajukan pinjaman.'},
     {key:'penyetuju',badge:'Pemisahan tugas',variant:'gray',text:'Menyetujui pinjaman kabel yang menunggu. Peminjam tidak dapat menyetujui sendiri.'}
   ];
