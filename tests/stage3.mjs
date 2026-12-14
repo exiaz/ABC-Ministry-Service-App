@@ -35,7 +35,7 @@ const transfersOnly=process.argv[2]==='--inventory-transfers'||countsOnly;
 const stockOnly=process.argv[2]==='--inventory-stock'||transfersOnly;
 const inventoryTests=['msa-inventory-stock.test.mjs','msa-inventory-items.test.mjs','msa-inventory-locations.test.mjs'];
 if(transfersOnly)inventoryTests.push('msa-inventory-transfers.test.mjs');
-if(countsOnly)inventoryTests.push('msa-inventory-counts.test.mjs');
+if(countsOnly)inventoryTests.push('msa-inventory-counts.test.mjs','msa-inventory-custodian.test.mjs');
 if(batchesOnly)inventoryTests.push('msa-inventory-batches.test.mjs');
 if(loansOnly)inventoryTests.push('msa-inventory-loans.test.mjs');
 const inventoryLabel=loansOnly?'API inventaris Fase 3 (lokasi sampai peminjaman)':batchesOnly?'API batch/FEFO, opname, transfer, stok, katalog dan lokasi':countsOnly?'API opname, transfer, stok, katalog dan lokasi':transfersOnly?'API transfer, stok, katalog dan lokasi':'API stok, katalog dan lokasi';

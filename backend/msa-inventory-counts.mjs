@@ -57,7 +57,9 @@ export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,a
       const permissions=[...readPermissions];
       if(action==='approve'||action==='reject')permissions.push('inventory:counts:approve','inventory:stock:record');
       else permissions.push('inventory:counts:record');
-      const authorize=()=>{enabled();return access(tx,actor,org,at,...permissions);};
+      // Read the count's location before authorizing so a custodian of that location can act (K19).
+      const place=key===undefined?value.locationId:(await tx.get(counts(org).doc(key))).data()?.locationId;
+      const authorize=()=>{enabled();return access(tx,actor,org,at,validId(place)?place:null,...permissions);};
       await authorize();
       const requestKey=hash(actor.uid+':'+value.requestId);
       const receipt=root.collection('msaInventoryCountReceipts').doc(requestKey);
@@ -130,15 +132,17 @@ export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,a
 
   async function list(actor,org,filter={}){
     enabled();
-    const {countId,cursor,limit='50'}=filter;
-    if(!validId(org)||(countId!==undefined&&!validId(countId))||(cursor!==undefined&&!validId(cursor))||
+    const {countId,locationId,cursor,limit='50'}=filter;
+    if(!validId(org)||(countId!==undefined&&!validId(countId))||(locationId!==undefined&&(!validId(locationId)||countId!==undefined))||(cursor!==undefined&&!validId(cursor))||
       typeof limit!=='string'||!/^\d{1,3}$/.test(limit)||Number(limit)<1||Number(limit)>100){
       fail(400,'Filter opname tidak valid.');
     }
     const size=Number(limit);
     return db.runTransaction(async tx=>{
       const at=now();
-      await access(tx,actor,org,at,...readPermissions);
+      const place=locationId??(countId?(await tx.get(counts(org).doc(countId))).data()?.locationId:undefined);
+      const authorize=()=>access(tx,actor,org,at,validId(place)?place:null,...readPermissions);
+      await authorize();
       let collection=counts(org),count;
       if(countId){
         const ref=collection.doc(countId);
@@ -147,6 +151,7 @@ export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,a
         collection=ref.collection('history');
       }
       let query=count?collection.orderBy('revision','desc'):collection.orderBy(FieldPath.documentId());
+      if(locationId)query=query.where('locationId','==',locationId);
       if(cursor!==undefined){
         const anchor=await tx.get(collection.doc(cursor));
         if(!anchor.exists)fail(400,'Penanda halaman opname tidak valid.');
@@ -155,7 +160,7 @@ export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,a
       const page=await tx.get(query.limit(size+1));
       const docs=page.docs.slice(0,size);
       enabled();
-      await access(tx,actor,org,at,...readPermissions);
+      await authorize();
       const nextCursor=page.size>size?docs.at(-1).id:null;
       if(count)return {count,history:docs.map(doc=>doc.data()),nextCursor};
       return {counts:docs.map(doc=>validateStored(doc.data(),org,doc.id)),nextCursor};

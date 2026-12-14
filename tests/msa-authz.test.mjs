@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {permissionCatalog,systemRoles,assignmentTypes,validateRole,evaluate,checkGrantChange,checkAssignment,checkSuperadminGuard,checkRestore,operationFingerprint,checkStepUp,mapLegacy,evaluateLegacyAccess} from '../backend/msa-authz.mjs';
+import {permissionCatalog,systemRoles,assignmentTypes,custodianPermissions,validateRole,evaluate,checkGrantChange,checkAssignment,checkSuperadminGuard,checkRestore,operationFingerprint,checkStepUp,mapLegacy,evaluateLegacyAccess} from '../backend/msa-authz.mjs';
 import {createMsaCore,coreRoles,coreMembershipId} from '../backend/msa-core.mjs';
 import {createMsaEvents} from '../backend/msa-events.mjs';
 import {createMsaAccounts} from '../backend/msa-accounts.mjs';
@@ -436,4 +436,31 @@ test('2F rundown grants: managers publish, staff and event PIC edit, team reads,
   for(const r of ['leader','org-viewer','volunteer'])assert.equal(ok(r,'rundown:read'),false,r);
   assert.deepEqual(['read','edit','publish'].map(p=>ok(assignment(),'rundown:'+p,'assignment')),[true,true,false]);
   for(const type of ['event-team','event-division'])assert.deepEqual(['read','edit','publish'].map(p=>ok(assignment({type}),'rundown:'+p,'assignment')),[true,false,false],type);
+});
+
+test('K19 custodian assignment covers its location and descendants only when ABC_MSA_INVENTORY_CUSTODIAN=1',()=>{
+  const org=organization(),previous=process.env.ABC_MSA_INVENTORY_CUSTODIAN;
+  const place=(id,ancestorIds)=>({type:'location',id,organizationId:org.id,organization:org,location:{id,organizationId:org.id,status:'active',ancestorIds}});
+  const room=place('room-a',['building-a','floor-a']),rack=place('rack-a',['building-a','floor-a','room-a']),other=place('room-b',['building-a','floor-a']);
+  const orgTarget={type:'organization',id:org.id,organizationId:org.id,organization:org};
+  const custody=assignment({type:'inventory-custodian',resource:{type:'location',id:'room-a',organizationId:org.id},
+    scope:{type:'resource',resourceType:'location',id:'room-a',organizationId:org.id},validFrom:NOW-1000,validUntil:NOW+300*DAY});
+  const ok=(resource,permission,a=custody)=>allowed({resource,permission,assignments:[a]});
+  try{
+    delete process.env.ABC_MSA_INVENTORY_CUSTODIAN;
+    assert.equal(ok(room,'inventory:stock:record'),false);
+    process.env.ABC_MSA_INVENTORY_CUSTODIAN='1';
+    for(const permission of custodianPermissions){
+      assert.equal(ok(room,permission),true,permission);
+      assert.equal(ok(rack,permission),true,'descendant '+permission);
+      assert.equal(ok(other,permission),false,'sibling '+permission);
+      assert.equal(ok(orgTarget,permission),false,'organization '+permission);
+    }
+    for(const permission of ['inventory:counts:approve','inventory:transfers:manage','inventory:loans:release','inventory:items:manage','inventory:locations:manage'])
+      assert.equal(ok(room,permission),false,permission);
+    assert.equal(ok(room,'inventory:stock:record',{...custody,validUntil:NOW+366*DAY}),false,'annual review bound');
+    assert.equal(ok(place('room-a',['building-a','floor-a']),'inventory:stock:record',{...custody,resource:{...custody.resource,organizationId:'other-org'}}),false);
+  }finally{
+    if(previous===undefined)delete process.env.ABC_MSA_INVENTORY_CUSTODIAN;else process.env.ABC_MSA_INVENTORY_CUSTODIAN=previous;
+  }
 });

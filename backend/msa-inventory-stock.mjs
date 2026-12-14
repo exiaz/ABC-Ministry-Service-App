@@ -1,5 +1,5 @@
 import {fail,hash} from './msa-accounts.mjs';
-import {evaluate} from './msa-authz.mjs';
+import {evaluate,custodianEnabled} from './msa-authz.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {authProvider,coreMutationInput} from './msa-core.mjs';
 import {createInventoryTransfers} from './msa-inventory-transfers.mjs';
@@ -47,11 +47,25 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     if(process.env.ABC_MSA_INVENTORY_STOCK!=='1'||!m3Enabled(root))fail(503,'Pencatatan stok inventaris uji tidak aktif.');
     core.enabled();
   };
-  async function access(tx,actor,org,at,...permissions){
+  // locationId lets a location-scoped custodian assignment (K19) authorize; null means organization scope only.
+  async function accessAt(tx,actor,org,at,locationId,...permissions){
     enabled();
     if(!actor||!await actor.check()||!await providerCheck(actor.uid))denied();
     const {input,o}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck});
-    if(o?.id!==org||o.status!=='active'||permissions.some(permission=>!evaluate({...input,permission}).allowed))denied();
+    if(o?.id!==org||o.status!=='active')denied();
+    const place=id(locationId)&&custodianEnabled()?await custodyResource(tx,org,o,locationId):null;
+    if(permissions.some(permission=>!evaluate({...input,permission}).allowed&&!(place&&evaluate({...input,resource:place,permission}).allowed)))denied();
+  }
+  const access=(tx,actor,org,at,...permissions)=>accessAt(tx,actor,org,at,null,...permissions);
+  // Inactive or inconsistent hierarchies give no location resource, so custody fails closed with 403.
+  async function custodyResource(tx,org,o,locationId){
+    try{
+      const row=(await tx.get(orgRef(org).collection('inventoryLocations').doc(locationId))).data();
+      validateLocation(row,org,locationId);
+      const path=await activePath(tx,org,row);
+      return {type:'location',id:locationId,organizationId:org,organization:o,
+        location:{id:locationId,organizationId:org,status:'active',ancestorIds:path.slice(0,-1).map(step=>step.id)}};
+    }catch{return null;}
   }
   async function readPair(tx,org,itemId,locationId){
     const organization=orgRef(org);
@@ -200,7 +214,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     }
     const fingerprint=hash(JSON.stringify([org,fields.map(field=>value[field]),value.expectedRevision,value.reason]));
     return db.runTransaction(async tx=>{
-      const at=now(),authorize=()=>access(tx,actor,org,at,'inventory:stock:read','inventory:stock:record');
+      const at=now(),authorize=()=>accessAt(tx,actor,org,at,locationId,'inventory:stock:read','inventory:stock:record');
       await authorize();
       const requestKey=hash(actor.uid+':'+value.requestId);
       const receipt=root.collection('msaInventoryStockReceipts').doc(requestKey);
@@ -236,7 +250,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     const position=typeof cursor==='string'&&cursor.startsWith(cursorPrefix)?cursor.slice(cursorPrefix.length):'';
     if(cursor!==undefined&&!/^\d{16}$/.test(position))fail(400,'Penanda halaman stok tidak valid.');
     return db.runTransaction(async tx=>{
-      const at=now(),authorize=()=>access(tx,actor,org,at,'inventory:stock:read');
+      const at=now(),authorize=()=>accessAt(tx,actor,org,at,locationId,'inventory:stock:read');
       await authorize();
       const {item}=await readPair(tx,org,itemId,locationId);
       const batches=item.expiryTracked===true?batchView(await pairBatches(tx,org,itemId,locationId),at):undefined;
@@ -259,7 +273,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     });
   }
   const transfers=createInventoryTransfers({db,root,now,orgRef,enabled,access,activePair,appendMovement});
-  const counts=createInventoryCounts({db,root,now,orgRef,enabled,access,activePair,activePath,validateLocation,readLedger,planMovement});
+  const counts=createInventoryCounts({db,root,now,orgRef,enabled,access:accessAt,activePair,activePath,validateLocation,readLedger,planMovement});
   const loans=createInventoryLoans({db,root,now,orgRef,enabled,access,activePair,appendMovement});
   return {enabled,list,create,transfers,counts,loans};
 }

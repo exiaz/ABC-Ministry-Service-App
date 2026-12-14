@@ -153,7 +153,7 @@ async function inventoryRoute({req,url,authorization,local,adminAuthentication,s
     locations:{api:a1?.inventoryLocations,label:'lokasi',filters:['parentId'],disabled:'Lokasi inventaris uji tidak aktif.'},
     items:{api:a1?.inventoryItems,label:'barang',filters:[],disabled:'Katalog barang uji tidak aktif.'},
     transfers:{api:a1?.inventoryTransfers,label:'transfer',filters:['transferId'],disabled:'Transfer inventaris uji tidak aktif.'},
-    counts:{api:a1?.inventoryCounts,label:'opname',filters:['countId'],disabled:'Opname inventaris uji tidak aktif.'},
+    counts:{api:a1?.inventoryCounts,label:'opname',filters:['countId','locationId'],disabled:'Opname inventaris uji tidak aktif.'},
     loans:{api:a1?.inventoryLoans,label:'peminjaman',filters:['loanId','itemId'],disabled:'Peminjaman inventaris uji tidak aktif.'},
     receipts:{api:a1?.financeReceipts,label:'nota',filters:['receiptId','status'],disabled:'Nota pembelian uji tidak aktif.'},
     cash:{api:a1?.financeCash,label:'kas kecil',filters:['fundId'],disabled:'Kas kecil uji tidak aktif.'},

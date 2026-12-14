@@ -68,6 +68,10 @@ export const assignmentTypes=freeze({
   mentor:{resourceType:'group',permissions:[],delegatable:true,deadline:'legacy-effective'},
   'inventory-custodian':{resourceType:'location',permissions:['inventory:*'],delegatable:true,reviewDays:365}
 });
+// K19 option (b), 14 Dec 2026: a custodian assignment grants this package on its location and every descendant location.
+// Off unless ABC_MSA_INVENTORY_CUSTODIAN=1; approvals, transfers, loans, catalog and locations stay organization-scoped.
+export const custodianPermissions=freeze(['inventory:stock:read','inventory:stock:record','inventory:counts:read','inventory:counts:record']);
+export const custodianEnabled=()=>process.env.ABC_MSA_INVENTORY_CUSTODIAN==='1';
 
 export function validateRole(value){
   if(!value||!/^([a-z][a-z0-9-]{2,47})$/.test(value.id??'')||typeof value.label!=='string'||!value.label.trim()||!['custom','system'].includes(value.kind)||!['active','archived'].includes(value.status)||!list(value.permissions)||value.permissions.some(p=>!Object.hasOwn(active,p))||!list(value.allowedScopes)||!value.allowedScopes.length||value.allowedScopes.some(s=>!scopes.includes(s)))return result(false,'Peran tidak valid atau memuat izin yang belum tersedia.');
@@ -109,7 +113,7 @@ function covers(s,r,permission){
   if(s.type==='organization')return true;
   if(s.type==='program')return (r.type==='program'?r.id:r.programId)===s.programId;
   if(s.type==='event')return r.type==='event'&&r.id===s.eventId&&(s.programId===undefined||s.programId===r.programId);
-  if(s.type==='resource')return r.type===s.resourceType&&r.id===s.id||s.resourceType==='program'&&r.type==='event'&&r.programId===s.id&&permission.startsWith('events:');
+  if(s.type==='resource')return r.type===s.resourceType&&r.id===s.id||s.resourceType==='location'&&r.type==='location'&&r.location.ancestorIds.includes(s.id)||s.resourceType==='program'&&r.type==='event'&&r.programId===s.id&&permission.startsWith('events:');
   if(s.type==='location')return r.type==='location'&&(r.id===s.locationId||r.location.ancestorIds.includes(s.locationId));
   return r.type==='group'&&s.namespace===r.namespace&&s.schoolId===r.schoolId&&s.groupId===r.groupId;
 }
@@ -127,6 +131,7 @@ function assignmentPermissions(a){
   const type=Object.hasOwn(assignmentTypes,a?.type??'')?assignmentTypes[a.type]:undefined;
   if(!type)return [];
   if(a.package!==undefined)return a.package==='legacy-read'&&a.authority==='legacy'?type.packages?.['legacy-read']??[]:[];
+  if(a.type==='inventory-custodian')return custodianEnabled()?[...custodianPermissions]:[];
   return type.permissions.filter(p=>permissionCatalog[p]?.status==='active');
 }
 function deadline(a,r){
@@ -139,6 +144,8 @@ function deadline(a,r){
 function assignmentResource(a,r){
   if(!a?.resource||a.resource.organizationId!==r.organizationId)return null;
   if(a.resource.type===r.type&&a.resource.id===r.id)return r;
+  // A descendant inherits the custodian assignment; resourceValid already required every ancestor id on r.
+  if(a.type==='inventory-custodian'&&a.resource.type==='location'&&r.type==='location'&&r.location.ancestorIds.includes(a.resource.id))return r;
   if(a.type==='program-pic'&&a.resource.type==='program'&&r.type==='event'&&a.resource.id===r.programId)return {type:'program',id:r.programId,organizationId:r.organizationId,organization:r.organization,program:r.program};
   return null;
 }
