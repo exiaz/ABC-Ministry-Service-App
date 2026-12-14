@@ -1,8 +1,9 @@
 const form=document.querySelector('#setup-form'),status=document.querySelector('#setup-status');
 let timer;
 const request=async(url,options={})=>{
-  const response=await fetch(url,{...options,headers:{'Content-Type':'application/json','X-MSA-Local-Setup':'1'},credentials:'omit',cache:'no-store',redirect:'error'}),result=await response.json();
-  if(!response.ok)throw Error(result.error);return result;
+  const response=await fetch(url,{...options,headers:{'Content-Type':'application/json','X-MSA-Local-Setup':'1'},credentials:'omit',cache:'no-store',redirect:'error'});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(result.error??'Layanan belum dapat dihubungi.');return result;
 };
 form.addEventListener('submit',async event=>{
   event.preventDefault();clearTimeout(timer);

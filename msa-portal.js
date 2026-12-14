@@ -41,9 +41,9 @@ async function show(profile){
   $('portal-title').textContent='Hai, '+profile.username;const noRole=Array.isArray(profile.organizations)&&!profile.role;$('portal-eyebrow').textContent=noRole?'':msaRoleLabel(profile.role);$('portal-eyebrow').hidden=noRole;
   $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;
   document.title='ABC Ministry Service App | Beranda';void mountMsaShell(profile,{accountActions:$('portal-actions')});renderOrg(profile);
-  const modules=profile.modules;
-  note(modules.length?'':'Belum ada modul pengelolaan yang diizinkan. Hubungi Admin.');
-  $('portal-personal').hidden=modules.length>0;
+  const modules=profile.modules,hasModules=modules.length>0||(profile.organizations??[]).some(o=>(o.modules?.length??0)>0);
+  note(hasModules?'':'Belum ada modul pengelolaan yang diizinkan. Hubungi Admin.');
+  $('portal-personal').hidden=hasModules;
   expiry=setTimeout(()=>{clear();note('Sesi berakhir. Masuk kembali.');},Math.max(0,profile.expiresAt-Date.now()));
   if(!modules.some(m=>m.href==='/msa-events.html')){setMsaCreate(false);return;}
   $('portal-services').hidden=false;$('portal-service-state').textContent='Memuat jadwal pelayanan…';$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();$('portal-new').hidden=true;
@@ -66,7 +66,8 @@ async function show(profile){
 
 }
 async function request(path,body){
-  const r=await msaFetch('/api/portal/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)}),v=await r.json();
+  const r=await msaFetch('/api/portal/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)});
+  let v={};try{v=await r.json();}catch{/* Badan bukan JSON. */}
   if(!r.ok){if(r.status===401)clear();throw Error(v.error??'Permintaan belum berhasil.');}return v;
 }
 async function action(fn){
@@ -79,10 +80,16 @@ $('portal-show').onclick=()=>{const show=$('portal-password').type==='password';
 $('portal-login').onsubmit=e=>{e.preventDefault();void action(async()=>{note('Memeriksa akun dan izin…');let password=$('portal-password').value;$('portal-password').value='';try{await show(await request('login',{username:$('portal-username').value,password}));note('');}finally{password='';}});};
 $('portal-refresh').onclick=()=>void action(async()=>{clear();await show(await request('session'));});
 $('portal-logout').onclick=()=>void action(async()=>{await request('logout',{});clear();note('Anda sudah keluar.');});
-const link=document.createElement('a');link.href=document.body.dataset.mentorOrigin+'/';link.textContent='Buka akun Mentor / Volunteer';$('portal-mentor').append(link);
-const mentorEntry=link.cloneNode(true);mentorEntry.textContent='Masuk sebagai Mentor';$('portal-mentor-entry').append(mentorEntry);
-const mentorLogin=mentorEntry.cloneNode(true);$('portal-mentor-login').append(mentorLogin);
-const personal=link.cloneNode(true);$('portal-personal').append('Untuk akses Mentor, masuk kembali di halaman perangkat. Aktivasi dan bukti kunci tetap wajib. ',personal);
+const mentorOrigin=document.body.dataset.mentorOrigin;
+if(mentorOrigin){
+  const link=document.createElement('a');link.href=mentorOrigin+'/';link.textContent='Buka akun Mentor / Volunteer';$('portal-mentor').append(link);
+  const mentorEntry=link.cloneNode(true);mentorEntry.textContent='Masuk sebagai Mentor';$('portal-mentor-entry').append(mentorEntry);
+  const mentorLogin=mentorEntry.cloneNode(true);$('portal-mentor-login').append(mentorLogin);
+  const personal=link.cloneNode(true);$('portal-personal').append('Untuk akses Mentor, masuk kembali di halaman perangkat. Aktivasi dan bukti kunci tetap wajib. ',personal);
+}else{
+  $('portal-mentor').hidden=true;$('portal-mentor-entry').hidden=true;$('portal-mentor-login').hidden=true;
+  $('portal-personal').append('Untuk akses Mentor, masuk kembali di halaman perangkat Mentor.');
+}
 void action(async()=>{try{await show(await request('session'));}catch{clear();note('Gunakan username dan kata sandi akun fiktif Anda.');}});
 window.addEventListener('focus',()=>{if(!$('portal-workspace').hidden)void action(async()=>{await show(await request('session'));});});
 window.addEventListener('pageshow',e=>{if(e.persisted){clear();void action(async()=>show(await request('session')));}});

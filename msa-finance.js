@@ -51,40 +51,42 @@ const select=(id,name,options,value='')=>'<select id="'+id+'" name="'+name+'" cl
 const money=(id,name,label,min=1)=>field(label+' (rupiah)',id,'<input id="'+id+'" name="'+name+'" class="ui-input" type="number" inputmode="numeric" min="'+min+'" step="1" required>');
 // requestId tetap selama satu lembar terbuka, sehingga kirim ulang setelah koneksi putus memakai pengajuan yang sama.
 function openSheet({title,text='',fields='',label,send}){
-  const requestId=crypto.randomUUID();
+  const requestId=crypto.randomUUID(),opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
     +field('Alasan','fin-reason','<textarea id="fin-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="2" aria-describedby="fin-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di riwayat.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
-  d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>d.remove());
+  let saving=false;
+  d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
+  d.addEventListener('click',e=>{if(!saving&&e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
   const form=d.querySelector('form');
   form.addEventListener('submit',async e=>{
-    e.preventDefault();
+    e.preventDefault();if(saving)return;
     const err=form.querySelector('.ptn-err'),button=form.querySelector('[type=submit]');
-    err.hidden=true;button.disabled=true;
+    saving=true;err.hidden=true;button.disabled=true;button.textContent='Menyimpan…';form.setAttribute('aria-busy','true');
     try{
       const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
       const body=send(values,{requestId,confirmed:true,reason:values.reason});
       if(body.error){err.textContent=body.error;err.hidden=false;return;}
       const {response,data}=await post(body.path,body.value);
-      if(response.ok){d.close();toast(label+' berhasil.');await refresh();}
+      if(response.ok){saving=false;d.close();toast(label+' berhasil.');await refresh();}
       // Stale revision or status: reload the data so the next attempt starts from the current state.
-      else if(response.status===409){d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
+      else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
       else{err.textContent=failText(response,data);err.hidden=false;}
     }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
-    finally{button.disabled=false;}
+    finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
   });
   document.body.append(d);d.showModal();return d;
 }
 
 // ---------- Nota ----------
 function receiptForm(r={}){
-  const lines=r.lines??[];
+  const lines=r.lines??[],count=Math.max(LINES,lines.length);
   return field('Penjual','rc-vendor','<input id="rc-vendor" name="vendor" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(r.vendor??'')+'">')
     +field('Tanggal beli','rc-date','<input id="rc-date" name="purchaseDate" class="ui-input" type="date" required max="'+today()+'" value="'+uiEsc(r.purchaseDate??today())+'">')
     +field('Kategori biaya','rc-cat','<input id="rc-cat" name="category" class="ui-input" required maxlength="60" autocomplete="off" value="'+uiEsc(r.category??'')+'">','Misalnya Konsumsi, Transportasi, Perlengkapan.')
-    +'<fieldset class="fin-lines"><legend>Barang (isi minimal satu baris)</legend>'+Array.from({length:LINES},(_,i)=>{const l=lines[i]??{};return '<div class="fin-line">'
+    +'<fieldset class="fin-lines"><legend>Barang (isi minimal satu baris)</legend>'+Array.from({length:count},(_,i)=>{const l=lines[i]??{};return '<div class="fin-line">'
       +field('Uraian '+(i+1),'rc-d'+i,'<input id="rc-d'+i+'" name="d'+i+'" class="ui-input" maxlength="120" autocomplete="off" value="'+uiEsc(l.description??'')+'">')
       +field('Jumlah','rc-q'+i,'<input id="rc-q'+i+'" name="q'+i+'" class="ui-input" type="number" inputmode="numeric" min="1" step="1" value="'+uiEsc(l.quantity??'')+'">')
       +field('Harga satuan','rc-p'+i,'<input id="rc-p'+i+'" name="p'+i+'" class="ui-input" type="number" inputmode="numeric" min="0" step="1" value="'+uiEsc(l.unitPrice??'')+'">')+'</div>';}).join('')+'</fieldset>'
@@ -92,8 +94,8 @@ function receiptForm(r={}){
     +field('Catatan (opsional)','rc-notes','<textarea id="rc-notes" name="notes" class="ui-textarea" maxlength="1000" rows="2">'+uiEsc(r.notes??'')+'</textarea>','Total dihitung otomatis dari baris barang.');
 }
 function receiptBody(v){
-  const lines=[];
-  for(let i=0;i<LINES;i++){
+  const lines=[],count=Math.max(LINES,...Object.keys(v).map(k=>/^d(\d+)$/.exec(k)?.[1]).filter(Boolean).map(n=>Number(n)+1));
+  for(let i=0;i<count;i++){
     if(!v['d'+i]&&!v['q'+i]&&!v['p'+i])continue;
     if(!v['d'+i]||!v['q'+i]||v['p'+i]==='')return {error:'Lengkapi uraian, jumlah dan harga pada baris '+(i+1)+'.'};
     lines.push({description:v['d'+i],quantity:Number(v['q'+i]),unitPrice:Number(v['p'+i])});
@@ -144,9 +146,10 @@ function fundsPanel(){
   const list='<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="fund-add">'+uiIcon('plus')+'Buat dana kas</button></div>'
     +(funds.rows.length?'<ul class="ptn-list">'+funds.rows.map(x=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(x.name)+'</strong>'
       +(x.pendingCount?'<span class="ui-badge ui-badge--draft">'+uiIcon('circle-alert')+'Selisih menunggu</span>':'')+'</span><span class="ptn-card__meta">Saldo '+rupiah(x.balance)+'</span>'
-      +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--gray" data-act="fund-open" data-id="'+uiEsc(x.id)+'" aria-pressed="'+(fund?.fund.id===x.id)+'">Buka buku kas<span class="ui-sr-only"> '+uiEsc(x.name)+'</span></button></div></li>').join('')+'</ul>'
+      +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--gray" data-act="fund-open" data-id="'+uiEsc(x.id)+'" aria-pressed="'+(fund?.fund?.id===x.id)+'">Buka buku kas<span class="ui-sr-only"> '+uiEsc(x.name)+'</span></button></div></li>').join('')+'</ul>'
       :stateHtml('Belum ada dana kas','Buat dana kas dengan saldo awal; setiap perubahan saldo tercatat sebagai entri buku.'));
   if(!fund)return list;
+  if(fund.loading)return list+'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat buku kas…</p></div>';
   if(fund.error)return list+stateHtml('Buku kas gagal dimuat',fund.error,{alert:true});
   const x=fund.fund,p=x.pendingCount;
   const actions=p?act('cash-approve',x.id,'Setujui selisih',true)+act('cash-reject',x.id,'Tolak selisih'):act('cash-pay',x.id,'Bayar nota',true)+act('cash-replenish',x.id,'Isi ulang')+act('cash-count',x.id,'Hitung kas');
@@ -157,8 +160,9 @@ function fundsPanel(){
     +(fund.entries.length?'<ul class="ptn-history">'+fund.entries.map(e=>'<li class="ptn-history__item"><div><strong>'+uiEsc(KIND[e.kind]??e.kind)+(e.amount?' · '+(e.direction==='in'?'+':'−')+rupiah(e.amount):'')+'</strong><span>'+uiEsc(dateText(e.at)+' · saldo '+rupiah(e.balance)+(e.receiptId?' · nota':''))+'</span><span>'+uiEsc(e.reason)+'</span></div></li>').join('')+'</ul>':'')
     +'</section>';
 }
-async function openFund(id){
+async function openFund(id,mine=seq){
   const {response,data}=await api(base('cash')+'?fundId='+encodeURIComponent(id)+'&limit=50');
+  if(mine!==seq)return;
   fund=response.ok?data:{fund:{id},error:failText(response,data)};
 }
 async function payoutSheet(x){
@@ -178,41 +182,42 @@ function render(){
     +'<div id="fin-panel" role="tabpanel" aria-labelledby="fin-tab-'+tab+'">'+(tab==='nota'?receiptsPanel():fundsPanel())+'</div>';
 }
 const reason=error=>error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':'Server tidak menjawab. Tidak ada yang berubah.';
-async function loadTab(){
-  if(tab==='nota'){try{const extra={};const rows=await all(base('receipts'),'receipts',extra);receipts={rows,followUp:extra.followUp};}catch(error){receipts={error:reason(error)};}}
-  else{try{funds={rows:await all(base('cash'),'funds')};if(fund?.fund?.id)await openFund(fund.fund.id);}catch(error){funds={error:reason(error)};}}
+async function loadTab(mine=seq){
+  if(tab==='nota'){try{const extra={};const rows=await all(base('receipts'),'receipts',extra);if(mine===seq)receipts={rows,followUp:extra.followUp};}catch(error){if(mine===seq)receipts={error:reason(error),status:error.status};}}
+  else{try{const rows=await all(base('cash'),'funds');if(mine===seq)funds={rows};if(mine===seq&&fund?.fund?.id)await openFund(fund.fund.id,mine);}catch(error){if(mine===seq)funds={error:reason(error),status:error.status};}}
 }
-async function refresh(){const mine=++seq;await loadTab();if(mine===seq)render();}
+async function refresh(){const mine=++seq;await loadTab(mine);if(mine===seq)render();}
 async function load(){
+  const mine=++seq;
   root.setAttribute('aria-busy','true');
   if(!org){root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Organisasi belum dipilih','Pilih organisasi di bagian atas halaman, lalu muat ulang.',{alert:true});return;}
-  await loadTab();
+  await loadTab(mine);if(mine!==seq)return;
   const current=tab==='nota'?receipts:funds;
-  if(current?.error&&/izin/.test(current.error)){
+  if(current?.status===403){
     // The page is denied only when neither section is readable.
-    const other=tab==='nota'?'kas':'nota';tab=other;await loadTab();
-    if((tab==='nota'?receipts:funds)?.error&&/izin/.test((tab==='nota'?receipts:funds).error))return denied();
+    const other=tab==='nota'?'kas':'nota';tab=other;await loadTab(mine);if(mine!==seq)return;
+    if((tab==='nota'?receipts:funds)?.status===403)return denied();
   }
   render();
 }
 root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);render();await refresh();document.getElementById('fin-tab-'+tab)?.focus();return;}
-  if(t.hasAttribute('data-filter')){status=t.dataset.filter;render();return;}
+  if(t.hasAttribute('data-filter')){status=t.dataset.filter;render();root.querySelector('[data-filter="'+status+'"]')?.focus();return;}
   const a=t.dataset.act,r=receipts?.rows?.find(x=>x.id===t.dataset.id),x=funds?.rows?.find(y=>y.id===t.dataset.id)??fund?.fund;
   if(a==='retry')return void refresh();
   if(a==='rc-add')return receiptSheet(null);
-  if(a==='rc-edit')return receiptSheet(r);
-  if(a?.startsWith('rc-'))return receiptAction(r,a.slice(3));
+  if(a==='rc-edit'){if(r)return receiptSheet(r);return;}
+  if(a?.startsWith('rc-')){if(r)return receiptAction(r,a.slice(3));return;}
   if(a==='fund-add')return openSheet({title:'Buat dana kas',label:'Buat dana',fields:field('Nama dana','fd-name','<input id="fd-name" name="name" class="ui-input" required maxlength="120" autocomplete="off">','Misalnya Kas Kantor.')+money('fd-open','openingBalance','Saldo awal',0),
     send:(v,meta)=>({path:base('cash'),value:{...meta,expectedRevision:0,name:v.name,openingBalance:Number(v.openingBalance)}})});
-  if(a==='fund-open'){await openFund(t.dataset.id);render();document.getElementById('fin-h-buku')?.focus();return;}
-  if(a==='cash-replenish')return openSheet({title:'Isi ulang '+x.name,label:'Isi ulang',fields:money('cs-amt','amount','Jumlah'),send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'replenish',amount:Number(v.amount)}})});
-  if(a==='cash-count')return openSheet({title:'Hitung kas '+x.name,label:'Simpan hitungan',text:'Hitung uang fisik. Bila berbeda dari buku ('+rupiah(x.balance)+'), dana terkunci sampai orang lain memutuskan selisihnya.',fields:money('cs-n','counted','Uang terhitung',0),
-    send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'count',counted:Number(v.counted)}})});
-  if(a==='cash-approve'||a==='cash-reject')return openSheet({title:a==='cash-approve'?'Setujui selisih kas':'Tolak selisih kas',label:a==='cash-approve'?'Setujui':'Tolak',
-    text:a==='cash-approve'?'Selisih dicatat sebagai entri penyesuaian.':'Saldo buku tetap; hitung ulang bila perlu.',send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:a==='cash-approve'?'approve-variance':'reject-variance'}})});
-  if(a==='cash-pay')return payoutSheet(x);
+  if(a==='fund-open'){const mine=++seq;fund={fund:{id:t.dataset.id},loading:true};render();await openFund(t.dataset.id,mine);if(mine!==seq)return;render();document.getElementById('fin-h-buku')?.focus();return;}
+  if(a==='cash-replenish'){if(!x)return;return openSheet({title:'Isi ulang '+x.name,label:'Isi ulang',fields:money('cs-amt','amount','Jumlah'),send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'replenish',amount:Number(v.amount)}})});}
+  if(a==='cash-count'){if(!x)return;return openSheet({title:'Hitung kas '+x.name,label:'Simpan hitungan',text:'Hitung uang fisik. Bila berbeda dari buku ('+rupiah(x.balance)+'), dana terkunci sampai orang lain memutuskan selisihnya.',fields:money('cs-n','counted','Uang terhitung',0),
+    send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'count',counted:Number(v.counted)}})});}
+  if(a==='cash-approve'||a==='cash-reject'){if(!x)return;return openSheet({title:a==='cash-approve'?'Setujui selisih kas':'Tolak selisih kas',label:a==='cash-approve'?'Setujui':'Tolak',
+    text:a==='cash-approve'?'Selisih dicatat sebagai entri penyesuaian.':'Saldo buku tetap; hitung ulang bila perlu.',send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:a==='cash-approve'?'approve-variance':'reject-variance'}})});}
+  if(a==='cash-pay'){if(x)return payoutSheet(x);return;}
 });
 tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'nota';
 addEventListener('hashchange',async()=>{const next=location.hash.slice(1);if(!TABS.some(([k])=>k===next)||next===tab||!org)return;tab=next;render();await refresh();});

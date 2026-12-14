@@ -55,44 +55,57 @@ const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-fie
 const select=(id,name,options,value='',extra='')=>'<select id="'+id+'" name="'+name+'" class="ui-select" required'+extra+'>'+options.map(([k,l])=>'<option value="'+uiEsc(k)+'"'+(k===value?' selected':'')+'>'+uiEsc(l)+'</option>').join('')+'</select>';
 // requestId tetap selama satu lembar terbuka, sehingga kirim ulang setelah koneksi putus memakai pengajuan yang sama.
 function openSheet({title,text='',fields='',label,send,setup}){
-  const requestId=crypto.randomUUID();
+  const requestId=crypto.randomUUID(),opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
     +field('Alasan','inv-reason','<textarea id="inv-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="2" aria-describedby="inv-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di riwayat.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
-  d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>d.remove());
+  let saving=false;
+  d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
+  d.addEventListener('click',e=>{if(!saving&&e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
   const form=d.querySelector('form');
   setup?.(form);
   form.addEventListener('submit',async e=>{
-    e.preventDefault();
+    e.preventDefault();if(saving)return;
     const err=form.querySelector('.ptn-err'),button=form.querySelector('[type=submit]');
-    err.hidden=true;button.disabled=true;
+    saving=true;err.hidden=true;button.disabled=true;button.textContent='Menyimpan…';form.setAttribute('aria-busy','true');
     try{
       const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
       const {response,data}=await send({...values,meta:{requestId,confirmed:true,reason:values.reason}});
-      if(response.ok){d.close();toast(label+' berhasil.');await refresh();}
+      if(response.ok){saving=false;d.close();toast(label+' berhasil.');await refresh();}
       // Stale revision or status: reload the data so the next attempt starts from the current state.
-      else if(response.status===409){d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
+      else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
       else{err.textContent=failText(response,data);err.hidden=false;}
     }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
-    finally{button.disabled=false;}
+    finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
   });
   document.body.append(d);d.showModal();return d;
 }
 
 // ---------- Lokasi ----------
-const pathOf=location=>{const names=[];for(let l=location;l;l=locations.find(x=>x.id===l.parentId))names.unshift(l.name);return names.join(' › ');};
+const pathOf=location=>{const names=[],seen=new Set();for(let l=location;l&&!seen.has(l.id);l=locations.find(x=>x.id===l.parentId)){seen.add(l.id);names.unshift(l.name);}return names.join(' › ');};
 async function loadLocations(){
-  // Pohon kecil pada pilot: muat gedung lalu anak per tingkat. Rak tidak memiliki anak.
+  // Pohon kecil pada pilot: muat gedung lalu anak per tingkat secara paralel. Rak tidak memiliki anak.
   const rows=await all(base('locations'),'locations');
-  for(let i=0;i<rows.length;i++){
-    if(rows[i].type!=='rack'&&rows[i].status==='active')rows.push(...await all(base('locations')+'?parentId='+encodeURIComponent(rows[i].id),'locations'));
+  let wave=rows.filter(l=>l.type!=='rack'&&l.status==='active');
+  while(wave.length){
+    const children=(await Promise.all(wave.map(l=>all(base('locations')+'?parentId='+encodeURIComponent(l.id),'locations')))).flat();
+    rows.push(...children);
+    wave=children.filter(l=>l.type!=='rack'&&l.status==='active');
   }
   locations=sortLocations(rows);
 }
 function sortLocations(rows){
-  const order=new Map();const key=l=>order.get(l.id)??(order.set(l.id,(l.parentId?key(rows.find(x=>x.id===l.parentId)??{id:''}):'')+'/'+l.name.toLocaleLowerCase('id')+'#'+l.id),order.get(l.id));
+  const byId=new Map(rows.map(r=>[r.id,r])),order=new Map(),visiting=new Set();
+  const key=l=>{
+    if(order.has(l.id))return order.get(l.id);
+    if(visiting.has(l.id))return '';
+    visiting.add(l.id);
+    const parent=l.parentId?byId.get(l.parentId):null;
+    const value=(parent?key(parent):'')+'/'+String(l.name??'').toLocaleLowerCase('id')+'#'+l.id;
+    visiting.delete(l.id);order.set(l.id,value);return value;
+  };
   return rows.sort((a,b)=>key(a).localeCompare(key(b),'id'));
 }
 function locationSheet(parent){
@@ -135,12 +148,14 @@ function itemsPanel(){
 
 // ---------- Stok ----------
 const item=()=>items.find(i=>i.id===pick.itemId);
-async function loadLedger(more=false){
+async function loadLedger(more=false,mine=seq){
   if(!pick.itemId||!pick.locationId){ledger=null;return;}
-  const cursor=more&&ledger?.nextCursor?'&cursor='+encodeURIComponent(ledger.nextCursor):'';
-  const {response,data}=await api(base('stock')+'?itemId='+encodeURIComponent(pick.itemId)+'&locationId='+encodeURIComponent(pick.locationId)+'&limit=20'+cursor);
+  const current=ledger,itemId=pick.itemId,locationId=pick.locationId;
+  const cursor=more&&current?.nextCursor?'&cursor='+encodeURIComponent(current.nextCursor):'';
+  const {response,data}=await api(base('stock')+'?itemId='+encodeURIComponent(itemId)+'&locationId='+encodeURIComponent(locationId)+'&limit=20'+cursor);
+  if(mine!==seq||pick.itemId!==itemId||pick.locationId!==locationId)return;
   if(!response.ok){ledger={error:failText(response,data)};return;}
-  ledger=more?{...data,movements:[...ledger.movements,...data.movements]}:data;
+  ledger=more&&current?.movements?{...data,movements:[...current.movements,...data.movements]}:data;
 }
 function inSheet(){
   const i=item(),exp=i.expiryTracked;
@@ -177,9 +192,10 @@ function stockPanel(){
   const picker='<div class="inv-pick">'+field('Lokasi','pick-loc',select('pick-loc','locationId',[['','Pilih lokasi…'],...activeLocations.map(l=>[l.id,pathOf(l)])],pick.locationId,' data-pick="locationId"'))
     +field('Barang','pick-item',select('pick-item','itemId',[['','Pilih barang…'],...activeItems.map(i=>[i.id,i.name+' ('+i.unit+')'])],pick.itemId,' data-pick="itemId"'))+'</div>';
   if(!pick.itemId||!pick.locationId)return picker+stateHtml('Pilih lokasi dan barang','Saldo, batch dan riwayat tampil setelah keduanya dipilih.');
-  if(!ledger)return picker;
+  if(!ledger)return picker+'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat stok…</p></div>';
   if(ledger.error)return picker+stateHtml('Stok gagal dimuat',ledger.error,{alert:true,retry:true});
   const i=item();
+  if(!i)return picker+stateHtml('Barang tidak ditemukan','Pilih barang aktif dari daftar untuk melihat saldo.');
   return picker+'<section class="ptn-section" aria-labelledby="inv-h-saldo"><h2 id="inv-h-saldo" class="ui-sr-only">Saldo</h2><div class="ui-stat-row"><div class="ui-stat ui-stat--blue"><span class="ui-stat__label">Saldo</span><span class="ui-stat__value">'+ledger.balance+' '+uiEsc(i.unit)+'</span></div></div>'
     +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--primary" data-act="stock-in">'+uiIcon('plus')+'Catat masuk</button><button type="button" class="ui-btn ui-btn--dark" data-act="stock-out">Catat keluar</button></div></section>'
     +(ledger.batches?'<section class="ptn-section" aria-labelledby="inv-h-batch"><h2 id="inv-h-batch">Batch (urut kedaluwarsa)</h2>'+(ledger.batches.length?'<ul class="ptn-history">'+ledger.batches.map(b=>'<li class="ptn-history__item"><div><strong>'+uiEsc(b.code)+' · '+b.balance+' '+uiEsc(i.unit)+'</strong><span>Kedaluwarsa '+uiEsc(dateText(b.expiresOn))+(b.expired?' ('+(-b.daysLeft)+' hari lalu)':' ('+b.daysLeft+' hari lagi)')+'</span></div>'+'<span class="inv-badges">'+batchBadge(b)+'</span></li>').join('')+'</ul>':'<p class="ptn-text">Belum ada batch bersaldo.</p>')+'</section>':'')
@@ -253,23 +269,23 @@ function flowAction(kind,id){
   switch(kind){
     case 'transfer-add':return sheet('Minta transfer','Kirim permintaan',v=>post(base('transfers'),{...v.meta,expectedRevision:0,itemId:v.itemId,sourceId:v.sourceId,destinationId:v.destinationId,quantity:Number(v.quantity)}),
       field('Barang','tr-item',select('tr-item','itemId',itemOptions(false)))+field('Dari','tr-src',select('tr-src','sourceId',locationOptions()))+field('Ke','tr-dst',select('tr-dst','destinationId',locationOptions()))+qty('tr-qty'),'Barang ber-batch (kedaluwarsa) belum dapat ditransfer.');
-    case 'dispatch':return sheet('Kirim '+t.quantity+' '+(t.itemSnapshot?.name??''),'Kirim',step('transfers',t,'dispatch',none),'','Stok di lokasi asal berkurang sekarang dan barang tercatat dalam perjalanan.');
-    case 'receive':return sheet('Terima barang','Catat penerimaan',step('transfers',t,'receive',v=>({quantity:Number(v.quantity)})),qty('tr-rcv','quantity','Jumlah diterima'),'Sisa dalam perjalanan: '+(t.quantity-t.received)+'. Pengirim tidak dapat mencatat penerimaan.');
-    case 'report':return sheet('Laporkan selisih','Kirim laporan',step('transfers',t,'report',v=>({quantity:Number(v.quantity)})),qty('tr-rep','quantity','Jumlah belum ditemukan'),'Laporan dicatat di riwayat; stok tidak berubah dan sisa tetap dalam perjalanan.');
+    case 'dispatch':if(!t)return;return sheet('Kirim '+t.quantity+' '+(t.itemSnapshot?.name??''),'Kirim',step('transfers',t,'dispatch',none),'','Stok di lokasi asal berkurang sekarang dan barang tercatat dalam perjalanan.');
+    case 'receive':if(!t)return;return sheet('Terima barang','Catat penerimaan',step('transfers',t,'receive',v=>({quantity:Number(v.quantity)})),qty('tr-rcv','quantity','Jumlah diterima'),'Sisa dalam perjalanan: '+(t.quantity-t.received)+'. Pengirim tidak dapat mencatat penerimaan.');
+    case 'report':if(!t)return;return sheet('Laporkan selisih','Kirim laporan',step('transfers',t,'report',v=>({quantity:Number(v.quantity)})),qty('tr-rep','quantity','Jumlah belum ditemukan'),'Laporan dicatat di riwayat; stok tidak berubah dan sisa tetap dalam perjalanan.');
     case 'count-add':return sheet('Mulai opname','Mulai',v=>post(base('counts'),{...v.meta,expectedRevision:0,locationId:v.locationId}),field('Lokasi','ct-loc',select('ct-loc','locationId',locationOptions())));
-    case 'count-record':return sheet('Catat hitungan fisik','Simpan hitungan',step('counts',c,'record',v=>({itemId:v.itemId,counted:Number(v.counted)})),
+    case 'count-record':if(!c)return;return sheet('Catat hitungan fisik','Simpan hitungan',step('counts',c,'record',v=>({itemId:v.itemId,counted:Number(v.counted)})),
       field('Barang','ct-item',select('ct-item','itemId',itemOptions(false)))+qty('ct-n','counted','Jumlah terhitung',0),'Server membandingkan dengan saldo buku saat ini. Menghitung ulang barang yang sama mengganti hitungan sebelumnya.');
-    case 'count-submit':return sheet('Ajukan opname','Ajukan',step('counts',c,'submit',none),'','Setelah diajukan, hitungan tidak dapat diubah. Penyetuju harus orang lain dari penghitung.');
-    case 'count-cancel':return sheet('Batalkan opname','Batalkan opname',step('counts',c,'cancel',none),'','Stok tidak berubah.');
-    case 'count-approve':return sheet('Setujui opname','Setujui',step('counts',c,'approve',none),'','Selisih dicatat sebagai penyesuaian stok. Jika stok bergerak setelah dihitung, persetujuan ditolak dan barang perlu dihitung ulang.');
-    case 'count-reject':return sheet('Tolak opname','Tolak',step('counts',c,'reject',none),'','Stok tidak berubah.');
+    case 'count-submit':if(!c)return;return sheet('Ajukan opname','Ajukan',step('counts',c,'submit',none),'','Setelah diajukan, hitungan tidak dapat diubah. Penyetuju harus orang lain dari penghitung.');
+    case 'count-cancel':if(!c)return;return sheet('Batalkan opname','Batalkan opname',step('counts',c,'cancel',none),'','Stok tidak berubah.');
+    case 'count-approve':if(!c)return;return sheet('Setujui opname','Setujui',step('counts',c,'approve',none),'','Selisih dicatat sebagai penyesuaian stok. Jika stok bergerak setelah dihitung, persetujuan ditolak dan barang perlu dihitung ulang.');
+    case 'count-reject':if(!c)return;return sheet('Tolak opname','Tolak',step('counts',c,'reject',none),'','Stok tidak berubah.');
     case 'loan-add':return sheet('Ajukan pinjaman','Kirim pengajuan',v=>post(base('loans'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:v.locationId,quantity:Number(v.quantity),dueOn:v.dueOn}),
       field('Barang','ln-item',select('ln-item','itemId',itemOptions(true)))+field('Lokasi','ln-loc',select('ln-loc','locationId',locationOptions()))+qty('ln-qty')+field('Kembali paling lambat','ln-due','<input id="ln-due" name="dueOn" class="ui-input" type="date" required>'));
-    case 'loan-approve':return sheet('Setujui pinjaman','Setujui',step('loans',l,'approve',none),'','Peminjam tidak dapat menyetujui pinjamannya sendiri.');
-    case 'loan-reject':return sheet('Tolak pinjaman','Tolak',step('loans',l,'reject',none));
-    case 'loan-cancel':return sheet('Batalkan pinjaman','Batalkan pinjaman',step('loans',l,'cancel',none),'','Hanya peminjam yang dapat membatalkan.');
-    case 'loan-checkout':return sheet('Keluarkan barang','Keluarkan',step('loans',l,'checkout',none),'','Stok di lokasi berkurang sekarang.');
-    case 'loan-return':return sheet('Terima kembali dan periksa','Simpan pemeriksaan',step('loans',l,'return',v=>({good:Number(v.good),damaged:Number(v.damaged),lost:Number(v.lost)})),
+    case 'loan-approve':if(!l)return;return sheet('Setujui pinjaman','Setujui',step('loans',l,'approve',none),'','Peminjam tidak dapat menyetujui pinjamannya sendiri.');
+    case 'loan-reject':if(!l)return;return sheet('Tolak pinjaman','Tolak',step('loans',l,'reject',none));
+    case 'loan-cancel':if(!l)return;return sheet('Batalkan pinjaman','Batalkan pinjaman',step('loans',l,'cancel',none),'','Hanya peminjam yang dapat membatalkan.');
+    case 'loan-checkout':if(!l)return;return sheet('Keluarkan barang','Keluarkan',step('loans',l,'checkout',none),'','Stok di lokasi berkurang sekarang.');
+    case 'loan-return':if(!l)return;return sheet('Terima kembali dan periksa','Simpan pemeriksaan',step('loans',l,'return',v=>({good:Number(v.good),damaged:Number(v.damaged),lost:Number(v.lost)})),
       qty('ln-good','good','Kembali baik',0)+qty('ln-dmg','damaged','Kembali rusak',0)+qty('ln-lost','lost','Hilang',0),'Belum kembali: '+(l.quantity-l.good-l.damaged-l.lost)+'. Barang baik dan rusak kembali ke stok; yang hilang tidak.');
   }
 }
@@ -281,7 +297,7 @@ function render(){
 }
 async function refresh(){
   const mine=++seq;
-  if(tab==='stok'){await loadLedger();}else if(FLOWS[tab]){await loadFlow(tab);}else{await Promise.all([loadLocations(),all(base('items'),'items').then(rows=>{items=rows;})]);}
+  if(tab==='stok'){await loadLedger(false,mine);}else if(FLOWS[tab]){await loadFlow(tab);}else{await Promise.all([loadLocations(),all(base('items'),'items').then(rows=>{items=rows;})]);}
   if(mine===seq)render();
 }
 async function load(){
@@ -300,7 +316,7 @@ async function load(){
       if(!tabs().some(([k])=>k===tab))tab='stok';
     }
     if(mine!==seq)return;
-    items=rows;await loadLedger();if(FLOWS[tab])await loadFlow(tab);render();
+    items=rows;await loadLedger(false,mine);if(FLOWS[tab])await loadFlow(tab);if(mine===seq)render();
   }catch(error){
     if(mine!==seq)return;
     if([401,403].includes(error.status))return denied();
@@ -310,29 +326,30 @@ async function load(){
 }
 root.addEventListener('change',async e=>{
   const key=e.target.dataset?.pick;if(!key)return;
-  pick[key]=e.target.value;ledger=null;render();await loadLedger();render();
+  const mine=++seq;
+  pick[key]=e.target.value;ledger=null;render();await loadLedger(false,mine);if(mine!==seq)return;render();
   document.getElementById(key==='itemId'?'pick-item':'pick-loc')?.focus();
 });
 root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadLedger();render();document.getElementById('inv-tab-'+tab)?.focus();return;}
+  if(t.dataset.tab){const mine=++seq;tab=t.dataset.tab;history.replaceState(null,'','#'+tab);if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadLedger(false,mine);if(mine!==seq)return;render();document.getElementById('inv-tab-'+tab)?.focus();return;}
   if(t.dataset.flow)return flowAction(t.dataset.flow,t.dataset.id);
   const act=t.dataset.act,byId=list=>list.find(x=>x.id===t.dataset.id);
   if(act==='retry')return void load();
   if(act==='loc-add')return locationSheet(null);
-  if(act==='loc-child')return locationSheet(byId(locations));
-  if(act==='loc-archive')return archiveLocation(byId(locations));
+  if(act==='loc-child'){const l=byId(locations);if(l)return locationSheet(l);return;}
+  if(act==='loc-archive'){const l=byId(locations);if(l)return archiveLocation(l);return;}
   if(act==='item-add')return itemSheet();
-  if(act==='item-archive')return archiveItem(byId(items));
-  if(act==='item-stock'){pick.itemId=t.dataset.id;tab='stok';history.replaceState(null,'','#stok');await loadLedger();render();return;}
+  if(act==='item-archive'){const i=byId(items);if(i)return archiveItem(i);return;}
+  if(act==='item-stock'){const mine=++seq;pick.itemId=t.dataset.id;ledger=null;tab='stok';history.replaceState(null,'','#stok');render();await loadLedger(false,mine);if(mine===seq)render();return;}
   if(act==='stock-in')return inSheet();
   if(act==='stock-out')return outSheet();
-  if(act==='stock-more'){await loadLedger(true);render();}
+  if(act==='stock-more'){if(t.disabled)return;const mine=++seq;t.disabled=true;t.textContent='Memuat…';await loadLedger(true,mine);if(mine===seq)render();}
 });
 tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'stok';
 // Back/forward and links that change only the hash switch the tab without a page reload.
 addEventListener('hashchange',async()=>{
   const next=location.hash.slice(1);if(!tabs().some(([k])=>k===next)||next===tab||!org)return;
-  tab=next;if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadLedger();render();
+  const mine=++seq;tab=next;if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadLedger(false,mine);if(mine===seq)render();
 });
 void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id??'';await load();},{onDenied:()=>denied()});

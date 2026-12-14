@@ -14,7 +14,7 @@ body.ui-auth-page[data-auth-screen] main,
 body.ui-auth-page.msa-registration main,
 body.mentor-account main:has(#account-login:not([hidden])){
   max-width:none;margin:calc(var(--auth-photo) - 36px) 0 0;padding:32px 20px calc(32px + env(safe-area-inset-bottom));
-  min-height:calc(100vh - var(--auth-photo) + 36px);background:var(--surface-200);color:var(--ink);border-radius:36px 36px 0 0;
+  min-height:calc(100vh - var(--auth-photo) + 36px);min-height:calc(100dvh - var(--auth-photo) + 36px);background:var(--surface-200);color:var(--ink);border-radius:36px 36px 0 0;
   box-shadow:0 -8px 24px rgba(35,31,32,.12)}
 body.mentor-account:has(#account-login:not([hidden])) main>header{margin:0}
 
@@ -104,7 +104,7 @@ body.ui-auth-page[data-auth-screen] #portal-login,body.ui-auth-page #registratio
 .ui-auth.ui-auth .ui-auth__tips a{display:inline-flex;align-items:center;min-height:48px;color:var(--accent-3-text);font:var(--type-button);font-size:16px}
 
 /* ---------- Pemulihan (permintaan) ---------- */
-body.account-recovery.ui-root{min-height:100vh}
+body.account-recovery.ui-root{min-height:100vh;min-height:100dvh}
 body.account-recovery.ui-root main{max-width:640px;padding:24px 20px 48px}
 body.account-recovery.ui-root #recovery-brand{margin-bottom:16px}
 body.account-recovery.ui-root main>h1{font:var(--type-greeting);margin:8px 0 12px;letter-spacing:0}
@@ -139,7 +139,7 @@ body.account-recovery.ui-root #recovery-review legend+*{clear:both}
 body.account-recovery.ui-root #recovery-back{min-height:var(--control)}
 body.account-recovery.ui-root #recovery-review select.ui-select{min-height:var(--control);border-radius:var(--radius-pill)}
 body.account-recovery.ui-root #recovery-review .check{margin:0}
-body.account-recovery.ui-root dialog.ui-auth__dialog{width:100%;max-width:560px;max-height:90vh;overflow:auto;margin:auto auto 0;padding:var(--space-5) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));border:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;background:var(--surface-100);color:var(--ink);box-shadow:none}
+body.account-recovery.ui-root dialog.ui-auth__dialog{width:100%;max-width:560px;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;margin:auto auto 0;padding:var(--space-5) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));border:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;background:var(--surface-100);color:var(--ink);box-shadow:none}
 body.account-recovery.ui-root dialog.ui-auth__dialog::before{content:"";display:block;width:40px;height:4px;margin:0 auto var(--space-4);border-radius:var(--radius-pill);background:var(--control-border)}
 body.account-recovery.ui-root dialog.ui-auth__dialog::backdrop{background:rgba(35,31,32,.55)}
 body.account-recovery.ui-root dialog.ui-auth__dialog h2{margin:0 0 12px}
@@ -159,7 +159,7 @@ body.account-recovery.ui-root dialog.ui-auth__dialog .ui-btn-group>.ui-btn--prim
 @media (min-width:900px){
   body.ui-auth-page #portal-welcome .msa-visual,
   body.ui-auth-page.msa-registration .msa-visual,
-  body.mentor-account #account-login .msa-visual{height:100vh;bottom:0}
+  body.mentor-account #account-login .msa-visual{height:100vh;height:100dvh;bottom:0}
   body.ui-auth-page[data-auth-screen] main,
   body.ui-auth-page.msa-registration main,
   body.mentor-account main:has(#account-login:not([hidden])){

@@ -48,28 +48,34 @@ try{
     status:'active',revision:1,accountRevision,identityRevision,validFrom:Date.now()-60000,validUntil:Date.now()+300*86400000,authority:'superadmin',grantorUid:f.uid});
 
   // Start page with one button per demo account. Passwords stay in this process; the page only posts a role name.
-  const roles={pengelola:'Semua gudang, barang dan lokasi. Dapat mengajukan pinjaman.',penyetuju:'Menyetujui pinjaman kabel yang menunggu. Peminjam tidak dapat menyetujui sendiri.',
-    kustodian:'Hanya Gudang Kastil dan Rak A: catat stok, buat opname, keluarkan proyektor yang sudah disetujui.'};
+  const roles=[
+    {key:'kustodian',badge:'Fokus K49 · Kustodian',variant:'primary',text:'Hanya Gudang Kastil dan Rak A: catat stok, buat opname, keluarkan proyektor yang sudah disetujui.'},
+    {key:'pengelola',badge:'Akses penuh organisasi',variant:'secondary',text:'Semua gudang, barang dan lokasi. Dapat mengelola katalog dan mengajukan pinjaman.'},
+    {key:'penyetuju',badge:'Pemisahan tugas',variant:'gray',text:'Menyetujui pinjaman kabel yang menunggu. Peminjam tidak dapat menyetujui sendiri.'}
+  ];
   const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   let start='';
-  const page=()=>'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demo Inventaris · ABC MSA</title>'
+  const page=()=>'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff"><meta name="color-scheme" content="light"><title>Demo Inventaris · ABC MSA</title><link rel="icon" href="'+f.portalBase+'/icon.svg">'
     +['msa-tokens','msa-components'].map(n=>'<link rel="stylesheet" href="'+f.portalBase+'/ui/'+n+'.css">').join('')
-    +'<style>body{margin:0;padding:24px 16px;font-family:system-ui,sans-serif}main{max-width:560px;margin:0 auto}form{margin:0 0 16px}button.ui-btn{width:100%;min-height:56px;height:auto;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 20px;border-radius:16px;text-align:left;white-space:normal}small{display:block;font-size:.95em;font-weight:400;line-height:1.4}</style></head>'
-    +'<body class="ui-root"><main><h1>Demo Inventaris</h1><p>Data fiktif. Pilih peran untuk masuk. Untuk berganti peran, kembali ke halaman ini lalu pilih peran lain.</p>'
-    +Object.entries(roles).map(([key,text])=>'<form method="post" action="/masuk/'+key+'"><button type="submit" class="ui-btn ui-btn--primary">Masuk sebagai '+esc(names[key])+'<small>'+esc(text)+'</small></button></form>').join('')
-    +'<p>Tutup demo dengan menekan Enter di jendela hitam Demo Inventaris.</p></main></body></html>';
+    +'<style>body{margin:0;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(32px + env(safe-area-inset-bottom,0px));background:var(--surface-200);color:var(--ink);font:var(--type-body)}main{max-width:560px;margin:0 auto;display:grid;gap:var(--space-4)}h1{font:var(--type-greeting);margin:0}.demo-lead{margin:0;color:var(--ink-muted)}.demo-cards{display:grid;gap:var(--space-3)}.demo-card{display:grid;gap:var(--space-3);padding:var(--space-5);border-radius:var(--radius-xl);background:var(--surface-soft)}.demo-card__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}.demo-card__name{font:var(--type-title);margin:0}.demo-card__desc{margin:0;color:var(--ink-muted);font:var(--type-caption)}.demo-card form{margin:0}.demo-card .ui-btn{width:100%}.demo-card .ui-btn--gray{background:var(--surface-100);border-color:var(--control-border)}.demo-foot{margin:0;font:var(--type-caption);color:var(--ink-muted)}</style></head>'
+    +'<body class="ui-root"><main><div class="ui-banner" role="note"><span class="ui-banner__text">Demo lokal terisolasi · data fiktif sementara</span></div><header><h1>Demo Inventaris</h1><p class="demo-lead">Pilih peran untuk langsung masuk. Untuk berganti peran, kembali ke halaman ini lalu pilih peran lain.</p></header><section class="demo-cards" aria-label="Pilihan peran demo">'
+    +roles.map(({key,badge,variant,text})=>'<article class="demo-card"><div class="demo-card__head"><h2 class="demo-card__name">'+esc(names[key])+'</h2><span class="ui-badge '+(variant==='primary'?'ui-badge--draft':'ui-badge--published')+'">'+esc(badge)+'</span></div><p class="demo-card__desc">'+esc(text)+'</p><form method="post" action="/masuk/'+key+'"><button type="submit" class="ui-btn ui-btn--'+variant+'">Masuk sebagai '+esc(names[key])+'</button></form></article>').join('')
+    +'</section><p class="demo-foot">Tutup demo dengan menekan Enter atau Ctrl+C di jendela Demo Inventaris.</p></main></body></html>';
   const helper=createServer(async(req,res)=>{
     try{
-      if(req.method==='GET'&&req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(page());}
+      if(['GET','HEAD'].includes(req.method)&&req.url==='/'){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline' "+f.portalBase+"; font-src "+f.portalBase+"; img-src "+f.portalBase+"; form-action 'self' "+f.portalBase+"; base-uri 'none'; frame-ancestors 'none'"});
+        return res.end(req.method==='HEAD'?undefined:page());
+      }
       const key=/^\/masuk\/(pengelola|penyetuju|kustodian)$/.exec(req.url)?.[1];
       // Only this start page may trigger a demo login.
       if(req.method!=='POST'||!key||req.headers.origin!==start){res.writeHead(404);return res.end();}
       const {username,password}=people[key];
       const r=await fetch(f.portalBase+'/api/portal/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:f.portalBase,'X-MSA-Portal':'1'},body:JSON.stringify({username,password})});
-      const cookie=r.headers.get('set-cookie');
-      if(r.status!==200||!cookie){res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Login demo gagal. Tutup lalu jalankan ulang Demo Inventaris.');}
+      const cookies=typeof r.headers.getSetCookie==='function'?r.headers.getSetCookie():[r.headers.get('set-cookie')].filter(Boolean);
+      if(r.status!==200||!cookies.length){res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff'});return res.end('Login demo gagal. Tutup lalu jalankan ulang Demo Inventaris.');}
       // The portal cookie is host-scoped (port is part of its name), so it is valid for the portal on the same host.
-      res.writeHead(303,{'Set-Cookie':cookie,Location:f.portalBase+'/msa-inventory.html'});res.end();
+      res.writeHead(303,{'Set-Cookie':cookies.length===1?cookies[0]:cookies,Location:f.portalBase+'/msa-inventory.html','Cache-Control':'no-store'});res.end();
     }catch{res.writeHead(500);res.end();}
   });
   helper.listen(0,'127.0.0.1');await once(helper,'listening');t.after(()=>new Promise(resolve=>{helper.close(resolve);helper.closeAllConnections();}));
@@ -81,5 +87,10 @@ try{
   for(const [key,account] of Object.entries(people))console.log('  '+names[key].padEnd(22)+' username: '+account.username+'   kata sandi: '+account.password);
   console.log('');
   const rl=createInterface({input:process.stdin,output:process.stdout});
-  await rl.question('Tekan Enter untuk menutup demo… ');rl.close();
+  const abort=new AbortController();
+  const stopWait=()=>abort.abort();
+  process.once('SIGINT',stopWait);process.once('SIGTERM',stopWait);
+  try{await rl.question('Tekan Enter untuk menutup demo… ',{signal:abort.signal});}
+  catch(error){if(error?.name!=='AbortError'&&error?.code!=='ERR_USE_AFTER_CLOSE')throw error;}
+  finally{process.removeListener('SIGINT',stopWait);process.removeListener('SIGTERM',stopWait);rl.close();}
 }finally{await close();}

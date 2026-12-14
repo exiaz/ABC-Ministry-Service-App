@@ -50,7 +50,12 @@
   --shadow-float:0 8px 24px rgba(35,31,32,.18);
 
 }
-.ui-root,body.mentor-account{background:var(--surface-200);color:var(--ink);font:var(--type-body)}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+.ui-root,body.mentor-account{background:var(--surface-200);color:var(--ink);font:var(--type-body);color-scheme:light}
+.ui-root ::selection,body.mentor-account ::selection{background:var(--accent-yellow);color:var(--ink)}
+.ui-root :is(input,textarea),body.mentor-account :is(input,textarea){caret-color:var(--primary)}
+.ui-root :is(button,a,[role="button"],summary),body.mentor-account :is(button,a,[role="button"],summary){touch-action:manipulation}
+.ui-root :is(button,[role="button"],summary),body.mentor-account :is(button,[role="button"],summary){user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .ui-root .ui-label-caps,.ui-tokens .ui-label-caps{text-transform:none}
 .ui-root .ui-hero__body{background:var(--surface-100)}
 .ui-root :is(.ui-input,.ui-select){min-height:var(--field-height)}

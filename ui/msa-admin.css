@@ -38,16 +38,18 @@ body.ui-admin .grid>*{min-width:0}
 /* Tombol: bawaan = utama; .secondary/.quiet/.btn polos = sekunder; .btn.danger = utama (konfirmasi tetap di dialog) */
 body.ui-admin.ui-admin.ui-admin :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);margin:var(--space-2) var(--space-2) var(--space-2) 0;padding:0 var(--space-5);border:2px solid transparent;border-radius:var(--radius-pill);background:var(--primary);color:var(--on-primary);font:var(--type-button);box-shadow:none;text-decoration:none;cursor:pointer}
 body.ui-admin.ui-admin.ui-admin :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip):focus-visible{box-shadow:0 0 0 2px var(--surface-100)}
-body.ui-admin.ui-admin.ui-admin :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip):hover{background:var(--primary-hover)}
 body.ui-admin.ui-admin.ui-admin :is(button.secondary,button.quiet,button.btn,a.btn):not(.primary,.danger,.ui-btn){background:var(--surface-100);color:var(--ink);border:1.5px solid var(--control-border)}
-body.ui-admin.ui-admin.ui-admin :is(button.secondary,button.quiet,button.btn,a.btn):not(.primary,.danger,.ui-btn):hover{background:var(--surface-soft)}
+@media (hover:hover) and (pointer:fine){
+  body.ui-admin.ui-admin.ui-admin :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip):hover{background:var(--primary-hover)}
+  body.ui-admin.ui-admin.ui-admin :is(button.secondary,button.quiet,button.btn,a.btn):not(.primary,.danger,.ui-btn):hover{background:var(--surface-soft)}
+}
 body.ui-admin.ui-admin.ui-admin button:disabled:not(.ui-btn){background:var(--disabled-bg);color:var(--disabled-ink);border-color:transparent;opacity:1;cursor:not-allowed}
 body.ui-admin summary{display:flex;align-items:center;min-height:var(--control);cursor:pointer;font:var(--type-button);color:var(--primary)}
 body.ui-admin details{margin:var(--space-3) 0}
 body.ui-admin a:not(.btn,.ui-btn){color:var(--accent-3-text)}
 
 /* Dialog konfirmasi */
-body.ui-admin dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:var(--space-5);border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink);box-shadow:var(--shadow-float)}
+body.ui-admin dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:var(--space-5);border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink);box-shadow:var(--shadow-float)}
 body.ui-admin dialog::backdrop{background:rgba(35,31,32,.45)}
 body.ui-admin dialog :is(h2,h3){margin-top:0}
 body.ui-admin.ui-admin.ui-admin.ui-admin dialog button{display:flex;width:100%;margin:var(--space-3) 0 0}
@@ -123,7 +125,7 @@ body.a1-users pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:var(--spac
 
 /* U6b: tinjauan identitas, pemulihan, migrasi, studio visual: pola bersama */
 body.ui-admin.ui-admin.ui-admin dialog :is([id$="cancel"],[id$="dismiss"],[id$="back"]){background:var(--surface-soft);color:var(--ink);border-color:transparent}
-body.ui-admin.ui-admin.ui-admin dialog :is([id$="cancel"],[id$="dismiss"],[id$="back"]):hover{background:var(--line)}
+@media (hover:hover) and (pointer:fine){body.ui-admin.ui-admin.ui-admin dialog :is([id$="cancel"],[id$="dismiss"],[id$="back"]):hover{background:var(--line)}}
 body.ui-admin :is(.review-toolbar){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
 body.ui-admin .review-toolbar h2{margin:var(--space-3) 0}
 body.ui-admin :is(#queue,#recovery-queue){gap:var(--space-3) var(--space-4);margin:var(--space-3) 0}

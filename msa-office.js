@@ -6,7 +6,10 @@ const root=document.getElementById('partners-root'),API='/api/stage9a/';
 const STATUS={present:['Hadir','circle-check','published'],review:['Perlu ditinjau','circle-alert','draft'],accepted:['Diterima','check','published'],rejected:['Ditolak','circle-x','cancelled']};
 const FLAG={'outside-radius':'di luar radius kantor','low-accuracy':'akurasi lokasi rendah','no-location':'tanpa lokasi','no-site':'titik kantor belum diatur'};
 const NOTICE_KEY='msa-office-notice';
-let org='',tab='saya',mine=null,queue=null,sites=null,exceptions=null,policy=null,reviewer=false,seq=0;
+let org='',uid='',tab='saya',mine=null,queue=null,sites=null,exceptions=null,policy=null,reviewer=false,seq=0;
+const noticeKey=()=>NOTICE_KEY+(uid?':'+uid:'');
+const noticeAccepted=()=>{try{return Boolean(policy?.noticeVersion)&&localStorage.getItem(noticeKey())===policy.noticeVersion;}catch{return false;}};
+const saveNotice=()=>{try{if(policy?.noticeVersion)localStorage.setItem(noticeKey(),policy.noticeVersion);}catch{/* Penyimpanan lokal tidak tersedia. */}};
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/office-'+resource;
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now());
 const clock=at=>at?new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(at):'—';
@@ -48,35 +51,38 @@ const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-fie
 const reasonField=hint=>field('Alasan','of-reason','<textarea id="of-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="2"></textarea>',hint);
 // requestId tetap selama satu lembar terbuka, sehingga kirim ulang memakai pengajuan yang sama.
 function openSheet({title,text='',fields='',label,send}){
-  const requestId=crypto.randomUUID();
+  const requestId=crypto.randomUUID(),opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
-  d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>d.remove());
+  let saving=false;
+  d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
+  d.addEventListener('click',e=>{if(!saving&&e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
   const form=d.querySelector('form');
   form.addEventListener('submit',async e=>{
-    e.preventDefault();
+    e.preventDefault();if(saving)return;
     const err=form.querySelector('.ptn-err'),button=form.querySelector('[type=submit]');
-    err.hidden=true;button.disabled=true;
+    saving=true;err.hidden=true;button.disabled=true;button.textContent='Menyimpan…';form.setAttribute('aria-busy','true');
     try{
       const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
       const body=await send(values,{requestId,confirmed:true,reason:values.reason});
       if(body.error){err.textContent=body.error;err.hidden=false;return;}
       const {response,data}=await post(body.path,body.value);
-      if(response.ok){d.close();toast(body.done?.(data)??label+' berhasil.');await refresh();}
-      else if(response.status===409){d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
+      if(response.ok){body.afterOk?.(data);saving=false;d.close();toast(body.done?.(data)??label+' berhasil.');await refresh();}
+      else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
       else{err.textContent=failText(response,data);err.hidden=false;}
     }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
-    finally{button.disabled=false;}
+    finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
   });
   document.body.append(d);d.showModal();return d;
 }
 function infoDialog(title,text){
+  const opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<div class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2><p class="ptn-text">'+uiEsc(text)+'</p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--primary" data-close>Tutup</button></div></div>';
   d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>d.remove());
+  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
   document.body.append(d);d.showModal();
 }
 // Lokasi diambil sekali, atas tindakan staf; tidak ada watchPosition atau pelacakan latar belakang.
@@ -88,18 +94,18 @@ function locate(){
 }
 const resultText=data=>data?.status==='review'?'Tercatat, perlu ditinjau supervisor ('+data.flags.map(f=>FLAG[f]??f).join(', ')+').':'Tercatat. Status: Hadir.';
 function stepSheet(record){
-  const out=!!record,accepted=localStorage.getItem(NOTICE_KEY)===policy?.noticeVersion;
+  const out=!!record,accepted=noticeAccepted();
   openSheet({title:out?'Check-out':'Check-in',label:out?'Check-out sekarang':'Check-in sekarang',
     text:'Lokasi perangkat diambil satu kali saat Anda menekan tombol. Jam yang dicatat adalah jam server.',
     fields:out||accepted?'':'<div class="ui-banner" role="note">'+uiIcon('map-pin')+'<p class="ui-banner__text" id="of-notice">'+uiEsc(policy?.notice??'')+'</p></div>'
       +'<div class="ui-field"><label class="ptn-check"><input type="checkbox" name="notice" required aria-describedby="of-notice"> Saya sudah membaca pemberitahuan privasi lokasi.</label></div>',
     send:async(v,meta)=>{
+      if(!out&&!policy?.noticeVersion)return {error:'Pemberitahuan privasi belum dimuat. Muat ulang halaman lalu coba lagi.'};
       const point=await locate();
       if(!point&&!confirm('Lokasi tidak dapat diambil. Tetap catat tanpa lokasi? Absensi akan ditinjau supervisor.'))return {error:'Izinkan akses lokasi di browser, lalu coba lagi.'};
-      if(!out)localStorage.setItem(NOTICE_KEY,policy.noticeVersion);
       const reason=out?'Check-out kantor':'Check-in kantor';
       return out?{path:base('attendance')+'/'+encodeURIComponent(record.id),value:{...meta,reason,expectedRevision:record.revision,action:'check-out',...(point??{})},done:resultText}
-        :{path:base('attendance'),value:{...meta,reason,expectedRevision:0,privacyNotice:policy.noticeVersion,...(point??{})},done:resultText};
+        :{path:base('attendance'),value:{...meta,reason,expectedRevision:0,privacyNotice:policy.noticeVersion,...(point??{})},afterOk:saveNotice,done:resultText};
     }});
 }
 const stepText=(label,step)=>step?label+' '+clock(step.at)+(step.distanceM!==undefined?' · ± '+step.distanceM+' m':'')+(step.exceptionId?' · pengecualian':'')+(step.flags?.length?' · '+step.flags.map(f=>FLAG[f]??f).join(', '):''):label+' —';
@@ -110,7 +116,7 @@ const recordCard=(r,actions='',who='')=>'<li class="ui-card ptn-card"><span clas
   +(r.correction?'<span class="ptn-card__meta">'+uiEsc('Koreksi: '+r.correction.reason)+'</span>':'')
   +(r.review?'<span class="ptn-card__meta">'+uiEsc('Catatan tinjauan: '+r.review.note)+'</span>':'')
   +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
-const act=(name,id,label,primary)=>'<button type="button" class="ui-btn '+(primary?'ui-btn--primary':'ui-btn--gray')+'" data-act="'+name+'" data-id="'+uiEsc(id)+'">'+uiEsc(label)+'</button>';
+const act=(name,id,label,primary=false,sr='')=>'<button type="button" class="ui-btn '+(primary?'ui-btn--primary':'ui-btn--gray')+'" data-act="'+name+'" data-id="'+uiEsc(id)+'">'+uiEsc(label)+(sr?'<span class="ui-sr-only"> '+uiEsc(sr)+'</span>':'')+'</button>';
 
 function minePanel(){
   if(!mine)return spinner;
@@ -138,7 +144,7 @@ function sitesPanel(){
   return '<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="site-add">'+uiIcon('plus')+'Tambah titik kantor</button></div>'
     +(sites.rows.length?'<ul class="ptn-list">'+sites.rows.map(s=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(s.name)+'</strong>'
       +(s.status==='active'?'<span class="ui-badge ui-badge--published">'+uiIcon('check')+'Aktif</span>':'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+'Diarsipkan</span>')+'</span>'
-      +'<span class="ptn-card__meta">Radius '+s.radiusM+' m</span><div class="ptn-actions">'+act('site-edit',s.id,'Ubah<span class="ui-sr-only"> '+uiEsc(s.name)+'</span>')+'</div></li>').join('')+'</ul>'
+      +'<span class="ptn-card__meta">Radius '+s.radiusM+' m</span><div class="ptn-actions">'+act('site-edit',s.id,'Ubah',false,s.name)+'</div></li>').join('')+'</ul>'
       :stateHtml('Belum ada titik kantor','Tambah titik kantor agar jarak check-in dapat diperiksa.'));
 }
 function siteSheet(s){
@@ -165,7 +171,7 @@ function exceptionsPanel(){
     +(exceptions.rows.length?'<ul class="ptn-list">'+[...exceptions.rows].sort((a,b)=>b.validUntil-a.validUntil).map(x=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(exceptions.people?.[x.uid]??'Akun')+'</strong>'
       +(live(x)?'<span class="ui-badge ui-badge--published">'+uiIcon('check')+'Berlaku</span>':x.status==='revoked'?'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+'Dicabut</span>':'<span class="ui-badge ui-badge--draft">'+uiIcon('history')+(now<x.validFrom?'Belum mulai':'Berakhir')+'</span>')+'</span>'
       +'<span class="ptn-card__meta">'+uiEsc(dateText(dayOf(x.validFrom))+' – '+dateText(dayOf(x.validUntil-1)))+'</span><span class="ptn-card__meta">'+uiEsc('Alasan: '+x.reason)+'</span>'
-      +(x.status==='active'&&now<x.validUntil?'<div class="ptn-actions">'+act('exc-revoke',x.id,'Cabut<span class="ui-sr-only"> pengecualian '+uiEsc(exceptions.people?.[x.uid]??'')+'</span>')+'</div>':'')+'</li>').join('')+'</ul>'
+      +(x.status==='active'&&now<x.validUntil?'<div class="ptn-actions">'+act('exc-revoke',x.id,'Cabut',false,'pengecualian '+(exceptions.people?.[x.uid]??''))+'</div>':'')+'</li>').join('')+'</ul>'
       :stateHtml('Belum ada pengecualian','Beri pengecualian hanya bila staf memang bekerja di luar kantor.'));
 }
 async function findAccounts(q){
@@ -196,10 +202,14 @@ function exceptionSheet(){
   d.querySelector('#ex-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void find();}});
 }
 
+function availableTabs(){
+  return [...(mine?.status===403?[]:[['saya','Absensi saya']]),...(reviewer?[['tinjau','Tinjauan']]:[]),...(sites&&!sites.error?[['kantor','Titik kantor']]:[]),...(exceptions&&!exceptions.error?[['kecuali','Pengecualian']]:[])];
+}
 function render(){
   root.removeAttribute('aria-busy');
-  const tabs=[['saya','Absensi saya'],...(reviewer?[['tinjau','Tinjauan']]:[]),...(sites&&!sites.error?[['kantor','Titik kantor']]:[]),...(exceptions&&!exceptions.error?[['kecuali','Pengecualian']]:[])];
-  if(!tabs.some(([k])=>k===tab))tab='saya';
+  const tabs=availableTabs();
+  if(!tabs.length)return denied();
+  if(!tabs.some(([k])=>k===tab))tab=tabs[0][0];
   root.innerHTML=head()+(tabs.length>1?'<div class="ui-tabs" role="tablist" aria-label="Bagian absensi kantor">'+tabs.map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="of-tab-'+k+'" aria-controls="of-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>':'')
     +'<div id="of-panel"'+(tabs.length>1?' role="tabpanel" aria-labelledby="of-tab-'+tab+'"':'')+'>'+(tab==='tinjau'?queuePanel():tab==='kantor'?sitesPanel():tab==='kecuali'?exceptionsPanel():minePanel())+'</div>';
 }
@@ -221,26 +231,31 @@ root.addEventListener('click',async e=>{
   if(a==='retry')return void refresh();
   if(a==='step')return stepSheet(r??null);
   if(a==='notice')return infoDialog('Pemberitahuan privasi lokasi',policy?.notice??'');
-  if(a==='correct')return openSheet({title:'Ajukan koreksi absensi',label:'Ajukan',text:'Tulis apa yang perlu dikoreksi (misalnya lupa check-out atau rapat di luar kantor). Supervisor akan meninjau; catatan lama tetap tersimpan.',fields:reasonField('Minimal 5 huruf.'),
-    send:(v,meta)=>({path:base('attendance')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'request-correction'}})});
-  if(a==='accept'||a==='reject')return openSheet({title:a==='accept'?'Terima absensi':'Tolak absensi',label:a==='accept'?'Terima':'Tolak',fields:reasonField('Minimal 5 huruf. Catatan terlihat oleh staf.'),
-    send:(v,meta)=>({path:base('attendance')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'review',outcome:a==='accept'?'accepted':'rejected'}})});
+  if(a==='correct'){if(!r)return;return openSheet({title:'Ajukan koreksi absensi',label:'Ajukan',text:'Tulis apa yang perlu dikoreksi (misalnya lupa check-out atau rapat di luar kantor). Supervisor akan meninjau; catatan lama tetap tersimpan.',fields:reasonField('Minimal 5 huruf.'),
+    send:(v,meta)=>({path:base('attendance')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'request-correction'}})});}
+  if(a==='accept'||a==='reject'){if(!r)return;return openSheet({title:a==='accept'?'Terima absensi':'Tolak absensi',label:a==='accept'?'Terima':'Tolak',fields:reasonField('Minimal 5 huruf. Catatan terlihat oleh staf.'),
+    send:(v,meta)=>({path:base('attendance')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'review',outcome:a==='accept'?'accepted':'rejected'}})});}
   if(a==='leave')return openSheet({title:'Ajukan izin, sakit atau cuti',label:'Ajukan',text:'Supervisor akan meninjau pengajuan ini. Satu tanggal hanya dapat memuat satu catatan.',
     fields:field('Tanggal','lv-date','<input id="lv-date" name="date" class="ui-input" type="date" required value="'+today()+'">')
       +field('Jenis','lv-type','<select id="lv-type" name="leaveType" class="ui-select"><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="cuti">Cuti</option></select>')
       +reasonField('Minimal 5 huruf. Terlihat oleh supervisor.'),
     send:(v,meta)=>({path:base('attendance'),value:{...meta,expectedRevision:0,action:'leave',date:v.date,leaveType:v.leaveType}})});
   if(a==='exc-add')return exceptionSheet();
-  if(a==='exc-revoke'){const x=exceptions.rows.find(y=>y.id===id);return openSheet({title:'Cabut pengecualian',label:'Cabut',text:'Absensi berikutnya kembali diperiksa radius dan lokasinya.',fields:reasonField('Minimal 5 huruf.'),
+  if(a==='exc-revoke'){const x=exceptions?.rows?.find(y=>y.id===id);if(!x)return;return openSheet({title:'Cabut pengecualian',label:'Cabut',text:'Absensi berikutnya kembali diperiksa radius dan lokasinya.',fields:reasonField('Minimal 5 huruf.'),
     send:(v,meta)=>({path:base('exceptions')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'revoke'}})});}
   if(a==='site-add')return siteSheet(null);
-  if(a==='site-edit')return siteSheet(sites.rows.find(s=>s.id===id));
+  if(a==='site-edit'){const s=sites?.rows?.find(y=>y.id===id);if(s)return siteSheet(s);}
 });
 tab=['saya','tinjau','kantor','kecuali'].includes(location.hash.slice(1))?location.hash.slice(1):'saya';
-void resumeMsaSession(async()=>{
-  org=msaActiveOrganization()?.id??'';
+addEventListener('hashchange',()=>{
+  const next=location.hash.slice(1);
+  if(!org||next===tab||!availableTabs().some(([k])=>k===next))return;
+  tab=next;render();
+});
+void resumeMsaSession(async profile=>{
+  uid=profile?.uid??'';org=msaActiveOrganization()?.id??'';
   if(!org){root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Organisasi belum dipilih','Pilih organisasi di bagian atas halaman, lalu muat ulang.',{alert:true});return;}
   await loadAll();
-  if(mine?.status===403)return denied();
+  if(mine?.status===403&&!reviewer&&(!sites||sites.error)&&(!exceptions||exceptions.error))return denied();
   render();
 },{onDenied:()=>denied()});

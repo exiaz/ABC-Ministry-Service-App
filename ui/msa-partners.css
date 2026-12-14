@@ -1,5 +1,6 @@
 /* Halaman Mitra dan Jenis mitra (2A). Memakai token dan komponen Pil; dicakup body.msa-partners dan body.msa-partner-kinds. */
 :is(body.msa-partners,body.msa-partner-kinds) :is(#partners-root,#kinds-root){min-width:0}
+:is(body.msa-partners,body.msa-partner-kinds) .ui-tabs{margin-block:var(--space-3)}
 :is(body.msa-partners,body.msa-partner-kinds) .ptn-head{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)}
 :is(body.msa-partners,body.msa-partner-kinds) .ptn-title{flex:1;min-width:0}
 :is(body.msa-partners,body.msa-partner-kinds) .ptn-title h1{margin:0}
@@ -25,7 +26,7 @@
 .ptn-card{padding:0;min-width:0}
 .ptn-card__link{display:flex;flex-direction:column;gap:var(--space-1);min-height:var(--control);padding:var(--space-5);border-radius:var(--radius-xl);color:var(--ink);text-decoration:none}
 body.ui-admin .ptn-card__link:not(.ui-btn){color:var(--ink)}
-.ptn-card__link:hover{background:var(--surface-soft)}
+@media (hover:hover) and (pointer:fine){.ptn-card__link:hover{background:var(--surface-soft)}}
 .ptn-card__top{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap}
 .ptn-card__name{font:var(--type-title);overflow-wrap:anywhere}
 .ptn-card__meta{font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}

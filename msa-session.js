@@ -77,12 +77,13 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
     }
     await ready(profile,portalMarker);
     mountMsaShell(profile);
-    setTimeout(()=>{window.dispatchEvent(new Event('msa-session-ended'));clearMsaShell();document.querySelector('main').hidden=true;location.replace('/');},Math.max(0,profile.expiresAt-Date.now()));
+    const hideMain=()=>{const m=document.getElementById('admin-root')??document.querySelector('main');if(m)m.hidden=true;};
+    if(Number.isFinite(profile.expiresAt))setTimeout(()=>{window.dispatchEvent(new Event('msa-session-ended'));clearMsaShell();hideMain();location.replace('/');},Math.max(0,profile.expiresAt-Date.now()));
     const verify=async()=>{
-      try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});const allowed=r.ok&&profilePaths(await r.json()).includes(location.pathname);if(r.status===401||r.status===403||r.ok&&!allowed){window.dispatchEvent(new Event('msa-session-ended'));document.querySelector('main').hidden=true;location.replace('/');}}catch{/* Existing page requests still fail closed on connectivity loss. */}
+      try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});const allowed=r.ok&&profilePaths(await r.json()).includes(location.pathname);if(r.status===401||r.status===403||r.ok&&!allowed){window.dispatchEvent(new Event('msa-session-ended'));hideMain();location.replace('/');}}catch{/* Existing page requests still fail closed on connectivity loss. */}
     };
     window.addEventListener('focus',verify);
-    window.addEventListener('pageshow',e=>{if(e.persisted){document.querySelector('main').hidden=true;location.reload();}});
+    window.addEventListener('pageshow',e=>{if(e.persisted){hideMain();location.reload();}});
   }catch{
     // Galat jaringan/server (bukan 401/403): tampilkan keadaan galat dengan "Coba lagi" alih-alih kembali ke Beranda.
     if(hinted&&!reachable){orgPlaceholder(true);return;}
@@ -94,7 +95,7 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
 export const msaRoleLabel=role=>({superadmin:'Superadmin',admin:'Admin',pic:'Admin',volunteer:'Mentor / Volunteer'}[role]??'Akun pelayanan');
 // Kerangka bersama halaman portal: sidebar terang (desktop), navigasi bawah + FAB (ponsel), menu akun, banner pilot.
 const spriteHref='/assets/icons/ui-sprite.svg#ui-i-',createKey='msa-can-create',bannerKey='msa-pilot-banner-closed';
-const navIcons={'/':'house','/msa-events.html':'clipboard-check','/msa-stories.html':'clipboard-check','/msa-events.html#kalender':'calendar-days','/msa-core.html':'school','/msa-users.html':'users','/msa-devices.html':'list-checks','/msa-accounts.html':'users','/msa-dashboard.html':'chart-column','/identity-review.html':'user','/account-recovery.html':'history','/migration-readiness.html':'list-checks','/visual-studio.html':'file-pen','/msa-access.html':'eye','/msa-partners.html':'school','/msa-partner-kinds.html':'list-checks','/msa-assignments.html':'users','/msa-inventory.html':'map-pin','/msa-finance.html':'file-pen','/msa-office.html':'map-pin'};
+const navIcons={'/':'house','/msa-events.html':'clipboard-check','/msa-stories.html':'clipboard-check','/msa-events.html#kalender':'calendar-days','/msa-core.html':'school','/msa-users.html':'users','/msa-devices.html':'list-checks','/msa-accounts.html':'users','/msa-dashboard.html':'chart-column','/identity-review.html':'user','/account-recovery.html':'history','/migration-readiness.html':'list-checks','/visual-studio.html':'file-pen','/msa-access.html':'eye','/msa-partners.html':'school','/msa-partner-kinds.html':'list-checks','/msa-assignments.html':'users','/msa-volunteers.html':'users','/msa-recap.html':'chart-column','/msa-import.html':'file-pen','/msa-inventory.html':'list-checks','/msa-finance.html':'file-pen','/msa-office.html':'map-pin'};
 let navigationMedia,navigationMediaChange,shellCleanup,shellToken=0,createAllowed=false;
 const stored=(key,value)=>{try{if(value===undefined)return sessionStorage.getItem(key)==='1';value?sessionStorage.setItem(key,'1'):sessionStorage.removeItem(key);}catch{/* Hanya petunjuk tampilan; server tetap memeriksa izin. */}return false;};
 function icon(name,small){
@@ -240,16 +241,16 @@ export async function mountMsaShell(profile,options={}){
   const shell=document.createElement('aside');shell.id='msa-navigation';shell.className='ui-nav ui-tokens';
   const logo=document.createElement('div');logo.className='msa-shell-brand ui-nav__brand';logo.innerHTML=msaBrand();
   const nav=document.createElement('nav');nav.setAttribute('aria-label','Navigasi utama MSA');
-  const events=profile.modules.some(m=>m.href==='/msa-events.html');
+  // Modul organisasi aktif (dikirim server) ditambahkan ke modul global tanpa duplikat.
+  const navModules=[...profile.modules,...(msaActiveOrganization()?.modules??[]).filter(m=>!profile.modules.some(g=>g.href===m.href))];
+  const events=navModules.some(m=>m.href==='/msa-events.html');
   const add=(parent,item)=>parent.append(navItem(item.href,item.label,navIcons[item.href]??'info'));
   const primary=document.createElement('div');primary.className='msa-nav-primary';
   add(primary,{href:'/',label:'Beranda'});if(events){add(primary,{href:'/msa-events.html',label:'Pelayanan'});add(primary,{href:'/msa-events.html#kalender',label:'Kalender'});}nav.append(primary);
   const menu=document.createElement('details');menu.id='modul';menu.className='msa-nav-menu';
   const summary=document.createElement('summary'),summaryIcon=document.createElement('span'),summaryText=document.createElement('span');summary.className='ui-nav__item';summaryIcon.className='ui-nav__icon msa-nav-icon';summaryIcon.setAttribute('aria-hidden','true');summaryIcon.append(icon('layout-dashboard'));summaryText.textContent='Modul';summary.append(summaryIcon,summaryText);menu.append(summary);
   const panel=document.createElement('div');panel.className='msa-nav-panel';menu.append(panel);
-  const groups=[['Ruang kerja',['/msa-core.html','/msa-dashboard.html','/msa-partners.html','/msa-stories.html','/msa-assignments.html','/msa-inventory.html','/msa-finance.html','/msa-office.html']],['Pengelolaan',['/msa-users.html','/msa-devices.html','/msa-accounts.html','/identity-review.html','/account-recovery.html','/migration-readiness.html','/visual-studio.html','/msa-access.html','/msa-partner-kinds.html']]];
-  // Modul organisasi aktif (dikirim server) ditambahkan ke modul global tanpa duplikat.
-  const navModules=[...profile.modules,...(msaActiveOrganization()?.modules??[]).filter(m=>!profile.modules.some(g=>g.href===m.href))];
+  const groups=[['Ruang kerja',['/msa-core.html','/msa-dashboard.html','/msa-partners.html','/msa-stories.html','/msa-volunteers.html','/msa-assignments.html','/msa-recap.html','/msa-inventory.html','/msa-finance.html','/msa-office.html']],['Pengelolaan',['/msa-users.html','/msa-devices.html','/msa-accounts.html','/identity-review.html','/account-recovery.html','/migration-readiness.html','/visual-studio.html','/msa-access.html','/msa-partner-kinds.html','/msa-import.html']]];
   const remaining=navModules.filter(m=>m.href!=='/msa-events.html');menu.hidden=remaining.length===0;
   for(const [title,paths] of groups){const items=remaining.filter(m=>paths.includes(m.href));if(!items.length)continue;const group=document.createElement('div'),heading=document.createElement('p');group.className='msa-nav-group';heading.textContent=title;group.append(heading);items.forEach(item=>add(group,item));panel.append(group);}
   const other=remaining.filter(m=>!groups.some(([,paths])=>paths.includes(m.href)));if(other.length){const group=document.createElement('div');group.className='msa-nav-group';other.forEach(item=>add(group,item));panel.append(group);}
