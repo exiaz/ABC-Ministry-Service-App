@@ -2,6 +2,9 @@
 // Fictional data only, test-* namespace, flags set before any service is built. Not part of the automated suite.
 import {randomUUID} from 'node:crypto';
 import {createInterface} from 'node:readline/promises';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {spawn} from 'node:child_process';
 
 const flags=['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_TRANSFERS',
   'ABC_MSA_INVENTORY_COUNTS','ABC_MSA_INVENTORY_LOANS','ABC_MSA_INVENTORY_CUSTODIAN'];
@@ -44,14 +47,39 @@ try{
     resource:{type:'location',id:gudangKastil.id,organizationId:coreOrgA},scope:{type:'resource',resourceType:'location',id:gudangKastil.id,organizationId:coreOrgA},
     status:'active',revision:1,accountRevision,identityRevision,validFrom:Date.now()-60000,validUntil:Date.now()+300*86400000,authority:'superadmin',grantorUid:f.uid});
 
+  // Start page with one button per demo account. Passwords stay in this process; the page only posts a role name.
+  const roles={pengelola:'Semua gudang, barang dan lokasi. Dapat mengajukan pinjaman.',penyetuju:'Menyetujui pinjaman kabel yang menunggu. Peminjam tidak dapat menyetujui sendiri.',
+    kustodian:'Hanya Gudang Kastil dan Rak A: catat stok, buat opname, keluarkan proyektor yang sudah disetujui.'};
+  const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+  let start='';
+  const page=()=>'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demo Inventaris · ABC MSA</title>'
+    +['msa-tokens','msa-components'].map(n=>'<link rel="stylesheet" href="'+f.portalBase+'/ui/'+n+'.css">').join('')
+    +'<style>body{margin:0;padding:24px 16px;font-family:system-ui,sans-serif}main{max-width:560px;margin:0 auto}form{margin:0 0 16px}button.ui-btn{width:100%;min-height:56px;height:auto;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 20px;border-radius:16px;text-align:left;white-space:normal}small{display:block;font-size:.95em;font-weight:400;line-height:1.4}</style></head>'
+    +'<body class="ui-root"><main><h1>Demo Inventaris</h1><p>Data fiktif. Pilih peran untuk masuk. Untuk berganti peran, kembali ke halaman ini lalu pilih peran lain.</p>'
+    +Object.entries(roles).map(([key,text])=>'<form method="post" action="/masuk/'+key+'"><button type="submit" class="ui-btn ui-btn--primary">Masuk sebagai '+esc(names[key])+'<small>'+esc(text)+'</small></button></form>').join('')
+    +'<p>Tutup demo dengan menekan Enter di jendela hitam Demo Inventaris.</p></main></body></html>';
+  const helper=createServer(async(req,res)=>{
+    try{
+      if(req.method==='GET'&&req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(page());}
+      const key=/^\/masuk\/(pengelola|penyetuju|kustodian)$/.exec(req.url)?.[1];
+      // Only this start page may trigger a demo login.
+      if(req.method!=='POST'||!key||req.headers.origin!==start){res.writeHead(404);return res.end();}
+      const {username,password}=people[key];
+      const r=await fetch(f.portalBase+'/api/portal/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:f.portalBase,'X-MSA-Portal':'1'},body:JSON.stringify({username,password})});
+      const cookie=r.headers.get('set-cookie');
+      if(r.status!==200||!cookie){res.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Login demo gagal. Tutup lalu jalankan ulang Demo Inventaris.');}
+      // The portal cookie is host-scoped (port is part of its name), so it is valid for the portal on the same host.
+      res.writeHead(303,{'Set-Cookie':cookie,Location:f.portalBase+'/msa-inventory.html'});res.end();
+    }catch{res.writeHead(500);res.end();}
+  });
+  helper.listen(0,'127.0.0.1');await once(helper,'listening');t.after(()=>new Promise(resolve=>{helper.close(resolve);helper.closeAllConnections();}));
+  start='http://127.0.0.1:'+helper.address().port;
   console.log('\nDemo inventaris siap. Semua data fiktif dan hilang saat demo ditutup.');
-  console.log('Buka: '+f.portalBase+'/msa-inventory.html\n');
+  console.log('Halaman mulai: '+start+'  (browser terbuka otomatis; pilih peran untuk masuk)');
+  if(process.platform==='win32'&&process.env.ABC_DEMO_NO_OPEN!=='1')spawn('rundll32.exe',['url.dll,FileProtocolHandler',start],{windowsHide:true,stdio:'ignore'}).on('error',()=>{});
+  console.log('Portal: '+f.portalBase+'/msa-inventory.html\nAkun cadangan bila tombol tidak berfungsi:');
   for(const [key,account] of Object.entries(people))console.log('  '+names[key].padEnd(22)+' username: '+account.username+'   kata sandi: '+account.password);
-  console.log('\nCoba:');
-  console.log('  1. Pengelola: lihat semua gudang, barang dan lokasi; ajukan dan kelola pinjaman.');
-  console.log('  2. Penyetuju: setujui pinjaman kabel yang menunggu (peminjam tidak dapat menyetujui sendiri).');
-  console.log('  3. Penjaga Gudang: hanya Gudang Kastil dan Rak A; catat stok, buat opname, keluarkan proyektor yang sudah disetujui.');
-  console.log('  Pakai jendela penyamaran atau browser lain untuk masuk sebagai akun berbeda pada saat yang sama.\n');
+  console.log('');
   const rl=createInterface({input:process.stdin,output:process.stdout});
   await rl.question('Tekan Enter untuk menutup demo… ');rl.close();
 }finally{await close();}
