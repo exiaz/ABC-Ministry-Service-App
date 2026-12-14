@@ -162,3 +162,61 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
   }finally{await browser.close();}
 });
+
+test('K49 Chrome: custodian sees only its locations, records stock and cannot approve',{timeout:240000},async t=>{
+  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_COUNTS','ABC_MSA_INVENTORY_LOANS','ABC_MSA_INVENTORY_CUSTODIAN']){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t),manager=await f.account(),keeper=await f.account();
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
+  await f.root.collection('msaAccounts').doc(keeper.uid).update({category:'volunteer'});
+  await f.putGrant('cus-m',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  const token=(await f.signIn(manager)).token;
+  const post=async(path,value)=>{const r=await f.request(path,value,token);assert.equal(r.status,200,path+' '+await r.clone().text());return r.json();};
+  const base=resource=>'/api/stage9a/organizations/'+coreOrgA+'/inventory-'+resource;
+  const hall=await post(base('locations'),body({name:'Aula Fiktif',type:'building',parentId:null,status:'active'}));
+  const store=await post(base('locations'),body({name:'Gudang Jaga Fiktif',type:'room',parentId:(await post(base('locations'),body({name:'Lantai Fiktif',type:'floor',parentId:hall.id,status:'active'}))).id,status:'active'}));
+  const other=await post(base('locations'),body({name:'Gudang Lain Fiktif',type:'building',parentId:null,status:'active'}));
+  const cable=await post(base('items'),body({name:'Kabel Fiktif',category:'Audio',type:'durable',unit:'buah',tracking:'quantity',acquisitionSource:'purchased',status:'active'}));
+  await post(base('stock'),body({itemId:cable.id,locationId:store.id,direction:'in',quantity:5,acquisitionSource:'purchased'}));
+  const {accountRevision,identityRevision}=await f.bind(keeper.uid);
+  await f.root.collection('msaAssignments').doc('cus-a').set({id:'cus-a',uid:keeper.uid,type:'inventory-custodian',
+    resource:{type:'location',id:store.id,organizationId:coreOrgA},scope:{type:'resource',resourceType:'location',id:store.id,organizationId:coreOrgA},
+    status:'active',revision:1,accountRevision,identityRevision,validFrom:Date.now()-60000,validUntil:Date.now()+300*86400000,authority:'superadmin',grantorUid:f.uid});
+  const login=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return l.cookie;};
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  try{
+    const cookie=await login(keeper);
+    const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});
+    await context.addCookies([{name:cookie.split('=')[0],value:cookie.slice(cookie.indexOf('=')+1),url:f.portalBase}]);
+    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(f.portalBase+'/msa-inventory.html');
+    await page.waitForSelector('#pick-loc',{timeout:30000});
+    assert.equal(await page.locator('#msa-navigation a[href="/msa-inventory.html"]').count()>0,true,'custodian gets the inventory link');
+    assert.deepEqual(await page.locator('[role=tab]').allInnerTexts(),['Stok','Opname','Pinjam']);
+    const places=await page.locator('#pick-loc option').evaluateAll(o=>o.map(x=>x.value).filter(Boolean));
+    assert.deepEqual(places,[store.id],'only the guarded location: '+other.id+' and its parents are hidden');
+    await page.locator('#pick-loc').selectOption(store.id);await page.locator('#pick-item').selectOption(cable.id);
+    await page.waitForFunction(()=>/Saldo[\s\S]*5 buah/.test(document.querySelector('#inv-panel').innerText),null,{timeout:30000});
+    await page.locator('[data-act=stock-in]').click();await page.locator('dialog #st-qty').fill('2');
+    await page.locator('dialog #inv-reason').fill('Terima kabel di gudang jaga');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached',timeout:30000});
+    await page.waitForFunction(()=>/Saldo[\s\S]*7 buah/.test(document.querySelector('#inv-panel').innerText),null,{timeout:30000});
+    // Opname: the custodian starts and records a count but sees no approve button after submitting.
+    await page.locator('#inv-tab-opname').click();await page.waitForSelector('[data-flow=count-add]',{timeout:30000});
+    await page.locator('[data-flow=count-add]').click();await page.locator('dialog #ct-loc').selectOption(store.id);
+    await page.locator('dialog #inv-reason').fill('Opname gudang jaga');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached',timeout:30000});
+    await page.locator('[data-flow=count-record]').click();await page.locator('dialog #ct-item').selectOption(cable.id);await page.locator('dialog #ct-n').fill('7');
+    await page.locator('dialog #inv-reason').fill('Hitung kabel');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached',timeout:30000});
+    await page.locator('[data-flow=count-submit]').click();await page.locator('dialog #inv-reason').fill('Ajukan hasil hitung');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached',timeout:30000});
+    await page.waitForFunction(()=>/Menunggu persetujuan/.test(document.querySelector('#inv-panel').innerText),null,{timeout:30000});
+    assert.equal(await page.locator('[data-flow=count-approve]').count(),0);
+    await page.locator('#inv-tab-pinjam').click();await page.waitForFunction(()=>/Belum ada pinjaman/.test(document.querySelector('#inv-panel').innerText),null,{timeout:30000});
+    assert.equal(await page.locator('[data-flow=loan-add]').count(),0,'custodian cannot request loans here');
+    for(const [width,height] of [[360,800],[768,1024]]){
+      await page.setViewportSize({width,height});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'custodian: horizontal overflow at '+width+' px');
+    }
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close();}
+});

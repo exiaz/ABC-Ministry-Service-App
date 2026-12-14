@@ -235,8 +235,45 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       return result;
     });
   }
+  // K49: custodian view. Locations come only from live custodian assignments (checked with evaluate) and their active subtrees;
+  // the active catalog is returned as names/units only so the custodian can pick an item. No organization permission is needed.
+  async function custody(actor,org){
+    if(!id(org))fail(400,'Filter stok inventaris tidak valid.');
+    return db.runTransaction(async tx=>{
+      const at=now();
+      enabled();
+      if(!custodianEnabled()||!actor||!await actor.check()||!await providerCheck(actor.uid))denied();
+      const {input,o}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck});
+      if(o?.id!==org||o.status!=='active')denied();
+      const roots=[];
+      for(const a of input.assignments.filter(a=>a.type==='inventory-custodian'&&a.resource?.organizationId===org&&id(a.resource?.id))){
+        const place=await custodyResource(tx,org,o,a.resource.id);
+        if(place&&evaluate({...input,resource:place,permission:'inventory:stock:read'}).allowed&&!roots.includes(a.resource.id))roots.push(a.resource.id);
+      }
+      if(!roots.length)denied();
+      const rows=[];
+      for(const locationId of roots){
+        const row=(await tx.get(orgRef(org).collection('inventoryLocations').doc(locationId))).data();
+        if(!rows.some(r=>r.id===locationId))rows.push(row);
+      }
+      // shortcut: one query per non-rack location, fine for pilot trees (tens of locations); batch with 'in' when trees grow.
+      for(let i=0;i<rows.length;i++){
+        if(rows[i].type==='rack')continue;
+        const children=await tx.get(orgRef(org).collection('inventoryLocations').where('parentId','==',rows[i].id).where('status','==','active'));
+        for(const doc of children.docs)if(!rows.some(r=>r.id===doc.id))rows.push(doc.data());
+      }
+      const catalog=await tx.get(orgRef(org).collection('inventoryItems').where('status','==','active'));
+      enabled();
+      if(!await actor.check())denied();
+      return {
+        locations:rows.map(({id,name,type,parentId,status,revision})=>({id,name,type,parentId:roots.includes(id)?null:parentId,status,revision})),
+        items:catalog.docs.map(doc=>doc.data()).map(({id,name,unit,type,tracking,acquisitionSource,expiryTracked,status})=>({id,name,unit,type,tracking,acquisitionSource,expiryTracked:expiryTracked===true,status}))
+      };
+    });
+  }
   async function list(actor,org,filter={}){
     enabled();
+    if(filter?.custody!==undefined){if(filter.custody!=='1'||Object.keys(filter).length!==1)fail(400,'Filter stok inventaris tidak valid.');return custody(actor,org);}
     if(!id(org)||!filter||typeof filter!=='object'||Array.isArray(filter)||
       Object.keys(filter).some(key=>!['itemId','locationId','cursor','limit'].includes(key))){
       fail(400,'Filter stok inventaris tidak valid.');

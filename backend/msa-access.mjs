@@ -134,13 +134,20 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
           if(decision.allowed&&decision.reasons.some(r=>r.startsWith('Penugasan: ')&&input.assignments.some(a=>a.id===r.slice(11)&&a.type==='program-pic'))){programPic=true;break;}
         }
       }
-      if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic)continue;
+      // K49: a live custodian assignment in this organization opens the inventory module (custody view only).
+      let custodian=false;
+      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_INVENTORY_CUSTODIAN==='1'&&!allowed.includes('inventory:stock:read')){
+        const input=snap.base.input;
+        custodian=input.assignments.some(a=>a.type==='inventory-custodian'&&a.resource?.organizationId===organizationId&&id(a.resource.id)&&evaluate({...input,
+          resource:{type:'location',id:a.resource.id,organizationId,organization:input.resource.organization,location:{id:a.resource.id,organizationId,status:'active',ancestorIds:[]}},permission:'inventory:stock:read'}).allowed);
+      }
+      if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian)continue;
       const modules=[];
       if(events&&(allowed.includes('events:read')||programPic))modules.push(eventModule);
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('stories:read'))modules.push({href:'/msa-stories.html',label:'Cerita'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('volunteers:read'))modules.push({href:'/msa-volunteers.html',label:'Relawan'});
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_INVENTORY_LOCATIONS==='1'&&['inventory:locations:read','inventory:items:read','inventory:stock:read'].some(p=>allowed.includes(p)))modules.push({href:'/msa-inventory.html',label:'Inventaris'});
+      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_INVENTORY_LOCATIONS==='1'&&(custodian||['inventory:locations:read','inventory:items:read','inventory:stock:read'].some(p=>allowed.includes(p))))modules.push({href:'/msa-inventory.html',label:'Inventaris'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&(process.env.ABC_MSA_FINANCE_RECEIPTS==='1'&&allowed.includes('finance:receipts:read')||process.env.ABC_MSA_FINANCE_CASH==='1'&&allowed.includes('finance:cash:read')))modules.push({href:'/msa-finance.html',label:'Keuangan'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_OFFICE_ATTENDANCE==='1'&&['office:attendance:record','office:attendance:review','office:sites:manage'].some(p=>allowed.includes(p)))modules.push({href:'/msa-office.html',label:'Absensi kantor'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('history:import'))modules.push({href:'/msa-import.html',label:'Impor riwayat'});

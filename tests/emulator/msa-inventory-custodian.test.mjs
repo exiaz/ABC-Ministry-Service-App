@@ -40,10 +40,18 @@ test('K19: custodian acts on its location subtree only, behind ABC_MSA_INVENTORY
   const ledger=(locationId,status=200)=>request({path:'?itemId='+itemId+'&locationId='+locationId,token:custodian,status});
 
   // Flag off: the assignment grants nothing (previous behaviour).
+  await request({path:'?custody=1',token:custodian,status:403});
   await ledger(roomA,403);
   process.env.ABC_MSA_INVENTORY_CUSTODIAN='1';
   assert.equal((await ledger(roomA)).balance,10);
   await ledger(roomB,403);
+  // K49 custody view: guarded subtree and catalog names only; managers without an assignment are refused.
+  const view=await request({path:'?custody=1',token:custodian});
+  assert.deepEqual(view.locations.map(l=>l.id).sort(),[rack,roomA].sort());
+  assert.equal(view.locations.find(l=>l.id===roomA).parentId,null,'assigned location is the root of the view');
+  assert.deepEqual(Object.keys(view.items.find(i=>i.id===itemId)).sort(),['acquisitionSource','expiryTracked','id','name','status','tracking','type','unit']);
+  await request({path:'?custody=1',status:403});
+  await request({path:'?custody=1&itemId='+itemId,token:custodian,status:400});
   const moved=await request({token:custodian,value:{...meta(0),itemId,locationId:rack,direction:'in',quantity:2,acquisitionSource:'donated'}});
   assert.equal(moved.balance,2,'descendant rack inherits custody');
   await request({token:custodian,value:{...meta(1),itemId,locationId:roomB,direction:'out',quantity:1},status:403});
@@ -89,4 +97,5 @@ test('K19: custodian acts on its location subtree only, behind ABC_MSA_INVENTORY
   await ledger(roomA,403);
   await ledger(rack,403);
   await request({resource:'loans',path:'?locationId='+rack,token:custodian,status:403});
+  await request({path:'?custody=1',token:custodian,status:403});
 });

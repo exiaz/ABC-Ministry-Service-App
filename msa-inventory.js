@@ -12,7 +12,8 @@ const PURPOSE={distribute:'Dibagikan',dispose:'Dimusnahkan'};
 const TABS=[['stok','Stok'],['transfer','Transfer'],['opname','Opname'],['pinjam','Pinjam'],['barang','Barang'],['lokasi','Lokasi']];
 // Bagian alur kerja (3I-b): sumber API, kunci daftar dan izin baca yang dibutuhkan.
 const FLOWS={transfer:['transfers','transfers'],opname:['counts','counts'],pinjam:['loans','loans']};
-let org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,flows={},seq=0;
+// custody: K49 view for a location custodian without organization inventory permissions.
+let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,flows={},seq=0;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/inventory-'+resource;
 const dateText=value=>value?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(typeof value==='string'?new Date(value+'T00:00:00+07:00'):value):'';
 
@@ -38,7 +39,8 @@ function failText(response,data){
 }
 const badge=(ok,yes,no)=>ok?'<span class="ui-badge ui-badge--published">'+uiIcon('circle-check')+yes+'</span>':'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+no+'</span>';
 const stateHtml=(title,text,{alert=false,retry=false}={})=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button>':'')+'</div>';
-const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Inventaris</h1><p>Lokasi, barang dan stok organisasi</p></div></header>';
+const tabs=()=>custody?TABS.filter(([k])=>['stok','opname','pinjam'].includes(k)):TABS;
+const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Inventaris</h1><p>'+(custody?'Lokasi yang Anda jaga':'Lokasi, barang dan stok organisasi')+'</p></div></header>';
 function denied(){
   root.removeAttribute('aria-busy');
   root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+uiIcon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin melihat inventaris. Tidak ada data inventaris yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/">Kembali ke Beranda</a></div>';
@@ -87,8 +89,11 @@ async function loadLocations(){
   for(let i=0;i<rows.length;i++){
     if(rows[i].type!=='rack'&&rows[i].status==='active')rows.push(...await all(base('locations')+'?parentId='+encodeURIComponent(rows[i].id),'locations'));
   }
+  locations=sortLocations(rows);
+}
+function sortLocations(rows){
   const order=new Map();const key=l=>order.get(l.id)??(order.set(l.id,(l.parentId?key(rows.find(x=>x.id===l.parentId)??{id:''}):'')+'/'+l.name.toLocaleLowerCase('id')+'#'+l.id),order.get(l.id));
-  locations=rows.sort((a,b)=>key(a).localeCompare(key(b),'id'));
+  return rows.sort((a,b)=>key(a).localeCompare(key(b),'id'));
 }
 function locationSheet(parent){
   const type=parent?LEVELS[LEVELS.indexOf(parent.type)+1]:'building';
@@ -195,7 +200,9 @@ const STATUS={
 const statusBadge=s=>{const [label,icon,tone]=STATUS[s]??[s,'info','draft'];return '<span class="ui-badge ui-badge--'+tone+'">'+uiIcon(icon)+uiEsc(label)+'</span>';};
 async function loadFlow(name){
   const [resource,key]=FLOWS[name];
-  try{flows[name]={rows:await all(base(resource),key)};}
+  // A custodian may list only per location, so merge one list per location it guards.
+  // shortcut: one request per location, fine for a few rooms; add a server-side subtree filter when custodians guard many.
+  try{flows[name]={rows:custody?[...new Map((await Promise.all(activeLocations().map(l=>all(base(resource)+'?locationId='+encodeURIComponent(l.id),key)))).flat().map(r=>[r.id,r])).values()]:await all(base(resource),key)};}
   catch(error){flows[name]={error:error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':'Server tidak menjawab. Tidak ada yang berubah.'};}
 }
 const activeLocations=()=>locations.filter(l=>l.status==='active');
@@ -213,13 +220,14 @@ function transferCard(t){
 }
 function countCard(c){
   const lines=Object.values(c.lines??{});
-  const actions=c.status==='open'?act('count-record',c.id,'Catat hitungan',true)+(lines.length?act('count-submit',c.id,'Ajukan'):'')+act('count-cancel',c.id,'Batalkan'):c.status==='submitted'?act('count-approve',c.id,'Setujui',true)+act('count-reject',c.id,'Tolak'):'';
+  const actions=c.status==='open'?act('count-record',c.id,'Catat hitungan',true)+(lines.length?act('count-submit',c.id,'Ajukan'):'')+act('count-cancel',c.id,'Batalkan'):c.status==='submitted'&&!custody?act('count-approve',c.id,'Setujui',true)+act('count-reject',c.id,'Tolak'):'';
   return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(pathText(c.locationPath))+'</strong>'+statusBadge(c.status)+'</span>'
     +(lines.length?'<ul class="inv-lines">'+lines.map(l=>'<li><span>'+uiEsc(l.itemSnapshot?.name??nameOf(l.itemId))+'</span><span>hitung '+l.counted+' · buku '+l.expected+' · <strong>'+(l.variance===0?'sesuai':(l.variance>0?'lebih ':'kurang ')+Math.abs(l.variance))+'</strong></span></li>').join('')+'</ul>':'<span class="ptn-card__meta">Belum ada barang dihitung.</span>')
     +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
 }
 function loanCard(l){
-  const actions=l.status==='requested'?act('loan-approve',l.id,'Setujui',true)+act('loan-reject',l.id,'Tolak')+act('loan-cancel',l.id,'Batalkan'):l.status==='approved'?act('loan-checkout',l.id,'Keluarkan',true)+act('loan-cancel',l.id,'Batalkan'):l.status==='checked_out'?act('loan-return',l.id,'Terima kembali',true):'';
+  // A custodian hands out and inspects returns only; requests, approvals and cancellations stay with the organization.
+  const actions=l.status==='requested'?(custody?'':act('loan-approve',l.id,'Setujui',true)+act('loan-reject',l.id,'Tolak')+act('loan-cancel',l.id,'Batalkan')):l.status==='approved'?act('loan-checkout',l.id,'Keluarkan',true)+(custody?'':act('loan-cancel',l.id,'Batalkan')):l.status==='checked_out'?act('loan-return',l.id,'Terima kembali',true):'';
   const back=l.good+l.damaged+l.lost;
   return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(nameOf(l.itemId))+' · '+l.quantity+' '+uiEsc(unitOf(l.itemId))+'</strong>'+statusBadge(l.status)+'</span>'
     +'<span class="ptn-card__meta">'+uiEsc(placeOf(l.locationId)+' · kembali paling lambat '+dateText(l.dueOn))+'</span>'
@@ -229,7 +237,7 @@ function loanCard(l){
 function flowPanel(){
   const data=flows[tab];
   const add={transfer:['transfer-add','Minta transfer'],opname:['count-add','Mulai opname'],pinjam:['loan-add','Ajukan pinjaman']}[tab];
-  const tools='<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-flow="'+add[0]+'">'+uiIcon('plus')+add[1]+'</button></div>';
+  const tools=custody&&tab==='pinjam'?'':'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-flow="'+add[0]+'">'+uiIcon('plus')+add[1]+'</button></div>';
   if(!data)return '<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat…</p></div>';
   if(data.error)return stateHtml('Bagian ini tidak dapat ditampilkan',data.error,{alert:true,retry:true});
   const rows=[...data.rows].sort((a,b)=>(b.updatedAt??0)-(a.updatedAt??0));
@@ -268,7 +276,7 @@ function flowAction(kind,id){
 // ---------- Kerangka ----------
 function render(){
   root.removeAttribute('aria-busy');
-  root.innerHTML=head()+'<div class="ui-tabs" role="tablist" aria-label="Bagian inventaris">'+TABS.map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="inv-tab-'+k+'" aria-controls="inv-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>'
+  root.innerHTML=head()+'<div class="ui-tabs" role="tablist" aria-label="Bagian inventaris">'+tabs().map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="inv-tab-'+k+'" aria-controls="inv-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>'
     +'<div id="inv-panel" role="tabpanel" aria-labelledby="inv-tab-'+tab+'">'+(tab==='stok'?stockPanel():tab==='barang'?itemsPanel():tab==='lokasi'?locationsPanel():flowPanel())+'</div>';
 }
 async function refresh(){
@@ -281,7 +289,16 @@ async function load(){
   root.setAttribute('aria-busy','true');
   if(!org){root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Organisasi belum dipilih','Pilih organisasi di bagian atas halaman, lalu muat ulang.',{alert:true});return;}
   try{
-    const [rows]=await Promise.all([all(base('items'),'items'),loadLocations()]);
+    let rows;
+    try{[rows]=await Promise.all([all(base('items'),'items'),loadLocations()]);}
+    catch(error){
+      if(error.status!==403)throw error;
+      // No organization inventory read: try the custodian view before showing the denied state.
+      const {response,data}=await api(base('stock')+'?custody=1');
+      if(!response.ok||!Array.isArray(data?.locations))throw error;
+      custody=true;locations=sortLocations(data.locations);rows=data.items;
+      if(!tabs().some(([k])=>k===tab))tab='stok';
+    }
     if(mine!==seq)return;
     items=rows;await loadLedger();if(FLOWS[tab])await loadFlow(tab);render();
   }catch(error){
@@ -315,7 +332,7 @@ root.addEventListener('click',async e=>{
 tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'stok';
 // Back/forward and links that change only the hash switch the tab without a page reload.
 addEventListener('hashchange',async()=>{
-  const next=location.hash.slice(1);if(!TABS.some(([k])=>k===next)||next===tab||!org)return;
+  const next=location.hash.slice(1);if(!tabs().some(([k])=>k===next)||next===tab||!org)return;
   tab=next;if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadLedger();render();
 });
 void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id??'';await load();},{onDenied:()=>denied()});
