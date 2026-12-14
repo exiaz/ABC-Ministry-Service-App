@@ -166,6 +166,14 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
       const {createMsaFinanceCash}=await import('./msa-finance-cash.mjs');
       return createMsaFinanceCash(options);
     });
+    let office;
+    const officeService=async options=>{
+      const {createMsaOfficeAttendance}=await import('./msa-office-attendance.mjs');
+      return office??=createMsaOfficeAttendance(options);
+    };
+    api.officeSites=inventoryService(async options=>(await officeService(options)).sites);
+    api.officeAttendance=inventoryService(async options=>(await officeService(options)).attendance);
+    api.officeExceptions=inventoryService(async options=>(await officeService(options)).exceptions);
     let stories;
     const storiesService=()=>stories??=import('./msa-stories.mjs').then(({createMsaStories})=>createMsaStories({db,root,auth,core:api.core,assertLocal,now}));
     api.stories=Object.fromEntries(['list','create','save'].map(name=>[name,async(...args)=>(await storiesService())[name](...args)]));

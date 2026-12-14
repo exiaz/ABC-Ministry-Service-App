@@ -1,6 +1,8 @@
-# Fase 4D — Absensi kantor staf (DRAF, belum disetujui, belum diimplementasikan)
+# Fase 4D — Absensi kantor staf (A1–A8 disetujui; 4D-1 API diimplementasikan, flag mati)
 
-Disusun orkestrator Claude pada 14 Desember 2026. Acuan [brief §6 Staff Office Attendance](BRIEF.md) dan [riset H1](../status/2026-11-14-claude-h1-riset-kelayakan.md). **Draf ini menunggu keputusan pengguna (K30)** karena menyangkut data lokasi pribadi staf (UU PDP). Nilai bertanda *usulan* dapat diganti.
+**Pembaruan 14 Desember 2026:** Ofler menyetujui A1–A8 apa adanya (K30 → K35). 4D-1 API diimplementasikan di balik flag `ABC_MSA_OFFICE_ATTENDANCE` (mati); lihat [status 4D-1](../status/2026-12-14-claude-k19-k30.md). Nama berkas tetap agar tautan lama tidak putus.
+
+Disusun orkestrator Claude pada 14 Desember 2026. Acuan [brief §6 Staff Office Attendance](BRIEF.md) dan [riset H1](../status/2026-11-14-claude-h1-riset-kelayakan.md). Menyangkut data lokasi pribadi staf (UU PDP); nilai A1–A8 di bawah adalah nilai yang disetujui.
 
 ## Prinsip
 
@@ -10,7 +12,7 @@ Disusun orkestrator Claude pada 14 Desember 2026. Acuan [brief §6 Staff Office 
 4. Browser/PWA **tidak dapat mencegah lokasi palsu**. Sistem menandai risiko, bukan mengklaim bukti. Keputusan akhir ada pada supervisor (review dan koreksi teraudit).
 5. Koordinat mentah disimpan sesingkat mungkin; yang disimpan permanen adalah hasilnya (di dalam/di luar radius, jarak dibulatkan, akurasi).
 
-## Usulan keputusan (perlu persetujuan)
+## Keputusan (disetujui Ofler, 14 Desember 2026)
 
 | # | Pertanyaan | Usulan | Alasan |
 | --- | --- | --- | --- |
