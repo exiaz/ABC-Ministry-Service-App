@@ -11,15 +11,6 @@
         ],
         "createdAt": "2026-11-05T02:50:13.653Z",
         "reason": "Brand phase decision: ground #F8F5EC is a toned-down form of the project's own ABC krem token (#fff8d6 in docs/ui-overhaul/BRIEF.md) and the dealt sheet allows a ground from the product's world; not user confirmed"
-      },
-      {
-        "rule": "nested-cards",
-        "value": "*",
-        "files": [
-          "mockup ui_ux/Mockup Beranda Perlu Tindakan.html"
-        ],
-        "createdAt": "2026-12-15T07:06:32.606Z",
-        "reason": "Claude: static mockup; cards sit inside a phone device frame (.phone), not a card-in-card UI"
       }
     ]
   }

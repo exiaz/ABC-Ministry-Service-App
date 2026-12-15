@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mockup redesign MSA · Ringkasan</title>
+<link rel="stylesheet" href="pil-mockup.css">
+</head>
+<body>
+<header class="page-head">
+  <h1>Mockup redesign MSA</h1>
+  <p>Arah yang disetujui 15 Desember 2026: Beranda "Perlu tindakan", navigasi per peran, menu "Kelola", inventaris per lokasi. Semua layar 360 px dengan gaya Pil. Data fiktif; nama orang memakai nama peran. Riset dasar: <a href="../../docs/status/2026-12-15-claude-riset-ux-pembanding.md">laporan riset pembanding</a>.</p>
+  <ul class="pages" id="pages"></ul>
+</header>
+
+<div class="notes">
+
+<section>
+<h2>Isi mockup</h2>
+<table>
+<tr><th>Halaman</th><th>Layar</th><th>Untuk siapa</th></tr>
+<tr><td><a href="01-umum.html">Masuk &amp; akun</a></td><td>Selamat datang, Masuk, Pilih organisasi, Akun, Perangkat belum aktif, Tidak ada tugas</td><td>Semua</td></tr>
+<tr><td><a href="02-mentor.html">Relawan &amp; Mentor</a></td><td>Beranda, Jadwal, Absensi Kelompok, Status lain, Tinjau sebelum selesai, Riwayat, Susunan acara lapangan</td><td>Relawan, Mentor</td></tr>
+<tr><td><a href="03-staf-supervisor.html">Staf &amp; supervisor</a></td><td>Beranda staf, menu Ajukan, Beranda supervisor, menu Kelola, Beranda pimpinan, Beranda desktop</td><td>Staf, kustodian, supervisor, pimpinan</td></tr>
+<tr><td><a href="04-pelayanan.html">Pelayanan</a></td><td>Daftar, Kalender, Detail, Buat pelayanan, Pilih pengganti, Undangan relawan, Susunan acara Master, Mitra</td><td>Admin, supervisor, PIC</td></tr>
+<tr><td><a href="05-inventaris.html">Inventaris</a></td><td>Semua lokasi, <span data-n="loc.castle">Castle</span>, Barang per lantai, Detail barang, Catat keluar, Pindahkan, Hitung stok, Peminjaman, Atur lokasi</td><td>Kustodian, Pengelola</td></tr>
+<tr><td><a href="06-keuangan.html">Keuangan</a></td><td>Nota, Ajukan nota, Periksa nota, Kas kecil, Bayar nota, Hitung kas</td><td>Staf, pemeriksa, Pengelola</td></tr>
+<tr><td><a href="07-absensi-kantor.html">Absensi kantor</a></td><td>Pemberitahuan privasi, Check-in, Tercatat, Riwayat, Ajukan izin/sakit/cuti, Tinjauan, Titik kantor, Pengecualian</td><td>Staf, supervisor, Pengelola, Superadmin</td></tr>
+<tr><td><a href="08-sistem.html">Sistem</a></td><td>Peran, Ubah izin, Peran per akun, Pratinjau akses, Mentor tetap Kelompok, Perangkat, Impor riwayat</td><td>Superadmin, Admin</td></tr>
+</table>
+</section>
+
+<section>
+<h2>Aturan tampilan yang dipakai</h2>
+<table>
+<tr><th>Bagian</th><th>Aturan</th></tr>
+<tr><td>Ukuran teks</td><td>Hanya delapan ukuran Pil: sapaan 32/36, judul layar 28/32, judul bagian 20/24, baris 16/20, tombol 16/20 tebal, keterangan 14/20, label 12/16, angka 32/36.</td></tr>
+<tr><td>Pil (tombol, chip, tab)</td><td>Teks satu baris di tengah, tidak pernah terpotong atau turun baris. Tombol 48 px (56 px untuk aksi utama), tab 48 px, chip status 24 px dengan ikon 14 px.</td></tr>
+<tr><td>Jarak</td><td>Tepi layar 24 px, antar kartu 12 px, isi kartu 16 px, jarak antar bagian 28 px.</td></tr>
+<tr><td>Navigasi bawah</td><td>Lima kolom sama lebar, label 12 px; tombol tengah hitam 56 px. Bilah aksi bawah menggantikan navigasi selama tugas.</td></tr>
+<tr><td>Status</td><td>Selalu ikon + teks; label sama dengan aplikasi sekarang.</td></tr>
+<tr><td>Nama</td><td>Nama tempat tidak diterjemahkan (<span data-n="loc.castle">Castle</span>, <span data-n="loc.anakPanah">Gudang Anak Panah</span>). Semua nama diambil dari <code>names.js</code>.</td></tr>
+</table>
+</section>
+
+<section>
+<h2>Mengubah nama</h2>
+<p>Semua nama organisasi, lokasi, sekolah, Kelompok dan peran ada di satu berkas: <code>mockup ui_ux/redesign/names.js</code>. Ubah nilainya, muat ulang halaman, dan semua layar ikut berubah. Di aplikasi nanti, nama lokasi diatur Pengelola lewat layar "Atur lokasi" (Inventaris no. 9), bukan di kode.</p>
+</section>
+
+<section>
+<h2>Yang berubah dibanding sekarang</h2>
+<table>
+<tr><th>Sekarang</th><th>Usulan</th><th>Dampak teknis</th></tr>
+<tr><td>Beranda menampilkan modul yang diizinkan</td><td>Beranda = "Hari ini" + "Perlu tindakan" lintas modul</td><td>Endpoint ringkasan baru di <code>backend/</code> yang memeriksa izin per item</td></tr>
+<tr><td>Menu "Ruang kerja" + "Pengelolaan" (sampai 20 halaman)</td><td>Empat tujuan tetap + tombol tengah + menu "Kelola" berkelompok</td><td><code>msa-session.js</code>; URL halaman tetap</td></tr>
+<tr><td>Ikon dipakai berulang</td><td>Satu ikon per tujuan</td><td>Tambah ikon ke set ikon CSS</td></tr>
+<tr><td>Inventaris per tab transaksi</td><td>Telusuri lokasi; aksi di dalam lokasi; tab Lokasi/Barang/Aktivitas</td><td><code>msa-inventory.js</code>; API sudah ada</td></tr>
+<tr><td>Absensi Kelompok per siswa</td><td>Pilih banyak lalu tandai dari bilah bawah</td><td>Halaman absensi Mentor; kontrak absensi tetap</td></tr>
+<tr><td>Absensi kantor halaman sendiri</td><td>Kartu check-in di Beranda staf; halaman tetap untuk riwayat dan tinjauan</td><td>API 4D sudah ada</td></tr>
+</table>
+</section>
+
+<section>
+<h2>Belum diputuskan</h2>
+<table>
+<tr><td>Tombol tengah per peran</td><td>Mentor: absensi; staf: Ajukan; supervisor/Admin: Buat pelayanan; pimpinan: laporan. Akun dengan beberapa peran perlu aturan prioritas.</td></tr>
+<tr><td>Notifikasi</td><td>Tidak digambar karena MSA belum punya notifikasi.</td></tr>
+<tr><td>Fitur yang belum ada</td><td>Beranda pimpinan (dasbor Fase 4) dan "Atur lokasi" sebagai layar sendiri belum ada di aplikasi; API lokasi sudah ada.</td></tr>
+<tr><td>Desktop</td><td>Baru satu contoh (Beranda supervisor). Halaman lain mengikuti pola sidebar + dua kolom.</td></tr>
+</table>
+</section>
+
+</div>
+<script src="names.js"></script>
+<script src="mockup.js"></script>
+</body>
+</html>

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mockup redesign · Inventaris</title>
+<link rel="stylesheet" href="pil-mockup.css">
+</head>
+<body>
+<header class="page-head">
+  <p class="crumbs"><a href="index.html">Mockup redesign MSA</a></p>
+  <h1>Inventaris</h1>
+  <p>Mulai dari lokasi, seperti membuka folder: <span data-n="loc.castle">Castle</span> → lantai → barang. Aksi (catat masuk/keluar, hitung stok, pindahkan) ada di dalam lokasi. Nama lokasi diambil dari data, bukan ditanam di tampilan, jadi bisa diubah dan ditambah kapan saja (layar 9).</p>
+  <ul class="pages" id="pages"></ul>
+</header>
+
+<main class="stage">
+
+<figure class="shot">
+<figcaption><h2>1 · Semua lokasi</h2><ul>
+  <li>Tiga tab: Lokasi, Barang (cari langsung), Aktivitas (transfer, opname, pinjam).</li>
+  <li>Peringatan kedaluwarsa dan pinjaman lewat batas di puncak.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <h2 class="screen">Inventaris</h2>
+  <p class="lead"><span data-n="org.movement">ABC Movement</span></p>
+  <nav class="tabs" aria-label="Tampilan"><a class="on" href="#">Lokasi</a><a href="#">Barang</a><a href="#">Aktivitas</a></nav>
+  <div class="banner warn"><svg class="i s"><use href="#i-clock"/></svg><span>1 batch Milo UHT kedaluwarsa dalam 10 hari di <span data-n="loc.lt3">Lantai 3</span>.</span></div>
+  <div class="card"><div class="row"><span class="ic k"><svg class="i"><use href="#i-building"/></svg></span>
+    <div class="body"><p class="ttl" data-n="loc.castle">Castle</p><p class="meta">Gedung · 5 lantai · 42 barang</p>
+    <div class="chips"><span class="chip ink">Anda kustodian 2 lantai</span></div></div>
+    <svg class="i go"><use href="#i-chev"/></svg></div></div>
+  <div class="card"><div class="row"><span class="ic"><svg class="i"><use href="#i-door"/></svg></span>
+    <div class="body"><p class="ttl" data-n="loc.anakPanah">Gudang Anak Panah</p><p class="meta">Ruang/Gudang · 17 barang</p></div>
+    <svg class="i go"><use href="#i-chev"/></svg></div></div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Ajukan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a class="on" href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>2 · <span data-n="loc.castle">Castle</span></h2><ul>
+  <li>Daftar lantai; lantai yang Anda pegang sebagai kustodian ditandai.</li>
+  <li>Jejak lokasi (breadcrumb) selalu terlihat untuk kembali satu tingkat.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Lokasi</span><span class="sp"></span></div>
+  <nav class="crumb" aria-label="Lokasi"><a href="#">Semua lokasi</a><svg class="i xs"><use href="#i-chev"/></svg><span data-n="loc.castle">Castle</span></nav>
+  <h2 class="screen" data-n="loc.castle">Castle</h2>
+  <p class="lead">Gedung · 5 lantai</p>
+  <div class="card flat">
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt1">Lantai 1</p><p class="meta">8 barang</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+    <div class="li"><span class="ic y"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt2">Lantai 2 · Studio</p><p class="meta">14 barang · Anda kustodian</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+    <div class="li"><span class="ic y"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt3">Lantai 3</p><p class="meta">6 barang · Anda kustodian</p><div class="chips"><span class="chip warn"><svg class="i xs"><use href="#i-clock"/></svg>1 batch hampir kedaluwarsa</span></div></div><svg class="i go"><use href="#i-chev"/></svg></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt4">Lantai 4</p><p class="meta">9 barang</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt5">Lantai 5</p><p class="meta">5 barang</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+  </div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Ajukan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a class="on" href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>3 · Barang di satu lantai</h2><ul>
+  <li>Status barang langsung di baris (dipinjam, kedaluwarsa), ikon + teks.</li>
+  <li>Bilah bawah: catat keluar / masuk. Hitung stok dan pindahkan lewat tombol menu di kanan atas.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Lokasi</span><a class="circ" href="#" aria-label="Aksi lain"><svg class="i"><use href="#i-menu"/></svg></a></div>
+  <nav class="crumb" aria-label="Lokasi"><a href="#">Semua lokasi</a><svg class="i xs"><use href="#i-chev"/></svg><a href="#" data-n="loc.castle">Castle</a><svg class="i xs"><use href="#i-chev"/></svg><span data-n="loc.lt3">Lantai 3</span></nav>
+  <h2 class="screen" data-n="loc.lt3">Lantai 3</h2>
+  <p class="lead">Anda kustodian · 6 barang</p>
+  <div class="card flat">
+    <div class="li"><span class="ic y"><svg class="i"><use href="#i-box"/></svg></span><div class="body"><p class="ttl">Milo UHT</p><div class="chips"><span class="chip warn"><svg class="i xs"><use href="#i-clock"/></svg>Kedaluwarsa 25 Des</span></div></div><div class="qty">72<small>karton</small></div></div>
+    <div class="li"><span class="ic b"><svg class="i"><use href="#i-box"/></svg></span><div class="body"><p class="ttl">Proyektor</p><div class="chips"><span class="chip info"><svg class="i xs"><use href="#i-hand"/></svg>1 dipinjam</span></div></div><div class="qty">2<small>unit</small></div></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-box"/></svg></span><div class="body"><p class="ttl">Kabel HDMI</p><p class="meta">Tahan lama</p></div><div class="qty">6<small>buah</small></div></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-box"/></svg></span><div class="body"><p class="ttl">Kertas HVS A4</p><p class="meta">Habis pakai</p></div><div class="qty">12<small>rim</small></div></div>
+  </div>
+</div>
+<div class="bar"><a class="btn ghost" href="#"><svg class="i"><use href="#i-out"/></svg>Keluar</a><a class="btn red" href="#"><svg class="i"><use href="#i-in"/></svg>Masuk</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>4 · Detail barang</h2><ul>
+  <li>Stok per lokasi, lalu batch urut kedaluwarsa (FEFO).</li>
+  <li>Riwayat pergerakan tidak pernah ditimpa; saldo = jumlah pergerakan.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Barang</span><span class="sp"></span></div>
+  <h2 class="screen">Milo UHT</h2>
+  <p class="lead">Habis pakai · Donasi · dilacak kedaluwarsa</p>
+  <div class="stats"><div class="stat"><b>72</b><small>karton total</small></div><div class="stat"><b>2</b><small>batch</small></div></div>
+  <div class="sec"><h3>Batch</h3><span class="aside">paling awal dulu</span></div>
+  <div class="card flat">
+    <div class="li"><span class="ic y"><svg class="i"><use href="#i-clock"/></svg></span><div class="body"><p class="ttl">LOT-DES-1</p><p class="meta">Kedaluwarsa 25 Des · <span data-n="loc.lt3">Lantai 3</span></p></div><div class="qty">24</div></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-clock"/></svg></span><div class="body"><p class="ttl">LOT-JAN-1</p><p class="meta">Kedaluwarsa 14 Feb · <span data-n="loc.lt3">Lantai 3</span></p></div><div class="qty">48</div></div>
+  </div>
+  <div class="sec"><h3>Riwayat</h3><a class="more" href="#">Semua</a></div>
+  <ul class="tl">
+    <li><b>+25 masuk · Donasi</b><small>2 Des · <span data-n="person.staf">Staf B</span></small></li>
+    <li><b>−12 keluar · Dibagikan</b><small>28 Nov · <span data-n="school.c">Kertajaya</span></small></li>
+  </ul>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Ajukan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a class="on" href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>5 · Catat barang keluar</h2><ul>
+  <li>Jumlah dengan tombol − / + besar; batch paling awal kedaluwarsa dipilih otomatis.</li>
+  <li>Memilih batch lain perlu alasan (pengecualian FEFO tercatat).</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar" aria-hidden="true"><h2 class="screen" data-n="loc.lt3">Lantai 3</h2></div>
+<div class="dim"></div>
+<div class="sheet" role="dialog" aria-label="Catat barang keluar" style="padding-bottom:104px">
+  <div class="grab"></div>
+  <div class="sh"><h3>Catat barang keluar</h3><a class="circ" href="#" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></a></div>
+  <p class="lead">Milo UHT · <span data-n="loc.lt3">Lantai 3</span></p>
+  <div class="field"><span class="lab">Jumlah (karton)</span><div class="stepper"><a class="circ" href="#" aria-label="Kurangi"><svg class="i"><use href="#i-minus"/></svg></a><b>12</b><a class="circ" href="#" aria-label="Tambah"><svg class="i"><use href="#i-plus"/></svg></a></div></div>
+  <div class="field"><label>Keperluan</label><div class="input"><span class="grow">Dibagikan</span><svg class="i"><use href="#i-chevd"/></svg></div></div>
+  <div class="field"><label>Untuk</label><div class="input"><span class="grow" data-n="school.c">Kertajaya</span><svg class="i"><use href="#i-chevd"/></svg></div></div>
+  <div class="banner"><svg class="i s"><use href="#i-info"/></svg><span>Diambil dari LOT-DES-1 (kedaluwarsa paling awal).</span></div>
+</div>
+<div class="bar" style="z-index:2"><a class="btn red lg" href="#">Simpan</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>6 · Pindahkan barang</h2><ul>
+  <li>Dari lokasi asal ke tujuan; status "Dalam perjalanan" sampai diterima.</li>
+  <li>Penerima harus orang lain; terima sebagian juga bisa, selisih tercatat.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Pindahkan barang</span><span class="sp"></span></div>
+  <div class="card">
+    <p class="grp first" style="margin:0 0 6px">DARI</p>
+    <div class="row" style="align-items:center"><span class="ic"><svg class="i"><use href="#i-door"/></svg></span><p class="ttl" data-n="loc.anakPanah">Gudang Anak Panah</p></div>
+    <div class="divider" style="margin:12px 0"></div>
+    <p class="grp first" style="margin:0 0 6px">KE</p>
+    <div class="row" style="align-items:center"><span class="ic y"><svg class="i"><use href="#i-layers"/></svg></span><p class="ttl"><span data-n="loc.castle">Castle</span> · <span data-n="loc.lt2">Lantai 2 · Studio</span></p></div>
+  </div>
+  <div class="sec"><h3>Barang</h3><a class="more" href="#">Tambah</a></div>
+  <div class="card flat">
+    <div class="li"><div class="body"><p class="ttl">Kabel HDMI</p><p class="meta">Tersedia 10</p></div><div class="stepper"><a class="circ" href="#" aria-label="Kurangi"><svg class="i"><use href="#i-minus"/></svg></a><b>4</b><a class="circ" href="#" aria-label="Tambah"><svg class="i"><use href="#i-plus"/></svg></a></div></div>
+    <div class="li"><div class="body"><p class="ttl">Sound system</p><p class="meta">Tersedia 1</p></div><div class="stepper"><a class="circ" href="#" aria-label="Kurangi"><svg class="i"><use href="#i-minus"/></svg></a><b>1</b><a class="circ" href="#" aria-label="Tambah"><svg class="i"><use href="#i-plus"/></svg></a></div></div>
+  </div>
+</div>
+<div class="bar"><a class="btn red lg" href="#"><svg class="i"><use href="#i-truck"/></svg>Kirim</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>7 · Hitung stok (opname)</h2><ul>
+  <li>Isi hitungan per barang; selisih dengan catatan langsung terlihat.</li>
+  <li>Hasil dikirim untuk disetujui orang lain (penghitung ≠ penyetuju).</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Hitung stok · <span data-n="loc.lt3">Lantai 3</span></span><span class="sp"></span></div>
+  <p class="lead">Hitung barang yang ada di rak sekarang. 3 dari 6 selesai.</p>
+  <div class="card flat">
+    <div class="li" style="flex-wrap:wrap;gap:8px 12px"><div class="body" style="flex-basis:100%"><p class="ttl">Milo UHT</p><p class="meta">Catatan 72</p></div><div style="display:flex;width:100%;align-items:center;justify-content:space-between"><span class="chip ok"><svg class="i xs"><use href="#i-check"/></svg>Sesuai</span><div class="stepper"><b>72</b></div></div></div>
+    <div class="li" style="flex-wrap:wrap;gap:8px 12px"><div class="body" style="flex-basis:100%"><p class="ttl">Kabel HDMI</p><p class="meta">Catatan 6</p></div><div style="display:flex;width:100%;align-items:center;justify-content:space-between"><span class="chip bad"><svg class="i xs"><use href="#i-alert"/></svg>Selisih −1</span><div class="stepper"><a class="circ" href="#" aria-label="Kurangi"><svg class="i"><use href="#i-minus"/></svg></a><b>5</b><a class="circ" href="#" aria-label="Tambah"><svg class="i"><use href="#i-plus"/></svg></a></div></div></div>
+    <div class="li" style="flex-wrap:wrap;gap:8px 12px"><div class="body" style="flex-basis:100%"><p class="ttl">Kertas HVS A4</p><p class="meta">Catatan 12</p></div><div style="display:flex;width:100%;align-items:center;justify-content:space-between"><span class="chip"><svg class="i xs"><use href="#i-clock"/></svg>Belum dihitung</span><div class="stepper"><a class="circ" href="#" aria-label="Kurangi"><svg class="i"><use href="#i-minus"/></svg></a><b>–</b><a class="circ" href="#" aria-label="Tambah"><svg class="i"><use href="#i-plus"/></svg></a></div></div></div>
+  </div>
+</div>
+<div class="bar"><span class="sum"><b>1 selisih</b>3 belum dihitung</span><a class="btn red" href="#">Kirim</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>8 · Peminjaman</h2><ul>
+  <li>Tab Permintaan / Dipinjam; status sama dengan aplikasi (Diminta, Disetujui, Dipinjam, Selesai).</li>
+  <li>Kustodian menyerahkan dan memeriksa pengembalian; persetujuan tetap di Pengelola.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Peminjaman</span><span class="sp"></span></div>
+  <nav class="tabs" aria-label="Jenis"><a class="on" href="#">Permintaan · 2</a><a href="#">Dipinjam · 1</a></nav>
+  <div class="card">
+    <div class="row"><span class="ic b"><svg class="i"><use href="#i-box"/></svg></span>
+      <div class="body"><p class="ttl">Proyektor · 1 unit</p><p class="meta"><span data-n="person.mentor">Mentor A</span> · sampai 26 Des</p>
+      <div class="chips"><span class="chip info"><svg class="i xs"><use href="#i-check"/></svg>Disetujui</span><span class="chip"><span data-n="loc.lt2">Lantai 2 · Studio</span></span></div></div></div>
+    <div class="acts"><a class="btn red" href="#">Serahkan</a></div>
+  </div>
+  <div class="card">
+    <div class="row"><span class="ic"><svg class="i"><use href="#i-box"/></svg></span>
+      <div class="body"><p class="ttl">Sound system · 1 unit</p><p class="meta"><span data-n="person.relawan">Relawan D</span> · 3 hari</p>
+      <div class="chips"><span class="chip warn"><svg class="i xs"><use href="#i-clock"/></svg>Menunggu persetujuan</span></div></div></div>
+    <p class="meta" style="margin-top:12px">Menunggu Pengelola. Kustodian tidak menyetujui pinjaman.</p>
+  </div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Ajukan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a class="on" href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>9 · Atur lokasi</h2><ul>
+  <li>Nama dan susunan lokasi diatur Pengelola dari aplikasi, bukan kode: tambah, ubah nama, arsipkan.</li>
+  <li>Mengubah nama tidak mengubah ID lokasi atau riwayat stok.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Atur lokasi</span><span class="sp"></span></div>
+  <div class="card flat">
+    <div class="li"><span class="ic k"><svg class="i"><use href="#i-building"/></svg></span><div class="body"><p class="ttl" data-n="loc.castle">Castle</p><p class="meta">Gedung · titik absensi kantor</p></div><a class="circ" href="#" aria-label="Ubah nama"><svg class="i"><use href="#i-edit"/></svg></a></div>
+    <div class="li" style="padding-left:28px"><span class="ic"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt1">Lantai 1</p></div><a class="circ" href="#" aria-label="Ubah nama"><svg class="i"><use href="#i-edit"/></svg></a></div>
+    <div class="li" style="padding-left:28px"><span class="ic"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt2">Lantai 2 · Studio</p></div><a class="circ" href="#" aria-label="Ubah nama"><svg class="i"><use href="#i-edit"/></svg></a></div>
+    <div class="li" style="padding-left:28px"><span class="ic"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt3">Lantai 3</p></div><a class="circ" href="#" aria-label="Ubah nama"><svg class="i"><use href="#i-edit"/></svg></a></div>
+    <div class="li" style="padding-left:28px"><span class="ic"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt4">Lantai 4</p></div><a class="circ" href="#" aria-label="Ubah nama"><svg class="i"><use href="#i-edit"/></svg></a></div>
+    <div class="li" style="padding-left:28px"><span class="ic"><svg class="i"><use href="#i-layers"/></svg></span><div class="body"><p class="ttl" data-n="loc.lt5">Lantai 5</p></div><a class="circ" href="#" aria-label="Ubah nama"><svg class="i"><use href="#i-edit"/></svg></a></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-door"/></svg></span><div class="body"><p class="ttl" data-n="loc.anakPanah">Gudang Anak Panah</p><p class="meta">Ruang/Gudang</p></div><a class="circ" href="#" aria-label="Ubah nama"><svg class="i"><use href="#i-edit"/></svg></a></div>
+  </div>
+</div>
+<div class="bar"><a class="btn red lg" href="#"><svg class="i"><use href="#i-plus"/></svg>Tambah lokasi</a></div>
+</div>
+</figure>
+
+</main>
+<script src="names.js"></script>
+<script src="mockup.js"></script>
+</body>
+</html>

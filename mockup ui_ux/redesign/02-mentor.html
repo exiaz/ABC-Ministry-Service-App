@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mockup redesign · Relawan & Mentor</title>
+<link rel="stylesheet" href="pil-mockup.css">
+</head>
+<body>
+<header class="page-head">
+  <p class="crumbs"><a href="index.html">Mockup redesign MSA</a></p>
+  <h1>Relawan &amp; Mentor</h1>
+  <p>Alur harian Mentor: lihat tugas hari ini, jawab undangan, absen Kelompok, cek riwayat, buka susunan acara di lapangan. Navigasi tetap empat tujuan + tombol absensi di tengah.</p>
+  <ul class="pages" id="pages"></ul>
+</header>
+
+<main class="stage">
+
+<!-- 1. Beranda -->
+<figure class="shot">
+<figcaption><h2>1 · Beranda</h2><ul>
+  <li>Kartu "Hari ini" gelap di puncak dengan satu aksi utama.</li>
+  <li>"Perlu tindakan" berisi semua hal yang menunggu jawaban Mentor, dari modul mana pun.</li>
+  <li>Undangan dijawab langsung dari kartu (label sama dengan aplikasi: Bersedia / Tidak bisa).</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><span class="org"><svg class="i s"><use href="#i-users"/></svg><span data-n="org.movement">ABC Movement</span><svg class="i"><use href="#i-chevd"/></svg></span></div>
+  <p class="greet">Halo, <span data-n="person.mentor">Mentor A</span></p>
+  <p class="lead">Sabtu, 19 Desember</p>
+
+  <div class="hero">
+    <p class="k"><svg class="i s"><use href="#i-clock"/></svg>HARI INI · 09.00</p>
+    <p class="t"><span data-n="school.c">Kertajaya</span> · <span data-n="group.a">Kelompok 1</span></p>
+    <p class="d">12 siswa · Anda Mentor tetap · berangkat dari <span data-n="loc.castle">Castle</span> 07.30</p>
+    <a class="btn yel lg" href="#absen"><svg class="i"><use href="#i-checklist"/></svg>Mulai absensi</a>
+  </div>
+
+  <div class="sec"><h3>Perlu tindakan <span class="n">2</span></h3></div>
+  <div class="card">
+    <div class="row"><span class="ic y"><svg class="i"><use href="#i-mail"/></svg></span>
+      <div class="body"><p class="ttl">Undangan pelayanan</p><p class="meta"><span data-n="school.a">Pakel</span> · Sab, 9 Jan · Pendamping</p>
+      <div class="chips"><span class="chip warn"><svg class="i xs"><use href="#i-clock"/></svg>Jawab sebelum 2 Jan</span></div></div></div>
+    <div class="acts"><a class="btn red" href="#">Bersedia</a><a class="btn ghost" href="#">Tidak bisa</a></div>
+  </div>
+  <div class="card">
+    <div class="row"><span class="ic b"><svg class="i"><use href="#i-box"/></svg></span>
+      <div class="body"><p class="ttl">Pinjaman siap diambil</p><p class="meta">Proyektor · <span data-n="loc.castle">Castle</span> <span data-n="loc.lt2">Lantai 2 · Studio</span></p>
+      <div class="chips"><span class="chip info"><svg class="i xs"><use href="#i-check"/></svg>Disetujui</span></div></div>
+      <svg class="i go"><use href="#i-chev"/></svg></div>
+  </div>
+
+  <div class="sec"><h3>Minggu ini</h3><a class="more" href="#">Lihat jadwal</a></div>
+  <ul class="tl">
+    <li><b>Rapat tim Mentor</b><small>Rab, 23 Des · 19.00 · <span data-n="loc.castle">Castle</span></small></li>
+    <li><b><span data-n="school.d">Pondok Kasih</span> · <span data-n="group.b">Kelompok 2</span></b><small>Sab, 26 Des · 08.30 · pengganti</small></li>
+  </ul>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a class="on" href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Absensi"><svg class="i"><use href="#i-checklist"/></svg></span>
+  <a href="#"><svg class="i"><use href="#i-hist"/></svg>Riwayat</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<!-- 2. Jadwal -->
+<figure class="shot">
+<figcaption><h2>2 · Jadwal</h2><ul>
+  <li>Dua tab: jadwal yang sudah pasti dan undangan yang belum dijawab.</li>
+  <li>Dikelompokkan per tanggal; peran Anda di setiap pelayanan tertulis di chip.</li>
+  <li>Ketuk kartu untuk detail (alamat, tim, susunan acara).</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <h2 class="screen">Jadwal</h2>
+  <p class="lead">Pelayanan yang Anda ikuti</p>
+  <nav class="tabs" aria-label="Jenis jadwal"><a class="on" href="#">Mendatang</a><a href="#">Undangan · 1</a></nav>
+
+  <p class="grp first" style="margin-top:0">SABTU, 19 DESEMBER</p>
+  <div class="card"><div class="row"><span class="ic k"><svg class="i"><use href="#i-school"/></svg></span>
+    <div class="body"><p class="ttl"><span data-n="school.c">Kertajaya</span></p><p class="meta">09.00–11.30 · <span data-n="group.a">Kelompok 1</span></p>
+    <div class="chips"><span class="chip ink">Mentor tetap</span><span class="chip ok"><svg class="i xs"><use href="#i-check"/></svg>Terbit</span></div></div>
+    <svg class="i go"><use href="#i-chev"/></svg></div></div>
+
+  <p class="grp">SABTU, 26 DESEMBER</p>
+  <div class="card"><div class="row"><span class="ic"><svg class="i"><use href="#i-school"/></svg></span>
+    <div class="body"><p class="ttl"><span data-n="school.d">Pondok Kasih</span></p><p class="meta">08.30–11.00 · <span data-n="group.b">Kelompok 2</span></p>
+    <div class="chips"><span class="chip">Pengganti</span><span class="chip ok"><svg class="i xs"><use href="#i-check"/></svg>Terbit</span></div></div>
+    <svg class="i go"><use href="#i-chev"/></svg></div></div>
+
+  <p class="grp">SABTU, 9 JANUARI</p>
+  <div class="card"><div class="row"><span class="ic"><svg class="i"><use href="#i-school"/></svg></span>
+    <div class="body"><p class="ttl"><span data-n="school.e">Elyon</span></p><p class="meta">09.00–11.30 · <span data-n="group.a">Kelompok 1</span></p>
+    <div class="chips"><span class="chip ink">Mentor tetap</span><span class="chip warn"><svg class="i xs"><use href="#i-edit"/></svg>Draf</span></div></div>
+    <svg class="i go"><use href="#i-chev"/></svg></div></div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a class="on" href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Absensi"><svg class="i"><use href="#i-checklist"/></svg></span>
+  <a href="#"><svg class="i"><use href="#i-hist"/></svg>Riwayat</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<!-- 3. Absensi: pilih lalu tandai -->
+<figure class="shot" id="absen">
+<figcaption><h2>3 · Absensi Kelompok</h2><ul>
+  <li>Default semua siswa "Belum Diabsen"; pilih beberapa atau "Pilih semua", lalu tandai dari bilah bawah.</li>
+  <li>Status selalu ikon + teks. Ringkasan jumlah di atas daftar.</li>
+  <li>Bilah aksi menggantikan navigasi selama absensi berlangsung.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid"><span data-n="school.c">Kertajaya</span> · <span data-n="group.a">Kelompok 1</span></span><span class="sp"></span></div>
+  <div class="chips" style="margin:0 0 16px"><span class="chip ok"><svg class="i xs"><use href="#i-checkc"/></svg>Hadir 7</span><span class="chip info"><svg class="i xs"><use href="#i-info"/></svg>Izin 1</span><span class="chip bad"><svg class="i xs"><use href="#i-xc"/></svg>Tidak Hadir 0</span><span class="chip"><svg class="i xs"><use href="#i-clock"/></svg>Belum Diabsen 4</span></div>
+  <div class="sec first"><h3>12 siswa</h3><a class="more" href="#">Pilih semua</a></div>
+  <div class="card flat">
+    <div class="li"><span class="check" style="margin:0"><span class="box on"><svg class="i xs"><use href="#i-check"/></svg></span></span><div class="body"><p class="ttl">Siswa 01</p></div><span class="chip"><svg class="i xs"><use href="#i-clock"/></svg>Belum Diabsen</span></div>
+    <div class="li"><span class="check" style="margin:0"><span class="box on"><svg class="i xs"><use href="#i-check"/></svg></span></span><div class="body"><p class="ttl">Siswa 02</p></div><span class="chip"><svg class="i xs"><use href="#i-clock"/></svg>Belum Diabsen</span></div>
+    <div class="li"><span class="check" style="margin:0"><span class="box"></span></span><div class="body"><p class="ttl">Siswa 03</p></div><span class="chip ok"><svg class="i xs"><use href="#i-checkc"/></svg>Hadir</span></div>
+    <div class="li"><span class="check" style="margin:0"><span class="box"></span></span><div class="body"><p class="ttl">Siswa 04</p></div><span class="chip info"><svg class="i xs"><use href="#i-info"/></svg>Izin</span></div>
+    <div class="li"><span class="check" style="margin:0"><span class="box on"><svg class="i xs"><use href="#i-check"/></svg></span></span><div class="body"><p class="ttl">Siswa 05</p></div><span class="chip"><svg class="i xs"><use href="#i-clock"/></svg>Belum Diabsen</span></div>
+    <div class="li"><span class="check" style="margin:0"><span class="box"></span></span><div class="body"><p class="ttl">Siswa 06</p></div><span class="chip ok"><svg class="i xs"><use href="#i-checkc"/></svg>Hadir</span></div>
+  </div>
+</div>
+<div class="bar"><span class="sum"><b>3 dipilih</b></span><a class="btn ghost" href="#">Lainnya</a><a class="btn yel" href="#">Hadir</a></div>
+</div>
+</figure>
+
+<!-- 4. Status lain (sheet) -->
+<figure class="shot">
+<figcaption><h2>4 · Status lain</h2><ul>
+  <li>"Lainnya" membuka lembar dengan status yang jarang dipakai.</li>
+  <li>Setiap pilihan besar (≥ 56 px) dengan ikon dan teks.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar" aria-hidden="true">
+  <div class="topbar"><span class="circ"><svg class="i"><use href="#i-left"/></svg></span><span class="mid"><span data-n="school.c">Kertajaya</span> · <span data-n="group.a">Kelompok 1</span></span><span class="sp"></span></div>
+</div>
+<div class="dim"></div>
+<div class="sheet" role="dialog" aria-label="Tandai 3 siswa">
+  <div class="grab"></div>
+  <div class="sh"><h3>Tandai 3 siswa</h3><a class="circ" href="#" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></a></div>
+  <p class="lead">Siswa 01, Siswa 02, Siswa 05</p>
+  <a class="tile" href="#" style="margin-bottom:8px"><span class="ic g"><svg class="i"><use href="#i-checkc"/></svg></span>Hadir</a>
+  <a class="tile" href="#" style="margin-bottom:8px"><span class="ic b"><svg class="i"><use href="#i-info"/></svg></span>Izin</a>
+  <a class="tile" href="#" style="margin-bottom:8px"><span class="ic r"><svg class="i"><use href="#i-xc"/></svg></span>Tidak Hadir</a>
+  <a class="tile" href="#"><span class="ic"><svg class="i"><use href="#i-clock"/></svg></span>Kembalikan ke Belum Diabsen</a>
+</div>
+</div>
+</figure>
+
+<!-- 5. Tinjau sebelum selesai -->
+<figure class="shot">
+<figcaption><h2>5 · Tinjau sebelum selesai</h2><ul>
+  <li>Ringkasan cincin + daftar siswa yang tidak hadir atau izin.</li>
+  <li>Siswa yang masih "Belum Diabsen" disebut jelas sebelum menyimpan; saat finalisasi mereka tercatat Tidak Hadir (aturan ATT-2).</li>
+  <li>Koreksi nanti tetap menyimpan versi lama dan jejak perubahan.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Tinjau absensi</span><span class="sp"></span></div>
+  <div class="card ringrow">
+    <svg viewBox="0 0 44 44" role="img" aria-label="10 dari 12 hadir"><circle cx="22" cy="22" r="18" stroke="#231f20"/><circle cx="22" cy="22" r="18" stroke="#f8ed32" stroke-dasharray="94.2 113.1" transform="rotate(-90 22 22)"/></svg>
+    <div><b style="font:var(--t-stat)">10/12</b><p class="meta" style="margin:0">siswa hadir</p></div>
+  </div>
+  <div class="banner warn"><svg class="i s"><use href="#i-alert"/></svg><span>1 siswa masih Belum Diabsen dan akan tercatat Tidak Hadir saat disimpan.</span></div>
+  <div class="sec first"><h3>Tidak hadir &amp; izin</h3><a class="more" href="#">Ubah</a></div>
+  <div class="card flat">
+    <div class="li"><span class="av">S4</span><div class="body"><p class="ttl">Siswa 04</p></div><span class="chip info"><svg class="i xs"><use href="#i-info"/></svg>Izin</span></div>
+    <div class="li"><span class="av">S9</span><div class="body"><p class="ttl">Siswa 09</p></div><span class="chip"><svg class="i xs"><use href="#i-clock"/></svg>Belum Diabsen</span></div>
+  </div>
+</div>
+<div class="bar"><a class="btn ghost" href="#">Kembali</a><a class="btn red" href="#">Simpan absensi</a></div>
+</div>
+</figure>
+
+<!-- 6. Riwayat -->
+<figure class="shot">
+<figcaption><h2>6 · Riwayat</h2><ul>
+  <li>Pelayanan yang sudah lewat dengan ringkasan kehadiran.</li>
+  <li>Absensi yang sudah dikoreksi diberi tanda "Dikoreksi"; versi sebelumnya bisa dibuka.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <h2 class="screen">Riwayat</h2>
+  <p class="lead">Pelayanan yang sudah Anda jalankan</p>
+  <nav class="filters" aria-label="Periode"><a class="on" href="#">3 bulan</a><a href="#">Tahun ini</a><a href="#">Semua</a></nav>
+  <div class="card flat">
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-school"/></svg></span><div class="body"><p class="ttl"><span data-n="school.b">Airlangga</span></p><p class="meta">Sab, 12 Des · <span data-n="group.a">Kelompok 1</span></p></div><div class="qty">11/12<small>hadir</small></div></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-school"/></svg></span><div class="body"><p class="ttl"><span data-n="school.c">Kertajaya</span></p><p class="meta">Sab, 5 Des · <span data-n="group.a">Kelompok 1</span></p><div class="chips"><span class="chip warn"><svg class="i xs"><use href="#i-edit"/></svg>Dikoreksi</span></div></div><div class="qty">9/12<small>hadir</small></div></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-school"/></svg></span><div class="body"><p class="ttl"><span data-n="school.a">Pakel</span></p><p class="meta">Sab, 28 Nov · <span data-n="group.b">Kelompok 2</span></p></div><div class="qty">12/12<small>hadir</small></div></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-school"/></svg></span><div class="body"><p class="ttl"><span data-n="school.d">Pondok Kasih</span></p><p class="meta">Sab, 21 Nov · <span data-n="group.a">Kelompok 1</span></p></div><div class="qty">10/11<small>hadir</small></div></div>
+  </div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Absensi"><svg class="i"><use href="#i-checklist"/></svg></span>
+  <a class="on" href="#"><svg class="i"><use href="#i-hist"/></svg>Riwayat</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<!-- 7. Susunan acara lapangan (Field) -->
+<figure class="shot">
+<figcaption><h2>7 · Susunan acara di lapangan</h2><ul>
+  <li>Versi Field dari rundown: segmen yang sedang berjalan disorot, lalu urutan berikutnya.</li>
+  <li>Nama segmen sesuai sheet (Welcoming, Ice Breaker, Firman Tuhan, PAW, Mentoring), tidak diterjemahkan.</li>
+  <li>Bagikan ke grup tim dari bilah bawah.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Susunan acara</span><span class="sp"></span></div>
+  <h2 class="screen"><span data-n="school.c">Kertajaya</span></h2>
+  <p class="lead">Sab, 19 Des · berangkat dari <span data-n="loc.castle">Castle</span> 07.30</p>
+  <div class="chips" style="margin:-8px 0 20px"><span class="chip ok"><svg class="i xs"><use href="#i-check"/></svg>FINAL</span><span class="chip"><svg class="i xs"><use href="#i-timer"/></svg>Pengatur waktu: <span data-n="person.mentor2">Mentor B</span></span></div>
+  <div class="hero" style="padding:16px 20px">
+    <p class="k"><svg class="i s"><use href="#i-play"/></svg>SEKARANG · 09.20–09.35</p>
+    <p class="t" style="margin-bottom:2px">Ice Breaker</p>
+    <p class="d" style="margin:0">PIC: <span data-n="person.mentor">Mentor A</span></p>
+  </div>
+  <div class="sec"><h3>Berikutnya</h3><span class="aside">4 segmen</span></div>
+  <ul class="tl">
+    <li class="on"><b>Firman Tuhan</b><small>09.35–09.55 · PIC <span data-n="person.mentor2">Mentor B</span></small></li>
+    <li><b>Aktivitas</b><small>09.55–10.25 · semua Mentor</small></li>
+    <li><b>PAW</b><small>10.25–10.40</small></li>
+    <li><b>Mentoring</b><small>10.40–11.30 · per Kelompok</small></li>
+  </ul>
+</div>
+<div class="bar"><a class="btn ghost" href="#"><svg class="i"><use href="#i-share"/></svg>Bagikan</a><a class="btn ink" href="#">Lihat semua</a></div>
+</div>
+</figure>
+
+</main>
+<script src="names.js"></script>
+<script src="mockup.js"></script>
+</body>
+</html>

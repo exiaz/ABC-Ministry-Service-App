@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mockup redesign · Staf & supervisor</title>
+<link rel="stylesheet" href="pil-mockup.css">
+</head>
+<body>
+<header class="page-head">
+  <p class="crumbs"><a href="index.html">Mockup redesign MSA</a></p>
+  <h1>Staf &amp; supervisor</h1>
+  <p>Beranda untuk peran kantor. Navigasi: Beranda, Jadwal/Pelayanan, tombol ⊕, Kelola, Akun. "Kelola" menggantikan daftar modul yang panjang. Isi setiap kartu hanya muncul bila akun punya izinnya; server tetap memeriksa izin.</p>
+  <ul class="pages" id="pages"></ul>
+</header>
+
+<main class="stage">
+
+<figure class="shot">
+<figcaption><h2>1 · Beranda staf</h2><ul>
+  <li>Check-in kantor menjadi kartu "Hari ini".</li>
+  <li>Tugas kustodian (serahkan pinjaman, hitung stok) dan nota muncul bersama.</li>
+  <li>"Lokasi saya" hanya untuk akun yang memegang penugasan kustodian.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><span class="org"><svg class="i s"><use href="#i-users"/></svg><span data-n="org.movement">ABC Movement</span><svg class="i"><use href="#i-chevd"/></svg></span></div>
+  <p class="greet">Halo, <span data-n="person.staf">Staf B</span></p>
+  <p class="lead">Senin, 21 Desember</p>
+  <div class="hero">
+    <p class="k"><svg class="i s"><use href="#i-pin"/></svg>ABSENSI KANTOR</p>
+    <p class="t">Belum check-in</p>
+    <p class="d">Titik absensi: <span data-n="loc.castle">Castle</span></p>
+    <a class="btn yel lg" href="07-absensi-kantor.html"><svg class="i"><use href="#i-pin"/></svg>Check-in sekarang</a>
+  </div>
+  <div class="sec"><h3>Perlu tindakan <span class="n">3</span></h3></div>
+  <div class="card">
+    <div class="row"><span class="ic b"><svg class="i"><use href="#i-hand"/></svg></span>
+      <div class="body"><p class="ttl">Serahkan pinjaman</p><p class="meta">Proyektor → <span data-n="person.mentor">Mentor A</span></p>
+      <div class="chips"><span class="chip info"><svg class="i xs"><use href="#i-check"/></svg>Disetujui</span></div></div></div>
+    <div class="acts"><a class="btn red" href="#">Serahkan</a></div>
+  </div>
+  <div class="card"><div class="row"><span class="ic y"><svg class="i"><use href="#i-scale"/></svg></span>
+    <div class="body"><p class="ttl">Hitung stok <span data-n="loc.lt3">Lantai 3</span></p><p class="meta">Opname bulanan · 6 barang</p>
+    <div class="chips"><span class="chip warn"><svg class="i xs"><use href="#i-clock"/></svg>Sampai 31 Des</span></div></div>
+    <svg class="i go"><use href="#i-chev"/></svg></div></div>
+  <div class="card"><div class="row"><span class="ic r"><svg class="i"><use href="#i-receipt"/></svg></span>
+    <div class="body"><p class="ttl">Nota kurang lengkap</p><p class="meta">Rp 245.000 · 12 Des</p>
+    <div class="chips"><span class="chip bad"><svg class="i xs"><use href="#i-alert"/></svg>Kurang lengkap</span></div></div>
+    <svg class="i go"><use href="#i-chev"/></svg></div></div>
+  <div class="sec"><h3>Lokasi saya</h3><a class="more" href="05-inventaris.html">Buka</a></div>
+  <div class="stats">
+    <div class="stat"><b>2</b><small>lokasi dipegang</small></div>
+    <div class="stat"><b>1</b><small>batch kedaluwarsa ≤ 30 hari</small></div>
+  </div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a class="on" href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Ajukan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>2 · Tombol ⊕ "Ajukan"</h2><ul>
+  <li>Semua pengajuan staf dari satu tempat.</li>
+  <li>Hanya yang diizinkan yang tampil; "Catat barang masuk" khusus kustodian.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc" aria-hidden="true"><p class="greet">Halo, <span data-n="person.staf">Staf B</span></p></div>
+<div class="dim"></div>
+<div class="sheet" role="dialog" aria-label="Ajukan">
+  <div class="grab"></div>
+  <div class="sh"><h3>Ajukan</h3><a class="circ" href="#" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></a></div>
+  <p class="lead">Pilih yang ingin Anda ajukan.</p>
+  <div class="card flat">
+    <div class="li"><span class="ic y"><svg class="i"><use href="#i-receipt"/></svg></span><div class="body"><p class="ttl">Nota pembelian</p><p class="meta">Catat belanja untuk diganti kas kecil</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+    <div class="li"><span class="ic b"><svg class="i"><use href="#i-cal"/></svg></span><div class="body"><p class="ttl">Izin, sakit atau cuti</p><p class="meta">Untuk absensi kantor</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-hand"/></svg></span><div class="body"><p class="ttl">Pinjam barang</p><p class="meta">Perlu disetujui Pengelola</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+    <div class="li"><span class="ic g"><svg class="i"><use href="#i-in"/></svg></span><div class="body"><p class="ttl">Catat barang masuk</p><p class="meta">Di lokasi yang Anda pegang</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+  </div>
+</div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>3 · Beranda supervisor</h2><ul>
+  <li>Mulai dari antrean keputusan; item sejenis digabung jadi satu kartu.</li>
+  <li>Yang paling mendesak (Kelompok tanpa Mentor) punya tombol langsung.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><span class="org"><svg class="i s"><use href="#i-users"/></svg><span data-n="org.movement">ABC Movement</span><svg class="i"><use href="#i-chevd"/></svg></span></div>
+  <p class="greet">Halo, <span data-n="person.spv">Supervisor C</span></p>
+  <p class="lead">Senin, 21 Desember</p>
+  <div class="sec first"><h3>Perlu keputusan <span class="n">7</span></h3></div>
+  <div class="card">
+    <div class="row"><span class="ic r"><svg class="i"><use href="#i-users"/></svg></span>
+      <div class="body"><p class="ttl"><span data-n="group.b">Kelompok 2</span> belum ada Mentor</p><p class="meta"><span data-n="school.d">Pondok Kasih</span> · Sab, 26 Des</p>
+      <div class="chips"><span class="chip bad"><svg class="i xs"><use href="#i-alert"/></svg>5 hari lagi</span></div></div></div>
+    <div class="acts"><a class="btn red" href="04-pelayanan.html">Pilih pengganti</a></div>
+  </div>
+  <div class="card"><div class="row"><span class="ic y"><svg class="i"><use href="#i-pin"/></svg></span>
+    <div class="body"><p class="ttl">3 absensi kantor</p><p class="meta">Perlu ditinjau</p></div><svg class="i go"><use href="#i-chev"/></svg></div></div>
+  <div class="card"><div class="row"><span class="ic y"><svg class="i"><use href="#i-receipt"/></svg></span>
+    <div class="body"><p class="ttl">2 nota</p><p class="meta">Menunggu persetujuan · Rp 1.120.000</p></div><svg class="i go"><use href="#i-chev"/></svg></div></div>
+  <div class="card"><div class="row"><span class="ic b"><svg class="i"><use href="#i-scale"/></svg></span>
+    <div class="body"><p class="ttl">1 opname</p><p class="meta"><span data-n="loc.lt3">Lantai 3</span> · 2 selisih</p></div><svg class="i go"><use href="#i-chev"/></svg></div></div>
+  <div class="card"><div class="row"><span class="ic"><svg class="i"><use href="#i-hand"/></svg></span>
+    <div class="body"><p class="ttl">1 permintaan pinjam</p><p class="meta">Sound system · 3 hari</p></div><svg class="i go"><use href="#i-chev"/></svg></div></div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a class="on" href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-handshake"/></svg>Pelayanan</a>
+  <span class="fab" aria-label="Buat pelayanan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>4 · Menu "Kelola"</h2><ul>
+  <li>Pengganti "Ruang kerja" + "Pengelolaan" (sampai 20 halaman).</li>
+  <li>Dikelompokkan per bidang kerja; setiap tujuan punya ikon sendiri.</li>
+  <li>Bagian Sistem hanya untuk Superadmin.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc" aria-hidden="true"><p class="greet">Halo, <span data-n="person.spv">Supervisor C</span></p></div>
+<div class="dim"></div>
+<div class="sheet" role="dialog" aria-label="Kelola">
+  <div class="grab"></div>
+  <div class="sh"><h3>Kelola</h3><a class="circ" href="#" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></a></div>
+  <p class="lead" style="margin-bottom:0">Hanya bagian yang Anda punya izinnya.</p>
+  <p class="grp">PELAYANAN</p>
+  <div class="tiles">
+    <a class="tile" href="04-pelayanan.html"><span class="ic y"><svg class="i"><use href="#i-school"/></svg></span>Mitra</a>
+    <a class="tile" href="04-pelayanan.html"><span class="ic y"><svg class="i"><use href="#i-list"/></svg></span>Rundown</a>
+    <a class="tile" href="04-pelayanan.html"><span class="ic y"><svg class="i"><use href="#i-book"/></svg></span>Cerita</a>
+    <a class="tile" href="04-pelayanan.html"><span class="ic y"><svg class="i"><use href="#i-chart"/></svg></span>Rekap</a>
+  </div>
+  <p class="grp">ORANG</p>
+  <div class="tiles">
+    <a class="tile" href="04-pelayanan.html"><span class="ic b"><svg class="i"><use href="#i-users"/></svg></span>Relawan</a>
+    <a class="tile" href="04-pelayanan.html"><span class="ic b"><svg class="i"><use href="#i-swap"/></svg></span>Penugasan</a>
+  </div>
+  <p class="grp">BARANG &amp; UANG</p>
+  <div class="tiles">
+    <a class="tile" href="05-inventaris.html"><span class="ic"><svg class="i"><use href="#i-box"/></svg></span>Inventaris</a>
+    <a class="tile" href="06-keuangan.html"><span class="ic"><svg class="i"><use href="#i-receipt"/></svg></span>Nota</a>
+    <a class="tile" href="06-keuangan.html"><span class="ic"><svg class="i"><use href="#i-cash"/></svg></span>Kas kecil</a>
+  </div>
+  <p class="grp">KANTOR</p>
+  <div class="tiles">
+    <a class="tile" href="07-absensi-kantor.html"><span class="ic r"><svg class="i"><use href="#i-pin"/></svg></span>Absensi kantor</a>
+  </div>
+</div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>5 · Beranda pimpinan</h2><ul>
+  <li>Hanya ringkasan baca; tidak ada antrean kerja.</li>
+  <li>Angka selalu ditulis; grafik punya alternatif teks.</li>
+  <li>Bergantung pada dasbor per tanggung jawab (Fase 4, belum dibuat).</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><span class="org"><svg class="i s"><use href="#i-users"/></svg><span data-n="org.movement">ABC Movement</span><svg class="i"><use href="#i-chevd"/></svg></span></div>
+  <p class="greet">Ringkasan</p>
+  <p class="lead">Desember 2026</p>
+  <div class="stats">
+    <div class="stat"><b>14</b><small>pelayanan</small></div>
+    <div class="stat"><b>5</b><small>sekolah mitra</small></div>
+    <div class="stat"><b>86%</b><small>kehadiran siswa</small></div>
+    <div class="stat"><b>38</b><small>relawan aktif</small></div>
+  </div>
+  <div class="sec"><h3>Pelayanan per bulan</h3></div>
+  <div class="card">
+    <svg viewBox="0 0 280 120" style="width:100%;height:120px" role="img" aria-label="Pelayanan per bulan: Sep 10, Okt 12, Nov 11, Des 14">
+      <rect x="16" y="40" width="40" height="70" rx="20" fill="#64a4d9"/><rect x="84" y="26" width="40" height="84" rx="20" fill="#64a4d9"/><rect x="152" y="33" width="40" height="77" rx="20" fill="#64a4d9"/><rect x="220" y="12" width="40" height="98" rx="20" fill="#f8ed32" stroke="#231f20" stroke-width="2"/>
+    </svg>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font:var(--t-label)"><span>Sep · 10</span><span>Okt · 12</span><span>Nov · 11</span><span>Des · 14</span></div>
+  </div>
+  <div class="sec"><h3>Keuangan disetujui</h3></div>
+  <div class="card flat">
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-cash"/></svg></span><div class="body"><p class="ttl">Kas kecil</p><p class="meta">Saldo akhir bulan</p></div><div class="qty">Rp 2,4 jt</div></div>
+  </div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a class="on" href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-handshake"/></svg>Pelayanan</a>
+  <span class="fab" aria-label="Laporan"><svg class="i"><use href="#i-chart"/></svg></span>
+  <a href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+</main>
+
+<section class="notes">
+<section>
+<h2>6 · Beranda supervisor di desktop (1365 px ke atas)</h2>
+<p>Sidebar putih 272 px seperti sekarang, tapi isinya sama dengan navigasi ponsel: Beranda, Pelayanan, Kelola (bisa dibuka), Akun. "Perlu keputusan" di kolom kiri, jadwal dan ringkasan di kanan.</p>
+<div class="desk" style="margin-top:16px">
+  <aside class="side">
+    <p class="brand">ABC MSA</p>
+    <a class="on" href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+    <a href="#"><svg class="i"><use href="#i-handshake"/></svg>Pelayanan</a>
+    <a href="#"><svg class="i"><use href="#i-cal"/></svg>Kalender</a>
+    <p class="grp" style="padding:0 16px">KELOLA</p>
+    <a href="#"><svg class="i"><use href="#i-users"/></svg>Relawan</a>
+    <a href="#"><svg class="i"><use href="#i-box"/></svg>Inventaris</a>
+    <a href="#"><svg class="i"><use href="#i-receipt"/></svg>Nota</a>
+    <a href="#"><svg class="i"><use href="#i-pin"/></svg>Absensi kantor</a>
+    <a href="#"><svg class="i"><use href="#i-grid"/></svg>Semua menu</a>
+    <a class="btn ink push" href="#" style="justify-content:center;color:#fff"><svg class="i"><use href="#i-plus"/></svg>Buat pelayanan</a>
+  </aside>
+  <div class="main">
+    <div class="head"><div><p class="greet" style="margin:0">Halo, <span data-n="person.spv">Supervisor C</span></p><p class="lead" style="margin:4px 0 0">Senin, 21 Desember</p></div><span class="org"><svg class="i s"><use href="#i-users"/></svg><span data-n="org.movement">ABC Movement</span><svg class="i"><use href="#i-chevd"/></svg></span></div>
+    <div class="cols">
+      <div>
+        <div class="sec first"><h3>Perlu keputusan <span class="n">7</span></h3></div>
+        <div class="card"><div class="row"><span class="ic r"><svg class="i"><use href="#i-users"/></svg></span><div class="body"><p class="ttl"><span data-n="group.b">Kelompok 2</span> belum ada Mentor</p><p class="meta"><span data-n="school.d">Pondok Kasih</span> · Sab, 26 Des</p></div><a class="btn red" href="#">Pilih pengganti</a></div></div>
+        <div class="card"><div class="row"><span class="ic y"><svg class="i"><use href="#i-pin"/></svg></span><div class="body"><p class="ttl">3 absensi kantor</p><p class="meta">Perlu ditinjau</p></div><a class="btn ghost" href="#">Tinjau</a></div></div>
+        <div class="card"><div class="row"><span class="ic y"><svg class="i"><use href="#i-receipt"/></svg></span><div class="body"><p class="ttl">2 nota</p><p class="meta">Menunggu persetujuan · Rp 1.120.000</p></div><a class="btn ghost" href="#">Tinjau</a></div></div>
+        <div class="card"><div class="row"><span class="ic b"><svg class="i"><use href="#i-scale"/></svg></span><div class="body"><p class="ttl">1 opname</p><p class="meta"><span data-n="loc.lt3">Lantai 3</span> · 2 selisih</p></div><a class="btn ghost" href="#">Tinjau</a></div></div>
+      </div>
+      <div>
+        <div class="sec first"><h3>Pelayanan minggu ini</h3></div>
+        <div class="card flat">
+          <div class="li"><span class="ic"><svg class="i"><use href="#i-school"/></svg></span><div class="body"><p class="ttl" data-n="school.c">Kertajaya</p><p class="meta">Sab, 19 Des · 3 Kelompok</p></div><span class="chip ok"><svg class="i xs"><use href="#i-check"/></svg>Lengkap</span></div>
+          <div class="li"><span class="ic"><svg class="i"><use href="#i-school"/></svg></span><div class="body"><p class="ttl" data-n="school.d">Pondok Kasih</p><p class="meta">Sab, 26 Des · 3 Kelompok</p></div><span class="chip bad"><svg class="i xs"><use href="#i-alert"/></svg>1 kosong</span></div>
+        </div>
+        <div class="card ringrow"><svg viewBox="0 0 44 44" role="img" aria-label="18 dari 24 relawan sudah menjawab"><circle cx="22" cy="22" r="18" stroke="#231f20"/><circle cx="22" cy="22" r="18" stroke="#f8ed32" stroke-dasharray="84.8 113.1" transform="rotate(-90 22 22)"/></svg><div><b style="font:var(--t-stat)">18/24</b><p class="meta" style="margin:0">relawan sudah menjawab undangan</p></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+</section>
+
+<script src="names.js"></script>
+<script src="mockup.js"></script>
+</body>
+</html>

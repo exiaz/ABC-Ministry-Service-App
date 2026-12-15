@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mockup redesign · Sistem</title>
+<link rel="stylesheet" href="pil-mockup.css">
+</head>
+<body>
+<header class="page-head">
+  <p class="crumbs"><a href="index.html">Mockup redesign MSA</a></p>
+  <h1>Sistem</h1>
+  <p>Untuk Superadmin dan Admin: peran dan izin, peran per akun, Mentor tetap Kelompok, perangkat, pratinjau akses dan impor riwayat. Semua perubahan izin tetap diperiksa server; menyembunyikan tombol bukan kontrol akses.</p>
+  <ul class="pages" id="pages"></ul>
+</header>
+
+<main class="stage">
+
+<figure class="shot">
+<figcaption><h2>1 · Peran</h2><ul>
+  <li>Daftar peran dengan jumlah anggota; peran bawaan diberi tanda "Bawaan".</li>
+  <li>Peran khusus dibuat Superadmin (gaya Role Editor Discord).</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Peran</span><span class="sp"></span></div>
+  <nav class="tabs" aria-label="Bagian"><a class="on" href="#">Peran</a><a href="#">Akun</a></nav>
+  <div class="card flat">
+    <div class="li"><span class="ic k"><svg class="i"><use href="#i-shield"/></svg></span><div class="body"><p class="ttl">Superadmin</p><p class="meta">1 akun</p></div><span class="chip">Bawaan</span></div>
+    <div class="li"><span class="ic y"><svg class="i"><use href="#i-key"/></svg></span><div class="body"><p class="ttl">Pengelola</p><p class="meta">2 akun</p></div><span class="chip">Bawaan</span></div>
+    <div class="li"><span class="ic y"><svg class="i"><use href="#i-users"/></svg></span><div class="body"><p class="ttl">Supervisor</p><p class="meta">3 akun</p></div><span class="chip">Bawaan</span></div>
+    <div class="li"><span class="ic b"><svg class="i"><use href="#i-user"/></svg></span><div class="body"><p class="ttl">Staf</p><p class="meta">6 akun</p></div><span class="chip">Bawaan</span></div>
+    <div class="li"><span class="ic b"><svg class="i"><use href="#i-checklist"/></svg></span><div class="body"><p class="ttl">Mentor</p><p class="meta">24 akun</p></div><span class="chip">Bawaan</span></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-box"/></svg></span><div class="body"><p class="ttl">Pemeriksa gudang <span data-n="loc.castle">Castle</span></p><p class="meta">1 akun</p></div><span class="chip ink">Khusus</span></div>
+  </div>
+</div>
+<div class="bar"><a class="btn red lg" href="#"><svg class="i"><use href="#i-plus"/></svg>Buat peran</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>2 · Ubah izin peran</h2><ul>
+  <li>Izin dikelompokkan per bidang dengan sakelar besar dan penjelasan satu baris.</li>
+  <li>Menyimpan meminta kata sandi diketik ulang (K5) dan menambah revisi.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Pemeriksa gudang <span data-n="loc.castle">Castle</span></span><span class="sp"></span></div>
+  <p class="grp first" style="margin-top:0">INVENTARIS</p>
+  <div class="card flat">
+    <div class="li"><div class="body"><p class="ttl">Lihat stok</p><p class="meta">Saldo dan riwayat barang</p></div><span class="tog on" aria-label="Aktif" style="width:52px;height:32px;border-radius:16px;background:var(--ink);position:relative;flex:0 0 52px"><i style="position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:12px;background:var(--yel)"></i></span></div>
+    <div class="li"><div class="body"><p class="ttl">Hitung stok</p><p class="meta">Membuat opname</p></div><span aria-label="Aktif" style="width:52px;height:32px;border-radius:16px;background:var(--ink);position:relative;flex:0 0 52px"><i style="position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:12px;background:var(--yel)"></i></span></div>
+    <div class="li"><div class="body"><p class="ttl">Setujui opname</p><p class="meta">Tidak bisa untuk hitungan sendiri</p></div><span aria-label="Nonaktif" style="width:52px;height:32px;border-radius:16px;background:#fff;border:2px solid var(--ctl);position:relative;flex:0 0 52px"><i style="position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:12px;background:var(--ctl)"></i></span></div>
+  </div>
+  <p class="grp">KEUANGAN</p>
+  <div class="card flat">
+    <div class="li"><div class="body"><p class="ttl">Ajukan nota</p></div><span aria-label="Nonaktif" style="width:52px;height:32px;border-radius:16px;background:#fff;border:2px solid var(--ctl);position:relative;flex:0 0 52px"><i style="position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:12px;background:var(--ctl)"></i></span></div>
+  </div>
+  <div class="field" style="margin-top:16px"><label>Berlaku di</label><div class="input"><span class="grow"><span data-n="org.movement">ABC Movement</span> · <span data-n="loc.castle">Castle</span></span><svg class="i"><use href="#i-chevd"/></svg></div></div>
+</div>
+<div class="bar"><span class="sum"><b>2 izin diubah</b>belum disimpan</span><a class="btn red" href="#">Simpan</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>3 · Peran per akun</h2><ul>
+  <li>Satu akun bisa punya beberapa peran di beberapa organisasi.</li>
+  <li>Penugasan berlingkup lokasi (kustodian) tampil dengan nama lokasinya.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Akun</span><span class="sp"></span></div>
+  <div class="row" style="align-items:center;margin-bottom:20px"><span class="av" style="width:56px;height:56px;flex-basis:56px">SB</span><div class="body"><p class="screen" style="margin:0" data-n="person.staf">Staf B</p><p class="meta">staf.b · aktif</p></div></div>
+  <div class="sec first"><h3 data-n="org.movement">ABC Movement</h3></div>
+  <div class="card flat">
+    <div class="li"><span class="ic b"><svg class="i"><use href="#i-user"/></svg></span><div class="body"><p class="ttl">Staf</p><p class="meta">Sejak 1 Nov 2026</p></div><a class="circ" href="#" aria-label="Cabut peran"><svg class="i"><use href="#i-x"/></svg></a></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-box"/></svg></span><div class="body"><p class="ttl">Kustodian</p><p class="meta"><span data-n="loc.lt2">Lantai 2 · Studio</span>, <span data-n="loc.lt3">Lantai 3</span></p><div class="chips"><span class="chip warn"><svg class="i xs"><use href="#i-clock"/></svg>Tinjau ulang Nov 2027</span></div></div><a class="circ" href="#" aria-label="Cabut penugasan"><svg class="i"><use href="#i-x"/></svg></a></div>
+  </div>
+  <div class="sec"><h3 data-n="org.yayasan">Yayasan</h3></div>
+  <div class="card flat">
+    <div class="li"><span class="ic b"><svg class="i"><use href="#i-user"/></svg></span><div class="body"><p class="ttl">Staf</p><p class="meta">Sejak 1 Des 2026</p></div><a class="circ" href="#" aria-label="Cabut peran"><svg class="i"><use href="#i-x"/></svg></a></div>
+  </div>
+</div>
+<div class="bar"><a class="btn ghost" href="#"><svg class="i"><use href="#i-eye"/></svg>Pratinjau</a><a class="btn red" href="#">Tambah peran</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>4 · Pratinjau akses</h2><ul>
+  <li>Melihat aplikasi seperti akun lain, hanya baca; bilah kuning tetap terlihat.</li>
+  <li>Tidak ada aksi yang bisa dijalankan atas nama akun itu.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="banner warn" style="margin:0 0 16px"><svg class="i s"><use href="#i-eye"/></svg><span>Pratinjau sebagai <b data-n="person.staf">Staf B</b> · hanya baca. <a href="#">Selesai</a></span></div>
+  <div class="topbar"><span class="org"><svg class="i s"><use href="#i-users"/></svg><span data-n="org.movement">ABC Movement</span><svg class="i"><use href="#i-chevd"/></svg></span></div>
+  <p class="greet">Halo, <span data-n="person.staf">Staf B</span></p>
+  <div class="sec"><h3>Perlu tindakan <span class="n">3</span></h3></div>
+  <div class="card"><div class="row"><span class="ic b"><svg class="i"><use href="#i-hand"/></svg></span><div class="body"><p class="ttl">Serahkan pinjaman</p><p class="meta">Proyektor → <span data-n="person.mentor">Mentor A</span></p></div></div>
+    <div class="acts"><span class="btn ghost" aria-disabled="true" style="flex:1">Aksi dimatikan saat pratinjau</span></div></div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a class="on" href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Ajukan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>5 · Mentor tetap Kelompok</h2><ul>
+  <li>Hanya Admin; perubahan berlaku mulai tanggal tertentu.</li>
+  <li>Riwayat Mentor tetap disimpan; pelayanan yang sudah lewat tidak berubah.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid"><span data-n="school.c">Kertajaya</span> · <span data-n="group.b">Kelompok 2</span></span><span class="sp"></span></div>
+  <div class="field"><label>Mentor tetap baru</label><div class="input"><span class="grow" data-n="person.relawan">Relawan D</span><svg class="i"><use href="#i-chevd"/></svg></div></div>
+  <div class="field"><label>Berlaku mulai</label><div class="input"><span class="grow">Sabtu, 2 Januari 2027</span><svg class="i"><use href="#i-cal"/></svg></div><p class="hint">Pelayanan sebelum tanggal ini tetap memakai Mentor lama.</p></div>
+  <div class="sec first"><h3>Riwayat</h3></div>
+  <ul class="tl">
+    <li class="on"><b data-n="person.relawan">Relawan D</b><small>mulai 2 Jan 2027 · direncanakan</small></li>
+    <li><b data-n="person.mentor2">Mentor B</b><small>1 Agu 2026 – 1 Jan 2027</small></li>
+  </ul>
+</div>
+<div class="bar"><a class="btn red lg" href="#">Simpan perubahan</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>6 · Perangkat</h2><ul>
+  <li>Perangkat Mentor yang aktif untuk absensi; kode aktivasi bisa disalin.</li>
+  <li>Mencabut perangkat langsung menutup akses absensi dari ponsel itu.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Perangkat</span><span class="sp"></span></div>
+  <div class="card">
+    <p class="grp first" style="margin:0 0 6px">KODE AKTIVASI BARU</p>
+    <p class="screen" style="margin:0;letter-spacing:2px">K7Q-4MD</p>
+    <p class="meta" style="margin-bottom:12px">Untuk <span data-n="person.relawan">Relawan D</span> · berlaku 24 jam</p>
+    <a class="btn ghost w" href="#"><svg class="i"><use href="#i-copy"/></svg>Salin kode</a>
+  </div>
+  <div class="sec"><h3>Aktif</h3><span class="aside">3 perangkat</span></div>
+  <div class="card flat">
+    <div class="li"><span class="ic g"><svg class="i"><use href="#i-phone"/></svg></span><div class="body"><p class="ttl" data-n="person.mentor">Mentor A</p><p class="meta">Android · dipakai 19 Des</p></div><a class="btn text" href="#">Cabut</a></div>
+    <div class="li"><span class="ic g"><svg class="i"><use href="#i-phone"/></svg></span><div class="body"><p class="ttl" data-n="person.mentor2">Mentor B</p><p class="meta">iPhone · dipakai 12 Des</p></div><a class="btn text" href="#">Cabut</a></div>
+  </div>
+</div>
+<div class="bar"><a class="btn red lg" href="#"><svg class="i"><use href="#i-plus"/></svg>Buat kode aktivasi</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>7 · Impor riwayat</h2><ul>
+  <li>Wizard tiga langkah: pilih berkas → pratinjau → impor.</li>
+  <li>Pratinjau menunjukkan apa yang akan dibuat, dilewati, dan kenapa.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Impor riwayat · 2 dari 3</span><span class="sp"></span></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:20px"><i style="height:6px;border-radius:3px;background:var(--ink)"></i><i style="height:6px;border-radius:3px;background:var(--yel);outline:1px solid var(--ink)"></i><i style="height:6px;border-radius:3px;background:var(--line)"></i></div>
+  <h2 class="screen">Pratinjau</h2>
+  <p class="lead">Workbook rundown · 40 tab</p>
+  <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
+    <div class="stat" style="padding:12px"><b>36</b><small>pelayanan baru</small></div>
+    <div class="stat" style="padding:12px"><b>1</b><small>sudah ada</small></div>
+    <div class="stat" style="padding:12px"><b>3</b><small>dilewati</small></div>
+  </div>
+  <div class="card flat">
+    <div class="li"><span class="ic g"><svg class="i"><use href="#i-check"/></svg></span><div class="body"><p class="ttl"><span data-n="school.c">Kertajaya</span> 13 Nov</p><p class="meta">MASTER + FIELD · 9 segmen</p></div></div>
+    <div class="li"><span class="ic r"><svg class="i"><use href="#i-x"/></svg></span><div class="body"><p class="ttl">PIC</p><p class="meta">Tab tersembunyi · dilewati</p></div></div>
+  </div>
+</div>
+<div class="bar"><a class="btn ghost" href="#">Kembali</a><a class="btn red" href="#">Impor 36</a></div>
+</div>
+</figure>
+
+</main>
+<script src="names.js"></script>
+<script src="mockup.js"></script>
+</body>
+</html>

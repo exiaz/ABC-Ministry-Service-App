@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mockup redesign · Keuangan</title>
+<link rel="stylesheet" href="pil-mockup.css">
+</head>
+<body>
+<header class="page-head">
+  <p class="crumbs"><a href="index.html">Mockup redesign MSA</a></p>
+  <h1>Keuangan</h1>
+  <p>Nota pembelian dan kas kecil. Status sama dengan aplikasi sekarang (Diajukan, Menunggu diperiksa, Kurang lengkap, Menunggu persetujuan, Disetujui, Ditolak, Belum dicocokkan). Unggah foto nota belum ada (K23), jadi mockup tidak menampilkan kamera.</p>
+  <ul class="pages" id="pages"></ul>
+</header>
+
+<main class="stage">
+
+<figure class="shot">
+<figcaption><h2>1 · Nota</h2><ul>
+  <li>Tab "Nota saya" untuk pengaju, "Perlu diperiksa" hanya untuk pemeriksa/penyetuju.</li>
+  <li>Nota yang perlu dilengkapi selalu di atas dengan kalimat apa yang kurang.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <h2 class="screen">Nota</h2>
+  <p class="lead"><span data-n="org.movement">ABC Movement</span></p>
+  <nav class="tabs" aria-label="Daftar"><a class="on" href="#">Nota saya</a><a href="#">Perlu diperiksa · 2</a></nav>
+  <nav class="filters" aria-label="Status"><a class="on" href="#">Semua</a><a href="#">Kurang lengkap · 1</a><a href="#">Menunggu</a><a href="#">Disetujui</a><a href="#">Ditolak</a></nav>
+  <div class="card">
+    <div class="row"><span class="ic r"><svg class="i"><use href="#i-receipt"/></svg></span>
+      <div class="body"><p class="ttl">Belanja alat tulis</p><p class="meta">12 Des · Rp 245.000</p>
+      <div class="chips"><span class="chip bad"><svg class="i xs"><use href="#i-alert"/></svg>Kurang lengkap</span></div>
+      <p class="meta" style="margin-top:8px">Catatan pemeriksa: rincian harga per barang belum diisi.</p></div></div>
+    <div class="acts"><a class="btn red" href="#">Lengkapi</a></div>
+  </div>
+  <div class="card"><div class="row"><span class="ic y"><svg class="i"><use href="#i-receipt"/></svg></span>
+    <div class="body"><p class="ttl">Konsumsi pelayanan</p><p class="meta">10 Des · Rp 380.000 · <span data-n="school.c">Kertajaya</span></p>
+    <div class="chips"><span class="chip warn"><svg class="i xs"><use href="#i-clock"/></svg>Menunggu persetujuan</span></div></div>
+    <svg class="i go"><use href="#i-chev"/></svg></div></div>
+  <div class="card"><div class="row"><span class="ic g"><svg class="i"><use href="#i-receipt"/></svg></span>
+    <div class="body"><p class="ttl">Bensin operasional</p><p class="meta">2 Des · Rp 150.000</p>
+    <div class="chips"><span class="chip ok"><svg class="i xs"><use href="#i-check"/></svg>Disetujui</span></div></div>
+    <svg class="i go"><use href="#i-chev"/></svg></div></div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Ajukan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a class="on" href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>2 · Ajukan nota</h2><ul>
+  <li>Baris barang ditambah satu per satu; total dihitung otomatis (server tetap menghitung ulang).</li>
+  <li>Total berjalan terlihat di bilah bawah sebelum mengirim.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></a><span class="mid">Ajukan nota</span><span class="sp"></span></div>
+  <div class="field"><label>Judul</label><div class="input">Konsumsi pelayanan</div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="field"><label>Tanggal beli</label><div class="input">10 Des</div></div>
+    <div class="field"><label>Untuk</label><div class="input"><span class="grow" data-n="school.c">Kertajaya</span></div></div>
+  </div>
+  <div class="sec first"><h3>Barang</h3><a class="more" href="#">Tambah baris</a></div>
+  <div class="card flat">
+    <div class="li"><div class="body"><p class="ttl">Air mineral</p><p class="meta">4 dus × Rp 45.000</p></div><div class="qty" style="font:var(--t-row)">Rp 180.000</div></div>
+    <div class="li"><div class="body"><p class="ttl">Roti</p><p class="meta">40 buah × Rp 5.000</p></div><div class="qty" style="font:var(--t-row)">Rp 200.000</div></div>
+  </div>
+</div>
+<div class="bar"><span class="sum"><b>Rp 380.000</b>2 barang</span><a class="btn red" href="#">Ajukan</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>3 · Periksa nota</h2><ul>
+  <li>Untuk penyetuju: rincian, jejak status, lalu Tolak / Setujui.</li>
+  <li>Pengaju tidak bisa menyetujui notanya sendiri; tombol tidak muncul untuknya.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Periksa nota</span><span class="sp"></span></div>
+  <h2 class="screen">Konsumsi pelayanan</h2>
+  <p class="lead">Diajukan <span data-n="person.staf">Staf B</span> · 10 Des</p>
+  <div class="card">
+    <dl class="kv"><dt>Air mineral · 4 dus</dt><dd>Rp 180.000</dd><dt>Roti · 40 buah</dt><dd>Rp 200.000</dd></dl>
+    <div class="divider"></div>
+    <dl class="kv"><dt style="color:var(--ink);font-weight:800">Total</dt><dd style="font:var(--t-title)">Rp 380.000</dd></dl>
+  </div>
+  <div class="sec"><h3>Jejak</h3></div>
+  <ul class="tl">
+    <li class="on"><b>Menunggu persetujuan</b><small>11 Des · diperiksa <span data-n="person.pengelola">Pengelola E</span></small></li>
+    <li><b>Kurang lengkap</b><small>10 Des · "jumlah roti belum diisi"</small></li>
+    <li><b>Diajukan</b><small>10 Des · <span data-n="person.staf">Staf B</span></small></li>
+  </ul>
+</div>
+<div class="bar"><a class="btn ghost" href="#">Tolak</a><a class="btn red" href="#">Setujui</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>4 · Kas kecil</h2><ul>
+  <li>Saldo besar di atas; tiga aksi: bayar nota, isi ulang, hitung kas.</li>
+  <li>Buku kas hanya bertambah baris, tidak pernah diubah.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Kas kecil</span><span class="sp"></span></div>
+  <div class="hero">
+    <p class="k"><svg class="i s"><use href="#i-cash"/></svg>SALDO KAS KECIL</p>
+    <p class="t" style="font:var(--t-stat);margin:8px 0 4px">Rp 2.420.000</p>
+    <p class="d">Hitung kas terakhir 14 Des · sesuai</p>
+    <div class="acts" style="margin-top:0"><a class="btn yel" href="#">Bayar nota</a><a class="btn ghost" href="#" style="background:transparent;color:#fff;border-color:#fff">Isi ulang</a></div>
+  </div>
+  <div class="sec"><h3>Buku kas</h3><a class="more" href="#">Hitung kas</a></div>
+  <div class="card flat">
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-out"/></svg></span><div class="body"><p class="ttl">Bayar nota</p><p class="meta">Bensin operasional · 14 Des</p></div><div class="qty" style="font:var(--t-row)">−150.000</div></div>
+    <div class="li"><span class="ic g"><svg class="i"><use href="#i-check"/></svg></span><div class="body"><p class="ttl">Hitung kas (sesuai)</p><p class="meta">14 Des · <span data-n="person.pengelola">Pengelola E</span></p></div><div class="qty" style="font:var(--t-row)">0</div></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-in"/></svg></span><div class="body"><p class="ttl">Isi ulang</p><p class="meta">1 Des</p></div><div class="qty" style="font:var(--t-row)">+2.000.000</div></div>
+  </div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-handshake"/></svg>Pelayanan</a>
+  <span class="fab" aria-label="Buat pelayanan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a class="on" href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>5 · Bayar nota dari kas</h2><ul>
+  <li>Hanya nota yang sudah disetujui; setelah dibayar langsung dicocokkan.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc" aria-hidden="true"><p class="screen">Kas kecil</p></div>
+<div class="dim"></div>
+<div class="sheet" role="dialog" aria-label="Bayar nota" style="padding-bottom:104px">
+  <div class="grab"></div>
+  <div class="sh"><h3>Bayar nota</h3><a class="circ" href="#" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></a></div>
+  <p class="lead">Saldo Rp 2.420.000</p>
+  <div class="card flat">
+    <div class="li"><span class="check" style="margin:0"><span class="box on"><svg class="i xs"><use href="#i-check"/></svg></span></span><div class="body"><p class="ttl">Konsumsi pelayanan</p><p class="meta"><span data-n="person.staf">Staf B</span> · 10 Des</p></div><div class="qty" style="font:var(--t-row)">380.000</div></div>
+    <div class="li"><span class="check" style="margin:0"><span class="box"></span></span><div class="body"><p class="ttl">Cetak materi</p><p class="meta"><span data-n="person.mentor2">Mentor B</span> · 8 Des</p></div><div class="qty" style="font:var(--t-row)">120.000</div></div>
+  </div>
+</div>
+<div class="bar" style="z-index:2"><span class="sum"><b>Rp 380.000</b>1 nota</span><a class="btn red" href="#">Bayar</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>6 · Hitung kas</h2><ul>
+  <li>Isi uang fisik; selisih dihitung langsung.</li>
+  <li>Bila ada selisih, dana terkunci sampai orang lain memutuskan (aturan sekarang).</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Hitung kas</span><span class="sp"></span></div>
+  <div class="stats" style="margin-bottom:20px"><div class="stat"><b style="font:var(--t-title)">Rp 2.420.000</b><small>menurut buku</small></div><div class="stat"><b style="font:var(--t-title)">Rp 2.400.000</b><small>uang fisik</small></div></div>
+  <div class="field"><label>Uang fisik</label><div class="input">Rp 2.400.000</div></div>
+  <div class="banner bad"><svg class="i s"><use href="#i-alert"/></svg><span>Selisih −Rp 20.000. Setelah disimpan, kas terkunci sampai orang lain memutuskan selisih ini.</span></div>
+  <div class="field"><label>Catatan</label><div class="input area ph-t">Jelaskan kemungkinan penyebab</div></div>
+</div>
+<div class="bar"><a class="btn red lg" href="#">Simpan hitungan</a></div>
+</div>
+</figure>
+
+</main>
+<script src="names.js"></script>
+<script src="mockup.js"></script>
+</body>
+</html>

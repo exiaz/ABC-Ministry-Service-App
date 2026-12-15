@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mockup redesign · Absensi kantor</title>
+<link rel="stylesheet" href="pil-mockup.css">
+</head>
+<body>
+<header class="page-head">
+  <p class="crumbs"><a href="index.html">Mockup redesign MSA</a></p>
+  <h1>Absensi kantor</h1>
+  <p>Check-in staf di titik absensi <span data-n="loc.castle">Castle</span>. Jarak dihitung server; lokasi diambil sekali saat menekan tombol. Staf tidak pernah melihat koordinat mentah; koordinat disimpan 30 hari untuk peninjau (A1–A8 SPEC-4D). Status sama dengan aplikasi: Hadir, Perlu ditinjau, Diterima, Ditolak; Izin, Sakit, Cuti.</p>
+  <ul class="pages" id="pages"></ul>
+</header>
+
+<main class="stage">
+
+<figure class="shot">
+<figcaption><h2>1 · Pemberitahuan privasi</h2><ul>
+  <li>Muncul sekali per akun sebelum check-in pertama; wajib dicentang.</li>
+  <li>Bahasa sehari-hari: apa yang diambil, berapa lama, siapa yang melihat.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Absensi kantor</span><span class="sp"></span></div>
+  <div class="ic b" style="width:72px;height:72px;margin:0 0 16px"><svg class="i" style="width:32px;height:32px"><use href="#i-shield"/></svg></div>
+  <h2 class="screen">Sebelum check-in pertama</h2>
+  <p class="lead">Aplikasi memakai lokasi ponsel Anda untuk memastikan Anda di kantor.</p>
+  <div class="card flat">
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-pin"/></svg></span><div class="body"><p class="ttl">Diambil sekali</p><p class="meta">Hanya saat Anda menekan Check-in atau Check-out, tidak dilacak terus.</p></div></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-clock"/></svg></span><div class="body"><p class="ttl">Disimpan 30 hari</p><p class="meta">Setelah itu titik lokasi dihapus; catatan hadir tetap ada.</p></div></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><div class="body"><p class="ttl">Dilihat peninjau saja</p><p class="meta">Supervisor yang meninjau absensi bertanda.</p></div></div>
+  </div>
+  <div class="check" style="margin-top:16px"><span class="box on"><svg class="i xs"><use href="#i-check"/></svg></span><span>Saya mengerti dan setuju lokasi dipakai untuk absensi kantor.</span></div>
+</div>
+<div class="bar"><a class="btn red lg" href="#">Lanjut</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>2 · Check-in</h2><ul>
+  <li>Peta sederhana: radius titik kantor dan posisi Anda (tanpa angka koordinat).</li>
+  <li>Di luar radius tetap boleh check-in, tetapi ditandai "Perlu ditinjau".</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Absensi kantor</span><span class="sp"></span></div>
+  <nav class="tabs" aria-label="Bagian"><a class="on" href="#">Hari ini</a><a href="#">Riwayat</a></nav>
+  <div class="map" role="img" aria-label="Posisi Anda di dalam radius titik kantor"><span class="zone"></span><span class="me"></span></div>
+  <div class="card"><div class="row"><span class="ic g"><svg class="i"><use href="#i-checkc"/></svg></span>
+    <div class="body"><p class="ttl">Di dalam radius <span data-n="loc.castle">Castle</span></p><p class="meta">Sekitar 40 m dari titik kantor · akurasi baik</p></div></div></div>
+  <dl class="kv" style="margin-top:8px"><dt>Jam sekarang</dt><dd>07.52</dd><dt>Jam kerja</dt><dd>08.00–16.00</dd></dl>
+</div>
+<div class="bar"><a class="btn red lg" href="#"><svg class="i"><use href="#i-pin"/></svg>Check-in sekarang</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>3 · Tercatat</h2><ul>
+  <li>Konfirmasi jelas dengan jam server.</li>
+  <li>Check-out jadi aksi berikutnya di layar yang sama.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Absensi kantor</span><span class="sp"></span></div>
+  <nav class="tabs" aria-label="Bagian"><a class="on" href="#">Hari ini</a><a href="#">Riwayat</a></nav>
+  <div class="card state">
+    <div class="ic g"><svg class="i" style="width:32px;height:32px"><use href="#i-checkc"/></svg></div>
+    <h3>Tercatat. Status: Hadir.</h3>
+    <p>Check-in 07.52 di <span data-n="loc.castle">Castle</span></p>
+  </div>
+  <dl class="kv"><dt>Check-in</dt><dd>07.52</dd><dt>Check-out</dt><dd>–</dd></dl>
+</div>
+<div class="bar"><a class="btn ink lg" href="#">Check-out</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>4 · Riwayat saya</h2><ul>
+  <li>Setiap hari satu baris; status ikon + teks.</li>
+  <li>Ajukan koreksi dari baris yang bersangkutan; izin/sakit/cuti lewat tombol ⊕.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Absensi kantor</span><span class="sp"></span></div>
+  <nav class="tabs" aria-label="Bagian"><a href="#">Hari ini</a><a class="on" href="#">Riwayat</a></nav>
+  <div class="card flat">
+    <div class="li"><div class="body"><p class="ttl">Sen, 21 Des</p><p class="meta">07.52–16.05</p></div><span class="chip ok"><svg class="i xs"><use href="#i-checkc"/></svg>Hadir</span></div>
+    <div class="li"><div class="body"><p class="ttl">Jum, 18 Des</p><p class="meta">08.10 · di luar radius</p></div><span class="chip warn"><svg class="i xs"><use href="#i-alert"/></svg>Perlu ditinjau</span></div>
+    <div class="li"><div class="body"><p class="ttl">Kam, 17 Des</p><p class="meta">Diajukan 16 Des</p></div><span class="chip info"><svg class="i xs"><use href="#i-info"/></svg>Sakit</span></div>
+    <div class="li"><div class="body"><p class="ttl">Rab, 16 Des</p><p class="meta">07.58–16.00 · dikoreksi</p></div><span class="chip ok"><svg class="i xs"><use href="#i-check"/></svg>Diterima</span></div>
+    <div class="li"><div class="body"><p class="ttl">Sel, 15 Des</p><p class="meta">08.02–15.40</p></div><span class="chip ok"><svg class="i xs"><use href="#i-checkc"/></svg>Hadir</span></div>
+  </div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Ajukan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a class="on" href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>5 · Ajukan izin, sakit atau cuti</h2><ul>
+  <li>Jenis sebagai pilihan besar; tanggal 30 hari ke belakang sampai 90 hari ke depan.</li>
+  <li>Masuk antrean tinjauan supervisor yang sama.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></a><span class="mid">Ajukan</span><span class="sp"></span></div>
+  <div class="field"><span class="lab">Jenis</span><nav class="tabs" aria-label="Jenis" style="margin:0"><a href="#">Izin</a><a class="on" href="#">Sakit</a><a href="#">Cuti</a></nav></div>
+  <div class="field"><label>Tanggal</label><div class="input"><span class="grow">Kamis, 17 Desember</span><svg class="i"><use href="#i-cal"/></svg></div></div>
+  <div class="field"><label>Keterangan</label><div class="input area ph-t">Opsional</div></div>
+  <div class="banner"><svg class="i s"><use href="#i-info"/></svg><span>Supervisor akan meninjau. Anda bisa melihat statusnya di Riwayat.</span></div>
+</div>
+<div class="bar"><a class="btn red lg" href="#">Ajukan</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>6 · Tinjauan supervisor</h2><ul>
+  <li>Hanya yang ditandai: di luar radius, akurasi rendah, koreksi, izin/sakit/cuti.</li>
+  <li>Alasan tanda tertulis; jarak ditampilkan, bukan koordinat. Supervisor tidak meninjau absensinya sendiri.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Tinjauan</span><span class="sp"></span></div>
+  <p class="lead">3 perlu ditinjau</p>
+  <div class="card">
+    <div class="row"><span class="av">SB</span>
+      <div class="body"><p class="ttl" data-n="person.staf">Staf B</p><p class="meta">Jum, 18 Des · check-in 08.10</p>
+      <div class="chips"><span class="chip warn"><svg class="i xs"><use href="#i-alert"/></svg>Di luar radius · 350 m</span></div></div></div>
+    <div class="acts"><a class="btn ghost" href="#">Tolak</a><a class="btn red" href="#">Terima</a></div>
+  </div>
+  <div class="card">
+    <div class="row"><span class="av">SG</span>
+      <div class="body"><p class="ttl" data-n="person.staf2">Staf G</p><p class="meta">Rab, 16 Des · koreksi jam pulang</p>
+      <div class="chips"><span class="chip"><svg class="i xs"><use href="#i-edit"/></svg>Koreksi</span></div>
+      <p class="meta" style="margin-top:8px">"Lupa check-out, pulang 16.00."</p></div></div>
+    <div class="acts"><a class="btn ghost" href="#">Tolak</a><a class="btn red" href="#">Terima</a></div>
+  </div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-handshake"/></svg>Pelayanan</a>
+  <span class="fab" aria-label="Buat pelayanan"><svg class="i"><use href="#i-plus"/></svg></span>
+  <a class="on" href="#"><svg class="i"><use href="#i-grid"/></svg>Kelola</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>7 · Titik kantor</h2><ul>
+  <li>Pengelola mengatur titik dan radius; nama titik mengikuti nama lokasi.</li>
+  <li>Bisa lebih dari satu titik bila nanti dibutuhkan.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Titik kantor</span><span class="sp"></span></div>
+  <div class="card"><div class="row"><span class="ic k"><svg class="i"><use href="#i-pin"/></svg></span>
+    <div class="body"><p class="ttl" data-n="loc.castle">Castle</p><p class="meta">Radius 100 m · aktif</p></div>
+    <a class="circ" href="#" aria-label="Ubah titik"><svg class="i"><use href="#i-edit"/></svg></a></div></div>
+  <div class="field" style="margin-top:20px"><label>Radius</label><div class="input"><span class="grow">100 m</span></div><p class="hint">Disarankan 50–150 m.</p></div>
+</div>
+<div class="bar"><a class="btn red lg" href="#"><svg class="i"><use href="#i-plus"/></svg>Tambah titik kantor</a></div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>8 · Pengecualian</h2><ul>
+  <li>Khusus Superadmin (A5): staf yang boleh tidak check-in di titik untuk periode tertentu.</li>
+  <li>Status berlaku / belum mulai / berakhir / dicabut; riwayat tetap ada.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc withbar">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid">Pengecualian</span><span class="sp"></span></div>
+  <div class="card flat">
+    <div class="li"><span class="av">SG</span><div class="body"><p class="ttl" data-n="person.staf2">Staf G</p><p class="meta">1–31 Des · tugas lapangan</p></div><span class="chip ok"><svg class="i xs"><use href="#i-check"/></svg>Berlaku</span></div>
+    <div class="li"><span class="av">SB</span><div class="body"><p class="ttl" data-n="person.staf">Staf B</p><p class="meta">4–8 Jan · pelatihan</p></div><span class="chip"><svg class="i xs"><use href="#i-clock"/></svg>Belum mulai</span></div>
+    <div class="li"><span class="av">PE</span><div class="body"><p class="ttl" data-n="person.pengelola">Pengelola E</p><p class="meta">Nov · dicabut 20 Nov</p></div><span class="chip bad"><svg class="i xs"><use href="#i-x"/></svg>Dicabut</span></div>
+  </div>
+</div>
+<div class="bar"><a class="btn red lg" href="#"><svg class="i"><use href="#i-plus"/></svg>Beri pengecualian</a></div>
+</div>
+</figure>
+
+</main>
+<script src="names.js"></script>
+<script src="mockup.js"></script>
+</body>
+</html>

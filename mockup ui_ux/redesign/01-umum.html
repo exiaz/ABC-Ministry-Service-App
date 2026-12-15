@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mockup redesign · Masuk & akun</title>
+<link rel="stylesheet" href="pil-mockup.css">
+</head>
+<body>
+<header class="page-head">
+  <p class="crumbs"><a href="index.html">Mockup redesign MSA</a></p>
+  <h1>Masuk &amp; akun</h1>
+  <p>Layar yang dipakai semua peran: masuk, memilih organisasi, akun dan perangkat. Login tidak otomatis membuka absensi; perangkat tetap perlu diaktifkan dengan kode dari Admin (aturan yang berlaku sekarang).</p>
+  <ul class="pages" id="pages"></ul>
+</header>
+
+<main class="stage">
+
+<figure class="shot">
+<figcaption><h2>1 · Selamat datang</h2><ul>
+  <li>Satu aksi utama (Masuk); daftar akun Volunteer sebagai aksi kedua.</li>
+  <li>Tanpa navigasi aplikasi.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc nonav" style="display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:40px">
+  <div style="flex:1;display:grid;place-items:center">
+    <div style="text-align:center">
+      <img src="../../assets/abc-movement-logo.png" alt="Logo ABC Movement" style="width:120px;height:auto;display:block;margin:0 auto 20px">
+      <p class="greet" style="margin:0 0 8px">ABC Ministry Service App</p>
+      <p class="lead" style="margin:0">Pelayanan, absensi, inventaris dan administrasi dalam satu tempat.</p>
+    </div>
+  </div>
+  <a class="btn red lg" href="#">Masuk</a>
+  <a class="btn ghost lg" href="#" style="margin-top:12px">Buat akun Volunteer</a>
+</div></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>2 · Masuk</h2><ul>
+  <li>Label selalu terlihat di atas kolom; kata sandi bisa ditampilkan.</li>
+  <li>Pesan galat muncul di atas tombol, dalam bahasa sehari-hari.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc nonav">
+  <div class="topbar"><a class="circ" href="#" aria-label="Kembali"><svg class="i"><use href="#i-left"/></svg></a><span class="mid"></span><span class="sp"></span></div>
+  <h2 class="screen">Masuk</h2>
+  <p class="lead">Pakai username dan kata sandi akun Anda.</p>
+  <div class="field"><label>Username</label><div class="input">mentor.a</div></div>
+  <div class="field"><label>Kata sandi</label><div class="input"><span class="grow">••••••••••••</span><a class="btn text" href="#" style="min-height:48px">Tampilkan</a></div></div>
+  <div class="banner bad"><svg class="i s"><use href="#i-alert"/></svg><span>Username atau kata sandi salah. Coba lagi atau minta bantuan Admin.</span></div>
+  <a class="btn red lg" href="#">Masuk</a>
+  <p style="text-align:center;margin:16px 0 0"><a class="btn text" href="#">Lupa kata sandi?</a></p>
+</div></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>3 · Pilih organisasi</h2><ul>
+  <li>Dibuka dari pil organisasi di kiri atas Beranda.</li>
+  <li>Setiap organisasi menunjukkan peran Anda di sana, supaya jelas kenapa isi Beranda berbeda.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc" aria-hidden="true">
+  <div class="topbar"><span class="org"><svg class="i s"><use href="#i-users"/></svg><span data-n="org.movement">ABC Movement</span><svg class="i"><use href="#i-chevd"/></svg></span></div>
+  <p class="greet">Halo, <span data-n="person.staf">Staf B</span></p>
+</div>
+<div class="dim"></div>
+<div class="sheet" role="dialog" aria-label="Pilih organisasi">
+  <div class="grab"></div>
+  <div class="sh"><h3>Pilih organisasi</h3><a class="circ" href="#" aria-label="Tutup"><svg class="i"><use href="#i-x"/></svg></a></div>
+  <p class="lead">Beranda dan menu mengikuti organisasi yang aktif.</p>
+  <div class="card" style="border:2px solid var(--ink)"><div class="row"><span class="ic y"><svg class="i"><use href="#i-check"/></svg></span>
+    <div class="body"><p class="ttl" data-n="org.movement">ABC Movement</p><div class="chips"><span class="chip">Staf</span><span class="chip">Kustodian</span></div></div></div></div>
+  <div class="card"><div class="row"><span class="ic"><svg class="i"><use href="#i-building"/></svg></span>
+    <div class="body"><p class="ttl" data-n="org.yayasan">Yayasan</p><div class="chips"><span class="chip">Staf</span></div></div></div></div>
+</div>
+</div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>4 · Akun</h2><ul>
+  <li>Peran ditampilkan apa adanya; Akun tidak memberi akses baru.</li>
+  <li>Status perangkat jelas: absensi hanya terbuka di perangkat yang terverifikasi.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="row" style="align-items:center;margin-bottom:20px"><span class="av" style="width:64px;height:64px;flex-basis:64px;font:var(--t-title)">MA</span>
+    <div class="body"><p class="screen" style="margin:0" data-n="person.mentor">Mentor A</p><p class="meta">mentor.a</p></div></div>
+  <div class="sec first"><h3>Peran saya</h3></div>
+  <div class="card flat">
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-users"/></svg></span><div class="body"><p class="ttl" data-n="org.movement">ABC Movement</p><p class="meta">Mentor · Volunteer</p></div></div>
+  </div>
+  <div class="sec"><h3>Perangkat ini</h3></div>
+  <div class="card"><div class="row"><span class="ic g"><svg class="i"><use href="#i-phone"/></svg></span>
+    <div class="body"><p class="ttl">Ponsel Android</p><div class="chips"><span class="chip ok"><svg class="i xs"><use href="#i-checkc"/></svg>Terverifikasi untuk absensi</span></div></div></div></div>
+  <div class="sec"><h3>Lainnya</h3></div>
+  <div class="card flat">
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-key"/></svg></span><div class="body"><p class="ttl">Ganti kata sandi</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+    <div class="li"><span class="ic"><svg class="i"><use href="#i-book"/></svg></span><div class="body"><p class="ttl">Petunjuk Mentor</p></div><svg class="i go"><use href="#i-chev"/></svg></div>
+    <div class="li"><span class="ic r"><svg class="i"><use href="#i-logout"/></svg></span><div class="body"><p class="ttl">Keluar</p></div></div>
+  </div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Absensi"><svg class="i"><use href="#i-checklist"/></svg></span>
+  <a href="#"><svg class="i"><use href="#i-hist"/></svg>Riwayat</a>
+  <a class="on" href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>5 · Perangkat belum aktif</h2><ul>
+  <li>Kartu "Hari ini" berubah menjadi langkah aktivasi, bukan tombol absensi yang gagal.</li>
+  <li>Kalimat dari aplikasi sekarang dipertahankan: "Masuk saja belum membuka akses absensi."</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><span class="org"><svg class="i s"><use href="#i-users"/></svg><span data-n="org.movement">ABC Movement</span><svg class="i"><use href="#i-chevd"/></svg></span></div>
+  <p class="greet">Halo, <span data-n="person.mentor">Mentor A</span></p>
+  <p class="lead">Sabtu, 19 Desember</p>
+  <div class="hero">
+    <p class="k"><svg class="i s"><use href="#i-lock"/></svg>PERANGKAT BELUM AKTIF</p>
+    <p class="t">Aktifkan perangkat untuk absensi</p>
+    <p class="d">Masuk saja belum membuka akses absensi. Minta kode aktivasi ke Admin.</p>
+    <a class="btn yel lg" href="#">Masukkan kode</a>
+  </div>
+  <div class="sec"><h3>Hari ini</h3></div>
+  <div class="card"><div class="row"><span class="ic"><svg class="i"><use href="#i-school"/></svg></span>
+    <div class="body"><p class="ttl"><span data-n="school.c">Kertajaya</span> · <span data-n="group.a">Kelompok 1</span></p><p class="meta">09.00 · 12 siswa</p></div></div></div>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a class="on" href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Absensi"><svg class="i"><use href="#i-checklist"/></svg></span>
+  <a href="#"><svg class="i"><use href="#i-hist"/></svg>Riwayat</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+<figure class="shot">
+<figcaption><h2>6 · Tidak ada tugas</h2><ul>
+  <li>Keadaan kosong yang jelas, bukan daftar kosong tanpa penjelasan.</li>
+  <li>Satu tautan ke jadwal berikutnya.</li>
+</ul></figcaption>
+<div class="ph"><div class="sc">
+  <div class="topbar"><span class="org"><svg class="i s"><use href="#i-users"/></svg><span data-n="org.movement">ABC Movement</span><svg class="i"><use href="#i-chevd"/></svg></span></div>
+  <p class="greet">Halo, <span data-n="person.relawan">Relawan D</span></p>
+  <p class="lead">Selasa, 15 Desember</p>
+  <div class="card state">
+    <div class="ic g"><svg class="i" style="width:32px;height:32px"><use href="#i-checkc"/></svg></div>
+    <h3>Semua beres</h3>
+    <p>Tidak ada pelayanan hari ini dan tidak ada yang perlu dijawab.</p>
+    <a class="btn ghost" href="#">Lihat jadwal</a>
+  </div>
+  <div class="sec"><h3>Berikutnya</h3></div>
+  <ul class="tl">
+    <li><b><span data-n="school.a">Pakel</span></b><small>Sab, 9 Jan · 09.00 · Pendamping</small></li>
+  </ul>
+</div>
+<nav class="nav" aria-label="Navigasi utama">
+  <a class="on" href="#"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#"><svg class="i"><use href="#i-cal"/></svg>Jadwal</a>
+  <span class="fab" aria-label="Absensi"><svg class="i"><use href="#i-checklist"/></svg></span>
+  <a href="#"><svg class="i"><use href="#i-hist"/></svg>Riwayat</a>
+  <a href="#"><svg class="i"><use href="#i-user"/></svg>Akun</a>
+</nav></div>
+</figure>
+
+</main>
+<script src="names.js"></script>
+<script src="mockup.js"></script>
+</body>
+</html>
