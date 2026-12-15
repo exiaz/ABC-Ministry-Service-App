@@ -1,5 +1,23 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 14 Desember 2026 (2) — Kustodian per lokasi, absensi kantor 4D, demo Inventaris, audit UI/UX
+
+**3H kustodian per lokasi (K32–K34, K46, K49) dan 4D absensi kantor (4D-1 API, 4D-1b izin/cuti, 4D-2 UI, A5 pengecualian): IMPLEMENTED (lingkup `test-` + flag, semua mati secara default); demo Inventaris terisolasi (K50): IMPLEMENTED; verifikasi manual di perangkat: belum.** Bagian 14 Desember di bawah ini adalah riwayat: 3H dan 4D tidak lagi menunggu keputusan.
+
+Ofler memilih opsi (b) untuk K19 dan menyetujui usulan A1–A8 SPEC-4D apa adanya, juga rekomendasi K41–K50. Alasan dan cara membatalkan setiap keputusan: [log keputusan](docs/status/2026-12-14-claude-keputusan-fase3.md).
+
+- **3H kustodian** (`b43136a`, `8625d7b`, `1e2509d`; flag `ABC_MSA_INVENTORY_CUSTODIAN`): penugasan `inventory-custodian` per lokasi, berlaku untuk sublokasi; paket sempit baca/catat stok dan opname, ditambah serah dan periksa kembali peminjaman yang sudah disetujui (K46). Persetujuan tetap di tingkat organisasi. `msa-inventory.html` punya mode kustodian (tab Stok, Opname, Pinjam; lokasi terbatas) lewat `GET inventory-stock?custody=1` (K49).
+- **4D absensi kantor** (`5d99458`, `3e5a6e5`, `8625d7b`; flag `ABC_MSA_OFFICE_ATTENDANCE`): check-in/out dengan jarak dihitung server, satu catatan per staf per hari, koordinat mentah terpisah dengan `expiresAt` +30 hari (K37), tinjauan supervisor, koreksi, izin/sakit/cuti (K45). Halaman `msa-office.html`: tab Absensi saya, Tinjauan, Titik kantor, Pengecualian (Superadmin, K47/K48).
+- **TTL koordinat (K42):** `fieldOverrides` TTL pada `officeAttendanceRaw.expiresAt` di `firestore.indexes.json`; belum diterapkan ke produksi (tidak ada proyek produksi dan Firebase CLI di mesin ini).
+- **Demo Inventaris (K50)** (`8eaacbe`, `933398e`): `Demo Inventaris.cmd` menyalakan emulator terisolasi dengan data fiktif dan membuka halaman mulai dengan login satu klik per peran (Pengelola, Penyetuju, Penjaga Gudang). `Start MSA.cmd` tidak berubah.
+- **Audit UI/UX dan logic frontend (Antigravity, `bc16dd1`):** perbaikan render `sr-only` dan persetujuan privasi per `uid` di `msa-office.js`, guard race condition dan crash `sortLocations()` di `msa-inventory.js`, nota >5 baris di `msa-finance.js`, pesan modul palsu dan tautan `undefined/` di `msa-portal.js`, penutupan demo bersih pada Ctrl+C, hover hanya untuk pointer halus, `dvh`, `overscroll-behavior` ([laporan](docs/status/2026-12-14-antigravity-ui-ux-demo-audit.md)). Kunci `localStorage` berubah: `msa-office-notice` → `msa-office-notice:<uid>`.
+- **Perapian tampilan (`b6079bf`):** bilah ringkasan penuh di Inventaris/Keuangan, baris riwayat buku, permukaan kartu `.ptn-card`, chevron `.ui-select`, lebar konten desktop maks. 960 px. Tidak ada laporan status atau tes tercatat untuk commit ini.
+- **Tes (dari laporan):** full regression `node tests/stage3.mjs` di `5d99458` dan `3e5a6e5` PASS; setelah K46–K49 `npm.cmd test` 444/444, `--inventory-counts`, `--inventory-loans`, `--inventory-ui`, `--finance-ui` PASS. Audit Antigravity melaporkan `npm.cmd run check` 338 berkas, `npm.cmd test` 444/444, `tests/pil-browser.mjs` 424 asersi, `--inventory-ui` dan `--finance-ui` PASS; tidak dijalankan ulang saat entri ini ditulis.
+- **Push:** `origin/development` berada di `b6079bf`; commit dokumen setelahnya belum di-push.
+- **Belum diuji / terbuka:** perangkat fisik dan GPS nyata, Safari/iOS, pembaca layar; TTL dan composite index produksi (K43; query sublokasi kustodian kemungkinan perlu indeks); transfer/opname barang ber-batch (K14); aset per unit (K15–K16); unggah nota (K23); dasbor per tanggung jawab Fase 4; `window.confirm` saat geolokasi gagal di `msa-office.js`.
+
+Produksi: NO-GO.
+
 ## 14 Desember 2026 — Fase 3 Inventaris MVP dan Fase 4 keuangan (nota, kas kecil, UI)
 
 **Fase 3 (3A–3G API, 3I UI): IMPLEMENTED (lingkup `test-` + flag per fitur, semua mati secara default); 4A nota, 4B kas kecil, 4C UI Keuangan: IMPLEMENTED; verifikasi manual: belum. 3H dan 4D absensi kantor menunggu keputusan pengguna.**

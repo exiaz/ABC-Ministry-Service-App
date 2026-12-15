@@ -195,7 +195,11 @@ Gate tersendiri sebelum data nyata: pemilik data, hosting/TLS, sesi tahan restar
 
 ## 6. Antrean eksekusi berikutnya
 
-### Pembaruan 14 Desember 2026
+### Pembaruan 15 Desember 2026
+
+3H kustodian per lokasi dan 4D absensi kantor selesai di lingkup uji (baris 15 dan 17); demo Inventaris terisolasi tersedia (`Demo Inventaris.cmd`, K50). Langkah berikutnya yang diusulkan orkestrator: (1) uji manual pengguna lewat demo Inventaris dan di perangkat fisik (GPS nyata untuk absensi kantor); (2) sisa Fase 3: transfer/opname barang ber-batch (K14), aset per unit (K15–K16); (3) Fase 4: dasbor per tanggung jawab dan unggah nota (K23); (4) TTL dan composite index produksi saat deploy uji pertama (K42/K43). Rincian: `PROJECT_STATUS.md`, bagian 14 Desember 2026 (2).
+
+### Pembaruan 14 Desember 2026 (riwayat)
 
 Fase 3 Inventaris MVP (API + UI) selesai di lingkup uji; lihat baris 13–15 tabel di bawah. Langkah berikutnya yang diusulkan orkestrator: (1) pengguna mereview [log keputusan Fase 3](2026-12-14-claude-keputusan-fase3.md) dan memilih opsi 3H; (2) uji manual halaman Inventaris di perangkat; (3) Fase 4 nota/kas kecil/UI sudah selesai (baris 16); absensi kantor menunggu persetujuan usulan A1–A8 di draf SPEC-4D (baris 17).
 
@@ -220,8 +224,8 @@ Dua tabel di bawah bagian ini (14 November 2026) adalah riwayat dan digantikan o
 | 13 | ✅ Fase 3 Inventaris MVP, API (selesai 14 Des, lingkup `test-` + flag per fitur) | Codex (3A–3D), Claude Opus (3E–3G) | — | 3A lokasi `1c00043`; 3B katalog, 3C buku besar, 3D transfer `c5b82fa`; 3E opname `1429b71`; 3F batch/FEFO `d1f703d`; 3G peminjaman `fe8a16a`. Spesifikasi `docs/msa-plan/SPEC-3A…3G`; keputusan orkestrator K1–K21 di [log keputusan Fase 3](2026-12-14-claude-keputusan-fase3.md) (menunggu review pengguna) |
 | 14 | ✅ Fase 3 UI M6–M7 (selesai 14 Des) | Claude Opus | 13 | `msa-inventory.html`: 3I-a Stok/Barang/Lokasi `f5da6e0`, 3I-b Transfer/Opname/Pinjam `144ea71`; Chrome 2/2. Tanpa mockup terpisah (K20) |
 | 16 | ✅ Fase 4 keuangan: 4A nota, 4B kas kecil, 4C UI (selesai 14 Des) | Claude Opus | 13 | `a84b706`, `852df7d`, `9d2a10c`; [SPEC-4A](../msa-plan/SPEC-4A-nota-pembelian.md), [SPEC-4B](../msa-plan/SPEC-4B-kas-kecil.md); Chrome 1/1. Unggah foto nota ditunda (K23) |
-| 17 | Menunggu keputusan pengguna | — | Usulan A1–A8 | 4D absensi kantor: [draf SPEC-4D](../msa-plan/SPEC-4D-absensi-kantor-DRAF.md) (K30); dasbor per tanggung jawab (Fase 4) belum dimulai |
-| 15 | Terbuka (keputusan pengguna) | — | Review log keputusan | 3H kustodian/pemeriksa per lokasi (K19: opsi a peran sistem atau b penugasan per lokasi); 3F-2 transfer/opname barang ber-batch (K14); aset per unit (K15–K16); laporan donasi/pemakaian bulanan; ringkasan saldo per lokasi |
+| 17 | ✅ 4D absensi kantor (selesai 14 Des, lingkup `test-` + flag `ABC_MSA_OFFICE_ATTENDANCE`) | Claude Opus | A1–A8 disetujui (K35) | 4D-1 API `5d99458`; 4D-1b izin/cuti dan 4D-2 UI `msa-office.html` `3e5a6e5`; UI pengecualian A5 `8625d7b` (K47/K48). TTL koordinat di `firestore.indexes.json`, belum diterapkan ke produksi (K42). Dasbor per tanggung jawab (Fase 4) belum dimulai |
+| 15 | Sebagian selesai | Claude Opus | Review log keputusan | ✅ 3H kustodian per lokasi, opsi (b) (K32): `b43136a`, peminjaman K46 `8625d7b`, tampilan kustodian K49 `1e2509d`, demo K50 `8eaacbe`/`933398e`. Masih terbuka: 3F-2 transfer/opname barang ber-batch (K14); aset per unit (K15–K16); laporan donasi/pemakaian bulanan; ringkasan saldo per lokasi |
 
 **Selesai sejak 14 November** (paket → commit; sumber scan §2):
 - 1C-M2 `msa-authz` di Stage 8/9 di balik flag → `0de3bc1`, `4bad49f`.
