@@ -13,7 +13,8 @@ const setCreate=value=>{canCreate=value;applyActions();};
 const TASKS={
   'office-review':{icon:'map-pin',title:n=>n+' absensi kantor',meta:'Perlu ditinjau'},
   'receipts-waiting':{icon:'receipt',title:n=>n+' nota',meta:'Menunggu pemeriksaan atau persetujuan Anda'},
-  'count-variance':{icon:'scale',title:n=>n+' opname',meta:'Ada selisih, menunggu persetujuan'}
+  'count-variance':{icon:'scale',title:n=>n+' opname',meta:'Ada selisih, menunggu persetujuan'},
+  'group-no-mentor':{icon:'users',title:n=>n+' Kelompok tanpa Mentor',meta:'Tetapkan Mentor tetap'}
 };
 const note=(text,tone)=>{const el=$('portal-feedback');el.textContent=text;if(text&&tone)el.setAttribute('data-tone',tone);else el.removeAttribute?.('data-tone');};
 function route(){

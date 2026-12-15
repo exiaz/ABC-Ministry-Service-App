@@ -8,7 +8,7 @@ import {authProvider} from './msa-core.mjs';
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
 const denied=()=>fail(403,'Akses ringkasan beranda ditolak.');
 const PERMISSIONS=['organization:read','office:attendance:record','office:attendance:review','finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve',
-  'inventory:stock:record','inventory:counts:approve','inventory:loans:request'];
+  'inventory:stock:record','inventory:counts:approve','inventory:loans:request','assignments:manage'];
 const ACTIONS=[
   {kind:'receipt-submit',label:'Ajukan nota',href:'/msa-finance.html#nota',icon:'receipt',permission:'finance:receipts:submit',api:'financeReceipts'},
   {kind:'office-checkin',label:'Check-in',href:'/msa-office.html#saya',icon:'map-pin',permission:'office:attendance:record',api:'officeAttendance'},
@@ -40,6 +40,13 @@ export async function buildHomeSummary({uid,can,api}){
     const count=page?.counts?.filter(c=>c.status==='submitted'&&!c.counterUids?.includes(uid)&&Object.values(c.lines??{}).some(l=>l.variance!==0)).length??0;
     if(count)tasks.push({kind:'count-variance',count,more:Boolean(page.nextCursor),href:'/msa-inventory.html#opname'});
   }
+  if(can('assignments:manage')&&api.assignments?.mentors){
+    // Groups this account may change that have no fixed Mentor today (defaultMentorAt always returns an object; mentorId is empty then).
+    // shortcut: mentors() reads every group of the legacy source (pilot limit 200); add a count query when that grows.
+    const view=await optional(()=>api.assignments.mentors());
+    const count=view?.groups?.filter(g=>g.canChange===true&&!g.mentor?.mentorId).length??0;
+    if(count)tasks.push({kind:'group-no-mentor',count,more:false,href:'/msa-assignments.html#mentor'});
+  }
   for(const action of ACTIONS){
     if(!can(action.permission)||!api[action.api])continue;
     if(await optional(async()=>{await api[action.api].enabled();return true;})){const {permission,api:_,...view}=action;actions.push(view);}
@@ -60,7 +67,7 @@ export function createMsaHomeSummary({db,root,auth,core,api,now=Date.now}){
     // Same answer as other organization endpoints for an account with no role here.
     if(!allowed.size)denied();
     const bound=Object.fromEntries(Object.entries(api).filter(([,m])=>m&&typeof m.list==='function'&&typeof m.enabled==='function')
-      .map(([name,m])=>[name,{enabled:()=>m.enabled(),list:filter=>m.list(actor,org,filter)}]));
+      .map(([name,m])=>[name,{enabled:()=>m.enabled(),list:filter=>m.list(actor,org,filter),...(typeof m.mentors==='function'?{mentors:()=>m.mentors(actor,org)}:{})}]));
     const result=await buildHomeSummary({uid:actor.uid,can:p=>allowed.has(p),api:bound});
     if(!await actor.check())fail(401,'Sesi berakhir. Masuk kembali.');
     return {organizationId:org,...result};

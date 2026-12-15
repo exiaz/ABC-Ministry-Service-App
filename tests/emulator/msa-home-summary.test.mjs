@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
 import {OFFICE_POLICY} from '../../backend/msa-office-attendance.mjs';
+import {primary} from './msa-stage8-fixture.mjs';
 
 // R2: the home summary only reports what the account may act on. Fictional data and coordinates only.
 const flag='ABC_MSA_OFFICE_ATTENDANCE';
@@ -44,4 +45,23 @@ test('R2: home summary tasks and actions follow the account permissions per orga
   await home('outsider',{status:403});
   await home('supervisor',{org:coreOrgB,status:403});
   await call('/api/stage9a/organizations/'+coreOrgA+'/home?x=1',{who:'supervisor',status:400});
+});
+
+test('home summary: groups without a fixed Mentor today come from the mentors API for assignments:manage only',async t=>{
+  const f=await authzFixture(t),people={};
+  for(const [name,role] of [['supervisor','supervisor'],['staff','staff']]){
+    const account=await f.account();await f.putGrant(name,account.uid,role,f.orgScope(coreOrgA));people[name]=(await f.signIn(account)).token;
+  }
+  await f.root.collection('msaCoreLegacySources').doc(coreOrgA).set({organizationId:coreOrgA,namespace:f.root.id,status:'active',scopes:[primary]});
+  // Fictional test namespace: remove the group's fixed Mentor rows so the group has none today.
+  const rows=await f.root.collection('defaultMentorAssignments').where('groupId','==',primary.groupId).get();
+  await Promise.all(rows.docs.map(d=>d.ref.delete()));
+  const get=async(path,token)=>{const response=await f.request(path,undefined,token),body=await response.json();assert.equal(response.status,200,path+' '+JSON.stringify(body));return body;};
+  const listed=await get('/api/stage9a/organizations/'+coreOrgA+'/assignments/mentors',people.supervisor);
+  const expected=listed.groups.filter(g=>g.canChange&&!g.mentor?.mentorId).length;
+  assert.ok(expected>=1,'fixture group has no fixed Mentor');
+  const supervisor=await get('/api/stage9a/organizations/'+coreOrgA+'/home',people.supervisor);
+  assert.deepEqual(supervisor.tasks.find(t=>t.kind==='group-no-mentor'),{kind:'group-no-mentor',count:expected,more:false,href:'/msa-assignments.html#mentor'});
+  const staff=await get('/api/stage9a/organizations/'+coreOrgA+'/home',people.staff);
+  assert.equal(staff.tasks.some(t=>t.kind==='group-no-mentor'),false,'staff cannot manage Mentors');
 });

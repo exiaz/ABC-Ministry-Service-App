@@ -47,3 +47,15 @@ test('home summary: actions follow permission and module switch, without interna
   for(const a of actions){assert.deepEqual(Object.keys(a).sort(),['href','icon','kind','label']);assert.match(a.href,/^\/msa-[a-z]+\.html#[a-z]+$/);}
   assert.deepEqual((await run(['inventory:stock:read'])).actions,[]);
 });
+
+test('home summary: groups without a fixed Mentor need assignments:manage and count only changeable groups',async()=>{
+  const mentor=(mentorId)=>({mentorId,name:mentorId?'Mentor Fiktif':undefined,source:'default'});
+  const assignments={enabled(){},list:async()=>({}),mentors:async()=>({groups:[
+    {id:'test-g1',canChange:true,mentor:mentor(undefined)},
+    {id:'test-g2',canChange:true,mentor:mentor('test-mentor')},
+    {id:'test-g3',canChange:false,mentor:mentor(undefined)}]})};
+  assert.deepEqual((await run(['assignments:manage'],{assignments})).tasks,[{kind:'group-no-mentor',count:1,more:false,href:'/msa-assignments.html#mentor'}]);
+  assert.deepEqual((await run(['organization:read'],{assignments})).tasks,[],'no task without assignments:manage');
+  for(const status of [403,503])assert.deepEqual((await run(['assignments:manage'],{assignments:{...assignments,mentors:async()=>{throw err(status);}}})).tasks,[]);
+  await assert.rejects(run(['assignments:manage'],{assignments:{...assignments,mentors:async()=>{throw err(500);}}}),e=>e.status===500);
+});
