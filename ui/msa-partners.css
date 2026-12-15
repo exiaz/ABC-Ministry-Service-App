@@ -75,3 +75,14 @@ body.ui-admin .ptn-card__link:not(.ui-btn){color:var(--ink)}
 body[data-msa-portal]:is(.msa-partners,.msa-partner-kinds) :is(select.ui-select,textarea.ui-textarea){min-height:var(--field-height)}
 body[data-msa-portal]:is(.msa-partners,.msa-partner-kinds) select.ui-select{padding-right:48px}
 body[data-msa-portal]:is(.msa-partners,.msa-partner-kinds) .ui-search .ui-input{padding-left:52px}
+/* R6 Absensi kantor: "Hari ini" card and one row per day. Scoped to of-* (msa-office.js). */
+.of-today__card{display:grid;gap:var(--space-2);justify-items:start;padding:var(--space-5);border-radius:var(--radius-xl);background:var(--ink);color:var(--on-primary)}
+.of-today__card .ui-btn--block{justify-self:stretch;margin-top:var(--space-2)}
+.of-today__card .ui-btn--dark{background:var(--accent-yellow);color:var(--on-accent)}
+.of-today__date{margin:0;font:var(--type-caption);opacity:.85}
+.of-today__title{margin:0;font:var(--type-subtitle)}
+.of-today__meta{margin:0;font:var(--type-caption);opacity:.85;overflow-wrap:anywhere}
+.of-today .ptn-actions{margin-top:var(--space-3)}
+.of-day{align-items:flex-start;padding:var(--space-3) 0}
+.of-day .ui-item-row__body{display:grid;gap:var(--space-1);justify-items:start}
+.of-day>.ui-btn{flex:none}

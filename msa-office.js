@@ -118,17 +118,33 @@ const recordCard=(r,actions='',who='')=>'<li class="ui-card ptn-card"><span clas
   +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
 const act=(name,id,label,primary=false,sr='')=>'<button type="button" class="ui-btn '+(primary?'ui-btn--primary':'ui-btn--gray')+'" data-act="'+name+'" data-id="'+uiEsc(id)+'">'+uiEsc(label)+(sr?'<span class="ui-sr-only"> '+uiEsc(sr)+'</span>':'')+'</button>';
 
+// R6: one "Hari ini" card with one main action, then one compact row per day.
+const flagsOf=r=>[...new Set([...(r.checkIn?.flags??[]),...(r.checkOut?.flags??[])])].map(f=>FLAG[f]??f);
+const spanOf=r=>r.kind==='leave'?(LEAVE[r.leave.type]??r.leave.type)+': '+r.leave.reason:clock(r.checkIn?.at)+'–'+(r.checkOut?clock(r.checkOut.at):'…');
+function dayRow(r){
+  const meta=[spanOf(r),...flagsOf(r),...(r.checkIn?.distanceM!==undefined?['± '+r.checkIn.distanceM+' m']:[]),...(r.checkIn?.exceptionId?['pengecualian']:[])].join(' · ');
+  return '<li class="ui-item-row of-day"><div class="ui-item-row__body"><span class="ui-item-row__title">'+uiEsc(dateText(r.date))+'</span>'+badge(r.status)
+    +'<span class="ui-item-row__meta">'+uiEsc(meta)+'</span>'
+    +(r.correction?'<span class="ui-item-row__meta">'+uiEsc('Koreksi: '+r.correction.reason)+'</span>':'')
+    +(r.review?'<span class="ui-item-row__meta">'+uiEsc('Catatan tinjauan: '+r.review.note)+'</span>':'')+'</div>'
+    +act('correct',r.id,'Koreksi','',dateText(r.date))+'</li>';
+}
 function minePanel(){
   if(!mine)return spinner;
   if(mine.error)return stateHtml('Absensi tidak dapat ditampilkan',mine.error,{alert:true,retry:true});
   const now=mine.rows.find(r=>r.date===today());
-  const main=!now?act('step','','Check-in',true):now.checkIn&&!now.checkOut?act('step',now.id,'Check-out',true):'';
+  const open=now&&now.checkIn&&!now.checkOut;
+  const title=!now?'Belum check-in':now.kind==='leave'?(LEAVE[now.leave.type]??now.leave.type)+' hari ini':open?'Masuk '+clock(now.checkIn.at):'Selesai '+spanOf(now);
+  const main=!now?'<button type="button" class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" data-act="step" data-id="">'+uiIcon('map-pin')+'Check-in</button>'
+    :open?'<button type="button" class="ui-btn ui-btn--dark ui-btn--lg ui-btn--block" data-act="step" data-id="'+uiEsc(now.id)+'">'+uiIcon('log-out')+'Check-out</button>':'';
   const rows=[...mine.rows].sort((a,b)=>b.date.localeCompare(a.date));
-  return '<section class="ptn-section" aria-labelledby="of-h-today"><h2 id="of-h-today" tabindex="-1">Hari ini, '+uiEsc(dateText(today()))+'</h2>'
-    +(now?'<ul class="ptn-list">'+recordCard(now)+'</ul>':'<p class="ptn-text">Anda belum check-in hari ini.</p>')
-    +'<div class="ptn-actions">'+main+act('leave','','Ajukan izin')+'<button type="button" class="ui-btn ui-btn--gray" data-act="notice">'+uiIcon('info')+'Pemberitahuan privasi</button></div></section>'
+  return '<section class="ptn-section of-today" aria-labelledby="of-h-today"><h2 id="of-h-today" tabindex="-1" class="ui-sr-only">Hari ini, '+uiEsc(dateText(today()))+'</h2>'
+    +'<div class="of-today__card"><p class="of-today__date">'+uiEsc(dateText(today()))+'</p><p class="of-today__title">'+uiEsc(title)+'</p>'
+    +(now?badge(now.status)+(flagsOf(now).length?'<p class="of-today__meta">'+uiEsc(flagsOf(now).join(' · '))+'</p>':''):'<p class="of-today__meta">Lokasi diambil satu kali saat Anda menekan tombol. Jam yang dicatat adalah jam server.</p>')
+    +main+'</div>'
+    +'<div class="ptn-actions">'+act('leave','','Ajukan izin, sakit atau cuti')+'<button type="button" class="ui-btn ui-btn--gray" data-act="notice">'+uiIcon('info')+'Pemberitahuan privasi</button></div></section>'
     +'<section class="ptn-section" aria-labelledby="of-h-hist"><h2 id="of-h-hist">Riwayat saya</h2>'
-    +(rows.length?'<ul class="ptn-list">'+rows.map(r=>recordCard(r,act('correct',r.id,'Ajukan koreksi'))).join('')+'</ul>':stateHtml('Belum ada riwayat','Riwayat muncul setelah check-in pertama.'))+'</section>';
+    +(rows.length?'<ul class="ui-item-list">'+rows.map(dayRow).join('')+'</ul>':stateHtml('Belum ada riwayat','Riwayat muncul setelah check-in pertama.'))+'</section>';
 }
 function queuePanel(){
   if(!queue)return spinner;
