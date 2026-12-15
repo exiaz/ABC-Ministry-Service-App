@@ -1,10 +1,20 @@
 import {msaBrand} from './msa-brand.js';
-import {msaFetch,mountMsaShell,clearMsaShell,setMsaCreate,setMsaOrganizations,msaActiveOrganization,msaRoleLabel,serviceCardHtml,uiEsc,uiIcon} from './msa-session.js';
+import {msaFetch,mountMsaShell,clearMsaShell,setMsaActions,setMsaOrganizations,msaActiveOrganization,msaRoleLabel,serviceCardHtml,uiEsc,uiIcon} from './msa-session.js';
 import {mountVisuals} from './msa-visual.js';
 const $=id=>document.getElementById(id);
 $('portal-brand').innerHTML=msaBrand();
 void mountVisuals();
-let busy=false,expiry,generation=0;
+let busy=false,expiry,generation=0,canCreate=false,homeActions=[];
+// Tombol tengah: "Buat pelayanan" dari API pelayanan + aksi dari ringkasan beranda (R2). Keduanya diputuskan server.
+const createAction={href:'/msa-events.html#baru',label:'Buat pelayanan',icon:'plus'};
+const applyActions=()=>setMsaActions([...(canCreate?[createAction]:[]),...homeActions]);
+const setCreate=value=>{canCreate=value;applyActions();};
+// Teks kartu "Perlu tindakan" per jenis dari GET /api/stage9a/organizations/:org/home. Jenis yang tidak dikenal diabaikan.
+const TASKS={
+  'office-review':{icon:'map-pin',title:n=>n+' absensi kantor',meta:'Perlu ditinjau'},
+  'receipts-waiting':{icon:'receipt',title:n=>n+' nota',meta:'Menunggu pemeriksaan atau persetujuan Anda'},
+  'count-variance':{icon:'scale',title:n=>n+' opname',meta:'Ada selisih, menunggu persetujuan'}
+};
 const note=(text,tone)=>{const el=$('portal-feedback');el.textContent=text;if(text&&tone)el.setAttribute('data-tone',tone);else el.removeAttribute?.('data-tone');};
 function route(){
   if(!$('portal-workspace').hidden)return;
@@ -16,6 +26,7 @@ function clear(){
   if(!$('portal-workspace').hidden)history.replaceState(null,'',location.pathname+'#masuk');
   generation++;clearTimeout(expiry);clearMsaShell();$('portal-org')?.remove();$('portal-eyebrow').hidden=false;
   $('portal-workspace').hidden=true;$('portal-account').textContent='';$('portal-personal').hidden=true;
+  canCreate=false;homeActions=[];$('portal-today').hidden=true;$('portal-today').replaceChildren();$('portal-tasks').hidden=true;$('portal-tasks').replaceChildren();
   $('portal-schedule').replaceChildren();$('portal-schedule').className='';$('portal-stats').replaceChildren();$('portal-services').hidden=true;$('portal-new').hidden=true;
   $('portal-title').textContent='Selamat datang kembali';$('portal-eyebrow').textContent='SELAMAT DATANG';$('portal-back').hidden=false;
   $('portal-intro').textContent='Masuk untuk melihat jadwal dan ruang pelayanan Anda.';
@@ -35,21 +46,40 @@ function renderOrg(profile){
   }
   $('portal-services').before(sec);
 }
+// R3: "Hari ini" (check-in kantor) dan "Perlu tindakan" untuk organisasi aktif. Gagal memuat tidak menghalangi beranda.
+async function renderHome(current){
+  const org=msaActiveOrganization();if(!org||org.status!=='active')return;
+  let r;
+  try{const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(org.id)+'/home',{signal:AbortSignal.timeout(15000)});if(!response.ok)return;r=await response.json();}catch{return;}
+  if(current!==generation||!r||r.organizationId!==org.id)return;
+  homeActions=(Array.isArray(r.actions)?r.actions:[]).filter(a=>typeof a?.href==='string'&&typeof a.label==='string').map(({href,label,icon})=>({href,label,icon}));applyActions();
+  const checkin=homeActions.find(a=>a.href==='/msa-office.html#saya');
+  if(checkin){
+    $('portal-today').innerHTML='<h2 id="portal-today-title" class="ui-sr-only">Hari ini</h2><div class="ui-action-card portal-today__card"><span class="ui-disc ui-disc--yellow">'+uiIcon('map-pin')+'</span><div class="ui-action-card__body"><p class="ui-action-card__title">Absensi kantor</p><p class="ui-action-card__meta">Catat kedatangan Anda di titik kantor.</p></div><a class="ui-btn ui-btn--dark" href="'+uiEsc(checkin.href)+'">Check-in</a></div>';
+    $('portal-today').hidden=false;
+  }
+  const tasks=(Array.isArray(r.tasks)?r.tasks:[]).filter(t=>TASKS[t?.kind]&&Number.isSafeInteger(t.count)&&t.count>0&&typeof t.href==='string'&&t.href.startsWith('/msa-'));
+  if(!tasks.length)return;
+  const total=tasks.reduce((sum,t)=>sum+t.count,0),more=tasks.some(t=>t.more);
+  $('portal-tasks').innerHTML='<div class="ui-section-head"><h2 id="portal-tasks-title" class="ui-section-head__title">Perlu tindakan <span class="ui-count" aria-label="'+total+(more?' lebih':'')+' item">'+total+(more?'+':'')+'</span></h2></div><ul class="ui-action-list">'
+    +tasks.map(t=>{const v=TASKS[t.kind],n=t.count+(t.more?'+':'');return '<li class="ui-action-card"><span class="ui-disc ui-disc--yellow">'+uiIcon(v.icon)+'</span><div class="ui-action-card__body"><p class="ui-action-card__title">'+uiEsc(v.title(n))+'</p><p class="ui-action-card__meta">'+uiEsc(v.meta)+'</p></div><a class="ui-btn ui-btn--secondary" href="'+uiEsc(t.href)+'">Tinjau<span class="ui-sr-only"> '+uiEsc(v.title(n))+'</span></a></li>';}).join('')+'</ul>';
+  $('portal-tasks').hidden=false;
+}
 async function show(profile){
   const current=++generation;clearTimeout(expiry);setMsaOrganizations(profile);
   $('portal-login').hidden=true;$('portal-welcome').hidden=true;$('portal-heading').hidden=false;$('portal-back').hidden=true;$('portal-workspace').hidden=false;$('portal-local').hidden=true;delete document.body.dataset.authScreen;
   $('portal-title').textContent='Hai, '+profile.username;const noRole=Array.isArray(profile.organizations)&&!profile.role;$('portal-eyebrow').textContent=noRole?'':msaRoleLabel(profile.role);$('portal-eyebrow').hidden=noRole;
   $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;
-  document.title='ABC Ministry Service App | Beranda';void mountMsaShell(profile,{accountActions:$('portal-actions')});renderOrg(profile);
+  document.title='ABC Ministry Service App | Beranda';void mountMsaShell(profile,{accountActions:$('portal-actions')});renderOrg(profile);void renderHome(current);
   const modules=profile.modules,hasModules=modules.length>0||(profile.organizations??[]).some(o=>(o.modules?.length??0)>0);
   note(hasModules?'':'Belum ada modul pengelolaan yang diizinkan. Hubungi Admin.');
   $('portal-personal').hidden=hasModules;
   expiry=setTimeout(()=>{clear();note('Sesi berakhir. Masuk kembali.');},Math.max(0,profile.expiresAt-Date.now()));
-  if(!modules.some(m=>m.href==='/msa-events.html')){setMsaCreate(false);return;}
+  if(!modules.some(m=>m.href==='/msa-events.html')){setCreate(false);return;}
   $('portal-services').hidden=false;$('portal-service-state').textContent='Memuat jadwal pelayanan…';$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();$('portal-new').hidden=true;
   try{
     const r=await request('dispatch/api/stage9b2/dashboard');if(current!==generation)return;
-    const canCreate=r.organizations.some(o=>o.canCreate);$('portal-new').hidden=!canCreate;setMsaCreate(canCreate);
+    const create=r.organizations.some(o=>o.canCreate);$('portal-new').hidden=!create;setCreate(create);
     $('portal-service-state').textContent='Jadwal mendatang dalam '+r.horizonDays+' hari.';
     const groups=[['Mendatang',r.upcoming,'Belum ada pelayanan terbit mendatang.',''],['Tanggung jawab Anda',r.assigned,'Belum ada pelayanan yang menugaskan Anda.','yellow'],['Draf perlu ditinjau',r.drafts,'Tidak ada draf yang perlu Anda tindak lanjuti.','dark']];
     // Ubin hanya menghitung baris yang sudah dikirim API beranda; tidak ada angka lain.
@@ -62,7 +92,7 @@ async function show(profile){
       if(rows.length>2){const a=document.createElement('a');a.className='ui-btn ui-btn--text';a.href='/msa-events.html';a.textContent='Lihat semua '+rows.length+' pelayanan';section.append(a);}
       return section;
     }));
-  }catch(e){if(current===generation){setMsaCreate(false);}if(current===generation)$('portal-service-state').textContent='Jadwal belum dapat dimuat. '+e.message+' Gunakan Periksa ulang izin untuk mencoba kembali.';}
+  }catch(e){if(current===generation){setCreate(false);}if(current===generation)$('portal-service-state').textContent='Jadwal belum dapat dimuat. '+e.message+' Gunakan Periksa ulang izin untuk mencoba kembali.';}
 
 }
 async function request(path,body){

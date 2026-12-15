@@ -165,6 +165,9 @@ body.msa-shell-active>main>p:has(>a.btn[href="/"]:only-child){display:none}
 .msa-portal #portal-services .msa-section-heading{align-items:center}
 .msa-portal #portal-service-state{margin:0 0 var(--space-4);color:var(--ink-muted)}
 .msa-portal .portal-stats{margin:0 0 var(--space-5)}
+/* R3: Hari ini + Perlu tindakan di atas jadwal pelayanan. */
+.msa-portal :is(.portal-today,.portal-tasks){margin:0 0 var(--space-5)}
+.msa-portal .portal-tasks .ui-section-head{margin-top:0}
 .msa-portal .portal-stats:empty{display:none}
 #portal-schedule{display:grid;gap:var(--space-5);align-items:start}
 #portal-schedule>section{min-width:0;display:flex;flex-direction:column;gap:var(--space-3)}
