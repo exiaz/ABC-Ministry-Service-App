@@ -7,7 +7,8 @@ import {authProvider,coreMutationInput} from './msa-core.mjs';
 // 4A purchase receipts (nota): status workflow and follow-up counts. Amounts are whole rupiah; the server computes the total.
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
 const text=(value,min,max)=>typeof value==='string'&&value.trim().length>=min&&value.length<=max&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value);
-const isoDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+// The month/day ranges keep toISOString from throwing (500) on values such as 2026-13-01.
+const isoDate=value=>typeof value==='string'&&/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const jakartaDate=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(at);
 const intIn=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=max;
 const fields=['vendor','purchaseDate','category','lines','eventId','notes','proof'];

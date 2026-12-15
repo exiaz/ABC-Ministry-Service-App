@@ -45,6 +45,7 @@ test('3F: FEFO recommendation, audited exception, expired disposal and batch bal
   await request({resource:'items',value:{...milk,type:'durable',...meta(0)},status:400});
   await move({direction:'in',quantity:5,acquisitionSource:'donated'},400);
   await move({direction:'in',quantity:5,acquisitionSource:'donated',batch:{code:'L1',expiresOn:'2026-02-30'}},400);
+  await move({direction:'in',quantity:5,acquisitionSource:'donated',batch:{code:'L1',expiresOn:'2026-13-01'}},400);
   await move({direction:'in',quantity:4,acquisitionSource:'donated',batch:{code:'LAMA',expiresOn:day(-1)}});
   await move({direction:'in',quantity:10,acquisitionSource:'donated',batch:{code:'NOV',expiresOn:day(10)}});
   await move({direction:'in',quantity:25,acquisitionSource:'donated',batch:{code:'DES',expiresOn:day(90)}});
@@ -120,4 +121,37 @@ test('3F-2: batch transfers keep per-batch balances; batch counts chain ledger r
   assert.deepEqual(after.batches.map(row=>[row.code,row.balance]),[['A',9]]);
   assert.deepEqual(after.movements.slice(0,2).map(row=>[row.batchCode,row.direction,row.quantity,row.countId]).sort(),
     [['A','in',1,count.id],['B','out',1,count.id]]);
+});
+
+test('3F-R: monthly donation and usage report per item and location, behind ABC_MSA_INVENTORY_REPORTS',async t=>{
+  const {request,stock,move,itemId,locationId,otherId,checker}=await fixture(t);
+  const month=day(0).slice(0,7),[y,m]=month.split('-').map(Number);
+  const shift=delta=>new Date(Date.UTC(y,m-1+delta,1)).toISOString().slice(0,7);
+  const report=(place,value,status)=>request({path:'?itemId='+itemId+'&locationId='+place+'&month='+value,status});
+  await report(locationId,month,503);
+  const prior=process.env.ABC_MSA_INVENTORY_REPORTS;
+  process.env.ABC_MSA_INVENTORY_REPORTS='1';
+  t.after(()=>{if(prior===undefined)delete process.env.ABC_MSA_INVENTORY_REPORTS;else process.env.ABC_MSA_INVENTORY_REPORTS=prior;});
+  await move({direction:'in',quantity:10,acquisitionSource:'donated',batch:{code:'A',expiresOn:day(20)}});
+  await move({direction:'in',quantity:5,acquisitionSource:'purchased',batch:{code:'B',expiresOn:day(60)}});
+  const [a,b]=(await stock()).batches.map(row=>row.batchId);
+  await move({direction:'out',quantity:3,batchId:a,purpose:'distribute'});
+  await move({direction:'out',quantity:1,batchId:b,purpose:'dispose'});
+  const transfer=await request({resource:'transfers',value:{...meta(0),itemId,sourceId:locationId,destinationId:otherId,quantity:2,batchId:a}});
+  await request({resource:'transfers',path:'/'+transfer.id,value:{...meta(1),action:'dispatch'}});
+  await request({resource:'transfers',path:'/'+transfer.id,value:{...meta(2),action:'receive',quantity:2},token:checker});
+  const r=(await report(locationId,month)).report;
+  assert.deepEqual([r.opening,r.closing,r.movements],[0,9,5]);
+  assert.deepEqual(r.received,{purchased:5,donated:10,transferred:0,other:0});
+  assert.deepEqual(r.issued,{distribute:3,dispose:1,transfer:2,loan:0,other:0});
+  const sum=group=>Object.values(group).reduce((total,value)=>total+value,0);
+  assert.equal(r.opening+sum(r.received)+r.adjustments.in+r.loanReturns-sum(r.issued)-r.adjustments.out,r.closing);
+  assert.deepEqual(r.batches.map(row=>[row.code,row.in,row.out]),[['A',10,5],['B',5,1]]);
+  assert.equal(r.itemSnapshot.unit,'dus');
+  const there=(await report(otherId,month)).report;
+  assert.deepEqual([there.received.transferred,there.closing],[2,2]);
+  assert.deepEqual(Object.values(await report(locationId,shift(1))).map(row=>[row.opening,row.closing,row.movements]),[[9,9,0]]);
+  assert.deepEqual(Object.values(await report(locationId,shift(-1))).map(row=>[row.opening,row.closing,row.movements]),[[0,0,0]]);
+  await report(locationId,month.slice(0,5)+'13',400);
+  await request({path:'?itemId='+itemId+'&locationId='+locationId+'&month='+month+'&limit=5',status:400});
 });

@@ -11,7 +11,7 @@ const body=(patch={})=>({requestId:randomUUID(),expectedRevision:0,reason:'Data 
 const day=offset=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()+offset*86400000);
 
 test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, denied state',{timeout:240000},async t=>{
-  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK']){
+  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_REPORTS']){
     const prior=process.env[key];process.env[key]='1';
     t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
   }
@@ -68,6 +68,12 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     assert.match(await page.locator('#partners-root').innerText(),/pengecualian FEFO/);
     const ledger=await (await f.request(base('stock')+'?itemId='+milk.id+'&locationId='+castle.id,undefined,mt)).json();
     assert.deepEqual([ledger.movements[0].fefoException,ledger.movements[0].batchCode,ledger.movements[0].purpose],[true,'LOT-AKHIR','distribute']);
+    // 3F-R: the monthly report for this month sums the donations and the FEFO exception.
+    await page.locator('[data-act=stock-report]').click();
+    await page.waitForFunction(()=>/Saldo 0 → 30 dus/.test(document.querySelector('#partners-root').innerText),null,{timeout:30000});
+    const monthly=await page.locator('#partners-root').innerText();
+    assert.match(monthly,/Donasi 35/);assert.match(monthly,/Dibagikan 5/);assert.match(monthly,/Pengecualian FEFO\s*1 kali/);
+    await noOverflow(page,'report');
     // Locations tab: add a floor inside the building.
     await page.locator('#inv-tab-lokasi').click();await page.waitForSelector('[data-act=loc-child]');
     await page.locator('[data-act=loc-child][data-id="'+castle.id+'"]').click();

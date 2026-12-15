@@ -5,7 +5,8 @@ import {coreMutationInput} from './msa-core.mjs';
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
 const positive=value=>Number.isSafeInteger(value)&&value>0;
 const nonNegative=value=>Number.isSafeInteger(value)&&value>=0;
-const isoDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+// The month/day ranges keep toISOString from throwing (500) on values such as 2026-13-01.
+const isoDate=value=>typeof value==='string'&&/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const requestFields=['itemId','locationId','quantity','dueOn','eventId'];
 const actionFields={approve:['action'],reject:['action'],cancel:['action'],checkout:['action'],return:['action','good','damaged','lost']};
 // action → [allowed from-statuses, next status]; return picks its status from the remaining quantity.

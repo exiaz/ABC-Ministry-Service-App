@@ -179,7 +179,7 @@ async function inventoryRoute({req,url,authorization,local,adminAuthentication,s
     sites:{api:a1?.officeSites,label:'titik kantor',filters:[],disabled:'Absensi kantor uji tidak aktif.'},
     attendance:{api:a1?.officeAttendance,label:'absensi kantor',filters:['recordId','uid','status'],disabled:'Absensi kantor uji tidak aktif.'},
     exceptions:{api:a1?.officeExceptions,label:'pengecualian absensi',filters:['q'],disabled:'Absensi kantor uji tidak aktif.'},
-    stock:{api:a1?.inventoryStock,label:'stok',filters:['itemId','locationId','custody'],disabled:'Stok inventaris uji tidak aktif.'}
+    stock:{api:a1?.inventoryStock,label:'stok',filters:['itemId','locationId','custody','month'],disabled:'Stok inventaris uji tidak aktif.'}
   }[collection];
   if(!local||!api)fail(503,disabled);
   requireAdminOrigin(req);

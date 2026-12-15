@@ -14,8 +14,8 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 | --- | --- | --- | --- |
 | 1 | 3F-2 transfer/opname barang ber-batch (K14) | ✅ selesai `67646d7` (ter-push) | K51–K55; lihat bagian item 1 |
 | 2 | `window.confirm` saat gagal geolokasi di `msa-office.js` | ✅ selesai | UI saja; tidak ada keputusan data baru |
-| 3 | Laporan donasi/pemakaian bulanan (Fase 3, sisa) | antre | Data agregat inventaris, tanpa data pribadi |
-| 4 | Ringkasan saldo per lokasi | antre | |
+| 3 | Laporan donasi/pemakaian bulanan (Fase 3, sisa) | ✅ selesai (per barang+lokasi) | K57; data donor ditunda (P5) |
+| 4 | Ringkasan saldo per lokasi | ✅ sudah ada (overhaul R5) | `GET inventory-stock?locationId=` + daftar barang bersaldo di tab Stok (`74862e9`); tidak ada kode baru |
 | 5 | Dasbor per tanggung jawab (Fase 4) | antre | Perlu dicek apakah menyentuh lokasi staf |
 | — | Aset per unit (K15–K16) | ditunda | Model data baru (nomor seri/QR); dikerjakan setelah item kecil |
 
@@ -27,6 +27,8 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 | P2 | Unggah foto nota (K23) | Butuh keputusan Firebase Storage, biaya dan kebijakan privasi |
 | P3 | Uji manual di perangkat fisik (demo Inventaris, GPS nyata absensi kantor) | Hanya pengguna yang bisa melakukannya |
 | P4 | Chip tim di kartu Pelayanan | Butuh tautan data `msaServiceEvents` ↔ Kelompok; menyangkut model data Absensi |
+| P5 | Data donor (brief §8 "Donor records") | Donor bisa orang pribadi; nama/kontak donor adalah keputusan data pribadi. Laporan bulanan K57 hanya memakai sumber perolehan `donated` |
+| P6 | Branch `origin/claude/login-logistik-ux` (6 commit, 14 Des, bercabang dari `b6079bf` sebelum overhaul R0–R11) belum di-merge | Bukan pekerjaan cloud semalam (`claude/otonom-16des` dan bundle tidak ada). Isinya tumpang tindih dengan overhaul dan item 2 (`54ca75b` juga mengganti `confirm` lokasi). Merge butuh keputusan Anda: ambil sebagian, rebase, atau tutup |
 
 ## Item 1 — 3F-2 transfer dan opname barang ber-batch
 
@@ -71,3 +73,18 @@ Keputusan K56: bila `locate()` gagal, sheet check-in/check-out tetap terbuka, me
 - Changes: `msa-office.js` (`stepSheet`), `tests/emulator/msa-office-ui.mjs` (langkah check-out dengan geolokasi gagal; dialog native membuat tes gagal).
 - Kontrak yang berubah: elemen baru `.of-noloc` dengan `name="noLocation"` (tidak dikirim ke API). Teks galat baru "Lokasi tidak dapat diambil. …".
 - Verifikasi: emulator + Chrome absensi kantor 2/2; `npm.cmd run check` 345 berkas; `npm.cmd test` 460/460.
+
+## Item 3 — laporan donasi dan pemakaian bulanan (3F-R)
+
+Cek awal sesi lanjutan: `origin` tidak punya `claude/otonom-16des` dan folder project tidak punya file `.bundle`, jadi tidak ada pekerjaan cloud semalam untuk digabung. Lihat P6 untuk branch lain yang ditemukan.
+
+| ID | Keputusan | Alasan |
+| --- | --- | --- |
+| K57 | Laporan bulanan per pasangan barang+lokasi: `GET …/inventory-stock?itemId&locationId&month=YYYY-MM` di balik flag baru `ABC_MSA_INVENTORY_REPORTS` (mati → 503). Isi: saldo awal/akhir, diterima per sumber (dibeli/donasi/pindahan/lainnya), dikeluarkan (dibagikan/dimusnahkan/ditransfer/dipinjamkan/lainnya), penyesuaian opname, kembali dari pinjaman, jumlah pengecualian FEFO, dan masuk/keluar per batch. Batas bulan mengikuti Asia/Jakarta. Izin sama dengan membaca stok pasangan (`inventory:stock:read`, kustodian lokasi ikut). | Brief §8 meminta "Monthly donation and usage reports"; skenario Milo memakai satu lokasi. Query rentang `at` di subkoleksi pergerakan tidak butuh composite index baru, jadi tidak ada perubahan index produksi. Laporan seluruh organisasi butuh collection group query + index → ditunda sampai keputusan index (P1). |
+| K58 | `isoDate` di `msa-inventory-stock.mjs`, `msa-inventory-loans.mjs`, `msa-finance-receipts.mjs` kini memeriksa rentang bulan/hari sebelum `toISOString`. | Bug lama: tanggal seperti `2026-13-01` membuat `toISOString` melempar RangeError → 500; sekarang 400. |
+
+- Changes: `backend/msa-inventory-stock.mjs` (`monthReport`), `backend/msa-route.mjs` (filter `month` diizinkan di route stok), tiga `isoDate`, `msa-inventory.js` (bagian "Laporan bulanan" di detail stok), tes emulator `msa-inventory-batches.test.mjs` (3F-R + tanggal kedaluwarsa bulan 13), Chrome `msa-inventory-ui.mjs` (langkah laporan).
+- Kontrak yang berubah: query `month` baru di `GET inventory-stock`; elemen baru `#inv-month`, `[data-act=stock-report]`, heading `#inv-h-lapor`. Tanggal tidak valid seperti `2026-13-01` kini 400 (dulu 500).
+- Kebutuhan integrasi: flag baru `ABC_MSA_INVENTORY_REPORTS` (mati secara default); tidak ada perubahan `sw.js` atau index.
+- Shortcut: satu transaksi membaca semua pergerakan bulan itu, maksimal 2000 (lebih → 409).
+- Verifikasi: emulator inventaris + finance receipts + Chrome Inventaris 24/24; `npm.cmd run check` 345 berkas; `npm.cmd test` 460/460.

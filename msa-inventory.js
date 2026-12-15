@@ -14,7 +14,7 @@ const TABS=[['stok','Lokasi'],['barang','Barang'],['transfer','Transfer'],['opna
 // Bagian alur kerja (3I-b): sumber API, kunci daftar dan izin baca yang dibutuhkan.
 const FLOWS={transfer:['transfers','transfers'],opname:['counts','counts'],pinjam:['loans','loans']};
 // custody: K49 view for a location custodian without organization inventory permissions.
-let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,here=null,flows={},seq=0;
+let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,here=null,flows={},seq=0,report=null;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/inventory-'+resource;
 const dateText=value=>value?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(typeof value==='string'?new Date(value+'T00:00:00+07:00'):value):'';
 
@@ -187,6 +187,35 @@ function outSheet(){
     send:v=>post(base('stock'),{...v.meta,expectedRevision:ledger.revision,itemId:pick.itemId,locationId:pick.locationId,direction:'out',quantity:Number(v.quantity),
       ...(exp?{batchId:v.batchId,purpose:v.purpose,...(v.fefoException==='1'?{fefoException:true}:{})}:{})})});
 }
+// 3F-R: monthly donation and usage report for the open item+location (flag ABC_MSA_INVENTORY_REPORTS on the server).
+const pairKey=()=>pick.itemId+'|'+pick.locationId;
+const thisMonth=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date()).slice(0,7);
+const ISSUED={distribute:'Dibagikan',dispose:'Dimusnahkan',transfer:'Ditransfer',loan:'Dipinjamkan',other:'Lainnya'};
+const parts=(labels,group)=>Object.entries(group).filter(([,n])=>n>0).map(([k,n])=>(labels[k]??k)+' '+n).join(' · ')||'tidak ada';
+function reportSection(i){
+  const mine=report?.key===pairKey()?report:null,month=mine?.month??thisMonth(),r=mine?.data;
+  const row=(title,text)=>'<li class="ptn-history__item"><div><strong>'+uiEsc(title)+'</strong><span>'+uiEsc(text)+'</span></div></li>';
+  const body=!mine?'':mine.loading?'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat laporan…</p></div>'
+    :mine.error?stateHtml('Laporan tidak dapat ditampilkan',mine.error,{alert:true})
+    :'<ul class="ptn-history" aria-live="polite">'+row('Saldo '+r.opening+' → '+r.closing+' '+i.unit,r.movements+' pergerakan bulan ini')
+      +row('Diterima',parts(SOURCE,r.received))+row('Dikeluarkan',parts(ISSUED,r.issued))
+      +(r.adjustments.in||r.adjustments.out?row('Penyesuaian opname','+'+r.adjustments.in+' · −'+r.adjustments.out):'')
+      +(r.loanReturns?row('Kembali dari pinjaman',String(r.loanReturns)):'')+(r.fefoExceptions?row('Pengecualian FEFO',r.fefoExceptions+' kali'):'')
+      +r.batches.map(b=>row('Batch '+b.code,'masuk '+b.in+' · keluar '+b.out+' · kedaluwarsa '+dateText(b.expiresOn))).join('')+'</ul>';
+  return '<section class="ptn-section" aria-labelledby="inv-h-lapor"><h2 id="inv-h-lapor">Laporan bulanan</h2><div class="ptn-actions">'
+    +field('Bulan','inv-month','<input id="inv-month" type="month" class="ui-input" value="'+uiEsc(month)+'">')
+    +'<button type="button" class="ui-btn ui-btn--secondary" data-act="stock-report">Tampilkan laporan</button></div>'+body+'</section>';
+}
+async function loadReport(){
+  const month=document.getElementById('inv-month')?.value??'';
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return toast('Pilih bulan laporan.');
+  const key=pairKey(),mine=++seq;report={key,month,loading:true};render();
+  try{
+    const {response,data}=await api(base('stock')+'?itemId='+encodeURIComponent(pick.itemId)+'&locationId='+encodeURIComponent(pick.locationId)+'&month='+month);
+    report=response.ok&&data?.report?{key,month,data:data.report}:{key,month,error:response.status===503?'Laporan bulanan belum aktif di server uji.':response.status===403?'Akun Anda belum punya izin melihat laporan ini.':data?.error??'Laporan gagal dimuat.'};
+  }catch{report={key,month,error:'Server tidak menjawab. Coba lagi.'};}
+  if(mine===seq)render();
+}
 function batchBadge(b){
   if(b.expired)return '<span class="ui-badge ui-badge--cancelled">'+uiIcon('circle-alert')+'Kedaluwarsa</span>';
   return (b.recommended?'<span class="ui-badge ui-badge--published">'+uiIcon('circle-check')+'Pakai dulu (FEFO)</span>':'')
@@ -210,6 +239,7 @@ function stockPanel(){
   return crumbView()+picker+'<section class="ptn-section" aria-labelledby="inv-h-saldo"><h2 id="inv-h-saldo" class="ui-sr-only">Saldo</h2><div class="inv-summary"><div class="inv-summary__metric"><span class="inv-summary__label">Saldo</span><p class="inv-summary__value">'+ledger.balance+' '+uiEsc(i.unit)+'</p><span class="inv-summary__context">'+uiEsc(i.name+(loc?' · '+pathOf(loc):''))+'</span></div>'
     +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--primary" data-act="stock-in">'+uiIcon('plus')+'Catat masuk</button><button type="button" class="ui-btn ui-btn--dark" data-act="stock-out">Catat keluar</button></div></div></section>'
     +(ledger.batches?'<section class="ptn-section" aria-labelledby="inv-h-batch"><h2 id="inv-h-batch">Batch (urut kedaluwarsa)</h2>'+(ledger.batches.length?'<ul class="ptn-history">'+ledger.batches.map(b=>'<li class="ptn-history__item"><div><strong>'+uiEsc(b.code)+' · '+b.balance+' '+uiEsc(i.unit)+'</strong><span>Kedaluwarsa '+uiEsc(dateText(b.expiresOn))+(b.expired?' ('+(-b.daysLeft)+' hari lalu)':' ('+b.daysLeft+' hari lagi)')+'</span></div>'+'<span class="inv-badges">'+batchBadge(b)+'</span></li>').join('')+'</ul>':'<p class="ptn-text">Belum ada batch bersaldo.</p>')+'</section>':'')
+    +reportSection(i)
     +'<section class="ptn-section" aria-labelledby="inv-h-riwayat"><h2 id="inv-h-riwayat">Riwayat pergerakan</h2>'+(ledger.movements.length?'<ul class="ptn-history">'+ledger.movements.map(movementText).join('')+'</ul>'+(ledger.nextCursor?'<button type="button" class="ui-btn ui-btn--secondary" data-act="stock-more">Muat riwayat lebih lama</button>':''):'<p class="ptn-text">Belum ada pergerakan untuk barang ini di lokasi ini.</p>')+'</section>';
 }
 
@@ -405,6 +435,7 @@ root.addEventListener('click',async e=>{
   if(act==='item-add')return itemSheet();
   if(act==='item-archive'){const i=byId(items);if(i)return archiveItem(i);return;}
   if(act==='item-stock'){const mine=++seq;pick.itemId=t.dataset.id;ledger=null;here=null;tab='stok';history.replaceState(null,'','#stok');render();await loadStock(mine);if(mine===seq)render();return;}
+  if(act==='stock-report')return loadReport();
   if(act==='stock-in')return inSheet();
   if(act==='stock-out')return outSheet();
   if(act==='stock-more'){if(t.disabled)return;const mine=++seq;t.disabled=true;t.textContent='Memuat…';await loadLedger(true,mine);if(mine===seq)render();}

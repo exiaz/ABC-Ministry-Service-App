@@ -9,7 +9,8 @@ import {createInventoryLoans} from './msa-inventory-loans.mjs';
 const levels=['building','floor','room','rack'];
 const fields=['itemId','locationId','direction','quantity','acquisitionSource','batch','batchId','purpose','fefoException'];
 const DAY=86400000,EXPIRY_WARNING_DAYS=30;
-const isoDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+// The month/day ranges keep toISOString from throwing (500) on values such as 2026-13-01.
+const isoDate=value=>typeof value==='string'&&/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const jakartaDate=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(at);
 const daysBetween=(from,to)=>Math.round((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/DAY);
 // FEFO order: earliest expiry first, then lot code, then id, so ties are deterministic.
@@ -310,8 +311,60 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       return {locationId,items:rows.sort((a,b)=>a.itemId.localeCompare(b.itemId))};
     });
   }
+  // Monthly donation and usage report for one item at one location (brief §8). Month boundaries follow Asia/Jakarta (UTC+7, no DST).
+  async function monthReport(actor,org,filter){
+    if(process.env.ABC_MSA_INVENTORY_REPORTS!=='1')fail(503,'Laporan inventaris uji tidak aktif.');
+    const {itemId,locationId,month}=filter;
+    if(!id(org)||!id(itemId)||!id(locationId)||Object.keys(filter).length!==3||typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))fail(400,'Filter laporan inventaris tidak valid.');
+    const start=Date.parse(month+'-01T00:00:00+07:00'),[y,m]=month.split('-').map(Number);
+    const end=Date.parse(new Date(Date.UTC(y,m,1)).toISOString().slice(0,10)+'T00:00:00+07:00');
+    const {collection}=ledger(org,itemId,locationId);
+    return db.runTransaction(async tx=>{
+      const at=now(),authorize=()=>accessAt(tx,actor,org,at,locationId,'inventory:stock:read');
+      await authorize();
+      const {item}=await readPair(tx,org,itemId,locationId);
+      // Opening balance: the highest revision among the movements at the last timestamp before the month (count approvals share one timestamp).
+      const before=(await tx.get(collection.where('at','<',start).orderBy('at','desc').limit(1))).docs[0];
+      const tied=before?(await tx.get(collection.where('at','==',before.data().at))).docs.map(doc=>storedMovement(doc,org,itemId,locationId)):[];
+      const opening=tied.sort((p,q)=>q.revision-p.revision)[0]?.balance??0;
+      const rows=[];
+      // shortcut: reads every movement of the month in one transaction, capped at 2000; add a monthly projection when a pair moves more.
+      for(let last;;){
+        const page=await tx.get((last?collection.where('at','>=',start).where('at','<',end).orderBy('at').startAfter(last):collection.where('at','>=',start).where('at','<',end).orderBy('at')).limit(500));
+        rows.push(...page.docs.map(doc=>storedMovement(doc,org,itemId,locationId)));
+        if(rows.length>2000)fail(409,'Terlalu banyak pergerakan bulan ini untuk satu laporan.');
+        if(page.size<500)break;
+        last=page.docs.at(-1);
+      }
+      rows.sort((p,q)=>p.revision-q.revision);
+      const received={purchased:0,donated:0,transferred:0,other:0},issued={distribute:0,dispose:0,transfer:0,loan:0,other:0};
+      const adjustments={in:0,out:0},batches=new Map();
+      let loanReturns=0,fefoExceptions=0;
+      for(const row of rows){
+        const q=row.quantity;
+        if(row.direction==='in'){
+          if(row.countId)adjustments.in+=q;
+          else if(row.loanId)loanReturns+=q;
+          else received[Object.hasOwn(received,row.acquisitionSource)?row.acquisitionSource:'other']+=q;
+        }else if(row.countId)adjustments.out+=q;
+        else if(row.loanId)issued.loan+=q;
+        else if(row.transferId)issued.transfer+=q;
+        else issued[Object.hasOwn(issued,row.purpose)?row.purpose:'other']+=q;
+        if(row.fefoException===true)fefoExceptions++;
+        if(row.batchId){
+          const b=batches.get(row.batchId)??{batchId:row.batchId,code:row.batchCode,expiresOn:row.expiresOn,in:0,out:0};
+          b[row.direction]+=q;batches.set(row.batchId,b);
+        }
+      }
+      await authorize();
+      return {report:{month,itemId,locationId,itemSnapshot:{name:item.name,unit:item.unit},opening,closing:rows.at(-1)?.balance??opening,
+        movements:rows.length,received,issued,adjustments,loanReturns,fefoExceptions,
+        batches:[...batches.values()].sort((p,q)=>p.expiresOn.localeCompare(q.expiresOn)||p.code.localeCompare(q.code))}};
+    });
+  }
   async function list(actor,org,filter={}){
     enabled();
+    if(filter?.month!==undefined)return monthReport(actor,org,filter);
     if(filter?.custody!==undefined){if(filter.custody!=='1'||Object.keys(filter).length!==1)fail(400,'Filter stok inventaris tidak valid.');return custody(actor,org);}
     if(filter&&typeof filter==='object'&&Object.keys(filter).length===1&&filter.locationId!==undefined)return atLocation(actor,org,filter.locationId);
     if(!id(org)||!filter||typeof filter!=='object'||Array.isArray(filter)||
