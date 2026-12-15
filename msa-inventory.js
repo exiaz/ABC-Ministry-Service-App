@@ -262,14 +262,31 @@ async function loadFlow(name){
   catch(error){flows[name]={error:error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':'Server tidak menjawab. Tidak ada yang berubah.'};}
 }
 const activeLocations=()=>locations.filter(l=>l.status==='active');
-const plainItems=durable=>items.filter(i=>i.status==='active'&&i.tracking==='quantity'&&!i.expiryTracked&&(!durable||i.type==='durable'));
+const plainItems=durable=>items.filter(i=>i.status==='active'&&i.tracking==='quantity'&&(!durable||i.type==='durable'));
+// 3F-2: a batch item picks a batch with stock at the chosen location; the select stays disabled (not sent) for plain items.
+const batchField=id=>'<div class="inv-batch" hidden>'+field('Batch',id,select(id,'batchId',[['','Pilih batch…']],'',' disabled'))+'</div>';
+function batchPicker(form,location){
+  const box=form.querySelector('.inv-batch'),list=box.querySelector('select');let ask=0;
+  const fill=(text,rows=[])=>{list.innerHTML='<option value="">'+uiEsc(text)+'</option>'+rows.map(b=>'<option value="'+uiEsc(b.batchId)+'">'+uiEsc(b.code+' · kedaluwarsa '+dateText(b.expiresOn)+' · sisa '+b.balance)+'</option>').join('');};
+  const sync=async()=>{
+    const i=items.find(x=>x.id===form.itemId.value),place=location(),mine=++ask,need=!!i?.expiryTracked&&!!place;
+    box.hidden=!i?.expiryTracked;list.disabled=!need;fill(need?'Memuat…':'Pilih lokasi dulu');
+    if(!need)return;
+    let rows=null;
+    try{const {response,data}=await api(base('stock')+'?itemId='+encodeURIComponent(i.id)+'&locationId='+encodeURIComponent(place)+'&limit=1');if(response.ok)rows=data?.batches??[];}catch{/* Ditampilkan sebagai gagal muat. */}
+    if(mine!==ask)return;
+    fill(!rows?'Batch tidak dapat dimuat':rows.length?'Pilih batch…':'Tidak ada batch bersaldo di lokasi ini',rows??[]);
+  };
+  form.itemId.addEventListener('change',sync);form.sourceId?.addEventListener('change',sync);sync();
+}
+const batchText=b=>b?.batchCode??b?.code?' · batch '+(b.batchCode??b.code):'';
 const locationOptions=()=>[['','Pilih lokasi…'],...activeLocations().map(l=>[l.id,pathOf(l)])];
 const itemOptions=durable=>[['','Pilih barang…'],...plainItems(durable).map(i=>[i.id,i.name+' ('+i.unit+')'])];
 const qty=(id,name='quantity',label='Jumlah',min=1)=>field(label,id,'<input id="'+id+'" name="'+name+'" class="ui-input" type="number" inputmode="numeric" min="'+min+'" step="1" required value="'+(min?'':'0')+'">');
 const act=(flow,id,label,primary)=>'<button type="button" class="ui-btn '+(primary?'ui-btn--primary':'ui-btn--gray')+'" data-flow="'+flow+'" data-id="'+uiEsc(id)+'">'+uiEsc(label)+'</button>';
 function transferCard(t){
   const actions=t.status==='requested'?act('dispatch',t.id,'Kirim',true):t.status==='in_transit'?act('receive',t.id,'Terima',true)+act('report',t.id,'Laporkan selisih'):'';
-  return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(t.itemSnapshot?.name??nameOf(t.itemId))+' · '+t.quantity+' '+uiEsc(t.itemSnapshot?.unit??'')+'</strong>'+statusBadge(t.status)+'</span>'
+  return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(t.itemSnapshot?.name??nameOf(t.itemId))+' · '+t.quantity+' '+uiEsc(t.itemSnapshot?.unit??'')+uiEsc(batchText(t.batch))+'</strong>'+statusBadge(t.status)+'</span>'
     +'<span class="ptn-card__meta">'+uiEsc(pathText(t.sourcePath)+' → '+pathText(t.destinationPath))+'</span>'
     +(t.status!=='requested'?'<span class="ptn-card__meta">Diterima '+t.received+' dari '+t.quantity+(t.status==='in_transit'?' · dalam perjalanan '+(t.quantity-t.received):'')+'</span>':'')
     +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
@@ -278,7 +295,7 @@ function countCard(c){
   const lines=Object.values(c.lines??{});
   const actions=c.status==='open'?act('count-record',c.id,'Catat hitungan',true)+(lines.length?act('count-submit',c.id,'Ajukan'):'')+act('count-cancel',c.id,'Batalkan'):c.status==='submitted'&&!custody?act('count-approve',c.id,'Setujui',true)+act('count-reject',c.id,'Tolak'):'';
   return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(pathText(c.locationPath))+'</strong>'+statusBadge(c.status)+'</span>'
-    +(lines.length?'<ul class="inv-lines">'+lines.map(l=>'<li><span>'+uiEsc(l.itemSnapshot?.name??nameOf(l.itemId))+'</span><span>hitung '+l.counted+' · buku '+l.expected+' · <strong>'+(l.variance===0?'sesuai':(l.variance>0?'lebih ':'kurang ')+Math.abs(l.variance))+'</strong></span></li>').join('')+'</ul>':'<span class="ptn-card__meta">Belum ada barang dihitung.</span>')
+    +(lines.length?'<ul class="inv-lines">'+lines.map(l=>'<li><span>'+uiEsc((l.itemSnapshot?.name??nameOf(l.itemId))+batchText(l))+'</span><span>hitung '+l.counted+' · buku '+l.expected+' · <strong>'+(l.variance===0?'sesuai':(l.variance>0?'lebih ':'kurang ')+Math.abs(l.variance))+'</strong></span></li>').join('')+'</ul>':'<span class="ptn-card__meta">Belum ada barang dihitung.</span>')
     +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
 }
 function loanCard(l){
@@ -307,14 +324,16 @@ function flowAction(kind,id){
   const sheet=(title,label,send,fields='',text='')=>openSheet({title,label,send,fields,text});
   const none=()=>({});
   switch(kind){
-    case 'transfer-add':return sheet('Minta transfer','Kirim permintaan',v=>post(base('transfers'),{...v.meta,expectedRevision:0,itemId:v.itemId,sourceId:v.sourceId,destinationId:v.destinationId,quantity:Number(v.quantity)}),
-      field('Barang','tr-item',select('tr-item','itemId',itemOptions(false)))+field('Dari','tr-src',select('tr-src','sourceId',locationOptions()))+field('Ke','tr-dst',select('tr-dst','destinationId',locationOptions()))+qty('tr-qty'),'Barang ber-batch (kedaluwarsa) belum dapat ditransfer.');
+    case 'transfer-add':return openSheet({title:'Minta transfer',label:'Kirim permintaan',send:v=>post(base('transfers'),{...v.meta,expectedRevision:0,itemId:v.itemId,sourceId:v.sourceId,destinationId:v.destinationId,quantity:Number(v.quantity),...(v.batchId?{batchId:v.batchId}:{})}),
+      fields:field('Barang','tr-item',select('tr-item','itemId',itemOptions(false)))+field('Dari','tr-src',select('tr-src','sourceId',locationOptions()))+batchField('tr-batch')+field('Ke','tr-dst',select('tr-dst','destinationId',locationOptions()))+qty('tr-qty'),
+      text:'Barang ber-batch dipindah per batch. Aturan FEFO tidak berlaku untuk transfer.',setup:form=>batchPicker(form,()=>form.sourceId.value)});
     case 'dispatch':if(!t)return;return sheet('Kirim '+t.quantity+' '+(t.itemSnapshot?.name??''),'Kirim',step('transfers',t,'dispatch',none),'','Stok di lokasi asal berkurang sekarang dan barang tercatat dalam perjalanan.');
     case 'receive':if(!t)return;return sheet('Terima barang','Catat penerimaan',step('transfers',t,'receive',v=>({quantity:Number(v.quantity)})),qty('tr-rcv','quantity','Jumlah diterima'),'Sisa dalam perjalanan: '+(t.quantity-t.received)+'. Pengirim tidak dapat mencatat penerimaan.');
     case 'report':if(!t)return;return sheet('Laporkan selisih','Kirim laporan',step('transfers',t,'report',v=>({quantity:Number(v.quantity)})),qty('tr-rep','quantity','Jumlah belum ditemukan'),'Laporan dicatat di riwayat; stok tidak berubah dan sisa tetap dalam perjalanan.');
     case 'count-add':return sheet('Mulai opname','Mulai',v=>post(base('counts'),{...v.meta,expectedRevision:0,locationId:v.locationId}),field('Lokasi','ct-loc',select('ct-loc','locationId',locationOptions())));
-    case 'count-record':if(!c)return;return sheet('Catat hitungan fisik','Simpan hitungan',step('counts',c,'record',v=>({itemId:v.itemId,counted:Number(v.counted)})),
-      field('Barang','ct-item',select('ct-item','itemId',itemOptions(false)))+qty('ct-n','counted','Jumlah terhitung',0),'Server membandingkan dengan saldo buku saat ini. Menghitung ulang barang yang sama mengganti hitungan sebelumnya.');
+    case 'count-record':if(!c)return;return openSheet({title:'Catat hitungan fisik',label:'Simpan hitungan',send:step('counts',c,'record',v=>({itemId:v.itemId,counted:Number(v.counted),...(v.batchId?{batchId:v.batchId}:{})})),
+      fields:field('Barang','ct-item',select('ct-item','itemId',itemOptions(false)))+batchField('ct-batch')+qty('ct-n','counted','Jumlah terhitung',0),
+      text:'Server membandingkan dengan saldo buku saat ini. Barang ber-batch dihitung per batch. Menghitung ulang barang yang sama mengganti hitungan sebelumnya.',setup:form=>batchPicker(form,()=>c.locationId)});
     case 'count-submit':if(!c)return;return sheet('Ajukan opname','Ajukan',step('counts',c,'submit',none),'','Setelah diajukan, hitungan tidak dapat diubah. Penyetuju harus orang lain dari penghitung.');
     case 'count-cancel':if(!c)return;return sheet('Batalkan opname','Batalkan opname',step('counts',c,'cancel',none),'','Stok tidak berubah.');
     case 'count-approve':if(!c)return;return sheet('Setujui opname','Setujui',step('counts',c,'approve',none),'','Selisih dicatat sebagai penyesuaian stok. Jika stok bergerak setelah dihitung, persetujuan ditolak dan barang perlu dihitung ulang.');

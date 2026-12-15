@@ -112,6 +112,8 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
   const castle=await post(base('locations'),body({name:'Kastil Fiktif',type:'building',parentId:null,status:'active'}));
   const cable=await post(base('items'),body({name:'Kabel Fiktif',category:'Audio',type:'durable',unit:'buah',tracking:'quantity',acquisitionSource:'purchased',status:'active'}));
   await post(base('stock'),body({itemId:cable.id,locationId:store.id,direction:'in',quantity:10,acquisitionSource:'purchased'}));
+  const snack=await post(base('items'),body({name:'Biskuit Fiktif',category:'Konsumsi',type:'consumable',unit:'dus',tracking:'quantity',acquisitionSource:'donated',status:'active',expiryTracked:true}));
+  await post(base('stock'),body({itemId:snack.id,locationId:store.id,direction:'in',quantity:6,acquisitionSource:'donated',batch:{code:'LOT-B1',expiresOn:day(40)}}));
   const balance=async locationId=>(await (await f.request(base('stock')+'?itemId='+cable.id+'&locationId='+locationId,undefined,token)).json()).balance;
   const login=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return l.cookie;};
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
@@ -141,6 +143,15 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     await b.page.locator('[data-flow=receive]').click();await b.page.locator('dialog #tr-rcv').fill('4');await submit(b.page,'Kabel diterima lengkap');
     await waitText(b.page,/Diterima/);
     assert.deepEqual([await balance(store.id),await balance(castle.id)],[6,4]);
+    // 3F-2: a batch item shows the batch picker and the request card names the batch.
+    await goto(a.page,'transfer');
+    await a.page.locator('[data-flow=transfer-add]').click();
+    await a.page.locator('dialog #tr-item').selectOption(snack.id);await a.page.locator('dialog #tr-src').selectOption(store.id);
+    const lot=a.page.locator('dialog #tr-batch option',{hasText:'LOT-B1'});await lot.waitFor({state:'attached',timeout:30000});
+    await a.page.locator('dialog #tr-batch').selectOption(await lot.getAttribute('value'));
+    await a.page.locator('dialog #tr-dst').selectOption(castle.id);await a.page.locator('dialog #tr-qty').fill('2');
+    await submit(a.page,'Pindah biskuit ke kastil');await waitText(a.page,/batch LOT-B1/);
+    await noOverflow(a.page,'batch transfer');
     // Stock count: A counts 5 at the store (book 6), B approves.
     await goto(a.page,'opname');
     await a.page.locator('[data-flow=count-add]').click();await a.page.locator('dialog #ct-loc').selectOption(store.id);await submit(a.page,'Opname bulanan fiktif');

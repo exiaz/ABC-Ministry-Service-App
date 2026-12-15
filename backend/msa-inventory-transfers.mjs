@@ -4,7 +4,7 @@ import {coreMutationInput} from './msa-core.mjs';
 
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
 const positive=value=>Number.isSafeInteger(value)&&value>0;
-const requestFields=['itemId','sourceId','destinationId','quantity'];
+const requestFields=['itemId','sourceId','destinationId','quantity','batchId'];
 const actionFields={dispatch:['action'],receive:['action','quantity'],report:['action','quantity']};
 const readPermissions=['inventory:stock:read','inventory:transfers:read'];
 
@@ -13,7 +13,7 @@ function validateInput(key,value){
     coreMutationInput(value,requestFields);
     const {itemId,sourceId,destinationId,quantity}=value;
     if(!validId(itemId)||!validId(sourceId)||!validId(destinationId)||sourceId===destinationId||
-      !positive(quantity)||value.expectedRevision!==0)fail(400,'Permintaan transfer tidak valid.');
+      !positive(quantity)||value.expectedRevision!==0||(value.batchId!==undefined&&!validId(value.batchId)))fail(400,'Permintaan transfer tidak valid.');
     return 'request';
   }
   const action=value?.action;
@@ -41,7 +41,8 @@ function validateStored(row,org,key){
     !Number.isSafeInteger(row.received)||row.received<0||row.received>row.quantity||!positive(row.revision)||
     !['requested','in_transit','received'].includes(row.status)||
     (row.status==='requested'&&row.received!==0)||(row.status!=='requested'&&!row.senderUid)||
-    (row.status==='received')!==(row.received===row.quantity)))fail(409,'Data transfer tidak konsisten.');
+    (row.status==='received')!==(row.received===row.quantity)||
+    (row.batch!==undefined&&(!validId(row.batch?.batchId)||typeof row.batch.code!=='string'||typeof row.batch.expiresOn!=='string'))))fail(409,'Data transfer tidak konsisten.');
   return row;
 }
 
@@ -55,7 +56,7 @@ function protectTransit(tx,organization,transfer){
   }
 }
 
-export function createInventoryTransfers({db,root,now,orgRef,enabled:stockEnabled,access,activePair,appendMovement}){
+export function createInventoryTransfers({db,root,now,orgRef,enabled:stockEnabled,access,activePair,appendMovement,batchAt,planBatchChange}){
   function enabled(){
     stockEnabled();
     if(process.env.ABC_MSA_INVENTORY_TRANSFERS!=='1')fail(503,'Transfer inventaris uji tidak aktif.');
@@ -66,7 +67,7 @@ export function createInventoryTransfers({db,root,now,orgRef,enabled:stockEnable
     if(!validId(org))fail(400,'ID organisasi tidak valid.');
     const action=validateInput(key,value);
     const fingerprint=hash(JSON.stringify([org,key??null,action,value.itemId,value.sourceId,value.destinationId,
-      value.quantity,value.expectedRevision,value.reason]));
+      value.quantity,value.batchId,value.expectedRevision,value.reason]));
     return db.runTransaction(async tx=>{
       const at=now();
       const permissions=[...readPermissions,'inventory:transfers:manage'];
@@ -92,13 +93,22 @@ export function createInventoryTransfers({db,root,now,orgRef,enabled:stockEnable
       }else validateTransition(old,action,actor,value);
       const {itemId,sourceId,destinationId,quantity}=old??value;
       const source=await activePair(tx,org,itemId,sourceId);
-      // shortcut: batch-aware transfers are not in the 3F pilot; add batch selection here when transfers need FEFO stock.
-      if(source.expiryTracked)fail(409,'Transfer barang yang dilacak per batch belum didukung.');
+      // 3F-2 (K51): a batch item names its source batch at request time; the batch snapshot travels with the transfer.
+      let batch=old?.batch;
+      if(!old){
+        if(source.expiryTracked!==(value.batchId!==undefined))fail(400,source.expiryTracked?'Pilih batch yang akan dipindahkan.':'Barang ini tidak dilacak per batch.');
+        if(source.expiryTracked){
+          const row=await batchAt(tx,org,itemId,sourceId,value.batchId);
+          if(row.balance<quantity)fail(409,'Stok batch tidak mencukupi.');
+          batch={batchId:row.batchId,code:row.code,expiresOn:row.expiresOn};
+        }
+      }else if(source.expiryTracked!==(batch!==undefined))fail(409,'Data transfer tidak konsisten.');
       const destination=await activePair(tx,org,itemId,destinationId);
       const next=old?{...old}:{
         id,organizationId:org,itemId,sourceId,destinationId,quantity,received:0,
         status:'requested',requesterUid:actor.uid,createdAt:at,
-        itemSnapshot:source.itemSnapshot,sourcePath:source.locationPath,destinationPath:destination.locationPath
+        itemSnapshot:source.itemSnapshot,sourcePath:source.locationPath,destinationPath:destination.locationPath,
+        ...(batch?{batch}:{})
       };
       next.revision=value.expectedRevision+1;
       next.updatedAt=at;
@@ -115,10 +125,15 @@ export function createInventoryTransfers({db,root,now,orgRef,enabled:stockEnable
           next.lastReceiverUid=actor.uid;
           if(next.received===quantity)next.status='received';
         }
+        const locationId=outgoing?sourceId:destinationId;
+        // K52/K53: no FEFO on transfers; the same batchId leaves the source and arrives at the destination.
+        const batchPlan=batch?await planBatchChange(tx,org,itemId,locationId,batch,outgoing?-event.quantity:event.quantity):null;
         const movement=await appendMovement(tx,actor,org,at,{
-          itemId,locationId:outgoing?sourceId:destinationId,direction:outgoing?'out':'in',
-          quantity:event.quantity,acquisitionSource:outgoing?null:'transferred',transferId:id,reason:event.reason
+          itemId,locationId,direction:outgoing?'out':'in',
+          quantity:event.quantity,acquisitionSource:outgoing?null:'transferred',transferId:id,reason:event.reason,
+          batchFields:batchPlan?.fields
         },outgoing?source:destination,authorize);
+        batchPlan?.write(movement);
         event.movementId=movement.id;
         protectTransit(tx,orgRef(org),next);
       }else{

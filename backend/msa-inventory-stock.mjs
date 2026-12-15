@@ -123,10 +123,11 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     return {balance:previous?.balance??0,revision:previous?.revision??0};
   }
   // Read phase only: returns write(actor,at) for the caller to run after every read in the transaction.
-  async function planMovement(tx,org,value,snapshot){
+  // previous (optional): the ledger head after earlier planned movements of the same pair in this transaction (3F-2 K55 chaining).
+  async function planMovement(tx,org,value,snapshot,previous){
     const {itemId,locationId,direction,quantity,acquisitionSource,transferId,countId,loanId,expectedRevision,batchFields:batch}=value;
     const {collection,presence}=ledger(org,itemId,locationId);
-    const previous=await readLedger(tx,org,itemId,locationId);
+    previous??=await readLedger(tx,org,itemId,locationId);
     if(expectedRevision!==undefined&&previous.revision!==expectedRevision)fail(409,'Stok sudah berubah. Muat ulang sebelum mencoba lagi.');
     const revision=previous.revision+1;
     const balance=previous.balance+(direction==='in'?quantity:-quantity);
@@ -195,6 +196,21 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     }
     const ref=batchBalances(org).doc(batchKey(itemId,locationId,chosen.batchId));
     return {fields,write(movement){tx.set(ref,{...chosen,balance:chosen.balance-quantity,lastMovementId:movement.id});}};
+  }
+  // 3F-2: one batch row with a positive balance at a pair, or 404 (K51/K54).
+  async function batchAt(tx,org,itemId,locationId,batchId){
+    const row=(await pairBatches(tx,org,itemId,locationId)).find(r=>r.batchId===batchId);
+    if(!row)fail(404,'Batch tidak ditemukan atau sudah habis di lokasi ini.');
+    return row;
+  }
+  // 3F-2: read phase for a batch change without FEFO rules (transfers K52, count corrections K55). delta>0 adds, delta<0 removes.
+  async function planBatchChange(tx,org,itemId,locationId,batch,delta){
+    const ref=batchBalances(org).doc(batchKey(itemId,locationId,batch.batchId)),row=(await tx.get(ref)).data();
+    const balance=(row?.balance??0)+delta;
+    if(balance<0)fail(409,'Stok batch tidak mencukupi.');
+    return {fields:{batchId:batch.batchId,batchCode:batch.code,expiresOn:batch.expiresOn},write(movement){
+      tx.set(ref,{itemId,locationId,batchId:batch.batchId,code:batch.code,expiresOn:batch.expiresOn,balance,lastMovementId:movement.id});
+    }};
   }
   async function create(actor,org,value){
     enabled();
@@ -333,8 +349,8 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       };
     });
   }
-  const transfers=createInventoryTransfers({db,root,now,orgRef,enabled,access,activePair,appendMovement});
-  const counts=createInventoryCounts({db,root,now,orgRef,enabled,access:accessAt,activePair,activePath,validateLocation,readLedger,planMovement});
+  const transfers=createInventoryTransfers({db,root,now,orgRef,enabled,access,activePair,appendMovement,batchAt,planBatchChange});
+  const counts=createInventoryCounts({db,root,now,orgRef,enabled,access:accessAt,activePair,activePath,validateLocation,readLedger,planMovement,batchAt,planBatchChange});
   const loans=createInventoryLoans({db,root,now,orgRef,enabled,access:accessAt,activePair,appendMovement});
   return {enabled,list,create,transfers,counts,loans};
 }

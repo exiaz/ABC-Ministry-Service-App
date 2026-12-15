@@ -17,11 +17,12 @@ async function fixture(t){
     t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
   }
   const f=await authzFixture(t);
-  const manager=await f.account();
+  const manager=await f.account(),second=await f.account();
   await f.putGrant('manager',manager.uid,'org-manager',f.orgScope(coreOrgA));
-  const token=(await f.signIn(manager)).token;
-  async function request({resource='stock',path='',value,status=200}={}){
-    const response=await f.request(base(resource)+path,value,token),result=await response.json();
+  await f.putGrant('second',second.uid,'org-manager',f.orgScope(coreOrgA));
+  const token=(await f.signIn(manager)).token,checker=(await f.signIn(second)).token;
+  async function request({resource='stock',path='',value,status=200,token:as=token}={}){
+    const response=await f.request(base(resource)+path,value,as),result=await response.json();
     assert.equal(response.status,status,JSON.stringify(result));
     return result;
   }
@@ -36,7 +37,7 @@ async function fixture(t){
     if(status===200)revision=result.revision;
     return result;
   };
-  return {request,stock,move,itemId,plainId,locationId,otherId};
+  return {request,stock,move,itemId,plainId,locationId,otherId,checker};
 }
 
 test('3F: FEFO recommendation, audited exception, expired disposal and batch balances',async t=>{
@@ -73,10 +74,50 @@ test('3F: FEFO recommendation, audited exception, expired disposal and batch bal
   const plain=await request({value:{...meta(0),itemId:plainId,locationId,direction:'in',quantity:1,acquisitionSource:'purchased'}});
   assert.equal(plain.balance,1);
   assert.equal((await stock(plainId)).batches,undefined);
-  await request({resource:'transfers',value:{...meta(0),itemId,sourceId:locationId,destinationId:otherId,quantity:1},status:409});
+  // 3F-2: a batch item without batchId is a bad request (was 409 "belum didukung" in the 3F pilot).
+  await request({resource:'transfers',value:{...meta(0),itemId,sourceId:locationId,destinationId:otherId,quantity:1},status:400});
   const count=await request({resource:'counts',value:{...meta(0),locationId}});
-  await request({resource:'counts',path:'/'+count.id,value:{...meta(1),action:'record',itemId,counted:1},status:409});
+  await request({resource:'counts',path:'/'+count.id,value:{...meta(1),action:'record',itemId,counted:1},status:400});
   const items=await request({resource:'items'});
   assert.equal(items.items.find(row=>row.id===itemId).expiryTracked,true);
   await request({resource:'items',path:'/'+itemId,value:{...milk,expiryTracked:false,...meta(1)},status:400});
+});
+
+test('3F-2: batch transfers keep per-batch balances; batch counts chain ledger revisions',async t=>{
+  const {request,stock,move,itemId,plainId,locationId,otherId,checker}=await fixture(t);
+  await move({direction:'in',quantity:8,acquisitionSource:'donated',batch:{code:'A',expiresOn:day(20)}});
+  await move({direction:'in',quantity:6,acquisitionSource:'donated',batch:{code:'B',expiresOn:day(60)}});
+  const [a,b]=(await stock()).batches.map(row=>row.batchId);
+  const draft=()=>({...meta(0),itemId,sourceId:locationId,destinationId:otherId,quantity:5});
+  await request({resource:'transfers',value:{...draft(),batchId:b,quantity:7},status:409});
+  await request({resource:'transfers',value:{...draft(),batchId:'batch-fiktif-tidak-ada'},status:404});
+  await request({resource:'transfers',value:{...draft(),itemId:plainId,batchId:a},status:400});
+  // K52: batch B is not the FEFO recommendation, and a transfer may still move it.
+  const transfer=await request({resource:'transfers',value:{...draft(),batchId:b}});
+  const path='/'+transfer.id;
+  await request({resource:'transfers',path,value:{...meta(1),action:'dispatch'}});
+  await request({resource:'transfers',path,value:{...meta(2),action:'receive',quantity:2},token:checker});
+  await request({resource:'transfers',path,value:{...meta(3),action:'receive',quantity:3},token:checker});
+  const here=await stock(),there=await request({path:'?itemId='+itemId+'&locationId='+otherId});
+  assert.deepEqual(here.batches.map(row=>[row.code,row.balance]),[['A',8],['B',1]]);
+  assert.deepEqual(there.batches.map(row=>[row.batchId,row.code,row.balance]),[[b,'B',5]]);
+  for(const view of [here,there])assert.equal(view.batches.reduce((sum,row)=>sum+row.balance,0),view.balance);
+  assert.deepEqual([there.movements[0].batchId,there.movements[0].transferId,there.movements[0].purpose],[b,transfer.id,undefined]);
+  const detail=await request({resource:'transfers',path:'?transferId='+transfer.id});
+  assert.deepEqual(detail.transfer.batch,{batchId:b,code:'B',expiresOn:day(60)});
+  const count=await request({resource:'counts',value:{...meta(0),locationId}});
+  const countPath='/'+count.id;
+  await request({resource:'counts',path:countPath,value:{...meta(1),action:'record',itemId:plainId,batchId:a,counted:0},status:400});
+  await request({resource:'counts',path:countPath,value:{...meta(1),action:'record',itemId,batchId:a,counted:9}});
+  await request({resource:'counts',path:countPath,value:{...meta(2),action:'record',itemId,batchId:b,counted:0}});
+  await request({resource:'counts',path:countPath,value:{...meta(3),action:'submit'}});
+  const before=here.revision;
+  const approved=await request({resource:'counts',path:countPath,value:{...meta(4),action:'approve'},token:checker});
+  assert.deepEqual([approved.lines,approved.variance],[2,2]);
+  const after=await stock();
+  assert.equal(after.revision,before+2);
+  assert.equal(after.balance,9);
+  assert.deepEqual(after.batches.map(row=>[row.code,row.balance]),[['A',9]]);
+  assert.deepEqual(after.movements.slice(0,2).map(row=>[row.batchCode,row.direction,row.quantity,row.countId]).sort(),
+    [['A','in',1,count.id],['B','out',1,count.id]]);
 });

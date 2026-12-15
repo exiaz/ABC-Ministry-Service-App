@@ -5,7 +5,7 @@ import {coreMutationInput} from './msa-core.mjs';
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
 const countValid=value=>Number.isSafeInteger(value)&&value>=0;
 const MAX_LINES=50;
-const actionFields={record:['action','itemId','counted'],submit:['action'],approve:['action'],reject:['action'],cancel:['action']};
+const actionFields={record:['action','itemId','counted','batchId'],submit:['action'],approve:['action'],reject:['action'],cancel:['action']};
 const transitions={record:['open','open'],submit:['open','submitted'],approve:['submitted','approved'],reject:['submitted','rejected'],cancel:['open','cancelled']};
 const statuses=['open','submitted','approved','rejected','cancelled'];
 const readPermissions=['inventory:stock:read','inventory:counts:read'];
@@ -19,16 +19,18 @@ function validateInput(key,value){
   const action=value?.action;
   if(!validId(key)||typeof action!=='string'||!Object.hasOwn(actionFields,action))fail(400,'Tindakan opname tidak valid.');
   coreMutationInput(value,actionFields[action]);
-  if(action==='record'&&(!validId(value.itemId)||!countValid(value.counted)))fail(400,'Jumlah hitung harus bilangan bulat 0 atau lebih.');
+  if(action==='record'&&(!validId(value.itemId)||!countValid(value.counted)||(value.batchId!==undefined&&!validId(value.batchId))))fail(400,'Jumlah hitung harus bilangan bulat 0 atau lebih.');
   return action;
 }
 
+// K54: a batch line is keyed itemId~batchId; a plain line by itemId.
+const lineKey=(itemId,batchId)=>batchId?itemId+'~'+batchId:itemId;
 function validateStored(row,org,key){
   if(!row)return row;
   const lines=row.lines&&typeof row.lines==='object'&&!Array.isArray(row.lines)?Object.values(row.lines):null;
   if(row.id!==key||row.organizationId!==org||!validId(row.locationId)||!statuses.includes(row.status)||
     !Number.isSafeInteger(row.revision)||row.revision<1||!lines||lines.length>MAX_LINES||!Array.isArray(row.counterUids)||
-    lines.some(line=>!validId(line?.itemId)||row.lines[line.itemId]!==line||!countValid(line.counted)||!countValid(line.expected)||
+    lines.some(line=>!validId(line?.itemId)||(line.batchId!==undefined&&!validId(line.batchId))||row.lines[lineKey(line.itemId,line.batchId)]!==line||!countValid(line.counted)||!countValid(line.expected)||
       !countValid(line.ledgerRevision)||line.variance!==line.counted-line.expected||!row.counterUids.includes(line.counterUid))){
     fail(409,'Data opname tidak konsisten.');
   }
@@ -40,7 +42,7 @@ const summary=count=>{
   return {id:count.id,revision:count.revision,status:count.status,lines:lines.length,variance:lines.filter(line=>line.variance!==0).length};
 };
 
-export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,access,activePair,activePath,validateLocation,readLedger,planMovement}){
+export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,access,activePair,activePath,validateLocation,readLedger,planMovement,batchAt,planBatchChange}){
   function enabled(){
     stockEnabled();
     if(process.env.ABC_MSA_INVENTORY_COUNTS!=='1')fail(503,'Opname inventaris uji tidak aktif.');
@@ -51,7 +53,7 @@ export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,a
     enabled();
     if(!validId(org))fail(400,'ID organisasi tidak valid.');
     const action=validateInput(key,value);
-    const fingerprint=hash(JSON.stringify([org,key??null,action,value.locationId,value.itemId,value.counted,value.expectedRevision,value.reason]));
+    const fingerprint=hash(JSON.stringify([org,key??null,action,value.locationId,value.itemId,value.batchId,value.counted,value.expectedRevision,value.reason]));
     return db.runTransaction(async tx=>{
       const at=now();
       const permissions=[...readPermissions];
@@ -88,13 +90,16 @@ export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,a
         next={...old,lines:{...old.lines}};
         if(action==='record'){
           const {itemSnapshot,expiryTracked}=await activePair(tx,org,value.itemId,old.locationId);
-          // shortcut: per-batch counts are not in the 3F pilot; count batch items per batch when that package lands.
-          if(expiryTracked)fail(409,'Opname barang yang dilacak per batch belum didukung.');
-          if(!Object.hasOwn(old.lines,value.itemId)&&Object.keys(old.lines).length>=MAX_LINES)fail(409,'Satu opname paling banyak 50 barang.');
+          // K54: batch items are counted per batch with a positive balance; plain items reject batchId.
+          if(expiryTracked!==(value.batchId!==undefined))fail(400,expiryTracked?'Pilih batch yang dihitung.':'Barang ini tidak dilacak per batch.');
+          const lineId=lineKey(value.itemId,value.batchId);
+          if(!Object.hasOwn(old.lines,lineId)&&Object.keys(old.lines).length>=MAX_LINES)fail(409,'Satu opname paling banyak 50 barang.');
           const ledger=await readLedger(tx,org,value.itemId,old.locationId);
-          changed={itemId:value.itemId,itemSnapshot,counted:value.counted,expected:ledger.balance,ledgerRevision:ledger.revision,
-            variance:value.counted-ledger.balance,counterUid:actor.uid,at};
-          next.lines[value.itemId]=changed;
+          const batch=expiryTracked?await batchAt(tx,org,value.itemId,old.locationId,value.batchId):null;
+          const expected=batch?batch.balance:ledger.balance;
+          changed={itemId:value.itemId,itemSnapshot,counted:value.counted,expected,ledgerRevision:ledger.revision,
+            variance:value.counted-expected,counterUid:actor.uid,at,...(batch?{batchId:batch.batchId,batchCode:batch.code,expiresOn:batch.expiresOn}:{})};
+          next.lines[lineId]=changed;
           next.counterUids=[...new Set([...old.counterUids,actor.uid])].sort();
         }else if(action==='submit'){
           if(!Object.keys(old.lines).length)fail(409,'Catat minimal satu barang sebelum mengajukan.');
@@ -103,12 +108,21 @@ export function createInventoryCounts({db,root,now,orgRef,enabled:stockEnabled,a
           if(action==='approve'){
             if(old.counterUids.includes(actor.uid))fail(403,'Pemeriksa persetujuan harus berbeda dari penghitung.');
             // Every read (ledger heads, item and location state) happens before any write.
+            // K55: several batch lines of one item chain their ledger revisions inside this transaction.
+            const heads=new Map();
             for(const line of Object.values(old.lines).filter(line=>line.variance!==0)){
               const snapshot=await activePair(tx,org,line.itemId,old.locationId);
-              const current=await readLedger(tx,org,line.itemId,old.locationId);
-              if(current.revision!==line.ledgerRevision)fail(409,'Stok berubah setelah dihitung. Hitung ulang barang tersebut.');
-              writes.push(await planMovement(tx,org,{itemId:line.itemId,locationId:old.locationId,direction:line.variance>0?'in':'out',
-                quantity:Math.abs(line.variance),acquisitionSource:null,countId:id,expectedRevision:line.ledgerRevision,reason:value.reason},snapshot));
+              let head=heads.get(line.itemId);
+              if(!head){
+                head=await readLedger(tx,org,line.itemId,old.locationId);
+                if(head.revision!==line.ledgerRevision)fail(409,'Stok berubah setelah dihitung. Hitung ulang barang tersebut.');
+              }
+              const quantity=Math.abs(line.variance),direction=line.variance>0?'in':'out';
+              const batchPlan=line.batchId?await planBatchChange(tx,org,line.itemId,old.locationId,{batchId:line.batchId,code:line.batchCode,expiresOn:line.expiresOn},line.variance):null;
+              const plan=await planMovement(tx,org,{itemId:line.itemId,locationId:old.locationId,direction,quantity,acquisitionSource:null,countId:id,
+                expectedRevision:head.revision,reason:value.reason,batchFields:batchPlan?.fields},snapshot,head);
+              writes.push({write:(...args)=>{const movement=plan.write(...args);batchPlan?.write(movement);return movement;}});
+              heads.set(line.itemId,{balance:head.balance+line.variance,revision:head.revision+1});
             }
           }else if(old.counterUids.includes(actor.uid))fail(403,'Pemeriksa persetujuan harus berbeda dari penghitung.');
           next.deciderUid=actor.uid;
