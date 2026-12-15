@@ -20,8 +20,8 @@ header.page{max-width:1240px;margin:0 auto;padding:32px 24px 8px}
 header.page h1{font:800 32px/36px var(--fd);margin:0 0 8px}
 header.page p{margin:0 0 8px;max-width:760px;color:var(--muted)}
 .stage{max-width:1240px;margin:0 auto;padding:16px 24px 48px;display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
-figure{margin:0;width:360px}
-figcaption{margin-top:12px}
+figure{margin:0;width:360px;display:flex;flex-direction:column}
+figcaption{margin-top:12px;order:2}
 figcaption h2{font:700 20px/24px var(--fd);margin:0 0 4px}
 figcaption ul{margin:0;padding-left:20px;font:600 14px/20px var(--fb);color:var(--muted)}
 figcaption li{margin-bottom:4px}
@@ -39,7 +39,7 @@ figcaption li{margin-bottom:4px}
 .sec .count{display:inline-block;min-width:24px;padding:0 8px;border-radius:999px;background:var(--red);color:#fff;font:800 12px/24px var(--fb);text-align:center;margin-left:6px;vertical-align:3px}
 .today{background:var(--ink);color:#fff;border-radius:32px;padding:20px}
 .today .k{font:700 12px/16px var(--fb);color:var(--yel);display:flex;align-items:center;gap:6px}
-.today h4{font:700 20px/24px var(--fd);margin:8px 0 4px}
+.today .t{font:700 20px/24px var(--fd);margin:8px 0 4px}
 .today p{margin:0 0 16px;font:600 14px/20px var(--fb);color:#e6e1df}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border-radius:999px;border:0;font:800 16px/20px var(--fb);cursor:pointer}
 .btn.red{background:var(--red);color:#fff}
@@ -49,7 +49,7 @@ figcaption li{margin-bottom:4px}
 .card .row{display:flex;gap:12px;align-items:flex-start}
 .ic{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--soft)}
 .ic.y{background:var(--yel)}.ic.b{background:var(--pale)}.ic.r{background:#fde4e4}
-.card h5{margin:0;font:600 16px/20px var(--fb)}
+.card h4{margin:0;font:600 16px/20px var(--fb)}
 .card .meta{margin:2px 0 0;font:600 14px/20px var(--fb);color:var(--muted)}
 .chip{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:2px 10px;border-radius:999px;font:700 12px/20px var(--fb);background:var(--soft);color:var(--ink)}
 .chip.warn{background:#fff6b8}.chip.info{background:var(--pale);color:var(--blue-t)}.chip.bad{background:#fde4e4;color:#8f1414}
@@ -141,6 +141,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 
 <!-- 1. Relawan / Mentor -->
 <figure>
+<figcaption><h2>1 · Relawan / Mentor</h2><ul>
+  <li>Kartu "Hari ini" gelap di puncak: satu aksi utama (Mulai absensi).</li>
+  <li>"Perlu tindakan" menggabungkan undangan dan pinjaman; jawab langsung dari kartu.</li>
+  <li>Navigasi tetap 4 tujuan + FAB; tidak ada menu modul.</li>
+</ul></figcaption>
 <div class="phone"><div class="scroll">
   <div class="top"><span class="org"><svg><use href="#i-users"/></svg>ABC Movement</span><span class="bell" aria-label="Notifikasi, 2 baru"><svg><use href="#i-bell"/></svg><b>2</b></span></div>
   <p class="hi">Halo, Kak Dina</p>
@@ -148,7 +153,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 
   <div class="today">
     <span class="k"><svg><use href="#i-clock"/></svg>HARI INI · 09.00</span>
-    <h4>SD Harapan Kasih</h4>
+    <h3 class="t">SD Harapan Kasih</h3>
     <p>Kelompok Bintang 2 · 12 siswa · Anda Mentor tetap</p>
     <button class="btn yel"><svg><use href="#i-checklist"/></svg>Mulai absensi</button>
   </div>
@@ -156,13 +161,13 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   <div class="sec"><h3>Perlu tindakan<span class="count">2</span></h3></div>
   <div class="card"><div class="row">
     <span class="ic y"><svg><use href="#i-mail"/></svg></span>
-    <div><h5>Undangan pelayanan</h5><p class="meta">SMP Pelita · Sab, 9 Jan · Pendamping</p>
+    <div><h4>Undangan pelayanan</h4><p class="meta">SMP Pelita · Sab, 9 Jan · Pendamping</p>
     <span class="chip warn"><svg width="14" height="14"><use href="#i-clock"/></svg>Jawab sebelum 2 Jan</span></div>
   </div>
   <div class="acts"><button class="btn red">Ikut</button><button class="btn ghost">Tidak bisa</button></div></div>
   <div class="card"><div class="row">
     <span class="ic b"><svg><use href="#i-box"/></svg></span>
-    <div><h5>Pinjaman siap diambil</h5><p class="meta">Proyektor Epson · Gudang Kastil</p>
+    <div><h4>Pinjaman siap diambil</h4><p class="meta">Proyektor Epson · Gudang Kastil</p>
     <span class="chip info"><svg width="14" height="14"><use href="#i-check"/></svg>Disetujui</span></div>
     <svg class="go"><use href="#i-chev"/></svg>
   </div></div>
@@ -181,15 +186,15 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   <a href="#"><svg><use href="#i-user"/></svg>Akun</a>
 </nav>
 </div>
-<figcaption><h2>1 · Relawan / Mentor</h2><ul>
-  <li>Kartu "Hari ini" gelap di puncak: satu aksi utama (Mulai absensi).</li>
-  <li>"Perlu tindakan" menggabungkan undangan dan pinjaman; jawab langsung dari kartu.</li>
-  <li>Navigasi tetap 4 tujuan + FAB; tidak ada menu modul.</li>
-</ul></figcaption>
 </figure>
 
 <!-- 2. Staf + kustodian -->
 <figure>
+<figcaption><h2>2 · Staf (juga kustodian)</h2><ul>
+  <li>Check-in kantor jadi kartu "Hari ini", bukan halaman terpisah yang harus dicari.</li>
+  <li>Tugas kustodian dan nota muncul di Beranda yang sama, dengan status ikon + teks.</li>
+  <li>FAB ⊕ = menu "Ajukan" (nota, izin/cuti, pinjaman).</li>
+</ul></figcaption>
 <div class="phone"><div class="scroll">
   <div class="top"><span class="org"><svg><use href="#i-users"/></svg>Yayasan ABC</span><span class="bell" aria-label="Notifikasi"><svg><use href="#i-bell"/></svg></span></div>
   <p class="hi">Halo, Kak Yosua</p>
@@ -197,7 +202,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 
   <div class="today">
     <span class="k"><svg><use href="#i-pin"/></svg>ABSENSI KANTOR</span>
-    <h4>Belum check-in</h4>
+    <h3 class="t">Belum check-in</h3>
     <p>Kantor Pusat · jam kerja mulai 08.00</p>
     <button class="btn yel"><svg><use href="#i-pin"/></svg>Check-in sekarang</button>
   </div>
@@ -205,19 +210,19 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   <div class="sec"><h3>Perlu tindakan<span class="count">3</span></h3></div>
   <div class="card"><div class="row">
     <span class="ic b"><svg><use href="#i-hand"/></svg></span>
-    <div><h5>Serahkan pinjaman</h5><p class="meta">Proyektor Epson → Kak Dina</p>
+    <div><h4>Serahkan pinjaman</h4><p class="meta">Proyektor Epson → Kak Dina</p>
     <span class="chip info"><svg width="14" height="14"><use href="#i-check"/></svg>Disetujui · Gudang Kastil</span></div>
   </div>
   <div class="acts"><button class="btn red">Serahkan</button></div></div>
   <div class="card"><div class="row">
     <span class="ic y"><svg><use href="#i-scale"/></svg></span>
-    <div><h5>Hitung stok Rak A</h5><p class="meta">Opname bulanan · 14 barang</p>
+    <div><h4>Hitung stok Rak A</h4><p class="meta">Opname bulanan · 14 barang</p>
     <span class="chip warn"><svg width="14" height="14"><use href="#i-clock"/></svg>Jatuh tempo 31 Des</span></div>
     <svg class="go"><use href="#i-chev"/></svg>
   </div></div>
   <div class="card"><div class="row">
     <span class="ic r"><svg><use href="#i-receipt"/></svg></span>
-    <div><h5>Nota N-014 kurang lengkap</h5><p class="meta">Toko Sinar · Rp 245.000</p>
+    <div><h4>Nota N-014 kurang lengkap</h4><p class="meta">Toko Sinar · Rp 245.000</p>
     <span class="chip bad"><svg width="14" height="14"><use href="#i-alert"/></svg>Tambah rincian barang</span></div>
     <svg class="go"><use href="#i-chev"/></svg>
   </div></div>
@@ -236,15 +241,15 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   <a href="#"><svg><use href="#i-user"/></svg>Akun</a>
 </nav>
 </div>
-<figcaption><h2>2 · Staf (juga kustodian)</h2><ul>
-  <li>Check-in kantor jadi kartu "Hari ini", bukan halaman terpisah yang harus dicari.</li>
-  <li>Tugas kustodian dan nota muncul di Beranda yang sama, dengan status ikon + teks.</li>
-  <li>FAB ⊕ = menu "Ajukan" (nota, izin/cuti, pinjaman).</li>
-</ul></figcaption>
 </figure>
 
 <!-- 3. Supervisor -->
 <figure>
+<figcaption><h2>3 · Supervisor</h2><ul>
+  <li>Tanpa kartu "Hari ini": supervisor mulai dari antrean keputusan.</li>
+  <li>Item serupa digabung ("3 absensi kantor ditandai"), ketuk untuk membuka daftar tinjauan.</li>
+  <li>Hal yang paling mendesak (Mentor kosong) diberi aksi langsung.</li>
+</ul></figcaption>
 <div class="phone"><div class="scroll">
   <div class="top"><span class="org"><svg><use href="#i-users"/></svg>ABC Movement</span><span class="bell" aria-label="Notifikasi, 5 baru"><svg><use href="#i-bell"/></svg><b>5</b></span></div>
   <p class="hi">Halo, Kak Maria</p>
@@ -253,23 +258,23 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   <div class="sec" style="margin-top:0"><h3>Perlu keputusan Anda<span class="count">7</span></h3></div>
   <div class="card"><div class="row">
     <span class="ic r"><svg><use href="#i-users"/></svg></span>
-    <div><h5>Bintang 4 belum ada Mentor</h5><p class="meta">SD Tunas Bangsa · Sab, 26 Des</p>
+    <div><h4>Bintang 4 belum ada Mentor</h4><p class="meta">SD Tunas Bangsa · Sab, 26 Des</p>
     <span class="chip bad"><svg width="14" height="14"><use href="#i-alert"/></svg>5 hari lagi</span></div>
   </div>
   <div class="acts"><button class="btn red">Pilih pengganti</button></div></div>
   <div class="card"><div class="row">
     <span class="ic y"><svg><use href="#i-pin"/></svg></span>
-    <div><h5>3 absensi kantor ditandai</h5><p class="meta">Di luar radius atau koreksi</p></div>
+    <div><h4>3 absensi kantor ditandai</h4><p class="meta">Di luar radius atau koreksi</p></div>
     <svg class="go"><use href="#i-chev"/></svg>
   </div></div>
   <div class="card"><div class="row">
     <span class="ic y"><svg><use href="#i-receipt"/></svg></span>
-    <div><h5>2 nota menunggu verifikasi</h5><p class="meta">Total Rp 1.120.000</p></div>
+    <div><h4>2 nota menunggu verifikasi</h4><p class="meta">Total Rp 1.120.000</p></div>
     <svg class="go"><use href="#i-chev"/></svg>
   </div></div>
   <div class="card"><div class="row">
     <span class="ic b"><svg><use href="#i-scale"/></svg></span>
-    <div><h5>1 opname menunggu persetujuan</h5><p class="meta">Gudang Kastil · 2 selisih</p></div>
+    <div><h4>1 opname menunggu persetujuan</h4><p class="meta">Gudang Kastil · 2 selisih</p></div>
     <svg class="go"><use href="#i-chev"/></svg>
   </div></div>
 
@@ -287,15 +292,15 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   <a href="#"><svg><use href="#i-user"/></svg>Akun</a>
 </nav>
 </div>
-<figcaption><h2>3 · Supervisor</h2><ul>
-  <li>Tanpa kartu "Hari ini": supervisor mulai dari antrean keputusan.</li>
-  <li>Item serupa digabung ("3 absensi kantor ditandai"), ketuk untuk membuka daftar tinjauan.</li>
-  <li>Hal yang paling mendesak (Mentor kosong) diberi aksi langsung.</li>
-</ul></figcaption>
 </figure>
 
 <!-- 4. Menu Kelola -->
 <figure>
+<figcaption><h2>4 · Menu "Kelola"</h2><ul>
+  <li>Pengganti daftar "Ruang kerja" + "Pengelolaan" (sampai 20 halaman).</li>
+  <li>Dikelompokkan per bidang kerja; setiap tujuan punya ikon sendiri.</li>
+  <li>Bagian Sistem hanya muncul untuk Superadmin; server tetap memeriksa izin.</li>
+</ul></figcaption>
 <div class="phone"><div class="scroll" aria-hidden="true">
   <p class="hi">Halo, Kak Maria</p>
 </div>
@@ -333,15 +338,15 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   </div>
 </div>
 </div>
-<figcaption><h2>4 · Menu "Kelola"</h2><ul>
-  <li>Pengganti daftar "Ruang kerja" + "Pengelolaan" (sampai 20 halaman).</li>
-  <li>Dikelompokkan per bidang kerja; setiap tujuan punya ikon sendiri.</li>
-  <li>Bagian Sistem hanya muncul untuk Superadmin; server tetap memeriksa izin.</li>
-</ul></figcaption>
 </figure>
 
 <!-- 5. Inventaris per lokasi -->
 <figure>
+<figcaption><h2>5 · Inventaris per lokasi</h2><ul>
+  <li>Telusuri Gedung → Gudang → Rak seperti folder; barang dan aksinya ada di lokasi itu.</li>
+  <li>Status barang (dipinjam, kedaluwarsa) langsung di baris, ikon + teks.</li>
+  <li>Bilah aksi bawah menggantikan navigasi selama di dalam lokasi.</li>
+</ul></figcaption>
 <div class="phone"><div class="scroll" style="padding-bottom:96px">
   <div class="top"><span class="back" aria-label="Kembali"><svg><use href="#i-left"/></svg></span><span class="org"><svg><use href="#i-box"/></svg>Inventaris</span></div>
   <nav class="crumb" aria-label="Lokasi"><a href="#">Semua lokasi</a><svg width="14" height="14"><use href="#i-chev"/></svg><a href="#">Gedung Kastil</a><svg width="14" height="14"><use href="#i-chev"/></svg><span>Gudang Kastil</span></nav>
@@ -363,11 +368,6 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 </div>
 <div class="bar"><button class="btn ghost" style="min-height:52px">Catat keluar</button><button class="btn red" style="min-height:52px">Catat masuk</button></div>
 </div>
-<figcaption><h2>5 · Inventaris per lokasi</h2><ul>
-  <li>Telusuri Gedung → Gudang → Rak seperti folder; barang dan aksinya ada di lokasi itu.</li>
-  <li>Status barang (dipinjam, kedaluwarsa) langsung di baris, ikon + teks.</li>
-  <li>Bilah aksi bawah menggantikan navigasi selama di dalam lokasi.</li>
-</ul></figcaption>
 </figure>
 
 </div>
