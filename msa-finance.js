@@ -124,8 +124,11 @@ const act=(name,id,label,primary)=>'<button type="button" class="ui-btn '+(prima
 function receiptCard(r){
   const actions={submitted:act('rc-forward',r.id,'Teruskan',true)+act('rc-request-info',r.id,'Minta kelengkapan')+act('rc-edit',r.id,'Ubah'),missing_info:act('rc-edit',r.id,'Ubah dan ajukan ulang',true),
     pending_verification:act('rc-approve',r.id,'Setujui',true)+act('rc-reject',r.id,'Tolak'),approved:act('rc-reconcile',r.id,'Cocokkan')}[r.status]??'';
-  return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(r.vendor)+' · '+rupiah(r.total)+'</strong>'+statusBadge(r.status)+'</span>'
-    +'<span class="ptn-card__meta">'+uiEsc([dateText(r.purchaseDate),r.category,r.lines.length+' baris',r.proof==='missing'?'nota fisik hilang':'',r.reconcileRef?'ref '+r.reconcileRef:''].filter(Boolean).join(' · '))+'</span>'
+  // R7: vendor as title, then date · total · category, then status (icon + text).
+  return '<li class="ui-card ptn-card fin-receipt'+(r.status==='missing_info'?' fin-receipt--fix':'')+'"><strong class="ptn-card__name">'+uiEsc(r.vendor)+'</strong>'
+    +'<span class="ptn-card__meta">'+uiEsc([dateText(r.purchaseDate),rupiah(r.total),r.category,r.lines.length+' baris',r.proof==='missing'?'nota fisik hilang':'',r.reconcileRef?'ref '+r.reconcileRef:''].filter(Boolean).join(' · '))+'</span>'
+    +'<span class="fin-receipt__status">'+statusBadge(r.status)+'</span>'
+    +(r.status==='missing_info'?'<span class="ptn-card__meta">Pemeriksa meminta kelengkapan. Ubah nota sesuai alasan pemeriksa, lalu ajukan ulang.</span>':'')
     +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
 }
 function receiptsPanel(){
@@ -134,7 +137,8 @@ function receiptsPanel(){
   const f=receipts.followUp??{};
   const stats='<ul class="fin-follow" aria-label="Tindak lanjut nota">'+FOLLOW.map(([k,l])=>'<li class="ui-card"><span class="fin-follow__n">'+(f[k]??0)+'</span><span>'+l+'</span></li>').join('')+'</ul>';
   const chips='<div class="ptn-group"><p class="ptn-group__label" id="rc-g">Status</p><div class="ui-chip-row" role="group" aria-labelledby="rc-g">'+[['','Semua'],...Object.entries(STATUS).map(([k,[l]])=>[k,l])].map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+v+'" aria-pressed="'+(v===status)+'">'+l+'</button>').join('')+'</div></div>';
-  const rows=receipts.rows.filter(r=>!status||r.status===status).sort((a,b)=>(b.updatedAt??0)-(a.updatedAt??0));
+  // Notes to complete come first; then newest change first.
+  const rows=receipts.rows.filter(r=>!status||r.status===status).sort((a,b)=>(b.status==='missing_info')-(a.status==='missing_info')||(b.updatedAt??0)-(a.updatedAt??0));
   return '<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="rc-add">'+uiIcon('plus')+'Catat nota</button></div>'+stats+chips
     +(rows.length?'<ul class="ptn-list">'+rows.map(receiptCard).join('')+'</ul>':stateHtml(receipts.rows.length?'Tidak ada nota dengan status ini':'Belum ada nota','Catat nota pembelian dengan tombol Catat nota.'));
 }
