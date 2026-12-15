@@ -60,7 +60,7 @@ test('M1 UI: kapsul organisasi, lembar pilih, header konteks, organisasi dicabut
     assert.match(await page.locator('#msa-org .msa-org-pill').textContent(),/Superadmin/);
     assert.equal(await page.locator('#portal-eyebrow').textContent(),'Superadmin');
     await page.waitForSelector('#portal-org .msa-org-card');
-    const card=await page.locator('#portal-org').innerText();assert.match(card,/Organisasi aktif/);assert.match(card,/Penugasan aktif/);assert.match(card,/Modul aktif di organisasi ini/);assert.doesNotMatch(card,/absolut/i);
+    const card=await page.locator('#portal-org').innerText();assert.match(card,/Organisasi aktif/);assert.match(card,/Penugasan aktif/);assert.match(card,/\d+ modul aktif/);assert.doesNotMatch(card,/Modul aktif di organisasi ini/);assert.doesNotMatch(card,/absolut/i);
     await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.startsWith('Jadwal mendatang'));
     assert.ok(dispatchHeaders.length>0&&dispatchHeaders.every(h=>h===first.id),'header X-MSA-Organization wajib pada permintaan portal');
     await capture('org-beranda-superadmin');

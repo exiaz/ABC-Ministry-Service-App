@@ -42,8 +42,8 @@ function renderOrg(profile){
   else{
     const active=org.status==='active',mods=org.modules??[],asg=org.assignments??[],date=iso=>new Date(iso).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'long',year:'numeric'});
     sec.innerHTML='<div class="msa-org-card"><p class="msa-org-card__label">Organisasi aktif</p><h2 class="msa-org-card__name">'+uiEsc(org.name)+'</h2><p class="msa-org-card__meta"><span>'+uiIcon(active?'circle-check':'ban')+(active?'Aktif':'Nonaktif')+'</span><span>'+mods.length+' modul aktif</span></p></div>'
-      +'<section aria-labelledby="portal-asg-title"><h3 id="portal-asg-title">Penugasan aktif</h3>'+(asg.length?'<ul class="portal-org-list">'+asg.map(a=>'<li><strong>'+uiEsc(a.label)+'</strong><span>sampai '+uiEsc(date(a.until))+'</span></li>').join('')+'</ul>':'<p class="msa-empty">Belum ada penugasan aktif.</p>')+'</section>'
-      +'<section aria-labelledby="portal-mod-title"><h3 id="portal-mod-title">Modul aktif di organisasi ini</h3>'+(mods.length?'<ul class="portal-org-list portal-org-list--links">'+mods.map(m=>'<li><a class="ui-btn ui-btn--tertiary" href="'+uiEsc(m.href)+'">'+uiEsc(m.label)+'</a></li>').join('')+'</ul>':'<p class="msa-empty">Belum ada modul aktif di organisasi ini.</p>')+'</section>';
+      +'<section aria-labelledby="portal-asg-title"><h3 id="portal-asg-title">Penugasan aktif</h3>'+(asg.length?'<ul class="portal-org-list">'+asg.map(a=>'<li><strong>'+uiEsc(a.label)+'</strong><span>sampai '+uiEsc(date(a.until))+'</span></li>').join('')+'</ul>':'<p class="msa-empty">Belum ada penugasan aktif.</p>')+'</section>';
+    // The module links were removed here: the Kelola menu already lists the same modules; the card keeps the count.
   }
   $('portal-services').before(sec);
 }
