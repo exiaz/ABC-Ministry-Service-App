@@ -1,5 +1,26 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 15–16 Desember 2026 — Overhaul redesign UI/UX R0–R11, tindak lanjut, dan editor peran R10
+
+**Overhaul redesign R0–R11: IMPLEMENTED (R10 menyusul sebagai paket terpisah, juga IMPLEMENTED); tindak lanjut review Codex R4/R5, tugas "Kelompok tanpa Mentor", penghapusan daftar Modul aktif: IMPLEMENTED. Verifikasi manual di perangkat: belum.** Semua tetap di lingkup `test-` dan flag yang sudah ada; R10 menambah flag `ABC_MSA_ROLES` (mati secara default).
+
+Riset aplikasi sejenis, mockup redesign lengkap (`mockup ui_ux/redesign/`, layar 01–08) dan [rencana overhaul](docs/status/2026-12-15-claude-rencana-overhaul-redesign.md) dengan keputusan K-R1–K-R5 disetujui Ofler (`c843440`…`a7dee0c`). Setiap paket punya laporan `docs/status/2026-12-15-claude-r*.md`.
+
+- **R0–R1** (`0ef47a4`, `6488de3`): komponen dan ikon redesign; menu Modul diganti bilah bawah dan lembar Kelola. Tombol tengah berisi aksi dari semua peran akun (K-R1).
+- **R2–R3** (`4a36681`, `538346a`): endpoint baca-saja `GET /api/stage9a/organizations/:org/home` ("Perlu tindakan" + aksi tombol tengah per izin); kartu Hari ini dan Perlu tindakan di Beranda.
+- **R4** (`c117b5e`): Absensi Mentor pilih-lalu-tandai dari bilah bawah, satu `save` per tandai. Review Codex: tanpa temuan.
+- **R5** (`74862e9`, `683b336`): telusur stok per lokasi (`GET inventory-stock?locationId=`, izin `inventory:stock:read`). Review Codex menghasilkan 3 perbaikan: batas 300 dihitung per pasangan barang–lokasi, saldo dibaca paralel, teks kosong tidak menyiratkan izin tulis. Nama demo: "Castle", "Gudang Anak Panah" (K-R5).
+- **R6–R9** (`c05befd`, `bf77796`, `49f897f`, `1a178cb`): kartu hari ini di Absensi kantor; nota yang perlu dilengkapi di atas dan saldo kas sebagai hero di Keuangan; chip status di daftar Pelayanan; keadaan "Tidak ada tugas" di Beranda.
+- **R10 Peran** (`b06216e`, `ac677d1`; sesi terpisah): `GET/POST /api/portal/roles[/:id]` dan halaman `msa-roles.html`. Baca/tulis hanya Superadmin absolut; peran khusus hanya cakupan organisasi tanpa `system:*`; peran bawaan read-only; setiap simpan wajib ketik ulang kata sandi (K5), membuat revisi `msaRoleRevisions` dan audit (termasuk penolakan). Rencana dan diff direview Codex ([rencana](docs/status/2026-12-15-claude-r10-peran-plan.md), [laporan](docs/status/2026-12-15-claude-r10-peran.md)).
+- **R11 audit** (`cc55f3c`): `.ui-state`, `.ui-student-row`, `.ui-savebar` kini memakai warna tinta sendiri (teks sebelumnya putih di atas putih di latar gelap/merah).
+- **Tindak lanjut:** tugas `group-no-mentor` di ringkasan Beranda untuk `assignments:manage`, dihitung dari API Mentor yang sudah ada (`94cbd98`); daftar "Modul aktif di organisasi ini" dihapus dari kartu organisasi Beranda karena sama dengan menu Kelola (`7d821be`); asersi konkuren stok kini mencetak isi respons saat gagal (`13fe31f`).
+- **Kontrak yang berubah:** endpoint baru `/home`, `inventory-stock?locationId=`, `/api/portal/roles`; jenis tugas `group-no-mentor`; `#event-status` baru di `msa-events.html`; `#portal-mod-title` dihapus. Teks tes lama → baru dicatat di laporan tiap paket.
+- **Tes (dijalankan saat ini):** `npm.cmd run check` 345 berkas; `npm.cmd test` 460/460. Suite emulator penuh (`*.test.mjs` + `*-ui.mjs`) 241/241 setelah R11 (4 tes backend perlu env runner `ABC_FIRESTORE_NAMESPACE`/`ABC_STAGE3_TEST_PORTS`); `msa-portal-browser.mjs` dan `msa-access-browser.mjs` PASS setelah tindak lanjut terakhir; emulator R10 12/12 (dari laporan sesi R10, tidak dijalankan ulang).
+- **Push:** `origin/development` masih di `b6079bf`; semua commit di atas belum di-push.
+- **Belum diuji / terbuka:** perangkat fisik, Safari/iOS, pembaca layar; pemeriksaan kontras halaman yang butuh login; penanda "Tim lengkap / Kelompok tanpa Mentor" di kartu Pelayanan (pelayanan baru belum terhubung ke Kelompok); tes race stok kadang gagal (1 dari 42 run, penyebab belum terbukti); pembatas audit 429 R10 per proses (`shortcut:`).
+
+Produksi: NO-GO.
+
 ## 14 Desember 2026 (2) — Kustodian per lokasi, absensi kantor 4D, demo Inventaris, audit UI/UX
 
 **3H kustodian per lokasi (K32–K34, K46, K49) dan 4D absensi kantor (4D-1 API, 4D-1b izin/cuti, 4D-2 UI, A5 pengecualian): IMPLEMENTED (lingkup `test-` + flag, semua mati secara default); demo Inventaris terisolasi (K50): IMPLEMENTED; verifikasi manual di perangkat: belum.** Bagian 14 Desember di bawah ini adalah riwayat: 3H dan 4D tidak lagi menunggu keputusan.
