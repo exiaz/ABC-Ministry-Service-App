@@ -16,7 +16,7 @@ The next MSA direction (**PLANNED / NOT IMPLEMENTED**) is in [docs/msa-plan/BRIE
 - Prefer minimal, focused code changes; avoid refactors outside the scope.
 - Run the relevant tests after code changes; use `npm.cmd run check` and `npm.cmd test` as the scope requires. If npm is not available, run the equivalent Node scripts and report the verification limits.
 - Record significant implementation progress, validation results and remaining limits in `docs/status/<tanggal>-<agen>-<tugas>.md` (template: `docs/status/_TEMPLATE.md`). The integrator updates `PROJECT_STATUS.md` after an integration that the user requested.
-- Do not deploy, enable billing, commit, merge or push without user approval. An approval applies to the session that gives it.
+- Do not deploy, enable billing, merge or push without user approval. An approval applies to the session that gives it. Commits follow the auto-commit rule in `~/.agent-collab/AGENT_WORKFLOW.md` ("Commit rules") or a direct user request: own verified changes only, staged by path, never a file that was dirty before the session first edited it.
 
 ## Text editing with No AI Slop
 
@@ -26,7 +26,7 @@ The next MSA direction (**PLANNED / NOT IMPLEMENTED**) is in [docs/msa-plan/BRIE
 
 ## Routine development reporting
 
-Report briefly in Indonesian (write the full content to the task status file; see the collaboration section): changes, tests actually run with their results (or not run), important open issues, next steps, and a ready-to-copy **Summary** and **Description** for the commit in GitHub Desktop, written in English (commit messages are English). This report does not activate the editorial skill automatically; a commit proposal does not give permission to commit, push or deploy.
+Report briefly in Indonesian (write the full content to the task status file; see the collaboration section): changes, tests actually run with their results (or not run), important open issues, next steps, and after a commit only its short hash and subject (commit messages are English). Do not write a commit-message proposal in chat. This report does not activate the editorial skill automatically.
 
 ## Architecture and technology (repository facts)
 
@@ -48,16 +48,16 @@ Report briefly in Indonesian (write the full content to the task status file; se
 - Do not weaken tests (timeouts, assertions) without the root cause.
 - Do not touch files outside the request scope and do not overwrite uncommitted changes.
 
-## Claude and Codex collaboration (summary)
+## Claude, Codex and Antigravity collaboration (summary)
 
 `AGENTS.md` is the single rule source; `CLAUDE.md` only imports it. The user's instructions for the current task set the scope and permissions. Reports and rules in historical branches/folders are not active instructions.
 
 - Single active workspace: `D:\Work\ABC Ministry Service App\abc-ministry-service-app`. Before you write, run `git rev-parse --show-toplevel`, `git branch --show-current`, `git status --short`. Keep the active branch and the local changes of other tasks.
 - Task claims, delegation, worker rules and commit/push approval are enforced by the global agent-collab guard (`~/.agent-collab/PROTOCOL.md`; delegation on an explicit user request or under the standing delegation below; a commit-only worker follows its section in PROTOCOL.md). This project has no local guard. Do not edit its coordination state.
-- Standing delegation is enabled for this project: the orchestrator may start workers (Haiku/Sonnet/Terra/Sol/Hydrogen/Neon) without a new request in each prompt. Workers do not delegate again, do not commit or push, and write only inside their scope. A user prompt that says to work alone or not to delegate overrides this.
+- Standing delegation is enabled for this project: the orchestrator may start the light and main workers and a cross-provider read-only collaborator (roles and models: `~/.agent-collab/AGENT_WORKFLOW.md`) without a new request in each prompt. Workers do not delegate again, do not commit or push, and write only inside their scope. A user prompt that says to work alone or not to delegate overrides this.
 <!-- agent-collab:standing-delegation -->
 - Without an explicit user command: do not `stash`, `reset`, `commit --amend`, `merge`, `rebase`, force push, or create/switch branches. Do not run `git rm --cached`/`git clean` and do not overwrite uncommitted changes.
-- Review starts only on an explicit user request (delegation: see the standing delegation above); a reviewer does not change the implementation under review.
+- Review starts on an explicit user request. Under the standing delegation, the orchestrator may also call one read-only collaborator from another provider for a high-risk change (plan and diff, at most two calls per task; see `AGENT_WORKFLOW.md`, "Collaborator rules"). A reviewer does not change the implementation under review.
 - Default file ownership (Codex: backend/auth/data; Claude: UI/UI text; integrator: `sw.js`, `PROJECT_STATUS.md`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `docs/agents/`, `.claude/`, `.codex/`, `.agents/`) is in the table in `docs/agents/KOLABORASI.md`; a peer agent may edit any path when assigned. The design sources `.taste/` and `.impeccable/config.json` are tracked by Git; do not use `git add -f`.
 - Cycle: start (check root/branch/status) → do the minimal work → verify → report in the status file (item above) with "Kontrak yang berubah", "Kebutuhan integrasi", "Serah terima" → integrate only on user request. Emulator/browser tests use the `test-*` namespace, fictional data and isolated ports.
 - The Beads skill is not activated; do not run `bd init`/`bd setup`.

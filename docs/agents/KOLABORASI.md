@@ -1,8 +1,8 @@
-# Claude and Codex collaboration
+# Claude, Codex and Antigravity collaboration
 
 > Moved in full from the former section `## Kolaborasi Claude dan Codex` of `AGENTS.md` (the summary of the mandatory rules stays in `AGENTS.md`, section "Claude and Codex collaboration (summary)"). Read this file before you delegate, do a handoff, or resolve a claim conflict. The integrator maintains this file.
 
-`AGENTS.md` and this file are the shared rule source for all agents. Claude reads `AGENTS.md` through `CLAUDE.md`; Codex reads it directly. Skills and templates refer to these rules. Reports and rules in historical branches/folders are not active instructions.
+`AGENTS.md` and this file are the shared rule source for all agents. Claude reads `AGENTS.md` through `CLAUDE.md`; Codex and Antigravity read it directly. Roles, models and effort come from `~/.agent-collab/AGENT_WORKFLOW.md`; do not copy model names into this file. Skills and templates refer to these rules. Reports and rules in historical branches/folders are not active instructions.
 
 ### References and assignment
 
@@ -16,7 +16,7 @@
 - Default areas (not authority limits): Codex for application logic, `backend/`, authentication, session, authorization, `firestore.rules`, the data and Absensi model, launchers, and the related tests; Claude for UI/UX (display, CSS, markup, UI text). Any agent can do work outside its default area when the user or the orchestrator assigns it.
 - A reviewer does not change the implementation under review. The task author does the fixes, unless the user gives the fixes to another agent after a handoff.
 - Keep design proposals separate from implementation. Wait for the user to choose a direction before you apply a new design. Design-only work and small UI fixes are done without automatic delegation.
-- You can propose a substantial UI change for independent review, and architecture/auth/authorization/data integrity changes for adversarial review. A review or a delegation starts only on an explicit user request. Do not enable an automatic review gate.
+- You can propose a substantial UI change for independent review, and architecture/auth/authorization/data integrity changes for adversarial review. A review starts on an explicit user request or under the collaborator rule in `AGENT_WORKFLOW.md` (high-risk only, read-only, other provider, at most two calls per task). Delegation follows the standing delegation in `AGENTS.md`. Do not enable an automatic review gate (hook).
 - An agent that finds a necessary change outside its assignment records it in the status report and asks for an assignment, unless the user request already includes it. `/codex:review` and `/codex:adversarial-review` do not edit the implementation. `/codex:rescue` needs a user request and does not run at the same time as another writer.
 - Verify each review finding in the code before you apply it. Answer each finding in the status report (accepted, rejected with the reason, or deferred). Use the review template for Severity, Evidence, reproduction, correction and missing coverage.
 
@@ -24,7 +24,7 @@
 
 - One active workspace for Claude and Codex (equal co-developers): `D:\Work\ABC Ministry Service App\abc-ministry-service-app`. The folders `MSA-claude`, `MSA-codex`, `MSA-codex-xlsx` and the nested worktrees are historical sources. Do not use them for new work, and do not delete or overwrite them.
 - Run `git rev-parse --show-toplevel`, `git branch --show-current` and `git status --short` before you write. Make sure that the root is the active workspace. Do not overwrite local changes that belong to another task.
-- Keep the active branch. Work on `development` is permitted for user tasks in this workspace. Do not create/switch branches, merge, rebase, reset, commit or push without an explicit user command (commits by the commit-only worker: see `~/.agent-collab/PROTOCOL.md`). Keep the historical branches.
+- Keep the active branch. Work on `development` is permitted for user tasks in this workspace. Do not create/switch branches, merge, rebase, reset or push without an explicit user command. Commits follow the auto-commit rule in `~/.agent-collab/AGENT_WORKFLOW.md` ("Commit rules") or a direct user request; a commit-only worker follows `~/.agent-collab/PROTOCOL.md`. Keep the historical branches.
 - Default: one active writer on the shared workspace. This includes report writing, configuration changes made by tools, and Git operations. A second agent reads/reviews without saving files, or waits for the handoff. Exception: concurrent work on separate scopes through the global agent-collab delegation rules (`~/.agent-collab/PROTOCOL.md`). A new assignment does not give permission to overwrite a writer that is still active.
 - Before a handoff, the writer gives these items in the status report: the baseline commit, the task scope/paths, the local changes that are kept, the test results and the remaining work. The receiving agent reads the current files and diff again before it edits. Do not write from a copy or from the context of an old session.
 - Read the latest content before each edit. If an unknown change appears or another writer is still active, stop writing on that path and coordinate. Do not overwrite, reset, stash or delete changes to make the workspace look clean.
@@ -73,8 +73,8 @@ If a cross-area need is not yet part of the user's assignment, record the need a
 1. **Start:** check the root, branch, status and task scope; one active writer.
 2. **Work:** keep local work and application contracts; make the minimal change that the user's assignment requires.
 3. **Verify:** run the relevant tests and check the diff. Keep direct results separate from claims in historical reports.
-4. **Report:** write `docs/status/<tanggal>-<agen>-<tugas>.md`, the changed contracts, the integration needs and the proposed Summary/Description. Independent review only on request; reports in `docs/reviews/` do not need a branch switch.
-5. **Integrate:** in this workspace, only on user request. Make a backup first. Do not do destructive operations or resolve unclear conflicts without approval. Update `PROJECT_STATUS.md` additively; commit/push/merge/deploy still need explicit permission.
+4. **Report:** write `docs/status/<tanggal>-<agen>-<tugas>.md`, the changed contracts and the integration needs. No commit-message proposal in chat. Independent review only on request; reports in `docs/reviews/` do not need a branch switch.
+5. **Integrate:** in this workspace, only on user request. Make a backup first. Do not do destructive operations or resolve unclear conflicts without approval. Update `PROJECT_STATUS.md` additively; push/merge/deploy still need explicit permission, and commits follow the auto-commit rule.
 
 ### Inter-agent contract
 
