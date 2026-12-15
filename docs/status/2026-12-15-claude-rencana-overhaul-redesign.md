@@ -1,6 +1,6 @@
 # Rencana overhaul UI/UX MSA (redesign 15 Desember 2026)
 
-Status: **RENCANA, BELUM DIKERJAKAN.** Setiap paket kerja tetap perlu persetujuan pengguna dan pilihan worker.
+Status: **RENCANA DISETUJUI 15 Desember 2026 (K-R1–K-R5 diterima). Belum ada paket yang dikerjakan.** Brief R0, R1, R2: `docs/ui-overhaul/prompts/R-aturan-bersama.md`, `R0-komponen.md`, `R1-navigasi.md`, `R2-ringkasan-beranda.md`. Worker per paket tetap dipilih pengguna.
 
 Acuan desain: mockup `mockup ui_ux/redesign/` (56 layar ponsel + 1 desktop, commit `4e09838`, `509dfc6`), riset `docs/status/2026-12-15-claude-riset-ux-pembanding.md`, sistem Pil `docs/ui-overhaul/BRIEF.md`.
 
