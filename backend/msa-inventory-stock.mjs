@@ -279,13 +279,17 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       await authorize();
       const location=(await tx.get(orgRef(org).collection('inventoryLocations').doc(locationId))).data();
       validateLocation(location,org,locationId);
-      // Presence also holds transfer, count and loan markers; keep only pair documents.
-      // shortcut: one ledger read per item present (pilot: tens of items per location); add a balance projection when locations hold hundreds.
-      const page=await tx.get(orgRef(org).collection('inventoryStockPresence').where('locationId','==',locationId).limit(301));
-      if(page.size>300)fail(409,'Lokasi menyimpan terlalu banyak barang untuk ditampilkan.');
-      const docs=page.docs.filter(doc=>{const row=doc.data();return Object.keys(row).length===2&&id(row.itemId)&&doc.id===hash(JSON.stringify([row.itemId,locationId]));});
-      const rows=[];
-      for(const doc of docs){const {itemId}=doc.data(),{balance}=await readLedger(tx,org,itemId,locationId);if(balance>0)rows.push({itemId,balance});}
+      // Presence also holds transfer, count and loan markers; keep only pair documents and apply the 300 limit to pairs.
+      const query=orgRef(org).collection('inventoryStockPresence').where('locationId','==',locationId),pairs=[];
+      for(let last;;){
+        const page=await tx.get((last?query.startAfter(last):query).limit(500));
+        for(const doc of page.docs){const row=doc.data();if(Object.keys(row).length===2&&id(row.itemId)&&doc.id===hash(JSON.stringify([row.itemId,locationId])))pairs.push(row.itemId);}
+        if(pairs.length>300)fail(409,'Lokasi menyimpan terlalu banyak barang untuk ditampilkan.');
+        if(page.size<500)break;
+        last=page.docs.at(-1);
+      }
+      // shortcut: one ledger read per item present, run in parallel; add a balance projection when locations hold hundreds.
+      const rows=(await Promise.all(pairs.map(async itemId=>({itemId,balance:(await readLedger(tx,org,itemId,locationId)).balance})))).filter(r=>r.balance>0);
       await authorize();
       return {locationId,items:rows.sort((a,b)=>a.itemId.localeCompare(b.itemId))};
     });

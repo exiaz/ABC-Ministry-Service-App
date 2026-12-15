@@ -227,4 +227,13 @@ test('inventory stock HTTP: location view lists positive balances only, read-onl
   await f.request({path:'?'+new URLSearchParams({locationId:'missing-location'}),status:409});
   await f.request({path:'?'+new URLSearchParams({locationId:'bad id!'}),status:400});
   await f.request({path:'?'+new URLSearchParams({locationId:room.id,limit:'5'}),status:400});
+  // The 300 limit counts pair documents only: 300 pairs plus markers still load; 301 pairs are refused.
+  const crowded=await f.location({name:'Gudang Penuh Fiktif'}),presence=orgDoc(f).collection('inventoryStockPresence'),write=f.root.firestore.batch();
+  for(let n=0;n<300;n++){const itemId='test-item-'+String(n).padStart(3,'0');write.set(presence.doc(pairKey(itemId,crowded.id)),{itemId,locationId:crowded.id});}
+  for(let n=0;n<3;n++)write.set(presence.doc('count-fictional-'+n),{locationId:crowded.id,countId:'fictional-'+n});
+  await write.commit();
+  const crowdedPath='?'+new URLSearchParams({locationId:crowded.id});
+  assert.deepEqual(await f.request({path:crowdedPath}),{locationId:crowded.id,items:[]});
+  await presence.doc(pairKey('test-item-300',crowded.id)).set({itemId:'test-item-300',locationId:crowded.id});
+  await f.request({path:crowdedPath,status:409});
 });

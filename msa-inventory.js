@@ -232,13 +232,13 @@ function browseView(){
   if(!pick.locationId){
     // Roots: no parent, or a parent this account cannot see (custodian view).
     const roots=active.filter(l=>!l.parentId||!active.some(p=>p.id===l.parentId));
-    return '<section class="ptn-section" aria-labelledby="inv-h-semua"><h2 id="inv-h-semua">Semua lokasi</h2>'+(roots.length?locationRows(roots):stateHtml('Belum ada lokasi',custody?'Belum ada lokasi yang Anda pegang.':'Tambah gedung lebih dulu di tab Atur lokasi.'))+'</section>';
+    return '<section class="ptn-section" aria-labelledby="inv-h-semua"><h2 id="inv-h-semua">Semua lokasi</h2>'+(roots.length?locationRows(roots):stateHtml('Belum ada lokasi',custody?'Belum ada lokasi yang Anda pegang.':'Belum ada lokasi aktif yang bisa Anda lihat.'))+'</section>';
   }
   const kids=active.filter(l=>l.parentId===pick.locationId);
   const list=!here||here.locationId!==pick.locationId?'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat barang…</p></div>'
     :here.error?stateHtml('Barang di lokasi ini gagal dimuat',here.error,{alert:true,retry:true})
     :here.items.length?'<ul class="ui-item-list">'+here.items.map(r=>{const i=items.find(x=>x.id===r.itemId);return '<li class="ui-item-row"><button type="button" class="inv-row" data-act="item-open" data-id="'+uiEsc(r.itemId)+'"><span class="ui-item-row__body"><span class="ui-item-row__title">'+uiEsc(i?.name??'Barang tidak aktif')+'</span><span class="ui-item-row__meta">'+uiEsc(i?TYPE[i.type]??'':'')+'</span></span><span class="ui-item-row__qty">'+r.balance+'<small>'+uiEsc(i?.unit??'')+'</small></span></button></li>';}).join('')+'</ul>'
-    :'<p class="ptn-text">Belum ada barang di lokasi ini. Pilih barang di atas untuk mencatat barang masuk.</p>';
+    :'<p class="ptn-text">Belum ada barang di lokasi ini.</p>';
   return (kids.length?'<section class="ptn-section" aria-labelledby="inv-h-anak"><h2 id="inv-h-anak">Di dalam lokasi ini</h2>'+locationRows(kids)+'</section>':'')
     +'<section class="ptn-section" aria-labelledby="inv-h-sini"><h2 id="inv-h-sini">Barang di sini</h2>'+list+'</section>';
 }
