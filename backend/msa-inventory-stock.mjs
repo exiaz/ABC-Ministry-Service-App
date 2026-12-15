@@ -362,9 +362,27 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
         batches:[...batches.values()].sort((p,q)=>p.expiresOn.localeCompare(q.expiresOn)||p.code.localeCompare(q.code))}};
     });
   }
+  // Organization-wide: batches with a positive balance that expire within EXPIRY_WARNING_DAYS or already expired (Beranda task).
+  async function expiring(actor,org,filter){
+    if(!id(org)||filter.expiring!=='1'||Object.keys(filter).length!==1)fail(400,'Filter stok inventaris tidak valid.');
+    return db.runTransaction(async tx=>{
+      const at=now();
+      await access(tx,actor,org,at,'inventory:stock:read');
+      const until=new Date(Date.parse(jakartaDate(at)+'T00:00:00Z')+EXPIRY_WARNING_DAYS*DAY).toISOString().slice(0,10);
+      // shortcut: reads the 500 latest-expiring rows up to the cut-off (empty rows included); add a balance>0 index when old rows pile up.
+      const page=await tx.get(batchBalances(org).where('expiresOn','<=',until).orderBy('expiresOn','desc').limit(500));
+      const today=jakartaDate(at);
+      const batches=page.docs.map(doc=>doc.data()).filter(row=>row.balance>0)
+        .map(({itemId,locationId,batchId,code,expiresOn,balance})=>({itemId,locationId,batchId,code,expiresOn,balance,expired:expiresOn<today}))
+        .sort(fefo);
+      await access(tx,actor,org,at,'inventory:stock:read');
+      return {batches,more:page.size===500};
+    });
+  }
   async function list(actor,org,filter={}){
     enabled();
     if(filter?.month!==undefined)return monthReport(actor,org,filter);
+    if(filter?.expiring!==undefined)return expiring(actor,org,filter);
     if(filter?.custody!==undefined){if(filter.custody!=='1'||Object.keys(filter).length!==1)fail(400,'Filter stok inventaris tidak valid.');return custody(actor,org);}
     if(filter&&typeof filter==='object'&&Object.keys(filter).length===1&&filter.locationId!==undefined)return atLocation(actor,org,filter.locationId);
     if(!id(org)||!filter||typeof filter!=='object'||Array.isArray(filter)||

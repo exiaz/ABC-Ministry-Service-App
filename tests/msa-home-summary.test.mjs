@@ -59,3 +59,16 @@ test('home summary: groups without a fixed Mentor need assignments:manage and co
   for(const status of [403,503])assert.deepEqual((await run(['assignments:manage'],{assignments:{...assignments,mentors:async()=>{throw err(status);}}})).tasks,[]);
   await assert.rejects(run(['assignments:manage'],{assignments:{...assignments,mentors:async()=>{throw err(500);}}}),e=>e.status===500);
 });
+
+test('home summary: custodian tasks for incoming transfers and expiring batches',async()=>{
+  const inventoryTransfers=module(async f=>{assert.deepEqual(f,{limit:'100'});return {transfers:[
+    {status:'in_transit',senderUid:'test-a'},{status:'in_transit',senderUid:'test-me'},{status:'requested',senderUid:undefined},{status:'received',senderUid:'test-a'}],nextCursor:null};});
+  const inventoryStock=module(async f=>{assert.deepEqual(f,{expiring:'1'});return {batches:[{batchId:'test-b1'},{batchId:'test-b2'}],more:true};});
+  const both=['inventory:transfers:manage','inventory:stock:record'];
+  assert.deepEqual((await run(both,{inventoryTransfers,inventoryStock})).tasks,[
+    {kind:'transfer-incoming',count:1,more:false,href:'/msa-inventory.html#transfer'},
+    {kind:'batch-expiring',count:2,more:true,href:'/msa-inventory.html#stok'}],'the sender does not receive its own transfer');
+  assert.deepEqual((await run(['inventory:transfers:manage'],{inventoryTransfers,inventoryStock})).tasks,[],'receiving also needs stock:record');
+  assert.deepEqual((await run(['inventory:stock:read'],{inventoryTransfers,inventoryStock})).tasks,[],'readers get no task');
+  assert.deepEqual((await run(both,{inventoryTransfers:module(async()=>{throw err(503);}),inventoryStock:module(async()=>{throw err(403);})})).tasks,[]);
+});

@@ -155,3 +155,18 @@ test('3F-R: monthly donation and usage report per item and location, behind ABC_
   await report(locationId,month.slice(0,5)+'13',400);
   await request({path:'?itemId='+itemId+'&locationId='+locationId+'&month='+month+'&limit=5',status:400});
 });
+
+test('Beranda: organization-wide expiring batches list stock within 30 days or expired, in FEFO order',async t=>{
+  const {request,stock,move}=await fixture(t);
+  await move({direction:'in',quantity:2,acquisitionSource:'donated',batch:{code:'LEWAT',expiresOn:day(-3)}});
+  await move({direction:'in',quantity:4,acquisitionSource:'donated',batch:{code:'HABIS',expiresOn:day(-1)}});
+  await move({direction:'in',quantity:3,acquisitionSource:'donated',batch:{code:'DEKAT',expiresOn:day(30)}});
+  await move({direction:'in',quantity:9,acquisitionSource:'donated',batch:{code:'JAUH',expiresOn:day(31)}});
+  const empty=(await stock()).batches.find(row=>row.code==='HABIS').batchId;
+  await move({direction:'out',quantity:4,batchId:empty,purpose:'dispose'});
+  const result=await request({path:'?expiring=1'});
+  assert.deepEqual(result.batches.map(row=>[row.code,row.balance,row.expired]),[['LEWAT',2,true],['DEKAT',3,false]]);
+  assert.equal(result.more,false);
+  await request({path:'?expiring=yes',status:400});
+  await request({path:'?expiring=1&limit=5',status:400});
+});

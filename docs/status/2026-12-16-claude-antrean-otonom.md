@@ -16,7 +16,7 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 | 2 | `window.confirm` saat gagal geolokasi di `msa-office.js` | ✅ selesai | UI saja; tidak ada keputusan data baru |
 | 3 | Laporan donasi/pemakaian bulanan (Fase 3, sisa) | ✅ selesai (per barang+lokasi) | K57; data donor ditunda (P5) |
 | 4 | Ringkasan saldo per lokasi | ✅ sudah ada (overhaul R5) | `GET inventory-stock?locationId=` + daftar barang bersaldo di tab Stok (`74862e9`); tidak ada kode baru |
-| 5 | Dasbor per tanggung jawab (Fase 4) | antre | Perlu dicek apakah menyentuh lokasi staf |
+| 5 | Dasbor per tanggung jawab (Fase 4) | sebagian (K59) | Beranda R2 sudah berbasis izin; ditambah tugas kustodian. Tanpa data lokasi staf |
 | — | Aset per unit (K15–K16) | ditunda | Model data baru (nomor seri/QR); dikerjakan setelah item kecil |
 
 ## Keputusan yang menunggu pengguna
@@ -88,3 +88,16 @@ Cek awal sesi lanjutan: `origin` tidak punya `claude/otonom-16des` dan folder pr
 - Kebutuhan integrasi: flag baru `ABC_MSA_INVENTORY_REPORTS` (mati secara default); tidak ada perubahan `sw.js` atau index.
 - Shortcut: satu transaksi membaca semua pergerakan bulan itu, maksimal 2000 (lebih → 409).
 - Verifikasi: emulator inventaris + finance receipts + Chrome Inventaris 24/24; `npm.cmd run check` 345 berkas; `npm.cmd test` 460/460.
+
+## Item 5 — dasbor per tanggung jawab: tugas Beranda untuk kustodian gudang
+
+Beranda (R2, `msa-home-summary.mjs`) sudah menjadi dasbor per tanggung jawab: tugas dan aksi muncul menurut izin di organisasi aktif. Brief §10 "Inventory Custodian/Checker" meminta transfer, barang kedaluwarsa dan selisih; selisih opname sudah ada (`count-variance`).
+
+| ID | Keputusan | Alasan |
+| --- | --- | --- |
+| K59 | Dua tugas Beranda baru. `transfer-incoming`: transfer `in_transit` yang bukan dikirim akun ini; butuh `inventory:transfers:manage` dan `inventory:stock:record` (izin yang sama dengan menerima). `batch-expiring`: batch bersaldo yang kedaluwarsa ≤ 30 hari atau sudah lewat, seluruh organisasi, lewat `GET inventory-stock?expiring=1` (izin `inventory:stock:read`); tugasnya butuh `inventory:stock:record`. | Hanya akun yang bisa bertindak yang melihat tugas. Query `expiresOn <=` di satu koleksi memakai index field tunggal, jadi tidak ada index produksi baru. Kustodian berlingkup lokasi belum melihat tugas ini, karena Beranda menilai izin di tingkat organisasi (sama seperti `count-variance`). |
+
+- Changes: `backend/msa-home-summary.mjs`, `backend/msa-inventory-stock.mjs` (`expiring`), `backend/msa-route.mjs` (filter `expiring`), `msa-portal.js` (label tugas), tes unit `tests/msa-home-summary.test.mjs`, tes emulator `msa-inventory-batches.test.mjs`.
+- Kontrak yang berubah: query `expiring=1` baru di `GET inventory-stock` (`{batches:[{itemId,locationId,batchId,code,expiresOn,balance,expired}],more}`); jenis tugas Beranda baru `transfer-incoming` dan `batch-expiring`.
+- Shortcut: transfer dihitung dari 100 transfer pertama; batch dari 500 baris dengan kedaluwarsa terbaru sampai batas (baris saldo 0 ikut terbaca).
+- Verifikasi: emulator home + batches + stock + custodian + transfers 13/13; `npm.cmd test` 461/461; `npm.cmd run check` 345 berkas. Tes Chrome portal (sekitar 11 menit) tidak dijalankan ulang: perubahan `msa-portal.js` hanya menambah dua entri peta `TASKS`, dan logika render tidak berubah.

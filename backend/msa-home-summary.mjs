@@ -8,7 +8,7 @@ import {authProvider} from './msa-core.mjs';
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
 const denied=()=>fail(403,'Akses ringkasan beranda ditolak.');
 const PERMISSIONS=['organization:read','office:attendance:record','office:attendance:review','finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve',
-  'inventory:stock:record','inventory:counts:approve','inventory:loans:request','assignments:manage'];
+  'inventory:stock:record','inventory:counts:approve','inventory:loans:request','inventory:transfers:manage','assignments:manage'];
 const ACTIONS=[
   {kind:'receipt-submit',label:'Ajukan nota',href:'/msa-finance.html#nota',icon:'receipt',permission:'finance:receipts:submit',api:'financeReceipts'},
   {kind:'office-checkin',label:'Check-in',href:'/msa-office.html#saya',icon:'map-pin',permission:'office:attendance:record',api:'officeAttendance'},
@@ -39,6 +39,19 @@ export async function buildHomeSummary({uid,can,api}){
     const page=await optional(()=>api.inventoryCounts.list({limit:'100'}));
     const count=page?.counts?.filter(c=>c.status==='submitted'&&!c.counterUids?.includes(uid)&&Object.values(c.lines??{}).some(l=>l.variance!==0)).length??0;
     if(count)tasks.push({kind:'count-variance',count,more:Boolean(page.nextCursor),href:'/msa-inventory.html#opname'});
+  }
+  if(can('inventory:transfers:manage')&&can('inventory:stock:record')&&api.inventoryTransfers){
+    // Transfers in transit that this account may receive (the sender cannot).
+    // shortcut: reads the first 100 transfers of the organization; filter by status in the store when transfers grow past that.
+    const page=await optional(()=>api.inventoryTransfers.list({limit:'100'}));
+    const count=page?.transfers?.filter(t=>t.status==='in_transit'&&t.senderUid!==uid).length??0;
+    if(count)tasks.push({kind:'transfer-incoming',count,more:Boolean(page.nextCursor),href:'/msa-inventory.html#transfer'});
+  }
+  if(can('inventory:stock:record')&&api.inventoryStock){
+    // Batches with stock that expire within 30 days or already expired (brief §10 "Expiring goods").
+    const page=await optional(()=>api.inventoryStock.list({expiring:'1'}));
+    const count=page?.batches?.length??0;
+    if(count)tasks.push({kind:'batch-expiring',count,more:Boolean(page.more),href:'/msa-inventory.html#stok'});
   }
   if(can('assignments:manage')&&api.assignments?.mentors){
     // Groups this account may change that have no fixed Mentor today (defaultMentorAt always returns an object; mentorId is empty then).
