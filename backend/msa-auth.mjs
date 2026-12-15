@@ -211,7 +211,11 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
   if(api.core&&process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-')){
     // Static import cycles through admin-auth/accounts before coreRoles is initialized.
     let access;
-    const service=()=>access??=import('./msa-access.mjs').then(({createMsaAccess})=>createMsaAccess({db,root,auth,core:api.core,accounts,assertLocal,now,events:!!api.events,calendar:!!api.calendar}));
+    let roles;
+    const rolesService=()=>roles??=import('./msa-roles.mjs').then(({createMsaRoles})=>createMsaRoles({db,root,auth,core:api.core,verifyPassword,consumeAttempt,assertLocal,now}));
+    // R10 role editor: off unless ABC_MSA_ROLES=1 and M3 (checked again inside the service).
+    api.roles=Object.fromEntries(['enabled','canManage','list','detail','save'].map(name=>[name,async(...args)=>(await rolesService())[name](...args)]));
+    const service=()=>access??=import('./msa-access.mjs').then(({createMsaAccess})=>createMsaAccess({db,root,auth,core:api.core,accounts,roles:api.roles,assertLocal,now,events:!!api.events,calendar:!!api.calendar}));
     api.access={
       enabled:()=>process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-'),
       profile:async actor=>(await service()).profile(actor),

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const PAGES={'msa-accounts.js':{alert:true},'msa-devices.js':{alert:true},'msa-dashboard.js':{alert:true,busy:true},'msa-users.js':{alert:true,busy:true},'msa-core.js':{},'msa-access.js':{alert:true,busy:true}};
+const PAGES={'msa-accounts.js':{alert:true},'msa-devices.js':{alert:true},'msa-dashboard.js':{alert:true,busy:true},'msa-users.js':{alert:true,busy:true},'msa-core.js':{},'msa-access.js':{alert:true,busy:true},'msa-roles.js':{alert:true}};
 
 test('Migrated pages keep shared UI state markup',()=>{
   for(const [file,need] of Object.entries(PAGES)){

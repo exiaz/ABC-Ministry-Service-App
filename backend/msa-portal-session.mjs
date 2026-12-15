@@ -52,10 +52,10 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
     }
     return {uid:a.uid,username:a.username??a.profile?.username??s.username,role:legacy.kind==='ok'?legacy.role:'volunteer',modules,expiresAt:s.expiresAt};
   }
-  async function json(req){
+  async function json(req,limit=4096){
     if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type']??''))fail(400,'Permintaan harus berupa JSON.');
     let size=0;const chunks=[];req.setTimeout(5000,()=>req.destroy());
-    try{for await(const chunk of req.iterator({destroyOnReturn:false})){size+=chunk.length;if(size>4096){req.resume();fail(413,'Permintaan terlalu besar.');}chunks.push(chunk);}}finally{req.setTimeout(0);}
+    try{for await(const chunk of req.iterator({destroyOnReturn:false})){size+=chunk.length;if(size>limit){req.resume();fail(413,'Permintaan terlalu besar.');}chunks.push(chunk);}}finally{req.setTimeout(0);}
     let value;try{value=JSON.parse(Buffer.concat(chunks).toString());}catch{fail(400,'JSON tidak valid.');}
     if(!value||typeof value!=='object'||Array.isArray(value))fail(400,'Data tidak valid.');return value;
   }
@@ -81,6 +81,17 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
             }
             if(match&&!url.search){send(200,await access.inspect(a,match[1],match[2]));return true;}
             fail(405,'Metode sesi tidak diizinkan.');
+          }
+          if(url.pathname==='/api/portal/roles'||url.pathname.startsWith('/api/portal/roles/')){
+            // R10 role editor. The service gates the flag, M3 and the absolute Superadmin check.
+            if(!s)fail(401,'Sesi berakhir. Masuk kembali.');
+            const roles=authentication.a1.roles;if(!roles)fail(503,'Editor peran uji tidak aktif.');
+            if(url.search)fail(400,'Parameter peran tidak diizinkan.');
+            const a=await actor(s),match=/^\/api\/portal\/roles\/([a-z][a-z0-9-]{2,47})$/.exec(url.pathname);
+            if(url.pathname==='/api/portal/roles'&&req.method==='GET'){send(200,await roles.list(a));return true;}
+            if(match&&req.method==='GET'){send(200,await roles.detail(a,match[1]));return true;}
+            if(match&&req.method==='POST'){const value=await json(req,8192);try{send(200,await roles.save(a,match[1],value));}finally{value.password='';}return true;}
+            fail(405,'Metode peran tidak diizinkan.');
           }
           if(url.search)fail(400,'Parameter sesi tidak diizinkan.');
           if(url.pathname==='/api/portal/login'&&req.method==='POST'){
@@ -115,7 +126,7 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
         req.rawHeaders.push('Authorization',req.headers.authorization);
         req.url=url.pathname+url.search;
         return false;
-      }catch(e){send([400,401,403,404,405,409,413,429,503].includes(e.status)?e.status:503,{error:e.status?e.message:'Sesi belum dapat diperiksa. Coba lagi.',...(e.code==='organization-revoked'?{code:e.code}:{})});return true;}
+      }catch(e){send([400,401,403,404,405,409,413,429,503].includes(e.status)?e.status:503,{error:e.status?e.message:'Sesi belum dapat diperiksa. Coba lagi.',...(['organization-revoked','reauth-failed'].includes(e.code)?{code:e.code}:{})});return true;}
     },
     close(){for(const s of sessions.values())revoke(s);sessions.clear();}
   };

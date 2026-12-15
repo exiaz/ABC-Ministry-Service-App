@@ -1,0 +1,67 @@
+/* Peran dan izin peran (R10). Memakai token dan komponen Pil; dicakup body.msa-roles. */
+body.msa-roles #roles-root{min-width:0}
+body.msa-roles .rol-head{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-4)}
+body.msa-roles .rol-title{flex:1;min-width:0}
+body.msa-roles .rol-title h1{margin:0;overflow-wrap:anywhere}
+/* Focus moves here by script only (tabindex=-1); keyboard focus rings stay on controls. */
+body.msa-roles .rol-title h1:focus{outline:none}
+body.msa-roles .rol-title p{margin:var(--space-1) 0 0;color:var(--ink-muted);font:var(--type-caption)}
+body.msa-roles .rol-denied{margin:var(--space-6) auto;max-width:480px}
+body.msa-roles .rol-tools{display:flex;margin-bottom:var(--space-4)}
+body.msa-roles .rol-note{display:flex;gap:var(--space-2);align-items:flex-start;margin:0 0 var(--space-4);color:var(--ink-muted);font:var(--type-caption)}
+body.msa-roles .rol-note .ui-icon{flex:0 0 auto;width:18px;height:18px}
+body.msa-roles .rol-optional{color:var(--ink-muted);font-weight:400}
+
+/* Daftar peran */
+body.msa-roles .rol-list,body.msa-roles .rol-perms{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface-100)}
+body.msa-roles .rol-list>li+li,body.msa-roles .rol-perms>li+li{border-top:1px solid var(--line)}
+body.msa-roles .rol-row{display:flex;align-items:center;gap:var(--space-3);min-height:64px;padding:var(--space-3) var(--space-4);color:var(--ink);text-decoration:none}
+body.msa-roles .rol-row:focus-visible{outline:3px solid var(--ink);outline-offset:-3px;border-radius:var(--radius-lg)}
+body.msa-roles .rol-row__body{flex:1;min-width:0;display:grid;gap:2px}
+body.msa-roles.msa-roles.msa-roles .rol-list a.rol-row{color:var(--ink);text-decoration:none}
+body.msa-roles .rol-row__body strong{color:var(--ink);font:var(--type-row);overflow-wrap:anywhere}
+body.msa-roles .rol-row__body span{font:var(--type-caption);color:var(--ink-muted)}
+body.msa-roles .rol-row__tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-1)}
+body.msa-roles .rol-row>.ui-icon:last-child{flex:0 0 auto;color:var(--ink-muted)}
+body.msa-roles .rol-badge{border-color:var(--control-border);color:var(--ink);background:var(--surface-100)}
+body.msa-roles .rol-badge--ink{border-color:var(--ink);background:var(--ink);color:var(--surface-100)}
+@media (max-width:420px){body.msa-roles .rol-row{flex-wrap:wrap}body.msa-roles .rol-row__tags{order:3;flex-basis:100%;justify-content:flex-start;padding-left:calc(32px + var(--space-3))}}
+
+/* Editor izin: baris penuh adalah sakelar (target sentuh besar); keadaan juga tertulis, bukan hanya warna. */
+body.msa-roles .rol-fields{display:grid;gap:var(--space-3);margin-bottom:var(--space-4)}
+body.msa-roles .rol-group{margin:var(--space-5) 0 var(--space-2)}
+/* Beats the generic body.ui-admin button rules in msa-admin.css (specificity 0,5,2). */
+body.msa-roles.msa-roles.msa-roles.msa-roles.msa-roles .rol-perm.rol-perm{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:64px;margin:0;padding:var(--space-3) var(--space-4);border:0;border-radius:0;background:none;box-shadow:none;justify-content:flex-start;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+body.msa-roles .rol-perm:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+body.msa-roles.msa-roles.msa-roles.msa-roles.msa-roles .rol-perm.rol-perm:disabled{background:none;color:var(--ink);cursor:default}
+body.msa-roles.msa-roles.msa-roles.msa-roles.msa-roles .rol-perm.rol-perm:hover{background:var(--surface-soft)}
+body.msa-roles.msa-roles.msa-roles.msa-roles.msa-roles .rol-perm.rol-perm:disabled:hover{background:none}
+body.msa-roles .rol-perm__body{flex:1;min-width:0;display:grid;gap:2px}
+body.msa-roles .rol-perm__name{font:var(--type-row);overflow-wrap:anywhere}
+body.msa-roles .rol-perm__hint{font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
+body.msa-roles .rol-switch{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px}
+body.msa-roles .rol-switch__state{font:var(--type-label);color:var(--ink-muted)}
+body.msa-roles .rol-switch__track{position:relative;display:block;width:52px;height:32px;border:2px solid var(--control-border);border-radius:16px;background:var(--surface-100)}
+body.msa-roles .rol-switch__knob{position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:12px;background:var(--control-border);transition:left .15s}
+body.msa-roles .rol-perm[aria-checked="true"] .rol-switch__track{border-color:var(--ink);background:var(--ink)}
+body.msa-roles .rol-perm[aria-checked="true"] .rol-switch__knob{left:22px;background:var(--accent-yellow)}
+body.msa-roles .rol-perm[aria-checked="true"] .rol-switch__state{color:var(--ink);font-weight:800}
+body.msa-roles .rol-perm:disabled .rol-switch__track{opacity:.6}
+@media (prefers-reduced-motion:reduce){body.msa-roles .rol-switch__knob{transition:none}}
+body.msa-roles .rol-archive{margin-top:var(--space-5)}
+body.msa-roles .rol-archive .ui-field__hint{margin:var(--space-2) 0 0}
+body.msa-roles .rol-history{margin-top:var(--space-2)}
+
+/* Bilah simpan: di atas navigasi bawah pada ponsel, menempel di bawah pada desktop (sidebar). */
+body.msa-roles .rol-savebar{bottom:calc(var(--nav-clearance) + var(--safe-bottom) - var(--space-3));margin:var(--space-5) calc(-1 * var(--space-2)) 0;border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-float)}
+body.msa-roles .rol-sum{flex:1;min-width:0;margin:0;font:var(--type-caption);color:var(--ink-muted)}
+body.msa-roles .rol-sum strong{display:block;font:var(--type-row);color:var(--ink)}
+@media (min-width:1101px){body.msa-roles .rol-savebar{bottom:var(--space-3)}}
+
+/* Lembar simpan */
+.rol-dialog .rol-form{display:grid;gap:var(--space-3)}
+.rol-dialog h2{margin:0}
+.rol-dialog .rol-text{margin:0}
+.rol-dialog .rol-err{margin:0}
+.rol-toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-clearance) + var(--safe-bottom) + var(--space-3));z-index:40;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--ink);color:var(--surface-100);font:var(--type-caption);box-shadow:var(--shadow-float)}
+@media (min-width:900px){.rol-toast{left:auto;right:var(--space-5);bottom:var(--space-5);max-width:420px}}

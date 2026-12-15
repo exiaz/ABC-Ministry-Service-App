@@ -5,7 +5,7 @@ const fail=(status,message,code)=>{throw Object.assign(Error(message),{status,..
 const id=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
 const categories=['volunteer','staff','supervisor','leader'];
 const accountView=row=>({uid:row.uid,username:row.username??'',displayName:row.fullName??row.username??'Akun pelayanan',category:categories.includes(row.category)?row.category:'volunteer'});
-const names={
+export const names={
   'system:roles:manage':'Kelola peran','system:accounts:manage':'Kelola akun','system:organizations:manage':'Kelola organisasi',
   'system:access:inspect':'Periksa akses efektif','system:audit:read':'Baca audit','system:appearance:manage':'Kelola tampilan',
   'organization:read':'Baca organisasi','programs:read':'Baca program','programs:write':'Kelola program',
@@ -30,13 +30,14 @@ const names={
   'office:sites:manage':'Kelola titik kantor','office:attendance:record':'Catat absensi kantor sendiri','office:attendance:review':'Tinjau absensi kantor',
   'office:exceptions:manage':'Kelola pengecualian absensi kantor'
 };
-const category=code=>code.startsWith('office:')?'Absensi kantor':code.startsWith('inventory:')?'Inventaris':code.startsWith('finance:')?'Keuangan':code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
+export const category=code=>code.startsWith('office:')?'Absensi kantor':code.startsWith('inventory:')?'Inventaris':code.startsWith('finance:')?'Keuangan':code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
 const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}).format(value);
 const typeLabels={'event-pic':'PIC Pelayanan','event-team':'Tim Pelayanan',mentor:'Mentor','inventory-custodian':'Kustodian inventaris'};
 const scopeText=(scope,organizationName)=>({platform:'platform',organization:'organisasi '+organizationName,program:'program '+scope?.programId,event:'pelayanan '+scope?.eventId,location:'lokasi '+scope?.locationId,group:'kelompok '+scope?.groupId,resource:'sumber daya '+scope?.id}[scope?.type]??'organisasi '+organizationName);
 const eventModule={href:'/msa-events.html',label:'Beranda pelayanan & kalender'};
 const coreModule={href:'/msa-core.html',label:'Organisasi, program & keanggotaan'};
 const inspectorModule={href:'/msa-access.html',label:'Akses efektif'};
+const rolesModule={href:'/msa-roles.html',label:'Peran'};
 
 export function inspectPermissions(input,{organizationName='organisasi ini',diagnostics=[]}={}){
   return Object.keys(permissionCatalog).map(code=>{
@@ -68,7 +69,7 @@ export function inspectPermissions(input,{organizationName='organisasi ini',diag
 }
 
 // Legacy collections are always read; the new model collections are read only when ABC_MSA_AUTHZ_M3=1 (see msa-authz-store).
-export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},now=Date.now,events=false,calendar=false}){
+export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()=>{},now=Date.now,events=false,calendar=false}){
   const enabled=()=>process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-');
   const gate=()=>{assertLocal();if(!enabled())fail(503,'Inspektor akses uji tidak aktif.');core.enabled();};
   const col=name=>root.collection(name);
@@ -111,7 +112,7 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
     const member=evaluate({...base.input,permission:'organization:read'}).allowed;
     return baseRows.map((row,i)=>row.code.startsWith('events:')?member?eventRows[i]:{...eventRows[i],decision:'denied',reasons:[{kind:'none',text:'Keanggotaan organisasi aktif diperlukan untuk membaca pelayanan.'}]}:row);
   }
-  async function organizations(tx,actor,at,isSuper){
+  async function organizations(tx,actor,at,isSuper,managesRoles=false){
     const result=[];
     for(const organization of await rows(tx,'msaCoreOrganizations')){
       const {id:organizationId,name,status}=organization;
@@ -155,6 +156,8 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&managesAssignments)modules.push({href:'/msa-assignments.html',label:'Penugasan'});
       if(allowed.includes('organization:read'))modules.push(coreModule);
       if(isSuper)modules.push(inspectorModule);
+      // R10: same absolute Superadmin check as the roles endpoints; A1 authority alone does not show it.
+      if(managesRoles)modules.push(rolesModule);
       if(isSuper&&process.env.ABC_MSA_AUTHZ_M3==='1')modules.push({href:'/msa-partner-kinds.html',label:'Jenis mitra'});
       const assignments=[];
       if(snap.event){
@@ -176,7 +179,8 @@ export function createMsaAccess({db,root,auth,core,accounts,assertLocal=()=>{},n
     enabled,
     async profile(actor){gate();return db.runTransaction(async tx=>{
       const at=now();await verified(tx,actor);const isSuper=await superadmin(tx,actor);
-      const result={...(isSuper?{role:'superadmin'}:{}),organizations:await organizations(tx,actor,at,isSuper)};
+      const managesRoles=!!roles&&await roles.canManage(tx,actor,at);
+      const result={...(isSuper?{role:'superadmin'}:{}),organizations:await organizations(tx,actor,at,isSuper,managesRoles)};
       if(!await actor.check())fail(401,'Sesi berakhir. Masuk kembali.');return result;
     });},
     async search(actor,{q='',category:filter=''}={}){gate();return db.runTransaction(async tx=>{
