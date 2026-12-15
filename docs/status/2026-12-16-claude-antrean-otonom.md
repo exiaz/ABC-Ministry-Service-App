@@ -12,7 +12,7 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 
 | # | Item | Status | Catatan |
 | --- | --- | --- | --- |
-| 1 | 3F-2 transfer/opname barang ber-batch (K14) | ✅ selesai | K51–K55; lihat bagian item 1 |
+| 1 | 3F-2 transfer/opname barang ber-batch (K14) | ✅ selesai `67646d7` (ter-push) | K51–K55; lihat bagian item 1 |
 | 2 | `window.confirm` saat gagal geolokasi di `msa-office.js` | berikutnya | UI saja; tidak ada keputusan data baru |
 | 3 | Laporan donasi/pemakaian bulanan (Fase 3, sisa) | antre | Data agregat inventaris, tanpa data pribadi |
 | 4 | Ringkasan saldo per lokasi | antre | |
@@ -56,3 +56,10 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 
 ### Risks
 - `pairBatches` masih membaca semua batch satu pasangan (shortcut lama dari 3F); cukup untuk puluhan batch.
+
+## Serah terima (titik lanjut, 16 Desember 2026)
+- Sesi berhenti karena kuota Claude 5 jam mencapai 88% (aturan kuota: dari 90% tidak memulai pekerjaan baru). Kuota mingguan 15%; Codex sekitar 43%.
+- Commit terakhir: `67646d7` (3F-2), sudah di `origin/development`. Working tree bersih setelah commit serah terima ini.
+- Langkah berikutnya: item 2. Di `msa-office.js` `stepSheet()`, `confirm('Lokasi tidak dapat diambil…')` memblokir dan tidak sesuai pola sheet. Ganti dengan langkah kedua di sheet yang sama: bila `locate()` mengembalikan `null`, tampilkan banner dengan teks yang sama dan tombol "Tetap catat tanpa lokasi" / "Coba lagi". Tanpa perubahan API. Regresi: `npm.cmd test`, tes Chrome absensi kantor di `tests/emulator/` (cari `msa-office`), dan pastikan tes tidak bergantung pada dialog `confirm`.
+- Setelah itu lanjut item 3–5 sesuai tabel antrean. Item yang butuh keputusan dicatat di tabel "Keputusan yang menunggu pengguna".
+- Pembaca berikutnya membaca file ini, `git log -5` dan diff terbaru sebelum menulis.
