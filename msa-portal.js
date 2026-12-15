@@ -59,7 +59,12 @@ async function renderHome(current){
     $('portal-today').hidden=false;
   }
   const tasks=(Array.isArray(r.tasks)?r.tasks:[]).filter(t=>TASKS[t?.kind]&&Number.isSafeInteger(t.count)&&t.count>0&&typeof t.href==='string'&&t.href.startsWith('/msa-'));
-  if(!tasks.length)return;
+  if(!tasks.length){
+    // R9: say so plainly instead of hiding the section; link to the schedule only when the events module is active.
+    const events=(org.modules??[]).some(m=>m.href==='/msa-events.html');
+    $('portal-tasks').innerHTML='<div class="ui-section-head"><h2 id="portal-tasks-title" class="ui-section-head__title">Perlu tindakan</h2></div><div class="ui-state portal-empty"><span class="ui-state__icon">'+uiIcon('circle-check')+'</span><h3 class="ui-state__title">Tidak ada tugas</h3><p class="ui-state__text">Belum ada yang menunggu tindakan Anda.</p>'+(events?'<a class="ui-btn ui-btn--secondary" href="/msa-events.html">Lihat jadwal</a>':'')+'</div>';
+    $('portal-tasks').hidden=false;return;
+  }
   const total=tasks.reduce((sum,t)=>sum+t.count,0),more=tasks.some(t=>t.more);
   $('portal-tasks').innerHTML='<div class="ui-section-head"><h2 id="portal-tasks-title" class="ui-section-head__title">Perlu tindakan <span class="ui-count" aria-label="'+total+(more?' lebih':'')+' item">'+total+(more?'+':'')+'</span></h2></div><ul class="ui-action-list">'
     +tasks.map(t=>{const v=TASKS[t.kind],n=t.count+(t.more?'+':'');return '<li class="ui-action-card"><span class="ui-disc ui-disc--yellow">'+uiIcon(v.icon)+'</span><div class="ui-action-card__body"><p class="ui-action-card__title">'+uiEsc(v.title(n))+'</p><p class="ui-action-card__meta">'+uiEsc(v.meta)+'</p></div><a class="ui-btn ui-btn--secondary" href="'+uiEsc(t.href)+'">Tinjau<span class="ui-sr-only"> '+uiEsc(v.title(n))+'</span></a></li>';}).join('')+'</ul>';
