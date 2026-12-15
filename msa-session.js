@@ -93,10 +93,10 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
 
 
 export const msaRoleLabel=role=>({superadmin:'Superadmin',admin:'Admin',pic:'Admin',volunteer:'Mentor / Volunteer'}[role]??'Akun pelayanan');
-// Kerangka bersama halaman portal: sidebar terang (desktop), navigasi bawah + FAB (ponsel), menu akun, banner pilot.
+// Kerangka bersama halaman portal: sidebar terang (desktop), bilah bawah Beranda · Pelayanan · tombol tengah · Kelola · Akun (ponsel), banner pilot.
 const spriteHref='/assets/icons/ui-sprite.svg#ui-i-',createKey='msa-can-create',bannerKey='msa-pilot-banner-closed';
-const navIcons={'/':'house','/msa-events.html':'clipboard-check','/msa-stories.html':'clipboard-check','/msa-events.html#kalender':'calendar-days','/msa-core.html':'school','/msa-users.html':'users','/msa-devices.html':'list-checks','/msa-accounts.html':'users','/msa-dashboard.html':'chart-column','/identity-review.html':'user','/account-recovery.html':'history','/migration-readiness.html':'list-checks','/visual-studio.html':'file-pen','/msa-access.html':'eye','/msa-partners.html':'school','/msa-partner-kinds.html':'list-checks','/msa-assignments.html':'users','/msa-volunteers.html':'users','/msa-recap.html':'chart-column','/msa-import.html':'file-pen','/msa-inventory.html':'list-checks','/msa-finance.html':'file-pen','/msa-office.html':'map-pin'};
-let navigationMedia,navigationMediaChange,shellCleanup,shellToken=0,createAllowed=false;
+const navIcons={'/':'house','/msa-events.html':'handshake','/msa-events.html#kalender':'calendar-days','/msa-partners.html':'school','/msa-stories.html':'book-open','/msa-recap.html':'chart-column','/msa-core.html':'layers','/msa-dashboard.html':'layout-dashboard','/msa-volunteers.html':'users','/msa-assignments.html':'arrow-left-right','/msa-inventory.html':'package','/msa-finance.html':'banknote','/msa-office.html':'map-pin','/msa-users.html':'shield','/msa-devices.html':'phone','/msa-accounts.html':'key','/msa-access.html':'lock','/msa-partner-kinds.html':'list-checks','/msa-import.html':'upload','/identity-review.html':'eye','/account-recovery.html':'history','/migration-readiness.html':'clipboard-check','/visual-studio.html':'file-pen'};
+let navigationMedia,navigationMediaChange,shellCleanup,createCleanup,shellToken=0,actionList=[];
 const stored=(key,value)=>{try{if(value===undefined)return sessionStorage.getItem(key)==='1';value?sessionStorage.setItem(key,'1'):sessionStorage.removeItem(key);}catch{/* Hanya petunjuk tampilan; server tetap memeriksa izin. */}return false;};
 function icon(name,small){
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
@@ -112,7 +112,7 @@ function removeShell(){
   if(navigationMediaChange)navigationMedia.removeEventListener('change',navigationMediaChange);navigationMediaChange=undefined;
   document.getElementById('msa-navigation')?.remove();document.getElementById('msa-skip')?.remove();document.getElementById('msa-pilot-banner')?.remove();document.getElementById('msa-org')?.remove();document.body.classList.remove('msa-shell-active','msa-org-active');
 }
-export function clearMsaShell(){shellToken++;createAllowed=false;orgs=[];activeOrg='';orgRevokedNote='';stored(createKey,false);removeShell();}
+export function clearMsaShell(){shellToken++;actionList=[];orgs=[];activeOrg='';orgRevokedNote='';stored(createKey,false);removeShell();}
 function updateMsaNavigation(){
   const current=location.pathname==='/'?(location.hash==='#modul'?'/#modul':'/'):location.pathname==='/msa-events.html'&&location.hash==='#kalender'?'/msa-events.html#kalender':location.pathname;
   if(location.hash==='#modul'){const menu=document.getElementById('modul');if(menu)menu.open=true;}
@@ -120,20 +120,54 @@ function updateMsaNavigation(){
   const menu=document.getElementById('modul');if(menu)menu.dataset.current=String(Boolean(menu.querySelector('a[aria-current]')));
 }
 if(typeof window!=='undefined')window.addEventListener('hashchange',updateMsaNavigation);
+function fillNavItem(el,label,iconName){
+  const glyph=document.createElement('span'),text=document.createElement('span');
+  glyph.className='ui-nav__icon msa-nav-icon';glyph.setAttribute('aria-hidden','true');glyph.append(icon(iconName));text.textContent=label;el.append(glyph,text);return el;
+}
 function navItem(href,label,iconName,extra){
-  const a=document.createElement('a'),glyph=document.createElement('span'),text=document.createElement('span');
-  a.className='ui-nav__item'+(extra?' '+extra:'');a.href=href;glyph.className='ui-nav__icon msa-nav-icon';glyph.setAttribute('aria-hidden','true');glyph.append(icon(iconName));text.textContent=label;a.append(glyph,text);return a;
+  const a=document.createElement('a');a.className='ui-nav__item'+(extra?' '+extra:'');a.href=href;return fillNavItem(a,label,iconName);
 }
-// Tombol "Buat" hanya muncul bila server menyatakan canCreate; menyembunyikannya bukan kontrol akses.
-export function setMsaCreate(allowed){
-  createAllowed=allowed===true;stored(createKey,createAllowed);renderCreate();
+// Ubin menu (komponen R0): ikon dalam lingkaran + label satu tautan.
+function menuTile(item,tone){
+  const a=document.createElement('a'),disc=document.createElement('span');a.className='ui-tile';a.href=item.href;
+  disc.className='ui-disc ui-disc--sm'+(tone?' ui-disc--'+tone:'');disc.setAttribute('aria-hidden','true');disc.append(icon(item.icon??navIcons[item.href]??'info'));a.append(disc,item.label);return a;
 }
+// Lembar menu (Kelola dan tombol tengah): Escape menutup, Tab terkurung, gulir halaman dikunci di bawah 1101 px, fokus kembali ke tombol.
+// `always`: lembar tetap berlaku di desktop (tombol tengah); Kelola menjadi daftar tetap terbuka di desktop.
+function syncScrollLock(){document.body.style.overflow=!navigationMedia?.matches&&document.querySelector('#msa-navigation .msa-sheet[open]')?'hidden':'';}
+function sheetBehavior(menu,always){
+  const summary=menu.querySelector('summary'),panel=menu.querySelector('.msa-nav-panel'),active=()=>menu.open&&(always||!navigationMedia.matches);
+  const key=e=>{
+    if(!active())return;
+    if(e.key==='Escape'){menu.open=false;summary.focus();return;}
+    if(e.key!=='Tab')return;
+    const items=[summary,...panel.querySelectorAll('a')],at=items.indexOf(document.activeElement);
+    if(at<0||(e.shiftKey&&at===0)||(!e.shiftKey&&at===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0].focus();}
+  };
+  const outside=e=>{if(active()&&!menu.contains(e.target))menu.open=false;};
+  menu.addEventListener('toggle',()=>{syncScrollLock();if(active())panel.querySelector('a')?.focus();});
+  // Tautan ke halaman yang sama (hash) tidak memuat ulang halaman: tutup lembar sendiri.
+  panel.addEventListener('click',e=>{if(active()&&e.target.closest('a'))menu.open=false;});
+  document.addEventListener('keydown',key);document.addEventListener('click',outside);
+  return ()=>{document.removeEventListener('keydown',key);document.removeEventListener('click',outside);};
+}
+const createAction={href:'/msa-events.html#baru',label:'Buat pelayanan',icon:'plus'};
+// Tombol tengah: 0 aksi = tidak tampil (bilah 4 kolom), 1 aksi = tautan langsung, 2+ aksi = lembar "Buat atau catat".
+// Daftar aksi berasal dari server; menyembunyikan tombol bukan kontrol akses.
+export function setMsaActions(actions){
+  actionList=(Array.isArray(actions)?actions:[]).filter(a=>a&&typeof a.href==='string'&&/^\/(?!\/)/.test(a.href)&&typeof a.label==='string'&&a.label);
+  stored(createKey,actionList.length===1&&actionList[0].href===createAction.href);renderCreate();
+}
+export const setMsaCreate=allowed=>setMsaActions(allowed===true?[createAction]:[]);
 function renderCreate(){
   const nav=document.querySelector('#msa-navigation nav');if(!nav)return;
-  const current=document.getElementById('msa-create');
-  if(!createAllowed){current?.remove();return;}
-  if(current)return;
-  const fab=navItem('/msa-events.html#baru','Buat pelayanan','plus','ui-nav__item--fab');fab.id='msa-create';nav.append(fab);
+  createCleanup?.();createCleanup=undefined;nav.querySelector('[data-msa-center]')?.remove();syncScrollLock();
+  if(!actionList.length)return;
+  if(actionList.length===1){const [a]=actionList,fab=navItem(a.href,a.label,a.icon??'plus','ui-nav__item--fab');fab.id='msa-create';fab.dataset.msaCenter='';nav.append(fab);return;}
+  const menu=document.createElement('details'),summary=document.createElement('summary'),panel=document.createElement('div'),tiles=document.createElement('div');
+  menu.className='msa-nav-create msa-sheet';menu.dataset.msaCenter='';summary.id='msa-create';summary.className='ui-nav__item ui-nav__item--fab';fillNavItem(summary,'Buat atau catat','plus');
+  panel.className='msa-nav-panel';tiles.className='ui-tiles';tiles.append(...actionList.map(a=>menuTile(a,'yellow')));panel.append(tiles);menu.append(summary,panel);nav.append(menu);
+  createCleanup=sheetBehavior(menu,true);
 }
 function accountActions(options){
   if(options.accountActions)return options.accountActions;
@@ -154,7 +188,9 @@ function accountMenu(profile,options){
   // Dengan konteks organisasi, non-Superadmin tidak menerima `role`: tampilkan hanya @username.
   const roleText=profile.organizations&&!profile.role?'':msaRoleLabel(profile.role);
   who.className='msa-account-who';role.textContent='@'+profile.username;name.textContent=roleText;who.append(role,name);
-  const chevron=icon('chevron-down',true);chevron.classList.add('msa-account-chevron');summary.append(avatar,who,chevron);
+  const chevron=icon('chevron-down',true);chevron.classList.add('msa-account-chevron');
+  // Di bawah 1101 px menu akun menjadi kolom "Akun" pada bilah bawah (ikon + label); avatar dan nama hanya di sidebar.
+  const bar=fillNavItem(document.createElement('span'),'Akun','user');bar.className='msa-account-bar';summary.append(avatar,bar,who,chevron);
   panel.className='msa-account-panel';line.className='msa-account-line';line.textContent=(roleText?roleText+' · ':'')+'@'+profile.username;panel.append(line);
   const actions=accountActions(options);
   panel.append(actions);menu.append(summary,panel);return menu;
@@ -166,7 +202,7 @@ function pilotBanner(){
   close.type='button';close.className='ui-btn ui-btn--icon';close.setAttribute('aria-label','Tutup banner pilot');close.append(icon('x'));
   close.onclick=()=>{stored(bannerKey,true);banner.remove();};banner.append(text,close);return banner;
 }
-// Kapsul organisasi + lembar pilih (hanya bila profil memuat `organizations`). Pola lembar sama dengan menu Modul:
+// Kapsul organisasi + lembar pilih (hanya bila profil memuat `organizations`). Pola lembar sama dengan menu Kelola:
 // Escape/klik luar menutup, Tab terkurung, gulir dikunci di bawah 1101 px (flag `locked`) dan dilepas saat lebar berubah.
 function orgSwitcher(profile,media,main){
   const root=document.createElement('div'),sheetEl=document.createElement('div'),backdrop=document.createElement('div'),title=document.createElement('h2'),note=document.createElement('p'),group=document.createElement('div');
@@ -244,39 +280,31 @@ export async function mountMsaShell(profile,options={}){
   // Modul organisasi aktif (dikirim server) ditambahkan ke modul global tanpa duplikat.
   const navModules=[...profile.modules,...(msaActiveOrganization()?.modules??[]).filter(m=>!profile.modules.some(g=>g.href===m.href))];
   const events=navModules.some(m=>m.href==='/msa-events.html');
-  const add=(parent,item)=>parent.append(navItem(item.href,item.label,navIcons[item.href]??'info'));
   const primary=document.createElement('div');primary.className='msa-nav-primary';
-  add(primary,{href:'/',label:'Beranda'});if(events){add(primary,{href:'/msa-events.html',label:'Pelayanan'});add(primary,{href:'/msa-events.html#kalender',label:'Kalender'});}nav.append(primary);
-  const menu=document.createElement('details');menu.id='modul';menu.className='msa-nav-menu';
-  const summary=document.createElement('summary'),summaryIcon=document.createElement('span'),summaryText=document.createElement('span');summary.className='ui-nav__item';summaryIcon.className='ui-nav__icon msa-nav-icon';summaryIcon.setAttribute('aria-hidden','true');summaryIcon.append(icon('layout-dashboard'));summaryText.textContent='Modul';summary.append(summaryIcon,summaryText);menu.append(summary);
+  primary.append(navItem('/','Beranda',navIcons['/']));if(events)primary.append(navItem('/msa-events.html','Pelayanan',navIcons['/msa-events.html']));nav.append(primary);
+  const menu=document.createElement('details');menu.id='modul';menu.className='msa-nav-menu msa-sheet';
+  const summary=fillNavItem(document.createElement('summary'),'Kelola','layout-grid');summary.className='ui-nav__item';menu.append(summary);
   const panel=document.createElement('div');panel.className='msa-nav-panel';menu.append(panel);
-  const groups=[['Ruang kerja',['/msa-core.html','/msa-dashboard.html','/msa-partners.html','/msa-stories.html','/msa-volunteers.html','/msa-assignments.html','/msa-recap.html','/msa-inventory.html','/msa-finance.html','/msa-office.html']],['Pengelolaan',['/msa-users.html','/msa-devices.html','/msa-accounts.html','/identity-review.html','/account-recovery.html','/migration-readiness.html','/visual-studio.html','/msa-access.html','/msa-partner-kinds.html','/msa-import.html']]];
-  const remaining=navModules.filter(m=>m.href!=='/msa-events.html');menu.hidden=remaining.length===0;
-  for(const [title,paths] of groups){const items=remaining.filter(m=>paths.includes(m.href));if(!items.length)continue;const group=document.createElement('div'),heading=document.createElement('p');group.className='msa-nav-group';heading.textContent=title;group.append(heading);items.forEach(item=>add(group,item));panel.append(group);}
-  const other=remaining.filter(m=>!groups.some(([,paths])=>paths.includes(m.href)));if(other.length){const group=document.createElement('div');group.className='msa-nav-group';other.forEach(item=>add(group,item));panel.append(group);}
+  const groups=[['Pelayanan','yellow',['/msa-events.html#kalender','/msa-partners.html','/msa-stories.html','/msa-recap.html','/msa-core.html','/msa-dashboard.html']],['Orang','blue',['/msa-volunteers.html','/msa-assignments.html']],['Barang & uang','',['/msa-inventory.html','/msa-finance.html']],['Kantor','red',['/msa-office.html']],['Sistem','dark',['/msa-users.html','/msa-devices.html','/msa-accounts.html','/msa-access.html','/msa-partner-kinds.html','/msa-import.html','/identity-review.html','/account-recovery.html','/migration-readiness.html','/visual-studio.html']]];
+  // Kalender pindah ke kelompok Pelayanan; tautannya tetap /msa-events.html#kalender dan hanya ada bila modul pelayanan ada.
+  const remaining=[...(events?[{href:'/msa-events.html#kalender',label:'Kalender'}]:[]),...navModules.filter(m=>m.href!=='/msa-events.html')];menu.hidden=remaining.length===0;
+  const group=(title,tone,items)=>{const box=document.createElement('div'),tiles=document.createElement('div');box.className='msa-nav-group';tiles.className='ui-tiles';
+    if(title){const heading=document.createElement('p');heading.className='ui-group-label';heading.textContent=title;box.append(heading);}
+    tiles.append(...items.map(item=>menuTile(item,tone)));box.append(tiles);panel.append(box);};
+  for(const [title,tone,paths] of groups){const items=remaining.filter(m=>paths.includes(m.href));if(items.length)group(title,tone,items);}
+  const other=remaining.filter(m=>!groups.some(([,,paths])=>paths.includes(m.href)));if(other.length)group('','',other);
   nav.append(menu);navigationMedia=matchMedia('(min-width: 1101px)');menu.open=navigationMedia.matches||location.hash==='#modul';
-  // toggle tidak terpicu bila status open tak berubah (lembar terbuka lalu jendela dilebarkan): lepas hanya kunci gulir yang dipasang lembar ini.
-  let sheetLocked=false;navigationMediaChange=()=>{menu.open=navigationMedia.matches;if(sheetLocked&&!sheet()){sheetLocked=false;document.body.style.overflow='';}};navigationMedia.addEventListener('change',navigationMediaChange);
-  // Di bawah 1101 px menu Modul berperan sebagai lembar menu: Escape menutup, Tab terkurung, gulir halaman dikunci, fokus kembali ke tombol.
-  const sheet=()=>menu.open&&!navigationMedia.matches;
-  const sheetKey=e=>{
-    if(!sheet())return;
-    if(e.key==='Escape'){menu.open=false;summary.focus();return;}
-    if(e.key!=='Tab')return;
-    const items=[summary,...panel.querySelectorAll('a')],at=items.indexOf(document.activeElement);
-    if(at<0||(e.shiftKey&&at===0)||(!e.shiftKey&&at===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0].focus();}
-  };
-  const sheetOutside=e=>{if(sheet()&&!menu.contains(e.target))menu.open=false;};
-  menu.addEventListener('toggle',()=>{sheetLocked=sheet();document.body.style.overflow=sheetLocked?'hidden':'';if(sheetLocked)panel.querySelector('a')?.focus();});
-  document.addEventListener('keydown',sheetKey);document.addEventListener('click',sheetOutside);
+  // toggle tidak terpicu bila status open tak berubah (lembar terbuka lalu jendela dilebarkan): lepas kunci gulir secara eksplisit.
+  navigationMediaChange=()=>{menu.open=navigationMedia.matches;const create=document.querySelector('#msa-navigation .msa-nav-create');if(create)create.open=false;syncScrollLock();};navigationMedia.addEventListener('change',navigationMediaChange);
+  const menuCleanup=sheetBehavior(menu,false);
   const actions=options.accountActions,home=actions?.parentNode,after=actions?.nextSibling,account=accountMenu(profile,options);
   const close=e=>{if(!account.open)return;if(e.type==='keydown'){if(e.key==='Escape'){account.open=false;account.querySelector('summary').focus();}return;}if(!account.contains(e.target))account.open=false;};
   document.addEventListener('click',close);document.addEventListener('keydown',close);
   const orgPart=Array.isArray(profile.organizations)?orgSwitcher(profile,navigationMedia,main):undefined;orgUi=orgPart?.ui;
-  shellCleanup=()=>{orgUi?.cleanup();orgUi=undefined;document.removeEventListener('click',close);document.removeEventListener('keydown',close);document.removeEventListener('keydown',sheetKey);document.removeEventListener('click',sheetOutside);document.body.style.overflow='';if(actions&&home)home.insertBefore(actions,after?.parentNode===home?after:null);};
+  shellCleanup=()=>{menuCleanup();createCleanup?.();createCleanup=undefined;orgUi?.cleanup();orgUi=undefined;document.removeEventListener('click',close);document.removeEventListener('keydown',close);document.body.style.overflow='';if(actions&&home)home.insertBefore(actions,after?.parentNode===home?after:null);};
   const banner=pilotBanner();shell.append(logo,nav,account);
   document.body.prepend(...[skip,shell,banner,orgPart?.root].filter(Boolean));document.body.classList.add('msa-shell-active');if(orgPart)document.body.classList.add('msa-org-active');
-  createAllowed=stored(createKey);renderCreate();updateMsaNavigation();
+  if(!actionList.length&&stored(createKey))actionList=[createAction];renderCreate();updateMsaNavigation();
 }
 
 // Komponen tampilan bersama beranda, daftar pelayanan dan kalender (U6a). Hanya membangun markup dari data yang sudah dikirim API.

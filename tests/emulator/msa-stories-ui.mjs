@@ -34,7 +34,7 @@ test('2B Chrome 360 px: stories catalogue nav/add/archive, event form partner+st
     // --- manager ---
     const m=await open(await login(manager)),page=m.page;
     await page.goto(f.portalBase+'/msa-events.html');await page.waitForSelector('#event-list [data-event]',{timeout:15000}).catch(async e=>{console.log('DEBUG body:',(await page.locator('body').innerText()).slice(0,800));throw e;});
-    // open the stories catalogue from the navigation: the 'Modul' menu is a collapsed sheet at 360 px
+    // open the stories catalogue from the navigation: the 'Kelola' menu (#modul) is a collapsed sheet at 360 px
     const link=page.locator('#msa-navigation a[href="/msa-stories.html"]');
     await page.locator('#modul > summary').click();await link.first().waitFor({state:'visible'});
     assert.ok(await link.count()>0,'stories link present in navigation for stories:read');
