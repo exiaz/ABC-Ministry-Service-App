@@ -37,3 +37,18 @@ None. The 409 rule now counts pairs only. The response shape is unchanged.
   - The failure was "permissions, pair-scoped pagination and concurrent issues". It uses the item+location filter, not the changed location-only path.
   - `msa-inventory-stock.test.mjs` alone: 3 reruns, 4/4 each.
   - Conclusion: a flaky race in that test, not caused by this change. Recorded as a known flaky test.
+
+## Follow-up: flaky race test investigation (same day)
+- Test: "inventory stock HTTP: permissions, pair-scoped pagination and concurrent issues".
+- Reproduction attempts, all passed:
+  - Test alone: 20/20.
+  - Stock + custodian files together: 6/6.
+  - Under load (3 copies at once while `msa-inventory-ui.mjs` runs Chrome): 15/15.
+  - Total: 41 passes after the single failure. The original failure output was not saved.
+- Code read:
+  - Authorization is read in the transaction with no cache. Restrictions use `validFrom:0`.
+  - Idempotency uses a receipt doc read in the transaction. Revision checks use `expectedRevision` plus `tx.create` on the movement doc.
+  - No deterministic cause was found. The likely cause is rare transaction contention in the Firestore emulator when two writes run at the same time.
+- Change: the concurrent `[200,409]` assertion now prints both statuses and response bodies when it fails. The assertion itself is unchanged.
+- The test-alone check, run 3 more times after the change: pass.
+- Next step if it fails again: read the printed bodies. A 500 or 503 body points to contention handling. `[200,200]` would be a real double-write bug.

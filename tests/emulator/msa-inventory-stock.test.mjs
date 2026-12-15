@@ -167,7 +167,9 @@ test('inventory stock HTTP: permissions, pair-scoped pagination and concurrent i
   assert.deepEqual(record,replay);
   const attempts=[outbound(race,4,1),outbound(race,4,1)];
   const responses=await Promise.all(attempts.map(value=>f.raw({value})));
-  assert.deepEqual(responses.map(response=>response.status).sort(),[200,409]);
+  // Bodies in the message: a rare failure here was seen once and could not be reproduced in 41 reruns.
+  const outcomes=await Promise.all(responses.map(async response=>({status:response.status,body:await response.json()})));
+  assert.deepEqual(outcomes.map(o=>o.status).sort(),[200,409],JSON.stringify(outcomes));
   const final=await f.request({path:query(race)});
   assert.equal(final.balance,1);
   assert.equal(final.revision,2);
