@@ -251,3 +251,81 @@ article.ui-service-card{padding:var(--pad-card)}
 .ui-donut::before{background:var(--ink)}
 .ui-donut__value{color:var(--surface-100)}
 @media(min-width:900px){.ui-nav__icon .ui-icon{width:22px;height:22px}}
+
+/* ---------- R0: komponen redesign (aditif; belum dipakai halaman aplikasi) ---------- */
+/* Lingkaran ikon: dipakai kartu aksi, ubin menu, state. */
+.ui-disc{display:inline-grid;place-items:center;flex:none;width:var(--avatar-size);height:var(--avatar-size);border-radius:var(--radius-round);background:var(--surface-soft);color:var(--ink)}
+.ui-disc--yellow{background:var(--accent-yellow)}
+.ui-disc--blue{background:var(--blue-pale);color:var(--accent-3-text)}
+.ui-disc--red{background:var(--primary);color:var(--on-primary)}
+.ui-disc--dark{background:var(--ink);color:var(--surface-100)}
+.ui-disc--sm{width:36px;height:36px}
+.ui-disc--sm .ui-icon{width:18px;height:18px}
+
+/* Judul bagian + lencana jumlah + tautan samping */
+.ui-section-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin:var(--space-5) 0 var(--space-3)}
+.ui-section-head:first-child{margin-top:0}
+.ui-section-head__title{display:flex;align-items:center;gap:var(--space-2);font:var(--type-title);margin:0}
+.ui-section-head__aside{font:var(--type-caption);color:var(--ink-muted);white-space:nowrap}
+.ui-section-head a.ui-section-head__aside{color:var(--accent-3-text);text-decoration:underline}
+.ui-count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--primary);color:var(--on-primary);font:var(--type-label)}
+
+/* Kartu aksi: ikon bulat + judul + keterangan + tombol di kanan */
+.ui-action-list{display:flex;flex-direction:column;gap:var(--space-3);margin:0;padding:0;list-style:none}
+.ui-action-card{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding:var(--pad-card);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink)}
+.ui-action-card__body{flex:1 1 140px;min-width:0}
+.ui-action-card__title{font:var(--type-row);margin:0;overflow-wrap:anywhere}
+.ui-action-card__meta{font:var(--type-caption);color:var(--ink-muted);margin:2px 0 0;overflow-wrap:anywhere}
+.ui-action-card>.ui-btn{margin-left:auto}
+
+/* Baris barang dengan jumlah di kanan */
+.ui-item-list{margin:0;padding:0;list-style:none}
+.ui-item-row{display:flex;align-items:center;gap:var(--space-3);min-height:var(--student-row-min);padding:var(--space-2) 0;border-bottom:1px solid var(--line)}
+.ui-item-row:last-child{border-bottom:0}
+.ui-item-row__body{flex:1;min-width:0}
+.ui-item-row__title{display:block;font:var(--type-row);overflow-wrap:anywhere}
+.ui-item-row__meta{display:block;font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
+.ui-item-row__qty{text-align:right;font:var(--type-title);white-space:nowrap}
+.ui-item-row__qty small{display:block;font:var(--type-label);color:var(--ink-muted)}
+.ui-item-row>.ui-icon:last-child{color:var(--ink-muted)}
+
+/* Stepper: tombol ikon 48 px (.ui-btn--icon) di kiri dan kanan angka */
+.ui-stepper{display:inline-flex;align-items:center;gap:var(--space-2)}
+.ui-stepper__value{min-width:var(--control);text-align:center;font:var(--type-title);font-variant-numeric:tabular-nums}
+
+/* Ubin menu di dalam sheet */
+.ui-group-label{font:var(--type-label);letter-spacing:var(--label-tracking);text-transform:uppercase;color:var(--ink-muted);margin:var(--space-5) 0 var(--space-2)}
+.ui-group-label:first-child{margin-top:0}
+.ui-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
+.ui-tiles--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ui-tile{display:flex;align-items:center;gap:var(--space-2);min-height:56px;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);font:var(--type-caption);font-weight:800;text-align:left;text-decoration:none;overflow-wrap:break-word;cursor:pointer}
+.ui-tiles--3 .ui-tile{flex-direction:column;justify-content:center;text-align:center;padding:var(--space-3) var(--space-2)}
+
+/* Penunjuk lokasi */
+.ui-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-1);margin:0 0 var(--space-2);padding:0;list-style:none;font:var(--type-label);color:var(--ink-muted)}
+.ui-crumb li{display:flex;align-items:center;gap:var(--space-1)}
+.ui-crumb li+li::before{content:"›";color:var(--ink-muted)}
+.ui-crumb a{display:inline-flex;align-items:center;justify-content:center;color:var(--accent-3-text);text-decoration:underline}
+.ui-crumb [aria-current="page"]{color:var(--ink);font-weight:800}
+
+/* Bilah aksi bawah: menggantikan navigasi selama satu tugas */
+.ui-actionbar{position:fixed;left:0;right:0;bottom:0;z-index:21;display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4) calc(var(--space-4) + var(--safe-bottom));background:var(--surface-100);border-top:1px solid var(--line)}
+.ui-actionbar>.ui-btn{flex:1}
+.ui-actionbar__summary+.ui-btn{flex:0 0 auto}
+.ui-actionbar__summary{flex:1;min-width:0;font:var(--type-caption);margin:0}
+.ui-actionbar__summary strong{display:block;font:var(--type-row)}
+.ui-actionbar--static{position:static}
+.ui-with-actionbar{padding-bottom:calc(var(--nav-clearance) + var(--safe-bottom))}
+
+/* Pasangan label-nilai */
+.ui-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-2) var(--space-4);margin:0;font:var(--type-caption)}
+.ui-kv dt{color:var(--ink-muted)}
+.ui-kv dd{margin:0;font-weight:800;text-align:right;overflow-wrap:anywhere}
+
+/* Garis waktu riwayat */
+.ui-timeline{margin:0 0 0 var(--space-2);padding:0;list-style:none;border-left:2px solid var(--line)}
+.ui-timeline__item{position:relative;padding:0 0 var(--space-4) var(--space-5)}
+.ui-timeline__item::before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:var(--radius-round);background:var(--surface-100);border:2px solid var(--control-border)}
+.ui-timeline__item--current::before{background:var(--accent-yellow);border-color:var(--ink)}
+.ui-timeline__title{display:block;font:var(--type-row);overflow-wrap:anywhere}
+.ui-timeline__meta{display:block;font:var(--type-caption);color:var(--ink-muted)}

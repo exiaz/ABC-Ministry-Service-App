@@ -18,3 +18,4 @@ document.addEventListener('keydown',e=>{
  }
 });
 document.addEventListener('click',e=>{if(e.target.closest('[aria-disabled="true"]'))e.preventDefault();});
+for(const s of $$('[data-stepper]')){const out=$('output',s);for(const b of $$('[data-step]',s))b.addEventListener('click',()=>{out.value=Math.max(0,Number(out.value)+Number(b.dataset.step));});}
