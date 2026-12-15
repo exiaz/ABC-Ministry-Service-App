@@ -25,8 +25,8 @@ try{
   const base=resource=>'/api/stage9a/organizations/'+coreOrgA+'/inventory-'+resource;
   const post=async(path,value,who='pengelola')=>{const r=await f.request(path,value,tokens[who]);if(r.status!==200)throw Error('Seed gagal '+path+': '+await r.text());return r.json();};
   const place=async(name,type,parent)=>(await post(base('locations'),body({name,type,parentId:parent?.id??null,status:'active'})));
-  const kastil=await place('Gedung Kastil','building'),kastilLt=await place('Lantai 1','floor',kastil);
-  const gudangKastil=await place('Gudang Kastil','room',kastilLt),rak=await place('Rak A','rack',gudangKastil);
+  const kastil=await place('Castle','building'),kastilLt=await place('Lantai 1','floor',kastil);
+  const gudangKastil=await place('Gudang Anak Panah','room',kastilLt),rak=await place('Rak A','rack',gudangKastil);
   const aula=await place('Gedung Aula','building'),aulaLt=await place('Lantai 1','floor',aula),gudangAula=await place('Gudang Aula','room',aulaLt);
   const item=(name,category,type,unit,extra={})=>post(base('items'),body({name,category,type,unit,tracking:'quantity',acquisitionSource:'purchased',status:'active',...extra}));
   const kabel=await item('Kabel Audio','Audio','durable','buah'),proyektor=await item('Proyektor','Audio','durable','unit');
@@ -49,7 +49,7 @@ try{
 
   // Start page with one button per demo account. Passwords stay in this process; the page only posts a role name.
   const roles=[
-    {key:'kustodian',badge:'Fokus K49 · Kustodian',variant:'primary',text:'Hanya Gudang Kastil dan Rak A: catat stok, buat opname, keluarkan proyektor yang sudah disetujui.'},
+    {key:'kustodian',badge:'Fokus K49 · Kustodian',variant:'primary',text:'Hanya Gudang Anak Panah dan Rak A: catat stok, buat opname, keluarkan proyektor yang sudah disetujui.'},
     {key:'pengelola',badge:'Akses penuh organisasi',variant:'secondary',text:'Semua gudang, barang dan lokasi. Dapat mengelola katalog dan mengajukan pinjaman.'},
     {key:'penyetuju',badge:'Pemisahan tugas',variant:'gray',text:'Menyetujui pinjaman kabel yang menunggu. Peminjam tidak dapat menyetujui sendiri.'}
   ];

@@ -9,11 +9,12 @@ const LEVEL={building:'Gedung',floor:'Lantai',room:'Ruang/Gudang',rack:'Rak'};
 const TYPE={durable:'Tahan lama',consumable:'Habis pakai'};
 const SOURCE={purchased:'Dibeli',donated:'Donasi',transferred:'Pindahan',other:'Lainnya'};
 const PURPOSE={distribute:'Dibagikan',dispose:'Dimusnahkan'};
-const TABS=[['stok','Stok'],['transfer','Transfer'],['opname','Opname'],['pinjam','Pinjam'],['barang','Barang'],['lokasi','Lokasi']];
+// R5: 'stok' is the location browser (label Lokasi); 'lokasi' manages the tree (Atur lokasi). Hash keys stay the same.
+const TABS=[['stok','Lokasi'],['barang','Barang'],['transfer','Transfer'],['opname','Opname'],['pinjam','Pinjam'],['lokasi','Atur lokasi']];
 // Bagian alur kerja (3I-b): sumber API, kunci daftar dan izin baca yang dibutuhkan.
 const FLOWS={transfer:['transfers','transfers'],opname:['counts','counts'],pinjam:['loans','loans']};
 // custody: K49 view for a location custodian without organization inventory permissions.
-let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,flows={},seq=0;
+let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,here=null,flows={},seq=0;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/inventory-'+resource;
 const dateText=value=>value?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(typeof value==='string'?new Date(value+'T00:00:00+07:00'):value):'';
 
@@ -157,6 +158,15 @@ async function loadLedger(more=false,mine=seq){
   if(!response.ok){ledger={error:failText(response,data)};return;}
   ledger=more&&current?.movements?{...data,movements:[...current.movements,...data.movements]}:data;
 }
+// R5: items with stock at the open location (GET inventory-stock?locationId=). Only while no item is open.
+async function loadHere(mine=seq){
+  const locationId=pick.locationId;
+  if(!locationId||pick.itemId){here=null;return;}
+  const {response,data}=await api(base('stock')+'?locationId='+encodeURIComponent(locationId));
+  if(mine!==seq||pick.locationId!==locationId)return;
+  here=response.ok&&Array.isArray(data?.items)?{locationId,items:data.items}:{locationId,error:failText(response,data)};
+}
+const loadStock=mine=>Promise.all([loadLedger(false,mine),loadHere(mine)]);
 function inSheet(){
   const i=item(),exp=i.expiryTracked;
   openSheet({title:'Catat barang masuk',text:i.name+' di '+pathOf(locations.find(l=>l.id===pick.locationId)),label:'Catat masuk',
@@ -191,17 +201,47 @@ function stockPanel(){
   const activeLocations=locations.filter(l=>l.status==='active'),activeItems=items.filter(i=>i.status==='active'&&i.tracking==='quantity');
   const picker='<div class="inv-pick">'+field('Lokasi','pick-loc',select('pick-loc','locationId',[['','Pilih lokasi…'],...activeLocations.map(l=>[l.id,pathOf(l)])],pick.locationId,' data-pick="locationId"'))
     +field('Barang','pick-item',select('pick-item','itemId',[['','Pilih barang…'],...activeItems.map(i=>[i.id,i.name+' ('+i.unit+')'])],pick.itemId,' data-pick="itemId"'))+'</div>';
-  if(!pick.itemId||!pick.locationId)return picker+stateHtml('Pilih lokasi dan barang','Saldo, batch dan riwayat tampil setelah keduanya dipilih.');
+  if(!pick.locationId)return picker+browseView();
+  if(!pick.itemId)return crumbView()+picker+browseView();
   if(!ledger)return picker+'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat stok…</p></div>';
   if(ledger.error)return picker+stateHtml('Stok gagal dimuat',ledger.error,{alert:true,retry:true});
   const i=item(),loc=locations.find(l=>l.id===pick.locationId);
   if(!i)return picker+stateHtml('Barang tidak ditemukan','Pilih barang aktif dari daftar untuk melihat saldo.');
-  return picker+'<section class="ptn-section" aria-labelledby="inv-h-saldo"><h2 id="inv-h-saldo" class="ui-sr-only">Saldo</h2><div class="inv-summary"><div class="inv-summary__metric"><span class="inv-summary__label">Saldo</span><p class="inv-summary__value">'+ledger.balance+' '+uiEsc(i.unit)+'</p><span class="inv-summary__context">'+uiEsc(i.name+(loc?' · '+pathOf(loc):''))+'</span></div>'
+  return crumbView()+picker+'<section class="ptn-section" aria-labelledby="inv-h-saldo"><h2 id="inv-h-saldo" class="ui-sr-only">Saldo</h2><div class="inv-summary"><div class="inv-summary__metric"><span class="inv-summary__label">Saldo</span><p class="inv-summary__value">'+ledger.balance+' '+uiEsc(i.unit)+'</p><span class="inv-summary__context">'+uiEsc(i.name+(loc?' · '+pathOf(loc):''))+'</span></div>'
     +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--primary" data-act="stock-in">'+uiIcon('plus')+'Catat masuk</button><button type="button" class="ui-btn ui-btn--dark" data-act="stock-out">Catat keluar</button></div></div></section>'
     +(ledger.batches?'<section class="ptn-section" aria-labelledby="inv-h-batch"><h2 id="inv-h-batch">Batch (urut kedaluwarsa)</h2>'+(ledger.batches.length?'<ul class="ptn-history">'+ledger.batches.map(b=>'<li class="ptn-history__item"><div><strong>'+uiEsc(b.code)+' · '+b.balance+' '+uiEsc(i.unit)+'</strong><span>Kedaluwarsa '+uiEsc(dateText(b.expiresOn))+(b.expired?' ('+(-b.daysLeft)+' hari lalu)':' ('+b.daysLeft+' hari lagi)')+'</span></div>'+'<span class="inv-badges">'+batchBadge(b)+'</span></li>').join('')+'</ul>':'<p class="ptn-text">Belum ada batch bersaldo.</p>')+'</section>':'')
     +'<section class="ptn-section" aria-labelledby="inv-h-riwayat"><h2 id="inv-h-riwayat">Riwayat pergerakan</h2>'+(ledger.movements.length?'<ul class="ptn-history">'+ledger.movements.map(movementText).join('')+'</ul>'+(ledger.nextCursor?'<button type="button" class="ui-btn ui-btn--secondary" data-act="stock-more">Muat riwayat lebih lama</button>':''):'<p class="ptn-text">Belum ada pergerakan untuk barang ini di lokasi ini.</p>')+'</section>';
 }
 
+
+// R5: breadcrumb, child locations and the items stored at the open location.
+const shown=l=>l&&locations.includes(l);
+function crumbView(){
+  const trail=[],seen=new Set();
+  for(let l=locations.find(x=>x.id===pick.locationId);shown(l)&&!seen.has(l.id);l=locations.find(x=>x.id===l.parentId)){seen.add(l.id);trail.unshift(l);}
+  const last=trail.at(-1),open=!!pick.itemId;
+  return '<nav aria-label="Lokasi"><ol class="ui-crumb inv-crumb"><li><button type="button" data-act="loc-open" data-id="">Semua lokasi</button></li>'
+    +trail.map(l=>'<li>'+(l===last&&!open?'<span aria-current="page">'+uiEsc(l.name)+'</span>':'<button type="button" data-act="loc-open" data-id="'+uiEsc(l.id)+'">'+uiEsc(l.name)+'</button>')+'</li>').join('')+'</ol></nav>';
+}
+function locationRows(rows){
+  return '<ul class="ui-item-list">'+rows.map(l=>{const kids=locations.filter(c=>c.parentId===l.id&&c.status==='active').length;
+    return '<li class="ui-item-row"><button type="button" class="inv-row" data-act="loc-open" data-id="'+uiEsc(l.id)+'"><span class="ui-disc ui-disc--sm ui-disc--yellow">'+uiIcon('map-pin')+'</span><span class="ui-item-row__body"><span class="ui-item-row__title">'+uiEsc(l.name)+'</span><span class="ui-item-row__meta">'+uiEsc(LEVEL[l.type]+(kids?' · '+kids+' di dalamnya':''))+'</span></span>'+uiIcon('chevron-right')+'</button></li>';}).join('')+'</ul>';
+}
+function browseView(){
+  const active=locations.filter(l=>l.status==='active');
+  if(!pick.locationId){
+    // Roots: no parent, or a parent this account cannot see (custodian view).
+    const roots=active.filter(l=>!l.parentId||!active.some(p=>p.id===l.parentId));
+    return '<section class="ptn-section" aria-labelledby="inv-h-semua"><h2 id="inv-h-semua">Semua lokasi</h2>'+(roots.length?locationRows(roots):stateHtml('Belum ada lokasi',custody?'Belum ada lokasi yang Anda pegang.':'Tambah gedung lebih dulu di tab Atur lokasi.'))+'</section>';
+  }
+  const kids=active.filter(l=>l.parentId===pick.locationId);
+  const list=!here||here.locationId!==pick.locationId?'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat barang…</p></div>'
+    :here.error?stateHtml('Barang di lokasi ini gagal dimuat',here.error,{alert:true,retry:true})
+    :here.items.length?'<ul class="ui-item-list">'+here.items.map(r=>{const i=items.find(x=>x.id===r.itemId);return '<li class="ui-item-row"><button type="button" class="inv-row" data-act="item-open" data-id="'+uiEsc(r.itemId)+'"><span class="ui-item-row__body"><span class="ui-item-row__title">'+uiEsc(i?.name??'Barang tidak aktif')+'</span><span class="ui-item-row__meta">'+uiEsc(i?TYPE[i.type]??'':'')+'</span></span><span class="ui-item-row__qty">'+r.balance+'<small>'+uiEsc(i?.unit??'')+'</small></span></button></li>';}).join('')+'</ul>'
+    :'<p class="ptn-text">Belum ada barang di lokasi ini. Pilih barang di atas untuk mencatat barang masuk.</p>';
+  return (kids.length?'<section class="ptn-section" aria-labelledby="inv-h-anak"><h2 id="inv-h-anak">Di dalam lokasi ini</h2>'+locationRows(kids)+'</section>':'')
+    +'<section class="ptn-section" aria-labelledby="inv-h-sini"><h2 id="inv-h-sini">Barang di sini</h2>'+list+'</section>';
+}
 
 // ---------- Transfer, opname, pinjam (3I-b) ----------
 const nameOf=id=>items.find(i=>i.id===id)?.name??id;
@@ -297,7 +337,7 @@ function render(){
 }
 async function refresh(){
   const mine=++seq;
-  if(tab==='stok'){await loadLedger(false,mine);}else if(FLOWS[tab]){await loadFlow(tab);}else{await Promise.all([loadLocations(),all(base('items'),'items').then(rows=>{items=rows;})]);}
+  if(tab==='stok'){await loadStock(mine);}else if(FLOWS[tab]){await loadFlow(tab);}else{await Promise.all([loadLocations(),all(base('items'),'items').then(rows=>{items=rows;})]);}
   if(mine===seq)render();
 }
 async function load(){
@@ -316,7 +356,7 @@ async function load(){
       if(!tabs().some(([k])=>k===tab))tab='stok';
     }
     if(mine!==seq)return;
-    items=rows;await loadLedger(false,mine);if(FLOWS[tab])await loadFlow(tab);if(mine===seq)render();
+    items=rows;await loadStock(mine);if(FLOWS[tab])await loadFlow(tab);if(mine===seq)render();
   }catch(error){
     if(mine!==seq)return;
     if([401,403].includes(error.status))return denied();
@@ -327,21 +367,25 @@ async function load(){
 root.addEventListener('change',async e=>{
   const key=e.target.dataset?.pick;if(!key)return;
   const mine=++seq;
-  pick[key]=e.target.value;ledger=null;render();await loadLedger(false,mine);if(mine!==seq)return;render();
+  pick[key]=e.target.value;ledger=null;here=null;render();await loadStock(mine);if(mine!==seq)return;render();
   document.getElementById(key==='itemId'?'pick-item':'pick-loc')?.focus();
 });
 root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.tab){const mine=++seq;tab=t.dataset.tab;history.replaceState(null,'','#'+tab);if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadLedger(false,mine);if(mine!==seq)return;render();document.getElementById('inv-tab-'+tab)?.focus();return;}
+  if(t.dataset.tab){const mine=++seq;tab=t.dataset.tab;history.replaceState(null,'','#'+tab);if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine!==seq)return;render();document.getElementById('inv-tab-'+tab)?.focus();return;}
   if(t.dataset.flow)return flowAction(t.dataset.flow,t.dataset.id);
   const act=t.dataset.act,byId=list=>list.find(x=>x.id===t.dataset.id);
   if(act==='retry')return void load();
+  if(act==='loc-open'||act==='item-open'){
+    const mine=++seq;if(act==='loc-open'){pick.locationId=t.dataset.id;pick.itemId='';}else pick.itemId=t.dataset.id;
+    ledger=null;here=null;render();await loadStock(mine);if(mine!==seq)return;render();
+    (pick.itemId?document.getElementById('pick-item'):root.querySelector('.inv-crumb [aria-current],.inv-crumb button'))?.focus();return;}
   if(act==='loc-add')return locationSheet(null);
   if(act==='loc-child'){const l=byId(locations);if(l)return locationSheet(l);return;}
   if(act==='loc-archive'){const l=byId(locations);if(l)return archiveLocation(l);return;}
   if(act==='item-add')return itemSheet();
   if(act==='item-archive'){const i=byId(items);if(i)return archiveItem(i);return;}
-  if(act==='item-stock'){const mine=++seq;pick.itemId=t.dataset.id;ledger=null;tab='stok';history.replaceState(null,'','#stok');render();await loadLedger(false,mine);if(mine===seq)render();return;}
+  if(act==='item-stock'){const mine=++seq;pick.itemId=t.dataset.id;ledger=null;here=null;tab='stok';history.replaceState(null,'','#stok');render();await loadStock(mine);if(mine===seq)render();return;}
   if(act==='stock-in')return inSheet();
   if(act==='stock-out')return outSheet();
   if(act==='stock-more'){if(t.disabled)return;const mine=++seq;t.disabled=true;t.textContent='Memuat…';await loadLedger(true,mine);if(mine===seq)render();}
@@ -350,6 +394,6 @@ tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'stok';
 // Back/forward and links that change only the hash switch the tab without a page reload.
 addEventListener('hashchange',async()=>{
   const next=location.hash.slice(1);if(!tabs().some(([k])=>k===next)||next===tab||!org)return;
-  const mine=++seq;tab=next;if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadLedger(false,mine);if(mine===seq)render();
+  const mine=++seq;tab=next;if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine===seq)render();
 });
 void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id??'';await load();},{onDenied:()=>denied()});

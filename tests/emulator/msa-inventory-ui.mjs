@@ -45,6 +45,12 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     await Promise.all([page.waitForURL('**/msa-inventory.html'),link.first().click()]);
     // Stock tab: pick location + item, see FEFO batches.
     await page.waitForSelector('#pick-loc',{timeout:30000});
+    // R5 browser: open the building from the root list, see its stock with quantity, open the item from its row.
+    await page.locator('[data-act=loc-open][data-id="'+castle.id+'"]').click();
+    const milkRow=page.locator('[data-act=item-open][data-id="'+milk.id+'"]');await milkRow.waitFor({timeout:30000});
+    assert.match(await milkRow.innerText(),/35\s*dus/);await noOverflow(page,'browse');
+    await milkRow.click();await page.waitForSelector('#inv-h-batch');
+    await page.locator('.inv-crumb [data-act=loc-open][data-id=""]').click();await page.waitForSelector('[data-act=loc-open][data-id="'+castle.id+'"]');
     await page.locator('#pick-loc').selectOption(castle.id);await page.locator('#pick-item').selectOption(milk.id);
     await page.waitForSelector('#inv-h-batch');
     const batches=await page.locator('#partners-root').innerText();
@@ -194,9 +200,15 @@ test('K49 Chrome: custodian sees only its locations, records stock and cannot ap
     await page.goto(f.portalBase+'/msa-inventory.html');
     await page.waitForSelector('#pick-loc',{timeout:30000});
     assert.equal(await page.locator('#msa-navigation a[href="/msa-inventory.html"]').count()>0,true,'custodian gets the inventory link');
-    assert.deepEqual(await page.locator('[role=tab]').allInnerTexts(),['Stok','Opname','Pinjam']);
+    assert.deepEqual(await page.locator('[role=tab]').allInnerTexts(),['Lokasi','Opname','Pinjam']);
     const places=await page.locator('#pick-loc option').evaluateAll(o=>o.map(x=>x.value).filter(Boolean));
     assert.deepEqual(places,[store.id],'only the guarded location: '+other.id+' and its parents are hidden');
+    // R5 browser: the guarded location is a root row; opening it lists the stock stored there from inventory-stock?locationId=.
+    await page.locator('[data-act=loc-open][data-id="'+store.id+'"]').click();
+    await page.waitForSelector('[data-act=item-open][data-id="'+cable.id+'"]',{timeout:30000});
+    assert.match(await page.locator('[data-act=item-open][data-id="'+cable.id+'"]').innerText(),/5\s*buah/);
+    assert.equal(await page.locator('.inv-crumb [aria-current=page]').innerText(),'Gudang Jaga Fiktif');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'custodian browser overflows at 360 px');
     await page.locator('#pick-loc').selectOption(store.id);await page.locator('#pick-item').selectOption(cable.id);
     await page.waitForFunction(()=>/Saldo[\s\S]*5 buah/.test(document.querySelector('#inv-panel').innerText),null,{timeout:30000});
     await page.locator('[data-act=stock-in]').click();await page.locator('dialog #st-qty').fill('2');

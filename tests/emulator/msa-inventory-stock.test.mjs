@@ -207,3 +207,24 @@ test('the first receipt and archival cannot both succeed for the same item or lo
     assert.equal(history.balance,receipt.status===200?3:0);
   }
 });
+
+test('inventory stock HTTP: location view lists positive balances only, read-only and permission-checked',async t=>{
+  const f=await fixture(t);
+  const a=await f.item({name:'Proyektor Fiktif',type:'durable'}),b=await f.item({name:'Kabel Fiktif'}),c=await f.item({name:'Spidol Fiktif'});
+  const room=await f.location(),other=await f.location({name:'Gedung Lain Fiktif'});
+  const at={locationId:room.id},path='?'+new URLSearchParams(at);
+  assert.deepEqual(await f.request({path}),{locationId:room.id,items:[]});
+  await f.request({value:inbound({itemId:a.id,...at},2)});
+  await f.request({value:inbound({itemId:b.id,...at},10)});
+  await f.request({value:inbound({itemId:c.id,...at},3)});
+  await f.request({value:outbound({itemId:c.id,...at},3,1)});
+  await f.request({value:inbound({itemId:a.id,locationId:other.id},7)});
+  // A non-pair presence marker (as a count or loan writes) at the same location is ignored.
+  await orgDoc(f).collection('inventoryStockPresence').doc('count-fictional').set({locationId:room.id,countId:'fictional'});
+  const view=await f.request({path,token:f.readerToken});
+  assert.deepEqual(view,{locationId:room.id,items:[{itemId:a.id,balance:2},{itemId:b.id,balance:10}].sort((x,y)=>x.itemId.localeCompare(y.itemId))});
+  await f.request({path,org:coreOrgB,token:f.readerToken,status:403});
+  await f.request({path:'?'+new URLSearchParams({locationId:'missing-location'}),status:409});
+  await f.request({path:'?'+new URLSearchParams({locationId:'bad id!'}),status:400});
+  await f.request({path:'?'+new URLSearchParams({locationId:room.id,limit:'5'}),status:400});
+});

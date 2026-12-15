@@ -271,9 +271,29 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       };
     });
   }
+  // Read-only: items with a positive balance at one location (R5 location view). Same permission as reading one pair.
+  async function atLocation(actor,org,locationId){
+    if(!id(org)||!id(locationId))fail(400,'Filter stok inventaris tidak valid.');
+    return db.runTransaction(async tx=>{
+      const at=now(),authorize=()=>accessAt(tx,actor,org,at,locationId,'inventory:stock:read');
+      await authorize();
+      const location=(await tx.get(orgRef(org).collection('inventoryLocations').doc(locationId))).data();
+      validateLocation(location,org,locationId);
+      // Presence also holds transfer, count and loan markers; keep only pair documents.
+      // shortcut: one ledger read per item present (pilot: tens of items per location); add a balance projection when locations hold hundreds.
+      const page=await tx.get(orgRef(org).collection('inventoryStockPresence').where('locationId','==',locationId).limit(301));
+      if(page.size>300)fail(409,'Lokasi menyimpan terlalu banyak barang untuk ditampilkan.');
+      const docs=page.docs.filter(doc=>{const row=doc.data();return Object.keys(row).length===2&&id(row.itemId)&&doc.id===hash(JSON.stringify([row.itemId,locationId]));});
+      const rows=[];
+      for(const doc of docs){const {itemId}=doc.data(),{balance}=await readLedger(tx,org,itemId,locationId);if(balance>0)rows.push({itemId,balance});}
+      await authorize();
+      return {locationId,items:rows.sort((a,b)=>a.itemId.localeCompare(b.itemId))};
+    });
+  }
   async function list(actor,org,filter={}){
     enabled();
     if(filter?.custody!==undefined){if(filter.custody!=='1'||Object.keys(filter).length!==1)fail(400,'Filter stok inventaris tidak valid.');return custody(actor,org);}
+    if(filter&&typeof filter==='object'&&Object.keys(filter).length===1&&filter.locationId!==undefined)return atLocation(actor,org,filter.locationId);
     if(!id(org)||!filter||typeof filter!=='object'||Array.isArray(filter)||
       Object.keys(filter).some(key=>!['itemId','locationId','cursor','limit'].includes(key))){
       fail(400,'Filter stok inventaris tidak valid.');
