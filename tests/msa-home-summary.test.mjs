@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildHomeSummary} from '../backend/msa-home-summary.mjs';
+
+const err=status=>Object.assign(new Error('x'),{status});
+const module=(list,enabled=()=>{})=>({enabled,list});
+const line=(variance)=>({itemId:'test-item',variance});
+const api={
+  officeAttendance:module(async f=>{assert.deepEqual(f,{status:'review',limit:'100'});return {records:[{uid:'test-a'},{uid:'test-me'},{uid:'test-b'}],nextCursor:'test-next'};}),
+  financeReceipts:module(async()=>({receipts:[],followUp:{submitted:2,pendingVerification:3}})),
+  inventoryCounts:module(async()=>({counts:[
+    {status:'submitted',counterUids:['test-c'],lines:{a:line(2)}},
+    {status:'submitted',counterUids:['test-me'],lines:{a:line(1)}},
+    {status:'submitted',counterUids:['test-c'],lines:{a:line(0)}},
+    {status:'open',counterUids:['test-c'],lines:{a:line(4)}}],nextCursor:null})),
+  inventoryStock:module(async()=>({})),
+  inventoryLoans:module(async()=>({}),()=>{throw err(503);})
+};
+const run=(perms,overrides={})=>buildHomeSummary({uid:'test-me',can:p=>perms.includes(p),api:{...api,...overrides}});
+
+test('home summary: no permission gives no task and no action',async()=>{
+  assert.deepEqual(await run([]),{tasks:[],actions:[]});
+});
+
+test('home summary: each task kind needs its own permission',async()=>{
+  const office=await run(['office:attendance:review']);
+  assert.deepEqual(office.tasks,[{kind:'office-review',count:2,more:true,href:'/msa-office.html#tinjau'}],'own record is not counted');
+  assert.deepEqual((await run(['finance:receipts:review'])).tasks.map(t=>t.count),[2]);
+  assert.deepEqual((await run(['finance:receipts:approve'])).tasks.map(t=>t.count),[3]);
+  assert.deepEqual((await run(['finance:receipts:review','finance:receipts:approve'])).tasks,[{kind:'receipts-waiting',count:5,more:false,href:'/msa-finance.html#nota'}]);
+  assert.deepEqual((await run(['inventory:counts:approve'])).tasks,[{kind:'count-variance',count:1,more:false,href:'/msa-inventory.html#opname'}],'only submitted, with variance, not counted by me');
+  assert.deepEqual((await run(['office:attendance:record','finance:receipts:read','inventory:counts:record'])).tasks,[],'record/read permissions do not open review queues');
+});
+
+test('home summary: a refused or disabled module adds nothing, other errors surface',async()=>{
+  for(const status of [403,404,503]){
+    const result=await run(['office:attendance:review'],{officeAttendance:module(async()=>{throw err(status);})});
+    assert.deepEqual(result.tasks,[]);
+  }
+  await assert.rejects(run(['office:attendance:review'],{officeAttendance:module(async()=>{throw err(500);})}),e=>e.status===500);
+  assert.deepEqual((await run(['office:attendance:review'],{officeAttendance:undefined})).tasks,[]);
+});
+
+test('home summary: actions follow permission and module switch, without internal fields',async()=>{
+  const {actions}=await run(['finance:receipts:submit','office:attendance:record','inventory:stock:record','inventory:loans:request']);
+  assert.deepEqual(actions.map(a=>a.kind),['receipt-submit','office-checkin','stock-record'],'loan module is switched off');
+  for(const a of actions){assert.deepEqual(Object.keys(a).sort(),['href','icon','kind','label']);assert.match(a.href,/^\/msa-[a-z]+\.html#[a-z]+$/);}
+  assert.deepEqual((await run(['inventory:stock:read'])).actions,[]);
+});

@@ -1,0 +1,69 @@
+import {fail} from './msa-accounts.mjs';
+import {evaluate} from './msa-authz.mjs';
+import {loadSnapshot} from './msa-authz-store.mjs';
+import {authProvider} from './msa-core.mjs';
+
+// R2: read-only home summary ("Perlu tindakan" + center-button actions) for one organization.
+// Counts come from the modules' own list() calls, so per-item authorization stays in those modules.
+const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
+const denied=()=>fail(403,'Akses ringkasan beranda ditolak.');
+const PERMISSIONS=['organization:read','office:attendance:record','office:attendance:review','finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve',
+  'inventory:stock:record','inventory:counts:approve','inventory:loans:request'];
+const ACTIONS=[
+  {kind:'receipt-submit',label:'Ajukan nota',href:'/msa-finance.html#nota',icon:'receipt',permission:'finance:receipts:submit',api:'financeReceipts'},
+  {kind:'office-checkin',label:'Check-in',href:'/msa-office.html#saya',icon:'map-pin',permission:'office:attendance:record',api:'officeAttendance'},
+  {kind:'stock-record',label:'Catat barang',href:'/msa-inventory.html#stok',icon:'package',permission:'inventory:stock:record',api:'inventoryStock'},
+  {kind:'loan-request',label:'Pinjam barang',href:'/msa-inventory.html#pinjam',icon:'hand',permission:'inventory:loans:request',api:'inventoryLoans'}
+];
+
+// A module that is switched off (503) or refuses this account (403) simply contributes nothing.
+async function optional(run){try{return await run();}catch(e){if([403,404,503].includes(e.status))return undefined;throw e;}}
+
+// Pure part, unit-tested: turns permission answers and module list results into the response.
+export async function buildHomeSummary({uid,can,api}){
+  const tasks=[],actions=[];
+  if(can('office:attendance:review')&&api.officeAttendance){
+    // shortcut: counts the first 100 records under review; add a count() aggregation when review queues grow past that.
+    const page=await optional(()=>api.officeAttendance.list({status:'review',limit:'100'}));
+    const count=page?.records?.filter(r=>r.uid!==uid).length??0;
+    if(count)tasks.push({kind:'office-review',count,more:Boolean(page.nextCursor),href:'/msa-office.html#tinjau'});
+  }
+  const review=can('finance:receipts:review'),approve=can('finance:receipts:approve');
+  if((review||approve)&&api.financeReceipts){
+    const page=await optional(()=>api.financeReceipts.list({limit:'1'}));
+    const count=(review?page?.followUp?.submitted??0:0)+(approve?page?.followUp?.pendingVerification??0:0);
+    if(count)tasks.push({kind:'receipts-waiting',count,more:false,href:'/msa-finance.html#nota'});
+  }
+  if(can('inventory:counts:approve')&&api.inventoryCounts){
+    // shortcut: reads the first 100 counts of the organization; filter by status in the store when counts grow past that.
+    const page=await optional(()=>api.inventoryCounts.list({limit:'100'}));
+    const count=page?.counts?.filter(c=>c.status==='submitted'&&!c.counterUids?.includes(uid)&&Object.values(c.lines??{}).some(l=>l.variance!==0)).length??0;
+    if(count)tasks.push({kind:'count-variance',count,more:Boolean(page.nextCursor),href:'/msa-inventory.html#opname'});
+  }
+  for(const action of ACTIONS){
+    if(!can(action.permission)||!api[action.api])continue;
+    if(await optional(async()=>{await api[action.api].enabled();return true;})){const {permission,api:_,...view}=action;actions.push(view);}
+  }
+  return {tasks,actions};
+}
+
+export function createMsaHomeSummary({db,root,auth,core,api,now=Date.now}){
+  const providerCheck=authProvider(auth);
+  async function summary(actor,org){
+    core.enabled();
+    if(!validId(org))fail(400,'ID organisasi tidak valid.');
+    if(!actor||!await actor.check()||!await providerCheck(actor.uid))denied();
+    const at=now();
+    const {input,o}=await db.runTransaction(tx=>loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck}));
+    if(o?.id!==org||o.status!=='active')denied();
+    const allowed=new Set(PERMISSIONS.filter(permission=>evaluate({...input,permission}).allowed));
+    // Same answer as other organization endpoints for an account with no role here.
+    if(!allowed.size)denied();
+    const bound=Object.fromEntries(Object.entries(api).filter(([,m])=>m&&typeof m.list==='function'&&typeof m.enabled==='function')
+      .map(([name,m])=>[name,{enabled:()=>m.enabled(),list:filter=>m.list(actor,org,filter)}]));
+    const result=await buildHomeSummary({uid:actor.uid,can:p=>allowed.has(p),api:bound});
+    if(!await actor.check())fail(401,'Sesi berakhir. Masuk kembali.');
+    return {organizationId:org,...result};
+  }
+  return {enabled:()=>core.enabled(),summary};
+}

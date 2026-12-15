@@ -174,6 +174,9 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     api.officeSites=inventoryService(async options=>(await officeService(options)).sites);
     api.officeAttendance=inventoryService(async options=>(await officeService(options)).attendance);
     api.officeExceptions=inventoryService(async options=>(await officeService(options)).exceptions);
+    let home;
+    const homeService=()=>home??=import('./msa-home-summary.mjs').then(({createMsaHomeSummary})=>createMsaHomeSummary({db,root,auth,core:api.core,api,now}));
+    api.homeSummary={enabled:()=>{assertLocal();api.core.enabled();},summary:async(...args)=>(await homeService()).summary(...args)};
     let stories;
     const storiesService=()=>stories??=import('./msa-stories.mjs').then(({createMsaStories})=>createMsaStories({db,root,auth,core:api.core,assertLocal,now}));
     api.stories=Object.fromEntries(['list','create','save'].map(name=>[name,async(...args)=>(await storiesService())[name](...args)]));

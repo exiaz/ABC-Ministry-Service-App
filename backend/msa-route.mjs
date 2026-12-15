@@ -15,6 +15,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   if(await volunteersRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await invitationsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await storiesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await homeRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await inventoryRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownTemplatesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
@@ -142,6 +143,23 @@ async function catalogActor(adminAuthentication,authorization){
       return fresh.uid===actor.uid&&fresh.revision===actor.revision;
     }catch{return false;}
   }};
+}
+
+// R2: read-only home summary for the active organization; each count is authorized by its own module.
+async function homeRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/home$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org]=match,api=adminAuthentication?.a1?.homeSummary;
+  if(!local||!api)fail(503,'Ringkasan beranda uji tidak aktif.');
+  requireAdminOrigin(req);
+  api.enabled();
+  if(req.method!=='GET')fail(405,'Metode ringkasan beranda tidak diizinkan.');
+  if(url.search)fail(400,'Parameter ringkasan beranda tidak valid.');
+  const actor=await catalogActor(adminAuthentication,authorization);
+  const selectedOrg=req.headers['x-msa-organization'];
+  if(selectedOrg!==undefined&&selectedOrg!==org)fail(403,'Organisasi ringkasan tidak sesuai dengan pilihan aktif.');
+  send(200,await api.summary(actor,org));
+  return true;
 }
 
 async function inventoryRoute({req,url,authorization,local,adminAuthentication,send}){
