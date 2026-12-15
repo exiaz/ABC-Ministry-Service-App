@@ -97,12 +97,17 @@ function stepSheet(record){
   const out=!!record,accepted=noticeAccepted();
   openSheet({title:out?'Check-out':'Check-in',label:out?'Check-out sekarang':'Check-in sekarang',
     text:'Lokasi perangkat diambil satu kali saat Anda menekan tombol. Jam yang dicatat adalah jam server.',
-    fields:out||accepted?'':'<div class="ui-banner" role="note">'+uiIcon('map-pin')+'<p class="ui-banner__text" id="of-notice">'+uiEsc(policy?.notice??'')+'</p></div>'
-      +'<div class="ui-field"><label class="ptn-check"><input type="checkbox" name="notice" required aria-describedby="of-notice"> Saya sudah membaca pemberitahuan privasi lokasi.</label></div>',
+    fields:(out||accepted?'':'<div class="ui-banner" role="note">'+uiIcon('map-pin')+'<p class="ui-banner__text" id="of-notice">'+uiEsc(policy?.notice??'')+'</p></div>'
+      +'<div class="ui-field"><label class="ptn-check"><input type="checkbox" name="notice" required aria-describedby="of-notice"> Saya sudah membaca pemberitahuan privasi lokasi.</label></div>')
+      // Shown only after a failed location read; replaces the blocking window.confirm.
+      +'<div class="ui-field of-noloc" hidden><label class="ptn-check"><input type="checkbox" name="noLocation" value="1"> Tetap catat tanpa lokasi. Absensi akan ditinjau supervisor.</label></div>',
     send:async(v,meta)=>{
       if(!out&&!policy?.noticeVersion)return {error:'Pemberitahuan privasi belum dimuat. Muat ulang halaman lalu coba lagi.'};
       const point=await locate();
-      if(!point&&!confirm('Lokasi tidak dapat diambil. Tetap catat tanpa lokasi? Absensi akan ditinjau supervisor.'))return {error:'Izinkan akses lokasi di browser, lalu coba lagi.'};
+      if(!point&&v.noLocation!=='1'){
+        document.querySelector('dialog .of-noloc')?.removeAttribute('hidden');
+        return {error:'Lokasi tidak dapat diambil. Izinkan akses lokasi di browser lalu coba lagi, atau centang "Tetap catat tanpa lokasi".'};
+      }
       const reason=out?'Check-out kantor':'Check-in kantor';
       return out?{path:base('attendance')+'/'+encodeURIComponent(record.id),value:{...meta,reason,expectedRevision:record.revision,action:'check-out',...(point??{})},done:resultText}
         :{path:base('attendance'),value:{...meta,reason,expectedRevision:0,privacyNotice:policy.noticeVersion,...(point??{})},afterOk:saveNotice,done:resultText};

@@ -71,6 +71,16 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await waitText(v.page,/Tidak ada yang perlu ditinjau/);
     await noOverflow(v.page,'review');
     await s.page.reload();await waitText(s.page,/Diterima[\s\S]*Rapat di gedung sebelah/);
+    // A failed location read keeps the sheet open and offers an explicit no-location choice (no window.confirm).
+    await s.page.evaluate(()=>{navigator.geolocation.getCurrentPosition=(ok,fail)=>fail({code:1,message:'denied'});});
+    s.page.on('dialog',d=>{throw new Error('unexpected native dialog: '+d.message());});
+    await s.page.locator('[data-act=step]').click();
+    await s.page.locator('dialog [type=submit]').click();
+    await s.page.locator('dialog .of-noloc:not([hidden])').waitFor({timeout:30000});
+    assert.match(await s.page.locator('dialog .ptn-err').innerText(),/Lokasi tidak dapat diambil/);
+    await s.page.locator('dialog input[name=noLocation]').check();
+    await submit(s.page);
+    await waitText(s.page,/tanpa lokasi/);
     assert.deepEqual([m.errors,s.errors,v.errors],[[],[],[]]);
 
     // A5: Superadmin grants and revokes an exception from the Pengecualian tab.

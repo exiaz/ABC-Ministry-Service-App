@@ -13,7 +13,7 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 | # | Item | Status | Catatan |
 | --- | --- | --- | --- |
 | 1 | 3F-2 transfer/opname barang ber-batch (K14) | ✅ selesai `67646d7` (ter-push) | K51–K55; lihat bagian item 1 |
-| 2 | `window.confirm` saat gagal geolokasi di `msa-office.js` | berikutnya | UI saja; tidak ada keputusan data baru |
+| 2 | `window.confirm` saat gagal geolokasi di `msa-office.js` | ✅ selesai | UI saja; tidak ada keputusan data baru |
 | 3 | Laporan donasi/pemakaian bulanan (Fase 3, sisa) | antre | Data agregat inventaris, tanpa data pribadi |
 | 4 | Ringkasan saldo per lokasi | antre | |
 | 5 | Dasbor per tanggung jawab (Fase 4) | antre | Perlu dicek apakah menyentuh lokasi staf |
@@ -63,3 +63,11 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 - Langkah berikutnya: item 2. Di `msa-office.js` `stepSheet()`, `confirm('Lokasi tidak dapat diambil…')` memblokir dan tidak sesuai pola sheet. Ganti dengan langkah kedua di sheet yang sama: bila `locate()` mengembalikan `null`, tampilkan banner dengan teks yang sama dan tombol "Tetap catat tanpa lokasi" / "Coba lagi". Tanpa perubahan API. Regresi: `npm.cmd test`, tes Chrome absensi kantor di `tests/emulator/` (cari `msa-office`), dan pastikan tes tidak bergantung pada dialog `confirm`.
 - Setelah itu lanjut item 3–5 sesuai tabel antrean. Item yang butuh keputusan dicatat di tabel "Keputusan yang menunggu pengguna".
 - Pembaca berikutnya membaca file ini, `git log -5` dan diff terbaru sebelum menulis.
+
+## Item 2 — pilihan "tanpa lokasi" di sheet absensi kantor (lanjutan, kuota 5 jam sudah reset)
+
+Keputusan K56: bila `locate()` gagal, sheet check-in/check-out tetap terbuka, menampilkan pesan galat dan kotak centang "Tetap catat tanpa lokasi. Absensi akan ditinjau supervisor." Pengguna kirim ulang setelah mencentang. Alasan: `window.confirm` memblokir, tidak mengikuti pola sheet, dan tidak bisa diuji tanpa dialog native. API tidak berubah; server tetap menandai `no-location` untuk ditinjau. Tidak ada data lokasi baru yang dikumpulkan.
+
+- Changes: `msa-office.js` (`stepSheet`), `tests/emulator/msa-office-ui.mjs` (langkah check-out dengan geolokasi gagal; dialog native membuat tes gagal).
+- Kontrak yang berubah: elemen baru `.of-noloc` dengan `name="noLocation"` (tidak dikirim ke API). Teks galat baru "Lokasi tidak dapat diambil. …".
+- Verifikasi: emulator + Chrome absensi kantor 2/2; `npm.cmd run check` 345 berkas; `npm.cmd test` 460/460.
