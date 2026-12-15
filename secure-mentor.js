@@ -19,6 +19,8 @@ function contextsFrom(value){
 }
 export function createSecureMentor({client,render,icon,steps,art,openModal,closeModal,personal=false}){
   let contexts=[],phase='loading-context',schoolId='',selectedDate='',month='',calendarOpen=false,selected=null,students=[],query='',tab='all',error='',epoch=0;
+  // R4 (personal page only): students picked for one batch save. In memory only; cleared on every roster load.
+  const picked=new Set();
   const notify=()=>render();
   const attendance=createMentorAttendance(client,()=>{
     const s=attendance.state;
@@ -30,9 +32,9 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
   });
   const schoolRows=()=>[...new Map(contexts.map(c=>[c.schoolId,c])).values()];
   const dates=()=>[...new Set(contexts.filter(c=>c.schoolId===schoolId).map(c=>c.serviceDate))].sort();
-  const reset=()=>{epoch++;attendance.reset();contexts=[];students=[];selected=null;schoolId='';query='';tab='all';phase='loading-context';closeModal?.();};
+  const reset=()=>{epoch++;picked.clear();attendance.reset();contexts=[];students=[];selected=null;schoolId='';query='';tab='all';phase='loading-context';closeModal?.();};
   async function loadRoster(scope){
-    epoch++;selected=scope;students=[];query='';tab='all';await attendance.load(scope);
+    epoch++;selected=scope;students=[];query='';tab='all';picked.clear();await attendance.load(scope);
   }
   async function refresh(){
     if(attendance.state.phase==='saving'||attendance.state.pending||attendance.state.phase==='conflict')return;
@@ -84,12 +86,28 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
     const total=students.length,present=counts.present,pct=total?Math.round(present*100/total):0,future=selected.serviceDate>jakartaToday();
     if(!total)return message('Belum ada siswa pada kelompok dan pelayanan ini.');
     const tabs=[['all','Semua',total],...['unmarked','present','excused','absent'].map(k=>[k,statuses[k],counts[k]])];
-    return `<section class="mentor-roster" aria-label="Daftar siswa"><div class="mentor-progress"><div class="mentor-ring" role="progressbar" aria-label="Kehadiran: ${present} dari ${total} siswa hadir" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${present}" style="--pct:${pct}"><span class="mentor-ring__label"><strong>${present}/${total}</strong> hadir</span></div><div class="mentor-progress__side"><p class="mentor-progress__count"><strong>${pct}%</strong> hadir</p><p class="mentor-progress__note">${total-counts.unmarked} dari ${total} siswa dicatat</p><p class="mentor-progress__chips"><span class="mentor-stat-chip">Izin <strong>${counts.excused}</strong></span><span class="mentor-stat-chip">Belum <strong>${counts.unmarked}</strong></span></p></div></div><div class="roster-toolbar"><label class="ui-field__label" for="secure-student-search">Cari siswa</label><div class="search ui-search">${icon('search')}<input id="secure-student-search" class="ui-input" placeholder="Cari nama siswa…" value="${esc(query)}" autocomplete="off" enterkeyhint="search"></div></div><div class="ui-tabs mentor-tabs" role="group" aria-label="Filter status">${tabs.map(([key,label,n])=>`<button type="button" class="ui-tab" data-action="roster-tab" data-id="${key}" aria-pressed="${tab===key}">${esc(label)} <span class="ui-tab__count">${n}</span></button>`).join('')}</div><p class="mentor-hint">${done?'Hasil absensi dari server.':'Ketuk lingkaran untuk menandai Hadir. Gunakan ⋯ untuk Izin, Tidak Hadir atau koreksi.'}</p><div id="secure-roster-rows" class="ui-student-list">${rowsView()}</div>${done?'<p class="summary-note">Belum Diabsen tetap terpisah dari Tidak Hadir. Setiap perubahan harus dikonfirmasi server.</p>':`${future?'':'<p class="mentor-cta__note">Belum Diabsen tetap terpisah dari Tidak Hadir. Setiap perubahan harus dikonfirmasi server.</p>'}<div class="mentor-cta">${future?'<p class="mentor-cta__note">Absensi dapat diselesaikan mulai tanggal pelayanan (WIB).</p>':''}<button class="btn primary ui-btn ui-btn--primary ui-btn--lg ui-btn--block" data-action="secure-review" ${editable&&students.length?'':'disabled'}>Tinjau & selesaikan ${icon('arrow')}</button></div>`}</section>`;
+    return `<section class="mentor-roster" aria-label="Daftar siswa"><div class="mentor-progress"><div class="mentor-ring" role="progressbar" aria-label="Kehadiran: ${present} dari ${total} siswa hadir" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${present}" style="--pct:${pct}"><span class="mentor-ring__label"><strong>${present}/${total}</strong> hadir</span></div><div class="mentor-progress__side"><p class="mentor-progress__count"><strong>${pct}%</strong> hadir</p><p class="mentor-progress__note">${total-counts.unmarked} dari ${total} siswa dicatat</p><p class="mentor-progress__chips"><span class="mentor-stat-chip">Izin <strong>${counts.excused}</strong></span><span class="mentor-stat-chip">Belum <strong>${counts.unmarked}</strong></span></p></div></div><div class="roster-toolbar"><label class="ui-field__label" for="secure-student-search">Cari siswa</label><div class="search ui-search">${icon('search')}<input id="secure-student-search" class="ui-input" placeholder="Cari nama siswa…" value="${esc(query)}" autocomplete="off" enterkeyhint="search"></div></div><div class="ui-tabs mentor-tabs" role="group" aria-label="Filter status">${tabs.map(([key,label,n])=>`<button type="button" class="ui-tab" data-action="roster-tab" data-id="${key}" aria-pressed="${tab===key}">${esc(label)} <span class="ui-tab__count">${n}</span></button>`).join('')}</div>${done?'<p class="mentor-hint">Hasil absensi dari server.</p>':`<div class="mentor-pick-head"><p class="mentor-hint">Pilih siswa, lalu tandai dari bilah bawah.</p><button type="button" class="ui-btn ui-btn--ghost" data-action="roster-pick-all" ${editable?'':'disabled'}>${pickAllLabel()}</button></div>`}<div id="secure-roster-rows" class="ui-student-list">${rowsView()}</div>${done?'<p class="summary-note">Belum Diabsen tetap terpisah dari Tidak Hadir. Setiap perubahan harus dikonfirmasi server.</p>':`${future?'':'<p class="mentor-cta__note">Belum Diabsen tetap terpisah dari Tidak Hadir. Setiap perubahan harus dikonfirmasi server.</p>'}<div class="mentor-cta${picked.size?' mentor-cta--pick':''}">${ctaView()}</div>`}</section>`;
   }
+  const shownStudents=()=>students.filter(s=>s.name.toLocaleLowerCase('id').includes(query.toLocaleLowerCase('id'))&&(tab==='all'||s.status===tab));
+  const allShownPicked=()=>{const shown=shownStudents();return shown.length>0&&shown.every(s=>picked.has(s.id));};
+  const pickAllLabel=()=>allShownPicked()?'Batal pilih':'Pilih semua';
+  function ctaView(){
+    const a=attendance.state,editable=['ready','saved'].includes(a.phase)&&!a.pending,off=editable?'':'disabled';
+    if(picked.size)return `<p class="ui-actionbar__summary"><strong>${picked.size} dipilih</strong>Tandai sekaligus</p><button type="button" class="ui-btn ui-btn--secondary" data-action="roster-other" ${off}>Lainnya</button><button type="button" class="ui-btn ui-btn--primary" data-action="roster-mark" data-id="present" ${off}>${icon('check')} Hadir</button>`;
+    return `${selected.serviceDate>jakartaToday()?'<p class="mentor-cta__note">Absensi dapat diselesaikan mulai tanggal pelayanan (WIB).</p>':''}<button class="btn primary ui-btn ui-btn--primary ui-btn--lg ui-btn--block" data-action="secure-review" ${['ready','saved'].includes(a.phase)&&students.length?'':'disabled'}>Tinjau & selesaikan ${icon('arrow')}</button>`;
+  }
+  // Update picks in place: a full render would move focus away from the tapped row.
+  function syncPicks(){
+    for(const b of document.querySelectorAll('[data-action=roster-pick]'))b.setAttribute('aria-pressed',String(picked.has(b.dataset.id)));
+    const all=document.querySelector('[data-action=roster-pick-all]');if(all)all.textContent=pickAllLabel();
+    const cta=document.querySelector('#secure-mentor .mentor-cta');if(cta){cta.classList.toggle('mentor-cta--pick',picked.size>0);cta.innerHTML=ctaView();}
+  }
+  // Filters hide rows; never save a student the Mentor cannot see.
+  function pruneHidden(){const shown=new Set(shownStudents().map(s=>s.id));for(const id of picked)if(!shown.has(id))picked.delete(id);}
   function rowsView(){
     const a=attendance.state,done=a.data?.state==='completed',disabled=!['ready','saved'].includes(a.phase);
-    const shown=students.filter(s=>s.name.toLocaleLowerCase('id').includes(query.toLocaleLowerCase('id'))&&(tab==='all'||s.status===tab));
-    if(personal)return shown.map(s=>`<div class="student-row ui-student-row is-${s.status}"><span class="avatar ui-avatar">${esc(s.name.split(' ').slice(0,2).map(n=>n[0]).join(''))}</span><div class="student-name ui-student-row__name"><strong>${esc(s.name)}</strong><small>${s.schoolClass?`Kelas ${esc(s.schoolClass)} · `:''}${statuses[s.status]}</small></div><div class="status-actions">${done?`<span class="badge ${s.status}">${statuses[s.status]}</span>`:`<button type="button" class="present-btn ui-check ${s.status==='present'?'selected':''}" data-action="secure-present" data-id="${esc(s.id)}" aria-label="Tandai ${esc(s.name)} hadir" aria-pressed="${s.status==='present'}" ${disabled?'disabled':''}>${icon('check')}</button><label class="status-select">${icon('more')}<span class="sr-only">Ubah status ${esc(s.name)}</span><select data-secure-status-id="${esc(s.id)}" aria-label="Ubah status ${esc(s.name)}" ${disabled?'disabled':''}>${Object.entries(statuses).map(([key,label])=>`<option value="${key}" ${key===s.status?'selected':''}>${label}</option>`).join('')}</select></label>`}</div></div>`).join('')||'<div class="empty">Tidak ada siswa yang cocok dengan pencarian atau filter.</div>';
+    const shown=shownStudents();
+    if(personal)return shown.map(s=>`<div class="student-row ui-student-row is-${s.status}">${done?`<span class="avatar ui-avatar">${esc(s.name.split(' ').slice(0,2).map(n=>n[0]).join(''))}</span>`:`<button type="button" class="ui-check mentor-pick" data-action="roster-pick" data-id="${esc(s.id)}" aria-label="Pilih ${esc(s.name)}" aria-pressed="${picked.has(s.id)}" ${disabled?'disabled':''}>${icon('check')}</button>`}<div class="student-name ui-student-row__name"><strong>${esc(s.name)}</strong>${s.schoolClass?`<small>Kelas ${esc(s.schoolClass)}</small>`:''}</div><span class="badge ${s.status}">${s.status==='present'?icon('check'):''}${statuses[s.status]}</span></div>`).join('')||'<div class="empty">Tidak ada siswa yang cocok dengan pencarian atau filter.</div>';
     return shown.map(s=>`<div class="student-row is-${s.status}"><span class="avatar">${esc(s.name.split(' ').slice(0,2).map(n=>n[0]).join(''))}</span><div class="student-name"><strong>${esc(s.name)}</strong><small>${s.schoolClass?`Kelas ${esc(s.schoolClass)} · `:''}${statuses[s.status]}</small></div><div class="status-actions">${done?`<span class="badge ${s.status}">${statuses[s.status]}</span>`:`<button class="present-btn ${s.status==='present'?'selected':''}" data-action="secure-present" data-id="${esc(s.id)}" aria-label="Tandai ${esc(s.name)} hadir" aria-pressed="${s.status==='present'}" ${disabled?'disabled':''}>${icon('check')}Hadir</button><label class="status-select">${icon('more')}<span class="sr-only">Ubah status ${esc(s.name)}</span><select data-secure-status-id="${esc(s.id)}" aria-label="Ubah status ${esc(s.name)}" ${disabled?'disabled':''}>${Object.entries(statuses).map(([key,label])=>`<option value="${key}" ${key===s.status?'selected':''}>${label}</option>`).join('')}</select></label>`}</div></div>`).join('')||'<div class="empty">Tidak ada siswa yang cocok dengan pencarian.</div>';
   }
   function review(correct=false){
@@ -97,7 +115,8 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
     if(!scope||!['ready','saved'].includes(s.phase)||!s.students.length||correct!==(s.data.state==='completed'))return;
     const counts=Object.entries(statuses).map(([k,label])=>`<span class="badge ${k}">${s.students.filter(r=>r.status===k).length} ${label}</span>`).join('');
     const incomplete=s.students.some(r=>r.status==='unmarked'),future=scope.serviceDate>jakartaToday();
-    const body=`<p class="modal-copy">${esc(scope.schoolName)} · ${esc(scope.groupName)}<br>${longDate(scope.serviceDate)}</p><div class="confirmation-counts">${counts}</div>`;
+    const others=personal&&!correct?s.students.filter(r=>r.status!=='present'):[];
+    const body=`<p class="modal-copy">${esc(scope.schoolName)} · ${esc(scope.groupName)}<br>${longDate(scope.serviceDate)}</p><div class="confirmation-counts">${counts}</div>${others.length?`<h3 class="mentor-review-title">Tidak hadir, izin dan belum diabsen</h3><ul class="ui-item-list mentor-review-list">${others.map(r=>`<li class="ui-item-row"><div class="ui-item-row__body"><p class="ui-item-row__title">${esc(r.name)}</p></div><span class="badge ${r.status}">${statuses[r.status]}</span></li>`).join('')}</ul>`:''}`;
     const cancel='<button class="btn" type="button" data-action="close-modal">Batal</button>';
     if(correct){
       openModal('Koreksi absensi',body+`<p class="modal-copy">Pilih satu status yang akan dikoreksi dan alasannya. Versi sebelumnya tetap tersimpan. Draf koreksi wajib diselesaikan kembali.</p><div class="form-row"><label for="correction-student">Siswa</label><select id="correction-student" name="studentId">${s.students.map(r=>`<option value="${esc(r.id)}">${esc(r.name)} · ${statuses[r.status]}</option>`).join('')}</select></div><div class="form-row"><label for="correction-status">Status koreksi</label><select id="correction-status" name="status">${Object.entries(statuses).map(([k,label])=>`<option value="${k}">${label}</option>`).join('')}</select></div><div class="form-row"><label for="correction-reason">Alasan koreksi</label><input id="correction-reason" name="reason" required maxlength="500" autocomplete="off"></div>`,cancel+'<button class="btn primary" type="submit">Simpan koreksi & buka draf</button>',form=>{
@@ -117,7 +136,16 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
     if(client.state.assignment){if(name==='mentor'){void refresh();return;}if(name==='select-group'&&(!serviceSessionId||contexts.length<2))return;if(['select-school','continue-date','back-schools','back-dates','back-groups'].includes(name)||name.startsWith('calendar-'))return;}
     switch(name){
       case 'secure-present':if(students.some(s=>s.id===id))void attendance.mutate('save',{records:[{studentId:id,status:'present'}]});return;
-      case 'roster-tab':if(!selected||!['all',...Object.keys(statuses)].includes(id)||id===tab)return;tab=id;/* no notify(): a full render would drop the focused tab */for(const b of document.querySelectorAll('[data-action=roster-tab]'))b.setAttribute('aria-pressed',String(b.dataset.id===tab));document.querySelector('#secure-roster-rows').innerHTML=rowsView();return;
+      case 'roster-tab':if(!selected||!['all',...Object.keys(statuses)].includes(id)||id===tab)return;tab=id;/* no notify(): a full render would drop the focused tab */for(const b of document.querySelectorAll('[data-action=roster-tab]'))b.setAttribute('aria-pressed',String(b.dataset.id===tab));pruneHidden();document.querySelector('#secure-roster-rows').innerHTML=rowsView();syncPicks();return;
+      case 'roster-pick':if(!personal||!students.some(s=>s.id===id))return;if(picked.has(id))picked.delete(id);else picked.add(id);syncPicks();return;
+      case 'roster-pick-all':{if(!personal)return;const all=allShownPicked();for(const s of shownStudents())all?picked.delete(s.id):picked.add(s.id);syncPicks();return;}
+      case 'roster-other':if(!personal||!picked.size)return;openModal('Tandai '+picked.size+' siswa','<p class="modal-copy">Pilih status untuk siswa yang dipilih.</p><div class="mentor-other">'+['excused','absent','unmarked'].map(k=>`<button type="button" class="ui-btn ui-btn--secondary ui-btn--lg ui-btn--block" data-action="roster-mark" data-id="${k}">${statuses[k]}</button>`).join('')+'</div>','<button class="btn" type="button" data-action="close-modal">Batal</button>',()=>{});return;
+      case 'roster-mark':{
+        const a=attendance.state;if(!personal||!Object.hasOwn(statuses,id)||!['ready','saved'].includes(a.phase)||a.pending)return;
+        const ids=students.filter(s=>picked.has(s.id)).map(s=>s.id);if(!ids.length)return;
+        closeModal?.();picked.clear();
+        // Same save command as one tap per student, with all picked records in one request.
+        void attendance.mutate('save',{records:ids.map(studentId=>({studentId,status:id}))});return;}
       case 'secure-review':review();return;
       case 'secure-correct':review(true);return;
       case 'attendance-retry':void attendance.retry();return;
@@ -141,7 +169,7 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
   }
   function input(target){
     if(target.dataset.secureStatusId){if(Object.hasOwn(statuses,target.value)&&students.some(s=>s.id===target.dataset.secureStatusId))void attendance.mutate('save',{records:[{studentId:target.dataset.secureStatusId,status:target.value}]});return;}
-    if(target.id==='secure-student-search'){query=target.value;document.querySelector('#secure-roster-rows').innerHTML=rowsView();}
+    if(target.id==='secure-student-search'){query=target.value;pruneHidden();document.querySelector('#secure-roster-rows').innerHTML=rowsView();if(personal)syncPicks();}
     if(target.id==='calendar-month'){month=month.slice(0,4)+'-'+target.value;notify();}
     if(target.id==='calendar-year'){const year=Number(target.value);if(Number.isInteger(year)&&year>=1&&year<=9999){month=String(year).padStart(4,'0')+month.slice(4);notify();}}
   }

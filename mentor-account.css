@@ -111,9 +111,19 @@
 .mentor-account .ui-mentor .student-row .student-name strong{display:block;font:var(--type-title);font-size:17px;white-space:normal;overflow-wrap:anywhere}
 .mentor-account .ui-mentor .student-row .student-name small{display:block;font:var(--type-caption);color:var(--ink-muted)}
 .mentor-account .ui-mentor .student-row .status-actions{display:flex;align-items:center;gap:var(--space-2);margin:0;flex:none}
-.mentor-account .ui-mentor .present-btn.ui-check{display:inline-grid;place-items:center;width:var(--check-size);height:var(--check-size);min-width:var(--check-size);min-height:var(--check-size);padding:0;border:1.5px solid var(--control-border);border-radius:var(--radius-round);background:var(--surface-100);color:transparent;font-size:0}
-.mentor-account .ui-mentor .present-btn.ui-check[aria-pressed=true]{border:2px solid var(--ink);background:var(--accent-yellow);color:var(--ink)}
-.mentor-account .ui-mentor .present-btn.ui-check svg.icon{width:24px;height:24px;stroke-width:3}
+/* R4: pick students, then mark them from the bottom bar. */
+.mentor-account .ui-mentor .student-row>.badge{flex:none;gap:4px}
+.mentor-account .ui-mentor .badge svg.icon{width:16px;height:16px;stroke-width:3}
+.mentor-account .ui-mentor .mentor-pick-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.mentor-account .ui-mentor .mentor-pick-head .ui-btn{flex:none}
+.mentor-account .ui-mentor .mentor-cta.mentor-cta--pick{display:flex;align-items:center}
+.mentor-account .ui-mentor .mentor-cta--pick .ui-btn{flex:none}
+.mentor-account .mentor-other{display:grid;gap:var(--space-2);margin:var(--space-3) 0}
+.mentor-account .mentor-review-title{margin:var(--space-4) 0 var(--space-2);font:var(--type-row)}
+.mentor-account .mentor-review-list{max-height:40vh;overflow:auto}
+.mentor-account .ui-mentor :is(.present-btn,.mentor-pick).ui-check{display:inline-grid;place-items:center;width:var(--check-size);height:var(--check-size);min-width:var(--check-size);min-height:var(--check-size);padding:0;border:1.5px solid var(--control-border);border-radius:var(--radius-round);background:var(--surface-100);color:transparent;font-size:0}
+.mentor-account .ui-mentor :is(.present-btn,.mentor-pick).ui-check[aria-pressed=true]{border:2px solid var(--ink);background:var(--accent-yellow);color:var(--ink)}
+.mentor-account .ui-mentor :is(.present-btn,.mentor-pick).ui-check svg.icon{width:24px;height:24px;stroke-width:3}
 .mentor-account .ui-mentor .status-select{position:relative;display:grid;place-items:center;width:var(--check-size);height:var(--check-size);min-width:var(--check-size);margin:0;border-radius:var(--radius-round);background:var(--blue-pale);color:var(--ink)}
 .mentor-account .ui-mentor .status-select>svg.icon{position:static;pointer-events:none}
 .mentor-account .ui-mentor .status-select select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
