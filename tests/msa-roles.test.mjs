@@ -111,16 +111,18 @@ test('R10 save: password re-entry, revisions, audit, conflicts and no stored pas
 
 test('R10 save: built-in, reserved, migration and base roles stay read-only; invalid bodies are 400',async t=>{
   const f=fixture(t);
-  for(const id of ['staff','platform-superadmin','legacy-0123456789abcdef','stage8-role','access-inspector'])await rejects(()=>f.roles.save(f.boss,id,body()),403);
   for(const permissions of [['system:roles:manage'],['tags:define'],['devices:pairing:issue'],['team:read'],['inventory:*'],['events:read','events:read'],['bukan-izin']])await rejects(()=>f.roles.save(f.boss,'peran-x',body({permissions})),400);
   for(const patch of [{label:''},{label:'x'.repeat(61)},{reason:'abc'},{status:'deleted'},{expectedRevision:-1},{password:''},{allowedScopes:['platform']},{kind:'system'}])await rejects(()=>f.roles.save(f.boss,'peran-x',body(patch)),400);
   await rejects(()=>f.roles.save(f.boss,'Peran-X',body()),400);
-  assert.deepEqual(f.attempts,[],'shape and read-only checks run before any password work');
+  assert.deepEqual(f.attempts,[],'shape checks run before any password work');
+  // Built-in and reserved ids are refused after the limiter and the Superadmin check, before the password, and audited.
+  for(const id of ['staff','platform-superadmin','legacy-0123456789abcdef','stage8-role','access-inspector'])await rejects(()=>f.roles.save(f.boss,id,body()),403);
+  assert.equal(f.attempts.length,5);assert.deepEqual(f.verified,[]);
   // A stored base role is only known after the read, so it is refused inside the transaction.
   f.put('msaRoles','peran-dasar',{label:'Anggota',kind:'custom',base:true,status:'active',permissions:[],allowedScopes:['organization'],revision:1});
   await rejects(()=>f.roles.save(f.boss,'peran-dasar',body({expectedRevision:1})),403);
   assert.equal(f.data.get('msaRoles/peran-dasar').revision,1);
-  assert.deepEqual(events(f).map(e=>e.cause),['read-only']);
+  assert.deepEqual(events(f).map(e=>[e.cause,e.count]),[['read-only',6]]);
   assert.equal([...f.data.keys()].some(k=>k.startsWith('msaRoleRevisions/')),false);
 });
 
@@ -130,7 +132,9 @@ test('R10 save denials: not Superadmin, wrong password, rate limit and identity 
   assert.deepEqual(f.verified,[],'no password check for a non-Superadmin');
   await rejects(()=>f.roles.save(f.boss,'peran-x',body({password:'salah-fiktif'})),403,'reauth-failed');
   await rejects(()=>f.roles.save(f.boss,'peran-y',body({password:'salah-fiktif'})),403,'reauth-failed');
-  f.setThrottle(true);await rejects(()=>f.roles.save(f.boss,'peran-x',body()),429);f.setThrottle(false);
+  f.setThrottle(true);await rejects(()=>f.roles.save(f.boss,'peran-x',body()),429);
+  const before=JSON.stringify(events(f));await rejects(()=>f.roles.save(f.boss,'peran-x',body()),429);
+  assert.equal(JSON.stringify(events(f)),before,'repeated 429s in the same minute write no more audit');f.setThrottle(false);
   // One audit row per actor, cause and minute; repeats raise its counter instead of adding rows.
   assert.deepEqual(events(f).map(e=>[e.event,e.cause,e.actorUid,e.targetRoleId,e.count]),[['role-change-denied','not-superadmin','supervisor','peran-x',1],['role-change-denied','reauth-failed','boss','peran-y',2],['role-change-denied','rate-limited','boss','peran-x',1]]);
   // Provider e-mail differs between the password check and the write transaction.

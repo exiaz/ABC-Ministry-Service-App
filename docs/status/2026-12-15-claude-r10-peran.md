@@ -59,17 +59,17 @@ Layar 1–2 mockup `mockup ui_ux/redesign/08-sistem.html` sekarang ada: daftar p
 - Limiter memakai `msaLoginLimits` bersama login (60/menit global). Simpan peran yang berulang ikut menghabiskan kuota global login, sama seperti `claim` username legacy.
 - Jumlah akun = UID unik di grant `active` (maksimum 200, lalu "200+"). Grant yang sudah kedaluwarsa atau beda revisi akun masih ikut dihitung. Sumber Stage 8/9 dan penugasan (misalnya Mentor) tidak dihitung.
 - Beda dari mockup: "Mentor 24 akun" tidak ditampilkan (Mentor adalah penugasan, bukan peran). "Berlaku di" (cakupan pemberian) dan tab "Akun" masuk layar 3. Warna/ikon/urutan peran, duplikat, templat, peran dasar "Anggota" dan tombol pulihkan revisi belum dibuat.
-- Codex diff review memberi REJECT. Semua temuannya sudah diperbaiki (lihat bawah), tetapi belum di-review ulang: batas dua panggilan collaborator per tugas sudah terpakai.
+- Dedup audit `rate-limited` disimpan di memori proses (per aktor per menit). Kalau pilot berjalan di beberapa proses, tiap proses bisa menulis satu baris per menit. Ini ditandai `shortcut:` di kode.
 
 ## Serah terima
 - Penulis: Claude (sesi samping R10). Turn selesai setelah commit; tidak di-push.
 - Baseline commit: 7d821be. Path tugas: `backend/msa-roles.mjs`, `backend/msa-auth.mjs`, `backend/msa-access.mjs`, `backend/msa-portal-session.mjs`, `admin-server.mjs`, `msa-session.js`, `msa-roles.html`, `msa-roles.js`, `ui/msa-roles.css`, `tests/msa-roles.test.mjs`, `tests/emulator/msa-roles.test.mjs`, `tests/ui-state-markup.test.mjs`, dua dokumen status R10.
 - Perubahan lokal tugas lain yang dipertahankan: tidak ada (worktree bersih saat mulai).
-- Sisa pekerjaan: layar 3 (pemberian peran per akun), re-review Codex atas perbaikan, aturan `firestore.rules` sebelum produksi.
+- Sisa pekerjaan: layar 3 (pemberian peran per akun), aturan `firestore.rules` sebelum produksi.
 
 ## For the reviewer
 - Fokus: authorization (gate Superadmin absolut, larangan `system:*`/platform pada peran khusus), urutan K5, audit penolakan, transaction/revisi, UI 360 px.
-- Diff: `git show <commit R10>`.
+- Diff: `git show b06216e` (implementasi) dan commit perbaikan re-review sesudahnya.
 
 ## Answers to the review
 Review rencana (Codex `gpt-6.3-astra`, read): APPROVE WITH CHANGES. Semua temuan dimasukkan ke rencana §12 sebelum implementasi.
@@ -85,3 +85,9 @@ Review diff (Codex `gpt-6.3-astra`, read): REJECT. Tidak ditemukan eskalasi `sys
 - R4 SHOULD, riwayat gagal setelah revisi ke-200: diterima. Detail membaca 10 dokumen revisi terakhir lewat id `{roleId}-{revision}`, tanpa query; test 12 revisi.
 - R5 NIT, `decision.allowed &&`: diterima.
 - Coverage tambahan yang diminta: grant Superadmin dicabut setelah re-auth → 403 dan diaudit; pemegang kategori volunteer tetap ditolak `students:private:read` dan `partner-contact:read`. Keduanya diuji.
+
+Re-review diff (Codex `gpt-6.3-astra`, read, atas `b06216e`, diminta pengguna): APPROVE WITH CHANGES. Semua temuan sebelumnya dinyatakan sudah diperbaiki.
+- S1 SHOULD, setiap 429 tetap menulis audit: diterima. Audit `rate-limited` hanya ditulis sekali per aktor per menit (dedup di memori proses). Sebab lain baru dicatat setelah limiter, jadi tetap dibatasi 8/menit per aktor. Test: 429 kedua di menit yang sama tidak menambah tulisan audit.
+- S2 SHOULD, penolakan ID bawaan/cadangan tidak diaudit: diterima. Urutannya sekarang: bentuk body (400) → limiter → Superadmin → bawaan/cadangan (audit `read-only`, 403) → kata sandi. Test diperbarui.
+- S3 SHOULD, respons simpan yang terlambat memindahkan pengguna: diterima. Kalau hash sudah berubah saat respons tiba, UI hanya menampilkan toast dan tetap di layar pengguna.
+- Verifikasi setelah perbaikan: `npm.cmd run check` 345 file lulus; `npm.cmd test` 460/460; emulator 12/12; cek UI 360 px lulus.

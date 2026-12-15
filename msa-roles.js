@@ -111,7 +111,7 @@ function openSave(){
     +field('Kata sandi Anda','rol-password','<input id="rol-password" name="password" type="password" class="ui-input" required maxlength="128" autocomplete="current-password" aria-describedby="rol-password-hint">','Ketik ulang kata sandi untuk mengonfirmasi perubahan izin.')
     +'<p class="ui-field__error rol-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">Simpan perubahan</button></div></form>';
   d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
-  const leave=()=>d.close();window.addEventListener('hashchange',leave);
+  const from=location.hash,leave=()=>d.close();window.addEventListener('hashchange',leave);
   d.addEventListener('close',()=>{window.removeEventListener('hashchange',leave);d.remove();});
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();
@@ -128,6 +128,8 @@ function openSave(){
       body.password='';
       if(response.ok){
         d.close();toast('Peran disimpan · revisi '+data.revision+'.');
+        // The user moved on while the save was in flight: keep their current screen and draft.
+        if(location.hash!==from){catalog=[];return;}
         const target='#peran/'+encodeURIComponent(data.id);
         // A new role changes the hash (hashchange reloads); an edited role reloads here.
         if(location.hash!==target){catalog=[];location.hash=target;}else if(await loadList())await openRole(data.id);

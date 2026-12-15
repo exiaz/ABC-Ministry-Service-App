@@ -70,7 +70,15 @@ export function createMsaRoles({db,root,auth,core,verifyPassword,consumeAttempt,
   const summary=(r,builtIn)=>({id:r.id,label:r.label,kind:builtIn?'system':'custom',builtIn,editable:!builtIn&&editable(r),migration:r.source==='migration',status:r.status,permissionCount:r.permissions?.length??0});
   // Separate write: a denial stays audited although the save transaction never commits (ADR 2.4). One row per actor,
   // cause and minute with a counter bounds the rows; an audit failure propagates, so a denial is never silent.
-  const denied=(actor,roleId,cause)=>db.runTransaction(async tx=>{
+  // Every cause except rate-limited runs after the limiter (8/min per actor). shortcut: rate-limited rows are
+  // deduplicated in process memory per actor and minute; move this to the shared limiter doc if the pilot runs several processes.
+  const throttled=new Set();
+  const denied=(actor,roleId,cause)=>{
+    const key=actor.uid+':'+Math.floor(now()/60000);
+    if(cause==='rate-limited'){if(throttled.has(key))return;if(throttled.size>1000)throttled.clear();throttled.add(key);}
+    return audit(actor,roleId,cause);
+  };
+  const audit=(actor,roleId,cause)=>db.runTransaction(async tx=>{
     const at=now(),window=Math.floor(at/60000),ref=col('msaAuthorizationEvents').doc(['role-denied',actor.uid,cause,window].join('-')),row=(await tx.get(ref)).data();
     if(row)tx.set(ref,{...row,count:row.count+1,lastAt:at,targetRoleId:roleId});
     else tx.create(ref,{event:'role-change-denied',cause,actorUid:actor.uid,targetRoleId:roleId,count:1,window,at,lastAt:at});
@@ -114,10 +122,10 @@ export function createMsaRoles({db,root,auth,core,verifyPassword,consumeAttempt,
         ||!Array.isArray(value.permissions)||new Set(value.permissions).size!==value.permissions.length||value.permissions.some(p=>typeof p!=='string'||!selectable(p))
         ||!['active','archived'].includes(value.status)||!Number.isSafeInteger(value.expectedRevision)||value.expectedRevision<0||!text(value.reason,5,300)
         ||typeof value.password!=='string'||!value.password||value.password.length>128)fail(400,'Isi peran tidak valid.');
-      if(Object.hasOwn(systemRoles,roleId)||reserved.test(roleId))fail(403,'Peran bawaan tidak dapat diubah.');
       // Bounds attempts and the denial audit rows below; shares the login limiter (msaLoginLimits).
       try{await consumeAttempt('reauth:'+actor.uid);}catch(e){if(e.status===429)await denied(actor,roleId,'rate-limited');throw e;}
       if(!await db.runTransaction(tx=>isManager(tx,actor,now()))){await denied(actor,roleId,'not-superadmin');fail(403,'Halaman ini khusus Superadmin.');}
+      if(Object.hasOwn(systemRoles,roleId)||reserved.test(roleId)){await denied(actor,roleId,'read-only');fail(403,'Peran bawaan tidak dapat diubah.');}
       const start=Date.now();let email;
       try{
         const user=await auth.getUser(actor.uid);
