@@ -11,6 +11,168 @@
         ],
         "createdAt": "2026-11-05T02:50:13.653Z",
         "reason": "Brand phase decision: ground #F8F5EC is a toned-down form of the project's own ABC krem token (#fff8d6 in docs/ui-overhaul/BRIEF.md) and the dealt sheet allows a ground from the product's world; not user confirmed"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/pil-mockup.css"
+        ],
+        "createdAt": "2026-12-15T07:38:10.803Z",
+        "reason": "Claude: .tl is a 2px neutral timeline rail, not a coloured card accent"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/01-umum.html"
+        ],
+        "createdAt": "2026-12-15T07:38:11.556Z",
+        "reason": "Claude: static scan cannot resolve font:var(--t-*) shorthands; browser check shows 32/28/20/16/14/12 px"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/01-umum.html"
+        ],
+        "createdAt": "2026-12-15T07:38:12.312Z",
+        "reason": "Claude: pills (.org, .input, .chip) centre text with min-height + align-items; browser shows 14px+ inset in 48-56px pills, chips follow Pil 24px size"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/02-mentor.html"
+        ],
+        "createdAt": "2026-12-15T07:38:13.014Z",
+        "reason": "Claude: static scan cannot resolve font:var(--t-*) shorthands; browser check shows 32/28/20/16/14/12 px"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/02-mentor.html"
+        ],
+        "createdAt": "2026-12-15T07:38:13.677Z",
+        "reason": "Claude: pills (.org, .input, .chip) centre text with min-height + align-items; browser shows 14px+ inset in 48-56px pills, chips follow Pil 24px size"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/03-staf-supervisor.html"
+        ],
+        "createdAt": "2026-12-15T07:38:14.316Z",
+        "reason": "Claude: static scan cannot resolve font:var(--t-*) shorthands; browser check shows 32/28/20/16/14/12 px"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/03-staf-supervisor.html"
+        ],
+        "createdAt": "2026-12-15T07:38:14.983Z",
+        "reason": "Claude: pills (.org, .input, .chip) centre text with min-height + align-items; browser shows 14px+ inset in 48-56px pills, chips follow Pil 24px size"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/04-pelayanan.html"
+        ],
+        "createdAt": "2026-12-15T07:38:15.642Z",
+        "reason": "Claude: static scan cannot resolve font:var(--t-*) shorthands; browser check shows 32/28/20/16/14/12 px"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/04-pelayanan.html"
+        ],
+        "createdAt": "2026-12-15T07:38:16.394Z",
+        "reason": "Claude: pills (.org, .input, .chip) centre text with min-height + align-items; browser shows 14px+ inset in 48-56px pills, chips follow Pil 24px size"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/05-inventaris.html"
+        ],
+        "createdAt": "2026-12-15T07:38:17.064Z",
+        "reason": "Claude: static scan cannot resolve font:var(--t-*) shorthands; browser check shows 32/28/20/16/14/12 px"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/05-inventaris.html"
+        ],
+        "createdAt": "2026-12-15T07:38:17.812Z",
+        "reason": "Claude: pills (.org, .input, .chip) centre text with min-height + align-items; browser shows 14px+ inset in 48-56px pills, chips follow Pil 24px size"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/06-keuangan.html"
+        ],
+        "createdAt": "2026-12-15T07:38:19.554Z",
+        "reason": "Claude: static scan cannot resolve font:var(--t-*) shorthands; browser check shows 32/28/20/16/14/12 px"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/06-keuangan.html"
+        ],
+        "createdAt": "2026-12-15T07:38:20.461Z",
+        "reason": "Claude: pills (.org, .input, .chip) centre text with min-height + align-items; browser shows 14px+ inset in 48-56px pills, chips follow Pil 24px size"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/07-absensi-kantor.html"
+        ],
+        "createdAt": "2026-12-15T07:38:21.199Z",
+        "reason": "Claude: static scan cannot resolve font:var(--t-*) shorthands; browser check shows 32/28/20/16/14/12 px"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/07-absensi-kantor.html"
+        ],
+        "createdAt": "2026-12-15T07:38:21.895Z",
+        "reason": "Claude: pills (.org, .input, .chip) centre text with min-height + align-items; browser shows 14px+ inset in 48-56px pills, chips follow Pil 24px size"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/08-sistem.html"
+        ],
+        "createdAt": "2026-12-15T07:38:22.641Z",
+        "reason": "Claude: static scan cannot resolve font:var(--t-*) shorthands; browser check shows 32/28/20/16/14/12 px"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/08-sistem.html"
+        ],
+        "createdAt": "2026-12-15T07:38:23.417Z",
+        "reason": "Claude: pills (.org, .input, .chip) centre text with min-height + align-items; browser shows 14px+ inset in 48-56px pills, chips follow Pil 24px size"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "mockup ui_ux/redesign/index.html"
+        ],
+        "createdAt": "2026-12-15T07:38:24.155Z",
+        "reason": "Claude: static scan cannot resolve font:var(--t-*) shorthands; browser check shows 32/28/20/16/14/12 px"
       }
     ]
   }

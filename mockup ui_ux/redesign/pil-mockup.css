@@ -178,7 +178,7 @@ figure.shot>figcaption li{margin-bottom:4px}
 .crumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font:var(--t-label);color:var(--muted);margin:0 0 8px}
 .crumb a{color:var(--blue-t)}
 .av{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--pale);color:var(--blue-t);font:var(--t-label)}
-.map{height:160px;border-radius:24px;background:repeating-linear-gradient(45deg,#eef3f8 0 12px,#e4edf6 12px 24px);position:relative;margin-bottom:16px;border:1px solid var(--line)}
+.map{height:160px;border-radius:24px;background:#eef3f8;position:relative;margin-bottom:16px;border:1px solid var(--line)}
 .map .zone{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px dashed var(--blue-t);background:rgba(100,164,217,.15)}
 .map .me{position:absolute;left:56%;top:46%;width:20px;height:20px;border-radius:50%;background:var(--red);border:3px solid #fff;box-shadow:var(--float)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
