@@ -111,3 +111,14 @@ Keputusan K60–K64: lihat [SPEC-3J](../msa-plan/SPEC-3J-aset-per-unit.md) dan l
 - Kebutuhan integrasi: flag baru `ABC_MSA_INVENTORY_UNITS` (mati). `firestore.rules` tidak berubah (akses lewat server). Query daftar memakai equality + urutan id dokumen (index otomatis).
 - Verifikasi: emulator `msa-inventory-units.test.mjs` 1/1; items/locations/stock/custodian 9/9; Chrome `msa-inventory-ui.mjs` 4/4 (termasuk 3J-1 di 360/768 px); `npm.cmd run check` 347 berkas; `npm.cmd test` 461/461.
 - Catatan uji: run gabungan pertama macet sekitar satu jam di tes Chrome terakhir tanpa proses Chrome tersisa. Proses run itu saya hentikan (`taskkill` pada pohon proses tes saya sendiri). Setelah itu tes 3J-1 sendiri (20 s) dan seluruh file UI (4/4, sekitar 2 menit) lulus. Penyebab macet belum diketahui dan tidak terulang.
+
+## Titik lanjut (16 Desember 2026, setelah 3J-1)
+
+- Commit terakhir: `7d3649b` (3J-1), sudah di `origin/development`. Working tree bersih.
+- Selesai sesi ini: 3F-2 `67646d7`, `confirm` lokasi `ceedef3`, laporan bulanan `0f8da22`, tugas Beranda kustodian `edd65c1`, 3J-1 `7d3649b`.
+- Langkah berikutnya (3J-2), satu paket per commit:
+  1. Pinjam per unit: `inventory-loans` menerima `unitIds` untuk barang `individual` (checkout menandai unit `onLoan`, return per unit dengan kondisi). Unit yang dipinjam tidak bisa dipindah/dipensiunkan. Pola: `backend/msa-inventory-loans.mjs` + `msa-inventory-units.mjs`.
+  2. Transfer per unit dengan status dalam perjalanan (opsional; `move` 3J-1 sudah mencatat perpindahan langsung).
+  3. Cetak label QR berisi tag (UI saja; tanpa dependensi baru: cek dulu apakah ada encoder QR di repo, kalau tidak ada catat sebagai keputusan "tambah dependensi" yang menunggu pengguna).
+- Item lain yang tidak terblokir: tugas Beranda untuk pinjaman terlambat (`inventory:loans:release`), ringkasan supervisor "Pending inventory/finance items" (brief §10).
+- Keputusan yang menunggu tetap P1–P6 (tabel di atas).
