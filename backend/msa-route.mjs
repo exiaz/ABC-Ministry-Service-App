@@ -16,6 +16,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   if(await invitationsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await storiesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await homeRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await reportsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await inventoryRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await rundownTemplatesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
@@ -159,6 +160,24 @@ async function homeRoute({req,url,authorization,local,adminAuthentication,send})
   const selectedOrg=req.headers['x-msa-organization'];
   if(selectedOrg!==undefined&&selectedOrg!==org)fail(403,'Organisasi ringkasan tidak sesuai dengan pilihan aktif.');
   send(200,await api.summary(actor,org));
+  return true;
+}
+
+// 5A-1: monthly organization activity report (counts only); each section is authorized by its own module.
+async function reportsRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/reports$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org]=match,api=adminAuthentication?.a1?.orgReports;
+  if(!local||!api)fail(503,'Laporan organisasi uji tidak aktif.');
+  requireAdminOrigin(req);
+  await api.enabled();
+  if(req.method!=='GET')fail(405,'Metode laporan organisasi tidak diizinkan.');
+  const filter={};
+  for(const [key,value] of url.searchParams){if(key in filter)fail(400,'Parameter laporan tidak valid.');filter[key]=value;}
+  const actor=await catalogActor(adminAuthentication,authorization);
+  const selectedOrg=req.headers['x-msa-organization'];
+  if(selectedOrg!==undefined&&selectedOrg!==org)fail(403,'Organisasi laporan tidak sesuai dengan pilihan aktif.');
+  send(200,await api.report(actor,org,filter));
   return true;
 }
 

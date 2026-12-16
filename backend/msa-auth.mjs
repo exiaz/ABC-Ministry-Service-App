@@ -178,6 +178,9 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     let home;
     const homeService=()=>home??=import('./msa-home-summary.mjs').then(({createMsaHomeSummary})=>createMsaHomeSummary({db,root,auth,core:api.core,api,now}));
     api.homeSummary={enabled:()=>{assertLocal();api.core.enabled();},summary:async(...args)=>(await homeService()).summary(...args)};
+    let reports;
+    const reportsService=()=>reports??=import('./msa-org-reports.mjs').then(({createMsaOrgReports})=>createMsaOrgReports({db,root,auth,core:api.core,api,now}));
+    api.orgReports={enabled:async()=>{assertLocal();(await reportsService()).enabled();},report:async(...args)=>(await reportsService()).report(...args)};
     let stories;
     const storiesService=()=>stories??=import('./msa-stories.mjs').then(({createMsaStories})=>createMsaStories({db,root,auth,core:api.core,assertLocal,now}));
     api.stories=Object.fromEntries(['list','create','save'].map(name=>[name,async(...args)=>(await storiesService())[name](...args)]));

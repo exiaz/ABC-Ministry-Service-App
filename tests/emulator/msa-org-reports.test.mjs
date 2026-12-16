@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
+
+// 5A-1: organization activity report over HTTP. Fictional data only; amounts are whole rupiah.
+const flags=['ABC_MSA_ORG_REPORTS','ABC_MSA_FINANCE_RECEIPTS','ABC_MSA_FINANCE_CASH'];
+const meta=expectedRevision=>({requestId:randomUUID(),expectedRevision,confirmed:true,reason:'Uji laporan fiktif'});
+const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()),month=today.slice(0,7);
+const base=(org,resource)=>'/api/stage9a/organizations/'+org+'/'+resource;
+const nota=price=>({vendor:'Toko Fiktif',purchaseDate:today,category:'Konsumsi',proof:'kept',notes:'',lines:[{description:'Snack fiktif',quantity:10,unitPrice:price}]});
+
+test('5A-1: monthly report sections follow permissions, count approved money only and leave out switched-off modules',async t=>{
+  for(const key of flags){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t);
+  const tokens={},accounts={};
+  const cashOnly=await f.role('report-cash-reader','Pembaca Kas Fiktif',['finance:cash:read']);
+  for(const [name,role,org] of [['buyer','org-manager',coreOrgA],['finance','org-manager',coreOrgA],['cash',cashOnly,coreOrgA],['supervisor','supervisor',coreOrgA],['outsider','org-manager',coreOrgB],['nobody']]){
+    const account=await f.account();accounts[name]=account;
+    if(role)await f.putGrant(name,account.uid,role,f.orgScope(org));
+    tokens[name]=(await f.signIn(account)).token;
+  }
+  async function request(path,{value,as='finance',status=200}={}){
+    const response=await f.request(path,value,tokens[as]),body=await response.json();
+    assert.equal(response.status,status,path+' '+JSON.stringify(body));return body;
+  }
+  const report=(query,options)=>request(base(coreOrgA,'reports')+query,options);
+  // A supervisor role alone is refused by the events module (no core membership yet): the section is left out, not a failure.
+  assert.deepEqual((await report('?month='+month,{as:'supervisor'})).report.sections,[]);
+  // events:read needs organization:read through a core membership, as in the 2H-c recap test.
+  await f.root.collection('msaAccounts').doc(accounts.supervisor.uid).update({category:'staff'});
+  assert.equal((await f.grant(accounts.supervisor,coreOrgA,'viewer')).status,200);
+  tokens.supervisor=(await f.signIn(accounts.supervisor)).token;
+  // Services: two this month (one without a child count), one last year.
+  const event=(id,patch)=>f.root.collection('msaServiceEvents').doc(id).set({id,organizationId:coreOrgA,name:'Pelayanan Fiktif '+id,startDate:today,startAt:Date.now(),status:'published',revision:1,...patch});
+  await event('test-ev-1',{childrenServed:12,adultsServed:3});
+  await event('test-ev-2',{childrenServed:null,adultsServed:2});
+  await event('test-ev-old',{startDate:'2025-01-05',startAt:Date.parse('2025-01-05T02:00:00Z'),childrenServed:50});
+  // Receipts: one approved, one still waiting.
+  const approved=await request(base(coreOrgA,'finance-receipts'),{value:{...nota(5000),...meta(0)},as:'buyer'});
+  await request(base(coreOrgA,'finance-receipts')+'/'+approved.id,{value:{...meta(1),action:'forward'}});
+  await request(base(coreOrgA,'finance-receipts')+'/'+approved.id,{value:{...meta(2),action:'approve'}});
+  await request(base(coreOrgA,'finance-receipts'),{value:{...nota(1000),...meta(0)},as:'buyer'});
+  // Petty cash: opening balance counts as money in this month.
+  await request(base(coreOrgA,'finance-cash'),{value:{...meta(0),name:'Kas Kecil Fiktif',openingBalance:200000}});
+
+  await report('',{status:400});
+  await report('?month=2026-13',{status:400});
+  await report('?month='+month+'&extra=1',{status:400});
+  await report('?month='+month,{as:'nobody',status:403});
+  await report('?month='+month,{as:'outsider',status:403});
+  // The organization manager role has no events:read, so its report has finance sections only; the supervisor reads services.
+  const full=(await report('?month='+month)).report;
+  assert.deepEqual(full.sections,['receipts','cash']);
+  const services=(await report('?month='+month,{as:'supervisor'})).report;
+  assert.deepEqual(services.sections,['services']);
+  assert.deepEqual([services.services.count,services.services.children,services.services.adults],[2,{total:12,recorded:1,blank:1},{total:5,recorded:2,blank:0}]);
+  assert.deepEqual(full.receipts,{approved:1,approvedTotal:50000,waiting:1,rejected:0});
+  assert.deepEqual([full.cash.funds,full.cash.in,full.cash.out],[1,200000,0]);
+  const narrow=(await report('?month='+month,{as:'cash'})).report;
+  assert.deepEqual([narrow.sections,narrow.services,narrow.receipts],[['cash'],undefined,undefined]);
+  const other=(await report('?month=2020-01')).report;
+  assert.deepEqual([other.receipts.approvedTotal,other.cash.in],[0,0]);
+  assert.equal((await report('?month=2020-01',{as:'supervisor'})).report.services.count,0);
+  process.env.ABC_MSA_FINANCE_CASH='0';
+  assert.deepEqual((await report('?month='+month)).report.sections,['receipts'],'a switched-off module is left out');
+  process.env.ABC_MSA_FINANCE_CASH='1';
+  process.env.ABC_MSA_ORG_REPORTS='0';
+  await report('?month='+month,{status:503});
+});

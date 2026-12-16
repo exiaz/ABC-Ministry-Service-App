@@ -192,3 +192,11 @@ K75: tugas Beranda `loan-approval` untuk akun dengan `inventory:loans:approve`, 
 - Alasan: brief §7 meminta "Organizational activity reports" untuk Supervisor dan ringkasan operasional untuk Pemimpin. Data sumbernya sudah ada di modul 2H-c, 3C/3E/3G dan 4A/4B/4D, jadi laporan cukup membaca, tanpa model baru.
 - Keputusan yang menunggu: P8 (D1–D5). Bagian relawan dan kantor (D2/D3) menyangkut data pribadi relawan/staf, jadi ditunda sampai pengguna menjawab.
 - Titik lanjut: 5A-1 (bagian layanan, inventaris, keuangan) bisa dikerjakan di balik flag mati.
+
+## Item 13 — 5A-1 laporan aktivitas: bagian layanan, nota, kas kecil (API)
+
+- Changes: `backend/msa-org-reports.mjs` (baru), `backend/msa-route.mjs` (`reportsRoute`), `backend/msa-auth.mjs` (`api.orgReports`), `tests/msa-org-reports.test.mjs`, `tests/emulator/msa-org-reports.test.mjs`.
+- Keputusan K76 dan temuan peran `org-manager` tanpa `events:read`: lihat SPEC-5A §8.
+- Kontrak baru: `GET …/reports?month=YYYY-MM` (flag `ABC_MSA_ORG_REPORTS`, mati bawaan).
+- Verifikasi: `npm.cmd run check` 350 berkas; `npm.cmd test` 464/464; emulator nota + kas kecil + rekap + Beranda + laporan 8/8 (batas 5 menit).
+- Titik lanjut: 5A-1b bagian inventaris (baca pergerakan per pasangan barang-lokasi, tanpa indeks collection-group baru), lalu 5A-3 UI `msa-reports.html`. P1–P8 menunggu pengguna.

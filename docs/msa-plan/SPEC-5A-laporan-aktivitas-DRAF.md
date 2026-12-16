@@ -72,3 +72,11 @@ Shortcut for the first version: each section reads at most 2000 source rows for 
 | D3 | Office attendance in the report: counts only, without per-person rows. Is that enough, or does the supervisor need rows per staff member? Staff data (personal-data decision). | Counts only. Per-person rows stay in `msa-office.html#tinjau`. |
 | D4 | Should the `leader` role get a new permission `reports:organization:read` that opens every section as counts only? | Yes, because the brief gives the leader "Operational summary" and "Approved financial reporting". |
 | D5 | XLSX export of the report. | Later, after the JSON/UI version is used. |
+
+## 8. 5A-1 as built (16 December 2026)
+
+- `GET /api/stage9a/organizations/:org/reports?month=YYYY-MM`, module `backend/msa-org-reports.mjs`, flag `ABC_MSA_ORG_REPORTS`.
+- Built sections: `services` (from the 2H-c recap rows of that month: `{count,imported,byProgram:[{name,count}],children,adults}`), `receipts` (`{approved,approvedTotal,waiting,rejected}` by `purchaseDate`), `cash` (`{funds,in,out}`: ledger entries in the month with an amount above 0). The finance section of §3 is split into `receipts` and `cash` because they have different permissions.
+- K76: the source module has the last word. When its `list()` refuses with 403 (for example `events:read` without a core membership), the section is left out; any other error fails the report. A switched-off module (503) is also left out. An actor with none of the section permissions gets 403.
+- Finding: the `org-manager` role has no `events:read`, so its report has no `services` section; supervisors and staff with a core membership read it. This follows the existing role catalog; no role was changed.
+- Not built yet: `inventory` (5A-1b; needs an organization-wide movement read inside the stock module, without a new collection-group index), `volunteers`/`office` (P8 D2/D3), UI (5A-3).
