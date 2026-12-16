@@ -1,0 +1,74 @@
+# Specification 5A: organization activity report (DRAFT)
+
+Date: 16 December 2026 · Status: **DRAFT / NOT IMPLEMENTED**. Implementation waits for the user's answers to the decisions in §7 (P8).
+
+Sources: `docs/msa-plan/BRIEF.md` §7 (Supervisor/Manager "Organizational activity reports"; Leader/Advisor "Service statistics", "Volunteer participation", "Operational summary", "Approved financial reporting"), §2 ("Consolidated reporting for authorized leadership"), office attendance "Monthly reports", inventory "Monthly donation and usage reports".
+
+## 1. Goal and limits
+
+A monthly report for one organization with counts only. Each section reuses data that a module already stores; there is no new event or ledger model.
+
+- **Read only.** The report writes nothing and needs no migration.
+- **Aggregates only.** The report shows no names, contacts, dates of birth, addresses or locations of children, volunteers or staff. It shows counts and totals only.
+- **Each section has its own permission.** A section that the actor cannot read is left out of the response (`sections` lists only the sections that are present). The UI does not show an empty section as "0".
+- **Flag:** `ABC_MSA_ORG_REPORTS`, off by default. Flag off → 503. Scope: `test-*` namespace, like the other phase 3/4 modules.
+- **Month:** `?month=YYYY-MM` (same regex and Asia/Jakarta month bounds as the inventory monthly report, K58).
+
+## 2. Sections and sources
+
+| Section | Source (existing) | Content | Permission to read the section |
+| --- | --- | --- | --- |
+| `services` | `msaServiceEvents` (same read scope as `recap`, 2H-c) | Number of services held, by program; children and adults served (blank ≠ zero, like 2H-c §1); imported vs live | `events:read` at organization scope |
+| `volunteers` | Event team assignments (`event-team`, `event-division`) | Number of distinct volunteers who served in the month; number of service slots filled. **No names.** | See decision D2 |
+| `office` | Office attendance records (4D) | Working days with check-in, number of corrections and leave requests by status. **No coordinates, no per-person rows.** | `office:attendance:review`; see decision D3 |
+| `inventory` | Ledger movements (3C), loans (3G), counts (3E) | Received (purchased/donated/transferred), issued (distribute/dispose/transfer), number of loans opened and closed, lost/damaged units, stocktake variances approved | `inventory:stock:read` |
+| `finance` | Receipts (4A), petty cash (4B) | Approved receipts: count and total; receipts still waiting; petty cash in/out. Only `approved` amounts count as reported money (brief: "Approved financial reporting"). | `finance:receipts:read` (+ `finance:cash:read` for petty cash) |
+
+Shortcut for the first version: each section reads at most 2000 source rows for the month. More rows → 409 "Data terlalu banyak untuk satu bulan" (same pattern as the inventory monthly report). The upgrade is a monthly projection document, when an organization goes past that.
+
+## 3. API
+
+`GET /api/stage9a/organizations/:org/reports?month=YYYY-MM`
+
+```
+{report:{organizationId,month,generatedAt,sections:['services','inventory',...],
+  services:{held,byProgram:[{programId,name,held}],children:{total,recorded,blank},adults:{total,recorded,blank},imported},
+  volunteers:{distinct,slots},
+  office:{daysWithCheckIn,corrections:{submitted,approved,rejected},leave:{submitted,approved,rejected}},
+  inventory:{received:{purchased,donated,transferred,other},issued:{distribute,dispose,transfer,other},loans:{opened,closed,overdue},units:{lost,damaged},counts:{approved,variances}},
+  finance:{receipts:{approved,approvedTotal,waiting},cash:{in,out}}}}
+```
+
+- Amounts are integers in rupiah, the same unit as 4A/4B.
+- The `inventory` section sums movements across all items and locations in the organization, by movement type. It does not add up quantities of different units (for example kg + pieces): each type gives the number of movements and, per item unit, the quantity (`[{unit,quantity}]`).
+
+## 4. UI
+
+`msa-reports.html` (new page, the same shell as the other `msa-*` pages): a month picker, then one card per section in `sections`. 360 px first, no charts in the first version (numbers and short labels). A "Cetak" button with print CSS, like the unit labels (K70). There is no XLSX export in the first version (see D5).
+
+## 5. Work packages
+
+| Package | Content |
+| --- | --- |
+| 5A-1 | `backend/msa-org-reports.mjs` (sections `services`, `inventory`, `finance`), route and wiring, unit and emulator tests |
+| 5A-2 | Sections `office` and `volunteers` after D2/D3 |
+| 5A-3 | `msa-reports.html` + Chrome test at 360/768 px |
+| 5A-4 | Consolidated report across organizations after D1 |
+
+## 6. Acceptance criteria
+
+- Flag off → 503; invalid month (`2026-13`) → 400; an actor without any section permission → 403.
+- An actor with only `inventory:stock:read` gets only `sections:['inventory']`.
+- Services with blank child counts are counted under `blank`, not as zero.
+- Only approved receipts add to `approvedTotal`.
+- No response field contains a person's name, contact, date of birth, address or coordinates (test: a deep scan of the JSON for fixture names and coordinates).
+
+## 7. Decisions that wait for the user (P8)
+
+| ID | Question | Proposal |
+| --- | --- | --- |
+| D1 | Consolidated report across ABC Movement and the Yayasan: who may read it? | A new permission `reports:consolidated:read`, given only to roles that the user names. Not in 5A-1. |
+| D2 | Volunteer participation counts (no names): which role may see them? This is volunteer data (personal-data decision). | `volunteers:read` at organization scope; counts only. |
+| D3 | Office attendance in the report: counts only, without per-person rows. Is that enough, or does the supervisor need rows per staff member? Staff data (personal-data decision). | Counts only. Per-person rows stay in `msa-office.html#tinjau`. |
+| D4 | Should the `leader` role get a new permission `reports:organization:read` that opens every section as counts only? | Yes, because the brief gives the leader "Operational summary" and "Approved financial reporting". |
+| D5 | XLSX export of the report. | Later, after the JSON/UI version is used. |

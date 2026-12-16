@@ -30,6 +30,7 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 | P5 | Data donor (brief §8 "Donor records") | Donor bisa orang pribadi; nama/kontak donor adalah keputusan data pribadi. Laporan bulanan K57 hanya memakai sumber perolehan `donated` |
 | P6 | Branch `origin/claude/login-logistik-ux` (6 commit, 14 Des, bercabang dari `b6079bf` sebelum overhaul R0–R11) belum di-merge | Bukan pekerjaan cloud semalam (`claude/otonom-16des` dan bundle tidak ada). Isinya tumpang tindih dengan overhaul dan item 2 (`54ca75b` juga mengganti `confirm` lokasi). Merge butuh keputusan Anda: ambil sebagian, rebase, atau tutup |
 | P7 | Label QR untuk tag unit (3J) | Repo tidak punya encoder QR; dependensi runtime hanya `firebase-admin`. Pilihan: (a) setujui dependensi npm encoder QR; (b) encoder buatan sendiri tanpa dependensi (sekitar 250 baris, perlu tes vektor); (c) cetak label teks tag saja (tanpa QR). Pengguna memilih (c) "Label teks dulu" (16 Des); (a)/(b) tetap terbuka bila pemindaian dibutuhkan |
+| P8 | Laporan aktivitas organisasi (5A), D1–D5 di [SPEC-5A](../msa-plan/SPEC-5A-laporan-aktivitas-DRAF.md) §7 | D1 laporan gabungan lintas organisasi, D2 jumlah partisipasi relawan, D3 rangkuman absensi kantor (data relawan/staf: keputusan data pribadi), D4 izin `reports:organization:read` untuk Pemimpin, D5 ekspor XLSX. 5A-1 (layanan, inventaris, keuangan dengan izin yang sudah ada) tidak terblokir |
 
 ## Item 1 — 3F-2 transfer dan opname barang ber-batch
 
@@ -184,3 +185,10 @@ K75: tugas Beranda `loan-approval` untuk akun dengan `inventory:loans:approve`, 
 - Changes: `backend/msa-home-summary.mjs`, `msa-portal.js` (label), `tests/msa-home-summary.test.mjs`.
 - Verifikasi: `npm.cmd test` 463/463; `npm.cmd run check` 347 berkas; emulator Beranda + loans 4/4 (batas 5 menit). Tes Chrome portal tidak dijalankan ulang, karena hanya entri peta label yang bertambah.
 - Titik lanjut: P1–P7 menunggu pengguna. Item tidak terblokir yang tersisa di brief §7: "Missing documentation" (nota tanpa foto, terblokir P2), laporan aktivitas organisasi (perlu spesifikasi).
+
+## Item 12 — spesifikasi laporan aktivitas organisasi (5A, DRAF)
+
+- Spesifikasi: [SPEC-5A](../msa-plan/SPEC-5A-laporan-aktivitas-DRAF.md). Laporan bulanan per organisasi, hanya angka. Bagian: layanan, relawan, kantor, inventaris, keuangan. Setiap bagian memakai izin modul sumbernya, dan bagian yang tidak boleh dibaca tidak dikirim. Flag `ABC_MSA_ORG_REPORTS`.
+- Alasan: brief §7 meminta "Organizational activity reports" untuk Supervisor dan ringkasan operasional untuk Pemimpin. Data sumbernya sudah ada di modul 2H-c, 3C/3E/3G dan 4A/4B/4D, jadi laporan cukup membaca, tanpa model baru.
+- Keputusan yang menunggu: P8 (D1–D5). Bagian relawan dan kantor (D2/D3) menyangkut data pribadi relawan/staf, jadi ditunda sampai pengguna menjawab.
+- Titik lanjut: 5A-1 (bagian layanan, inventaris, keuangan) bisa dikerjakan di balik flag mati.
