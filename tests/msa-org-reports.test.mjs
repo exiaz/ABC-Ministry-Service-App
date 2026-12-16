@@ -34,3 +34,12 @@ test('5A-1: sections follow permissions and hold counts only',async()=>{
   const broken={list:async()=>{throw Object.assign(new Error('broken'),{status:500});}};
   await assert.rejects(buildOrgReport({month,can:()=>true,api:{recap:broken},monthStart,monthEnd}),/broken/);
 });
+
+test('5A-1b: inventory section passes the organization totals through and skips a switched-off report flag',async()=>{
+  const byUnit=[{unit:'buah',received:{purchased:3,donated:0,transferred:0,other:0},issued:{distribute:1,dispose:0,transfer:0,loan:0,other:0},adjustments:{in:0,out:0},loanReturns:0}];
+  const inventoryStock={list:async f=>{assert.deepEqual(f,{month});return {organizationReport:{month,pairs:2,movements:4,byUnit}};}};
+  const r=await buildOrgReport({month,can:p=>p==='inventory:stock:read',api:{inventoryStock},monthStart,monthEnd});
+  assert.deepEqual([r.sections,r.inventory],[['inventory'],{pairs:2,movements:4,byUnit}]);
+  const off={list:async()=>{throw Object.assign(new Error('off'),{status:503});}};
+  assert.deepEqual((await buildOrgReport({month,can:()=>true,api:{inventoryStock:off},monthStart,monthEnd})).sections,[]);
+});

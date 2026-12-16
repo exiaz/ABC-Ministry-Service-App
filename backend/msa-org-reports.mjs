@@ -6,7 +6,7 @@ import {authProvider} from './msa-core.mjs';
 // 5A-1: monthly organization activity report (docs/msa-plan/SPEC-5A-laporan-aktivitas-DRAF.md). Read only, counts only.
 // Each section reads through its own module's list(), so per-item authorization stays there; a section the actor may not read is left out.
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
-const SECTION_PERMISSIONS={services:'events:read',receipts:'finance:receipts:read',cash:'finance:cash:read'};
+const SECTION_PERMISSIONS={services:'events:read',receipts:'finance:receipts:read',cash:'finance:cash:read',inventory:'inventory:stock:read'};
 // shortcut: each section pages through at most 2000 source rows; past that the report fails with 409. Add a monthly projection when an organization grows past it.
 const MAX_ROWS=2000;
 const tooMany=()=>fail(409,'Data terlalu banyak untuk laporan satu bulan.');
@@ -15,8 +15,9 @@ const counted=(rows,key)=>{const values=rows.map(r=>r[key]),recorded=values.filt
 
 export async function buildOrgReport({month,can,api,monthStart,monthEnd}){
   const sections=[],report={};
-  // The source module has the last word: a 403 there (for example events:read without a core membership) leaves the section out.
-  const section=async(name,build)=>{try{report[name]=await build();sections.push(name);}catch(e){if(e.status!==403)throw e;}};
+  // The source module has the last word: a 403 there (for example events:read without a core membership, or a custodian with
+  // location-scoped stock access) or a 503 (a report flag of that module is off) leaves the section out.
+  const section=async(name,build)=>{try{report[name]=await build();sections.push(name);}catch(e){if(e.status!==403&&e.status!==503)throw e;}};
   if(can('events:read')&&api.recap)await section('services',async()=>{
     const {rows}=await api.recap.list({year:month.slice(0,4)});
     const held=rows.filter(r=>typeof r.date==='string'&&r.date.startsWith(month));
@@ -55,6 +56,10 @@ export async function buildOrgReport({month,can,api,monthStart,monthEnd}){
     }
     return {funds:funds.length,in:cashIn,out:cashOut};
   });
+  if(can('inventory:stock:read')&&api.inventoryStock)await section('inventory',async()=>{
+    const {organizationReport:{pairs,movements,byUnit}}=await api.inventoryStock.list({month});
+    return {pairs,movements,byUnit};
+  });
   return {sections,...report};
 }
 
@@ -74,7 +79,7 @@ export function createMsaOrgReports({db,root,auth,core,api,now=Date.now}){
     if(!allowed.size)fail(403,'Akses laporan organisasi ditolak.');
     // A section whose module is switched off is left out instead of failing the whole report.
     const live={};
-    for(const name of ['recap','financeReceipts','financeCash']){
+    for(const name of ['recap','financeReceipts','financeCash','inventoryStock']){
       const m=api[name];
       try{if(m){await m.enabled();live[name]={list:f=>m.list(actor,org,f)};}}catch(e){if(e.status!==503)throw e;}
     }

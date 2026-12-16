@@ -24,6 +24,19 @@ const nameValid=value=>typeof value==='string'&&value.trim().length>0&&!/[\p{Cc}
 const revisionId=revision=>String(revision).padStart(16,'0');
 const denied=()=>fail(403,'Akses stok inventaris ditolak.');
 
+// Monthly report bucket of one movement: [group, key]. Shared by the per-pair and the organization-wide report (5A-1b).
+const RECEIVED=['purchased','donated','transferred'],ISSUED=['distribute','dispose'];
+function movementKind(row){
+  if(row.direction==='in'){
+    if(row.countId)return ['adjustments','in'];
+    if(row.loanId)return ['loanReturns',null];
+    return ['received',RECEIVED.includes(row.acquisitionSource)?row.acquisitionSource:'other'];
+  }
+  if(row.countId)return ['adjustments','out'];
+  if(row.loanId)return ['issued','loan'];
+  if(row.transferId)return ['issued','transfer'];
+  return ['issued',ISSUED.includes(row.purpose)?row.purpose:'other'];
+}
 function storedMovement(doc,org,itemId,locationId){
   const row=doc?.data();
   if(row&&(row.organizationId!==org||row.itemId!==itemId||row.locationId!==locationId||
@@ -313,8 +326,40 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     });
   }
   // Monthly donation and usage report for one item at one location (brief §8). Month boundaries follow Asia/Jakarta (UTC+7, no DST).
+  // 5A-1b: organization-wide movement totals for one month, per item unit (no adding kg to pieces). Org-level inventory:stock:read only.
+  // Reads each item-location pair's own movements (single-field range on at), so no collection-group index is needed.
+  async function orgMonth(actor,org,month){
+    const start=Date.parse(month+'-01T00:00:00+07:00'),[y,m]=month.split('-').map(Number);
+    const end=Date.parse(new Date(Date.UTC(y,m,1)).toISOString().slice(0,10)+'T00:00:00+07:00');
+    return db.runTransaction(async tx=>{
+      const at=now();
+      await access(tx,actor,org,at,'inventory:stock:read');
+      // Pair presence docs have exactly itemId and locationId; markers (count-, loan-, unit-, transfer) carry more keys.
+      // shortcut: reads at most 1000 pairs and 2000 movements per report; add a monthly projection past that.
+      const presence=await tx.get(orgRef(org).collection('inventoryStockPresence').limit(1001));
+      if(presence.size>1000)fail(409,'Terlalu banyak pasangan stok untuk laporan bulanan.');
+      const pairs=presence.docs.map(doc=>doc.data()).filter(row=>Object.keys(row).length===2&&id(row.itemId)&&id(row.locationId));
+      const units=new Map();let movements=0;
+      const bucket=unit=>{if(!units.has(unit))units.set(unit,{unit,received:{purchased:0,donated:0,transferred:0,other:0},issued:{distribute:0,dispose:0,transfer:0,loan:0,other:0},adjustments:{in:0,out:0},loanReturns:0});return units.get(unit);};
+      for(const {itemId,locationId} of pairs){
+        const page=await tx.get(ledger(org,itemId,locationId).collection.where('at','>=',start).where('at','<',end).limit(2001));
+        movements+=page.size;
+        if(movements>2000)fail(409,'Terlalu banyak pergerakan bulan ini untuk satu laporan.');
+        for(const doc of page.docs){
+          const row=storedMovement(doc,org,itemId,locationId),b=bucket(row.itemSnapshot?.unit??'—'),[group,key]=movementKind(row);
+          if(group==='loanReturns')b.loanReturns+=row.quantity;else b[group][key]+=row.quantity;
+        }
+      }
+      await access(tx,actor,org,at,'inventory:stock:read');
+      return {month,pairs:pairs.length,movements,byUnit:[...units.values()].sort((p,q)=>p.unit.localeCompare(q.unit,'id'))};
+    });
+  }
   async function monthReport(actor,org,filter){
     if(process.env.ABC_MSA_INVENTORY_REPORTS!=='1')fail(503,'Laporan inventaris uji tidak aktif.');
+    if(Object.keys(filter).length===1){
+      if(!id(org)||typeof filter.month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month))fail(400,'Filter laporan inventaris tidak valid.');
+      return {organizationReport:await orgMonth(actor,org,filter.month)};
+    }
     const {itemId,locationId,month}=filter;
     if(!id(org)||!id(itemId)||!id(locationId)||Object.keys(filter).length!==3||typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))fail(400,'Filter laporan inventaris tidak valid.');
     const start=Date.parse(month+'-01T00:00:00+07:00'),[y,m]=month.split('-').map(Number);
@@ -341,16 +386,10 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       const received={purchased:0,donated:0,transferred:0,other:0},issued={distribute:0,dispose:0,transfer:0,loan:0,other:0};
       const adjustments={in:0,out:0},batches=new Map();
       let loanReturns=0,fefoExceptions=0;
+      const groups={received,issued,adjustments};
       for(const row of rows){
-        const q=row.quantity;
-        if(row.direction==='in'){
-          if(row.countId)adjustments.in+=q;
-          else if(row.loanId)loanReturns+=q;
-          else received[Object.hasOwn(received,row.acquisitionSource)?row.acquisitionSource:'other']+=q;
-        }else if(row.countId)adjustments.out+=q;
-        else if(row.loanId)issued.loan+=q;
-        else if(row.transferId)issued.transfer+=q;
-        else issued[Object.hasOwn(issued,row.purpose)?row.purpose:'other']+=q;
+        const q=row.quantity,[group,key]=movementKind(row);
+        if(group==='loanReturns')loanReturns+=q;else groups[group][key]+=q;
         if(row.fefoException===true)fefoExceptions++;
         if(row.batchId){
           const b=batches.get(row.batchId)??{batchId:row.batchId,code:row.batchCode,expiresOn:row.expiresOn,in:0,out:0};

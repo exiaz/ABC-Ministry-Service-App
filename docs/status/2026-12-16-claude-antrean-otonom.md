@@ -200,3 +200,11 @@ K75: tugas Beranda `loan-approval` untuk akun dengan `inventory:loans:approve`, 
 - Kontrak baru: `GET …/reports?month=YYYY-MM` (flag `ABC_MSA_ORG_REPORTS`, mati bawaan).
 - Verifikasi: `npm.cmd run check` 350 berkas; `npm.cmd test` 464/464; emulator nota + kas kecil + rekap + Beranda + laporan 8/8 (batas 5 menit).
 - Titik lanjut: 5A-1b bagian inventaris (baca pergerakan per pasangan barang-lokasi, tanpa indeks collection-group baru), lalu 5A-3 UI `msa-reports.html`. P1–P8 menunggu pengguna.
+
+## Item 14 — 5A-1b bagian inventaris laporan
+
+- Changes: `backend/msa-inventory-stock.mjs` (`orgMonth`, `movementKind` dipakai bersama laporan per barang), `backend/msa-org-reports.mjs` (bagian `inventory`, 503 juga melewatkan bagian), tes unit dan emulator laporan.
+- Keputusan: K77 dan rincian di SPEC-5A §8. Tanpa indeks Firestore baru.
+- Kontrak baru: `GET inventory-stock?month=YYYY-MM` (tanpa `itemId`/`locationId`) → `{organizationReport}`.
+- Verifikasi: `npm.cmd run check` 350 berkas; `npm.cmd test` 465/465; emulator laporan 2/2; regresi inventaris (batch, stok, kustodian, pinjam, opname, transfer) 16/16, setiap run di bawah 5 menit.
+- Titik lanjut: 5A-3 UI `msa-reports.html` (bulan, kartu per bagian, cetak). P1–P8 menunggu pengguna.

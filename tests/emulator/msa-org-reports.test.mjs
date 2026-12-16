@@ -71,3 +71,35 @@ test('5A-1: monthly report sections follow permissions, count approved money onl
   process.env.ABC_MSA_ORG_REPORTS='0';
   await report('?month='+month,{status:503});
 });
+
+test('5A-1b: inventory section totals movements per unit for the month, org-level readers only',async t=>{
+  for(const key of ['ABC_MSA_ORG_REPORTS','ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_REPORTS']){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t),manager=await f.account();
+  await f.putGrant('inv-manager',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  const token=(await f.signIn(manager)).token;
+  async function request(path,value,status=200){
+    const response=await f.request(path,value,token),body=await response.json();
+    assert.equal(response.status,status,path+' '+JSON.stringify(body));return body;
+  }
+  const inv=resource=>base(coreOrgA,'inventory-'+resource);
+  const hall=(await request(inv('locations'),{...meta(0),name:'Gudang Fiktif',type:'building',parentId:null,status:'active'})).id;
+  const item=fields=>request(inv('items'),{...meta(0),category:'Konsumsi',type:'consumable',tracking:'quantity',acquisitionSource:'purchased',status:'active',...fields});
+  const milk=(await item({name:'Susu Fiktif',unit:'dus'})).id,rice=(await item({name:'Beras Fiktif',unit:'kg'})).id;
+  const move=(itemId,expectedRevision,value)=>request(inv('stock'),{...meta(expectedRevision),itemId,locationId:hall,...value});
+  await move(milk,0,{direction:'in',quantity:10,acquisitionSource:'donated'});
+  await move(milk,1,{direction:'out',quantity:4});
+  await move(rice,0,{direction:'in',quantity:25,acquisitionSource:'purchased'});
+  const {report}=await request(base(coreOrgA,'reports')+'?month='+month);
+  assert.deepEqual(report.sections,['inventory']);
+  assert.deepEqual([report.inventory.pairs,report.inventory.movements],[2,3]);
+  const byUnit=Object.fromEntries(report.inventory.byUnit.map(u=>[u.unit,u]));
+  assert.deepEqual([byUnit.dus.received.donated,byUnit.dus.issued.other,byUnit.kg.received.purchased],[10,4,25],'kg and dus are never added together');
+  assert.equal((await request(base(coreOrgA,'reports')+'?month=2020-01')).report.inventory.movements,0);
+  // The direct stock filter is org-level and validated like the per-pair report.
+  await request(inv('stock')+'?month=2026-13',undefined,400);
+  process.env.ABC_MSA_INVENTORY_REPORTS='0';
+  assert.deepEqual((await request(base(coreOrgA,'reports')+'?month='+month)).report.sections,[],'the inventory report flag off leaves the section out');
+});
