@@ -423,7 +423,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   }
   const transfers=createInventoryTransfers({db,root,now,orgRef,enabled,access,activePair,appendMovement,batchAt,planBatchChange});
   const counts=createInventoryCounts({db,root,now,orgRef,enabled,access:accessAt,activePair,activePath,validateLocation,readLedger,planMovement,batchAt,planBatchChange});
-  const loans=createInventoryLoans({db,root,now,orgRef,enabled,access:accessAt,activePair,appendMovement});
   const units=createInventoryUnits({db,root,now,orgRef,enabled,access:accessAt,validateLocation,activePath});
+  const loans=createInventoryLoans({db,root,now,orgRef,enabled,access:accessAt,activePair,appendMovement,units});
   return {enabled,list,create,transfers,counts,loans,units};
 }

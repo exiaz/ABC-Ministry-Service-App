@@ -82,3 +82,55 @@ test('3J-1: register, unique tags, move, condition, retire, archive guard, custo
   delete process.env.ABC_MSA_INVENTORY_UNITS;
   await request({path:'?locationId='+hall,status:503});
 });
+
+test('3J-2: per-unit loan checkout and inspected return update each unit without stock movements',async t=>{
+  for(const key of [...flags,'ABC_MSA_INVENTORY_LOANS']){
+    const prior=process.env[key];
+    process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t);
+  const borrowerAccount=await f.account(),staffAccount=await f.account();
+  await f.putGrant('borrower',borrowerAccount.uid,'org-manager',f.orgScope(coreOrgA));
+  await f.putGrant('staff',staffAccount.uid,'org-manager',f.orgScope(coreOrgA));
+  const borrower=(await f.signIn(borrowerAccount)).token,staff=(await f.signIn(staffAccount)).token;
+  async function request({resource='units',path='',value,token=staff,status=200}={}){
+    const response=await f.request(base(resource)+path,value,token),body=await response.json();
+    assert.equal(response.status,status,resource+path+' '+JSON.stringify(body));
+    return body;
+  }
+  const hall=(await request({resource:'locations',value:{...place('Aula Fiktif'),...meta(0)}})).id;
+  const itemId=(await request({resource:'items',value:{...projector,...meta(0)}})).id;
+  const unit=async tag=>(await request({value:{...meta(0),itemId,locationId:hall,condition:'good',tag}})).id;
+  const [a,b,c]=[await unit('PRJ-A'),await unit('PRJ-B'),await unit('PRJ-C')];
+  const ask=(value,status)=>request({resource:'loans',value:{...meta(0),itemId,locationId:hall,dueOn:'2027-01-10',...value},token:borrower,status});
+  await ask({quantity:2,unitIds:[a]},400);
+  await ask({quantity:2,unitIds:[a,a]},400);
+  await ask({quantity:1},409);
+  await ask({quantity:1,unitIds:['unit-fiktif-tidak-ada']},404);
+  const loan=await ask({quantity:2,unitIds:[b,a]});
+  const step=(revision,value,token=staff,status)=>request({resource:'loans',path:'/'+loan.id,value:{...meta(revision),...value},token,status});
+  await step(1,{action:'approve'});
+  // Another unit is damaged before release; a damaged unit cannot go out, so the loan uses good units only.
+  await request({path:'/'+c,value:{...meta(1),action:'condition',condition:'damaged'}});
+  await step(2,{action:'checkout'});
+  const unitOf=id=>request({path:'?unitId='+id});
+  assert.equal((await unitOf(a)).unit.loanId,loan.id);
+  await request({path:'/'+a,value:{...meta(2),action:'move',locationId:hall},status:409});
+  await request({path:'/'+a,value:{...meta(2),action:'retire'},status:409});
+  const stock=await f.request(base('stock')+'?itemId='+itemId+'&locationId='+hall,undefined,staff);
+  assert.equal(stock.status,409,'individual items stay out of the quantity ledger');
+  await step(3,{action:'return',good:1,damaged:0,lost:0},staff,400);
+  await step(3,{action:'return',good:1,damaged:0,lost:0,unitResults:{[a]:'damaged'}},staff,400);
+  await step(3,{action:'return',good:0,damaged:0,lost:1,unitResults:{[c]:'lost'}},staff,409);
+  const partial=await step(3,{action:'return',good:0,damaged:1,lost:0,unitResults:{[a]:'damaged'}});
+  assert.deepEqual([partial.status,partial.outstanding],['checked_out',1]);
+  const closed=await step(4,{action:'return',good:0,damaged:0,lost:1,unitResults:{[b]:'lost'}});
+  assert.equal(closed.status,'closed');
+  const [ua,ub]=[(await unitOf(a)),(await unitOf(b))];
+  assert.deepEqual([ua.unit.loanId,ua.unit.condition,ua.unit.status],[undefined,'damaged','active']);
+  assert.deepEqual([ub.unit.loanId,ub.unit.status],[undefined,'lost']);
+  assert.deepEqual(ub.history.slice(0,2).map(row=>[row.action,row.outcome??null]),[['loan-return','lost'],['loan-checkout',null]]);
+  // A lost unit no longer keeps the location from being archived; the damaged one still does.
+  assert.deepEqual((await request({path:'?locationId='+hall})).units.filter(row=>row.status==='active').map(row=>row.tag).sort(),['PRJ-A','PRJ-C']);
+});

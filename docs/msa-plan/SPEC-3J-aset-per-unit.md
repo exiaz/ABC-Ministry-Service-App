@@ -24,3 +24,14 @@ Ditetapkan orkestrator Claude pada 16 Desember 2026 dalam sesi kerja mandiri. Pa
 - Lokasi dengan unit aktif tidak bisa diarsipkan; setelah unit dipensiunkan bisa.
 - Kustodian lokasi A bisa mendaftarkan unit di A tetapi tidak bisa memindahkan ke lokasi B di luar penugasannya.
 - Flag mati → 503.
+
+## 3J-2 — Peminjaman per unit (16 Desember 2026)
+
+| ID | Keputusan | Alasan |
+| --- | --- | --- |
+| K65 | Peminjaman barang `individual` memuat `unitIds` (1–20 unit berbeda); `quantity` wajib sama dengan jumlah unit. Pengajuan menyimpan salinan tag (`unitTags`). Butuh flag `ABC_MSA_INVENTORY_UNITS` dan `ABC_MSA_INVENTORY_LOANS`. | Peminjam memilih unit yang nyata; tag tetap terbaca di kartu walau unit berubah. |
+| K66 | Pinjam per unit tidak menulis pergerakan buku besar jumlah. Keluarkan menandai setiap unit dengan `loanId` (unit harus aktif, di lokasi pinjaman, bebas, kondisi baik). Unit yang dipinjam tidak bisa dipindah, diubah kondisinya, atau dipensiunkan. | Registri unit adalah sumber kebenaran barang `individual` (K60). |
+| K67 | Pengembalian per unit wajib `unitResults` `{unitId: good|damaged|lost}` yang cocok dengan jumlah `good/damaged/lost`. `good`/`damaged` → unit kembali aktif dengan kondisi itu; `lost` → status unit `lost` dan marker lokasinya dihapus. Pengembalian boleh bertahap; hasil disimpan di pinjaman (`unitResults`). | Brief meminta Return → Inspection → Available/Maintenance per barang; kondisi rusak kini tercatat per unit. |
+| K68 | Riwayat unit mencatat `loan-checkout` dan `loan-return` (dengan `loanId`, hasil dan kondisi sebelumnya). "Terakhir dipakai oleh" tetap diturunkan dari peminjaman 3G. | Jejak audit per unit tanpa duplikasi data peminjam. |
+
+Kontrak: `POST inventory-loans` field opsional `unitIds`; `POST inventory-loans/:id` (`return`) field opsional `unitResults`; dokumen pinjaman: `unitIds`, `unitTags`, `unitResults`; status unit baru `lost`; field unit `loanId`.

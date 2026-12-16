@@ -345,6 +345,25 @@ function batchPicker(form,location){
 const batchText=b=>b?.batchCode??b?.code?' · batch '+(b.batchCode??b.code):'';
 const locationOptions=()=>[['','Pilih lokasi…'],...activeLocations().map(l=>[l.id,pathOf(l)])];
 const itemOptions=durable=>[['','Pilih barang…'],...plainItems(durable).map(i=>[i.id,i.name+' ('+i.unit+')'])];
+// 3J-2: loans also list durable items tracked per unit; those pick free units in good condition instead of a quantity.
+const loanItemOptions=()=>[...itemOptions(true),...items.filter(i=>i.status==='active'&&i.type==='durable'&&i.tracking==='individual').map(i=>[i.id,i.name+' (per unit)'])];
+function unitPicker(form){
+  const box=form.querySelector('.inv-units'),qtyBox=form.querySelector('#ln-qty').closest('.ui-field');let ask=0;
+  const sync=async()=>{
+    const i=items.find(x=>x.id===form.itemId.value),perUnit=i?.tracking==='individual',place=form.locationId.value,mine=++ask;
+    box.hidden=!perUnit;qtyBox.hidden=perUnit;form.quantity.disabled=perUnit;
+    if(!perUnit)return;
+    box.innerHTML='<p class="ptn-text">'+(place?'Memuat unit…':'Pilih lokasi dulu.')+'</p>';
+    if(!place)return;
+    const rows=await loadUnits(place);
+    if(mine!==ask)return;
+    const free=(rows??[]).filter(u=>u.itemId===i.id&&u.status==='active'&&!u.loanId&&u.condition==='good');
+    box.innerHTML='<fieldset class="ui-field"><legend class="ui-field__label">Unit yang dipinjam</legend>'+(free.length?free.map(u=>'<label class="ui-check-label inv-check"><input type="checkbox" class="ui-check" name="unitIds" value="'+uiEsc(u.id)+'"> '+uiEsc(u.tag+(u.serial?' · '+u.serial:''))+'</label>').join(''):'<p class="ptn-text">'+(rows?'Tidak ada unit baik yang tersedia di lokasi ini.':'Unit tidak dapat dimuat.')+'</p>')+'</fieldset>';
+  };
+  form.itemId.addEventListener('change',sync);form.locationId.addEventListener('change',sync);sync();
+}
+const checkedUnits=()=>[...document.querySelectorAll('dialog input[name=unitIds]:checked')].map(x=>x.value);
+const OUTCOME={good:'Kembali baik',damaged:'Kembali rusak',lost:'Hilang'};
 const qty=(id,name='quantity',label='Jumlah',min=1)=>field(label,id,'<input id="'+id+'" name="'+name+'" class="ui-input" type="number" inputmode="numeric" min="'+min+'" step="1" required value="'+(min?'':'0')+'">');
 const act=(flow,id,label,primary)=>'<button type="button" class="ui-btn '+(primary?'ui-btn--primary':'ui-btn--gray')+'" data-flow="'+flow+'" data-id="'+uiEsc(id)+'">'+uiEsc(label)+'</button>';
 function transferCard(t){
@@ -367,6 +386,7 @@ function loanCard(l){
   const back=l.good+l.damaged+l.lost;
   return '<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(nameOf(l.itemId))+' · '+l.quantity+' '+uiEsc(unitOf(l.itemId))+'</strong>'+statusBadge(l.status)+'</span>'
     +'<span class="ptn-card__meta">'+uiEsc(placeOf(l.locationId)+' · kembali paling lambat '+dateText(l.dueOn))+'</span>'
+    +(l.unitTags?'<span class="ptn-card__meta">'+uiEsc('Unit: '+l.unitIds.map(u=>(l.unitTags[u]??u)+(l.unitResults?.[u]?' ('+OUTCOME[l.unitResults[u]].toLowerCase()+')':'')).join(', '))+'</span>':'')
     +(back?'<span class="ptn-card__meta">Kembali baik '+l.good+' · rusak '+l.damaged+' · hilang '+l.lost+'</span>':'')
     +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
 }
@@ -401,13 +421,23 @@ function flowAction(kind,id){
     case 'count-cancel':if(!c)return;return sheet('Batalkan opname','Batalkan opname',step('counts',c,'cancel',none),'','Stok tidak berubah.');
     case 'count-approve':if(!c)return;return sheet('Setujui opname','Setujui',step('counts',c,'approve',none),'','Selisih dicatat sebagai penyesuaian stok. Jika stok bergerak setelah dihitung, persetujuan ditolak dan barang perlu dihitung ulang.');
     case 'count-reject':if(!c)return;return sheet('Tolak opname','Tolak',step('counts',c,'reject',none),'','Stok tidak berubah.');
-    case 'loan-add':return sheet('Ajukan pinjaman','Kirim pengajuan',v=>post(base('loans'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:v.locationId,quantity:Number(v.quantity),dueOn:v.dueOn}),
-      field('Barang','ln-item',select('ln-item','itemId',itemOptions(true)))+field('Lokasi','ln-loc',select('ln-loc','locationId',locationOptions()))+qty('ln-qty')+field('Kembali paling lambat','ln-due','<input id="ln-due" name="dueOn" class="ui-input" type="date" required>'));
+    case 'loan-add':return openSheet({title:'Ajukan pinjaman',label:'Kirim pengajuan',send:v=>{
+        const unitIds=items.find(x=>x.id===v.itemId)?.tracking==='individual'?checkedUnits():null;
+        return post(base('loans'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:v.locationId,dueOn:v.dueOn,...(unitIds?{unitIds,quantity:unitIds.length}:{quantity:Number(v.quantity)})});},
+      fields:field('Barang','ln-item',select('ln-item','itemId',loanItemOptions()))+field('Lokasi','ln-loc',select('ln-loc','locationId',locationOptions()))+qty('ln-qty')+'<div class="inv-units" hidden></div>'+field('Kembali paling lambat','ln-due','<input id="ln-due" name="dueOn" class="ui-input" type="date" required>'),
+      setup:unitPicker});
     case 'loan-approve':if(!l)return;return sheet('Setujui pinjaman','Setujui',step('loans',l,'approve',none),'','Peminjam tidak dapat menyetujui pinjamannya sendiri.');
     case 'loan-reject':if(!l)return;return sheet('Tolak pinjaman','Tolak',step('loans',l,'reject',none));
     case 'loan-cancel':if(!l)return;return sheet('Batalkan pinjaman','Batalkan pinjaman',step('loans',l,'cancel',none),'','Hanya peminjam yang dapat membatalkan.');
     case 'loan-checkout':if(!l)return;return sheet('Keluarkan barang','Keluarkan',step('loans',l,'checkout',none),'','Stok di lokasi berkurang sekarang.');
-    case 'loan-return':if(!l)return;return sheet('Terima kembali dan periksa','Simpan pemeriksaan',step('loans',l,'return',v=>({good:Number(v.good),damaged:Number(v.damaged),lost:Number(v.lost)})),
+    case 'loan-return':if(!l)return;if(l.unitIds){
+      const out=l.unitIds.filter(u=>!l.unitResults?.[u]);
+      return openSheet({title:'Terima kembali dan periksa',label:'Simpan pemeriksaan',fields:out.map((u,n)=>field(uiEsc(l.unitTags?.[u]??u),'ln-u'+n,select('ln-u'+n,'unit-'+u,[['','Belum kembali'],...Object.entries(OUTCOME)],'',' data-unit="'+uiEsc(u)+'"').replace(' required',''))).join(''),
+        text:'Pilih hasil untuk setiap unit yang kembali. Unit rusak kembali ke lokasi dengan kondisi Rusak; unit hilang tidak lagi aktif.',
+        send:v=>{const unitResults=Object.fromEntries(out.map(u=>[u,v['unit-'+u]]).filter(([,r])=>r));const n=k=>Object.values(unitResults).filter(r=>r===k).length;
+          return step('loans',l,'return',()=>({good:n('good'),damaged:n('damaged'),lost:n('lost'),unitResults}))(v);}});
+    }
+    return sheet('Terima kembali dan periksa','Simpan pemeriksaan',step('loans',l,'return',v=>({good:Number(v.good),damaged:Number(v.damaged),lost:Number(v.lost)})),
       qty('ln-good','good','Kembali baik',0)+qty('ln-dmg','damaged','Kembali rusak',0)+qty('ln-lost','lost','Hilang',0),'Belum kembali: '+(l.quantity-l.good-l.damaged-l.lost)+'. Barang baik dan rusak kembali ke stok; yang hilang tidak.');
   }
 }

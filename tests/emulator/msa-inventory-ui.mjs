@@ -298,3 +298,53 @@ test('3J-1 Chrome: register a unit at a location, move it, and hide the section 
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });
+
+test('3J-2 Chrome: request a per-unit loan by ticking units and inspect the return per unit',{timeout:240000},async t=>{
+  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_UNITS','ABC_MSA_INVENTORY_LOANS']){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t),borrower=await f.account(),staff=await f.account();
+  for(const [name,account] of [['ln-b',borrower],['ln-s',staff]]){
+    await f.root.collection('msaAccounts').doc(account.uid).update({category:'staff'});
+    await f.putGrant(name,account.uid,'org-manager',f.orgScope(coreOrgA));
+  }
+  const token=(await f.signIn(staff)).token;
+  const post=async(path,value)=>{const r=await f.request(path,value,token);assert.equal(r.status,200,path+' '+await r.clone().text());return r.json();};
+  const base=resource=>'/api/stage9a/organizations/'+coreOrgA+'/inventory-'+resource;
+  const hall=await post(base('locations'),body({name:'Aula Fiktif',type:'building',parentId:null,status:'active'}));
+  const projector=await post(base('items'),body({name:'Proyektor Fiktif',category:'Multimedia',type:'durable',unit:'buah',tracking:'individual',acquisitionSource:'donated',status:'active'}));
+  const unit=await post(base('units'),body({itemId:projector.id,locationId:hall.id,tag:'PRJ-001',condition:'good'}));
+  const login=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return l.cookie;};
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  try{
+    const open=async account=>{const cookie=await login(account);const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});
+      await context.addCookies([{name:cookie.split('=')[0],value:cookie.slice(cookie.indexOf('=')+1),url:f.portalBase}]);const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));return {page,errors};};
+    const submit=async(page,reason)=>{await page.locator('dialog #inv-reason').fill(reason);await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached',timeout:30000});};
+    const waitText=(page,pattern)=>page.waitForFunction(source=>new RegExp(source).test(document.querySelector('#inv-panel').innerText),pattern.source,{timeout:30000});
+    const b=await open(borrower);
+    await b.page.goto(f.portalBase+'/msa-inventory.html#pinjam');await b.page.waitForSelector('#inv-panel .ptn-tools',{timeout:30000});
+    await b.page.locator('[data-flow=loan-add]').click();
+    await b.page.locator('dialog #ln-item').selectOption(projector.id);await b.page.locator('dialog #ln-loc').selectOption(hall.id);
+    await b.page.locator('dialog input[name=unitIds][value="'+unit.id+'"]').check({timeout:30000});
+    assert.equal(await b.page.locator('dialog #ln-qty').isHidden(),true,'quantity is hidden for per-unit items');
+    await b.page.locator('dialog #ln-due').fill('2027-01-10');
+    await submit(b.page,'Pinjam proyektor untuk pelayanan fiktif');await waitText(b.page,/Unit: PRJ-001/);
+    const loan=(await (await f.request(base('loans'),undefined,token)).json()).loans[0];
+    assert.deepEqual([loan.quantity,loan.unitIds,loan.unitTags[unit.id]],[1,[unit.id],'PRJ-001']);
+    await post(base('loans')+'/'+loan.id,body({expectedRevision:1,action:'approve'}));
+    await post(base('loans')+'/'+loan.id,body({expectedRevision:2,action:'checkout'}));
+    const s=await open(staff);
+    await s.page.goto(f.portalBase+'/msa-inventory.html#pinjam');await s.page.waitForSelector('[data-flow=loan-return]',{timeout:30000});
+    await s.page.locator('[data-flow=loan-return]').click();
+    await s.page.locator('dialog select[data-unit="'+unit.id+'"]').selectOption('damaged');
+    await submit(s.page,'Lensa tergores, kembali rusak');await waitText(s.page,/PRJ-001 \(kembali rusak\)/);
+    for(const [width,height] of [[360,800],[768,1024]]){
+      await s.page.setViewportSize({width,height});
+      assert.equal(await s.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'unit loan: horizontal overflow at '+width+' px');
+    }
+    const back=await (await f.request(base('units')+'?unitId='+unit.id,undefined,token)).json();
+    assert.deepEqual([back.unit.condition,back.unit.loanId],['damaged',undefined]);
+    assert.deepEqual([b.errors,s.errors],[[],[]]);
+  }finally{await browser.close();}
+});

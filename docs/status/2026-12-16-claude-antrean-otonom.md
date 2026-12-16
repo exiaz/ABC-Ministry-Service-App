@@ -122,3 +122,11 @@ Keputusan K60–K64: lihat [SPEC-3J](../msa-plan/SPEC-3J-aset-per-unit.md) dan l
   3. Cetak label QR berisi tag (UI saja; tanpa dependensi baru: cek dulu apakah ada encoder QR di repo, kalau tidak ada catat sebagai keputusan "tambah dependensi" yang menunggu pengguna).
 - Item lain yang tidak terblokir: tugas Beranda untuk pinjaman terlambat (`inventory:loans:release`), ringkasan supervisor "Pending inventory/finance items" (brief §10).
 - Keputusan yang menunggu tetap P1–P6 (tabel di atas).
+
+## Item 7 — 3J-2 peminjaman per unit
+
+Keputusan K65–K68: lihat [SPEC-3J](../msa-plan/SPEC-3J-aset-per-unit.md) bagian 3J-2.
+
+- Changes: `backend/msa-inventory-units.mjs` (`planLoan`, status `lost`, unit dipinjam terkunci), `backend/msa-inventory-loans.mjs` (`unitIds`, `unitResults`, tanpa pergerakan stok untuk pinjam per unit), `backend/msa-inventory-stock.mjs` (urutan pembuatan modul), `msa-inventory.js` (pilihan unit berupa kotak centang di formulir pinjam, pemeriksaan per unit saat kembali, tag unit di kartu pinjaman).
+- Kontrak yang berubah: lihat SPEC-3J. Elemen UI baru: `.inv-units`, `input[name=unitIds]`, `select[data-unit]` di sheet pengembalian.
+- Verifikasi: emulator unit (3J-1 + 3J-2), loans, custodian 5/5; Chrome 3J-2 1/1; `npm.cmd run check` 347 berkas; `npm.cmd test` 461/461. Regresi inventaris lengkap (11 berkas emulator + Chrome) 29/29.

@@ -28,12 +28,13 @@ function validateInput(key,value){
 
 function validateStored(row,org,key){
   if(row&&(row.id!==key||row.organizationId!==org||!validId(row.itemId)||!validId(row.locationId)||!validTag(row.tag)||
-    !validSerial(row.serial)||!conditions.includes(row.condition)||!['active','retired'].includes(row.status)||!positive(row.revision)))fail(409,'Data unit tidak konsisten.');
+    !validSerial(row.serial)||!conditions.includes(row.condition)||!['active','retired','lost'].includes(row.status)||!positive(row.revision)||
+    (row.loanId!==undefined&&(!validId(row.loanId)||row.status!=='active'))))fail(409,'Data unit tidak konsisten.');
   return row;
 }
 
-const view=({id,organizationId,itemId,locationId,tag,serial,condition,status,revision,itemSnapshot,locationPath,createdAt,updatedAt})=>
-  ({id,organizationId,itemId,locationId,tag,serial,condition,status,revision,itemSnapshot,locationPath,createdAt,updatedAt});
+const view=({id,organizationId,itemId,locationId,tag,serial,condition,status,loanId,revision,itemSnapshot,locationPath,createdAt,updatedAt})=>
+  ({id,organizationId,itemId,locationId,tag,serial,condition,status,...(loanId?{loanId}:{}),revision,itemSnapshot,locationPath,createdAt,updatedAt});
 
 export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,access,validateLocation,activePath}){
   function enabled(){
@@ -91,7 +92,8 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
       }else{
         if(!old)fail(404,'Unit tidak ditemukan.');
         if(old.revision!==value.expectedRevision)fail(409,'Unit sudah berubah. Muat ulang sebelum mencoba lagi.');
-        if(old.status!=='active')fail(409,'Unit sudah dipensiunkan.');
+        if(old.status!=='active')fail(409,'Unit sudah dipensiunkan atau hilang.');
+        if(old.loanId)fail(409,'Unit sedang dipinjam.');
         next={...old};
         if(action==='move'){
           if(value.locationId===old.locationId)fail(409,'Unit sudah berada di lokasi itu.');
@@ -153,5 +155,38 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
       return {units:docs.map(doc=>view(validateStored(doc.data(),org,doc.id))),nextCursor};
     });
   }
-  return {enabled,list,create:(actor,org,value)=>mutate(actor,org,undefined,value),save:mutate};
+  // 3J-2 (K65-K68): read phase for a per-unit loan step inside the loan transaction; returns a write closure.
+  // action request/approve: units exist, are active and at the loan location; checkout: also free and in good condition;
+  // return: results {unitId: good|damaged|lost} for units out on this loan.
+  async function planLoan(tx,org,{itemId,locationId,unitIds,loanId,action,results,actorUid,at,reason}){
+    enabled();
+    const item=(await tx.get(orgRef(org).collection('inventoryItems').doc(itemId))).data();
+    if(action!=='return'&&(!item||item.organizationId!==org||item.status!=='active'||item.type!=='durable'||item.tracking!=='individual'))fail(409,'Unit hanya untuk barang tahan lama aktif yang dicatat per unit.');
+    if(action!=='return')await activeLocation(tx,org,locationId);
+    const ids=action==='return'?Object.keys(results):unitIds;
+    const refs=ids.map(id=>units(org).doc(id)),rows=(await tx.getAll(...refs)).map((doc,i)=>validateStored(doc.data(),org,ids[i]));
+    rows.forEach(row=>{
+      if(!row||row.itemId!==itemId)fail(404,'Unit tidak ditemukan untuk barang ini.');
+      if(action==='return'){if(row.loanId!==loanId)fail(409,'Unit tidak sedang dipinjam lewat peminjaman ini.');return;}
+      if(row.status!=='active'||row.locationId!==locationId)fail(409,'Unit tidak aktif atau tidak berada di lokasi peminjaman.');
+      if(action==='checkout'&&(row.loanId||row.condition!=='good'))fail(409,'Unit sedang dipinjam atau tidak dalam kondisi baik.');
+    });
+    return {rows,write(){
+      if(action!=='checkout'&&action!=='return')return;
+      rows.forEach((row,i)=>{
+        const next={...row,revision:row.revision+1,updatedAt:at},event={action:'loan-'+action,actorUid,at,reason,loanId};
+        if(action==='checkout')next.loanId=loanId;
+        else{
+          delete next.loanId;
+          const outcome=results[row.id];
+          if(outcome==='lost'){next.status='lost';tx.delete(marker(org,row.id));}
+          else next.condition=outcome;
+          Object.assign(event,{outcome,fromCondition:row.condition});
+        }
+        tx.set(refs[i],next);
+        tx.create(refs[i].collection('history').doc(String(next.revision)),{...event,revision:next.revision,status:next.status,condition:next.condition});
+      });
+    }};
+  }
+  return {enabled,list,planLoan,create:(actor,org,value)=>mutate(actor,org,undefined,value),save:mutate};
 }
