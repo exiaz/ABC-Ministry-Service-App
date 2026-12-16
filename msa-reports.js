@@ -1,0 +1,70 @@
+import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+
+// 5A-3: monthly organization activity report (API 5A-1/5A-1b). Counts only; the server leaves out each section
+// the account may not read, so the page shows only the sections it receives. Style: ptn-* (msa-partners.css) + msa-reports.css.
+const root=document.getElementById('partners-root');
+let org='',month=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()).slice(0,7),report=null,error='',seq=0;
+const num=n=>new Intl.NumberFormat('id-ID').format(n??0);
+const rupiah=n=>'Rp '+num(n);
+const monthText=m=>new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'}).format(new Date(m+'-15T00:00:00+07:00'));
+const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Laporan organisasi</h1><p>Ringkasan bulanan, hanya angka</p></div></header>';
+const stateHtml=(title,text,alert=false)=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p></div>';
+const rows=list=>'<dl class="rp-list">'+list.filter(([,v])=>v!==null).map(([k,v])=>'<div class="rp-row"><dt>'+uiEsc(k)+'</dt><dd>'+uiEsc(v)+'</dd></div>').join('')+'</dl>';
+const card=(id,title,body)=>'<section class="ptn-section rp-card" aria-labelledby="rp-h-'+id+'" data-section="'+id+'"><h2 id="rp-h-'+id+'">'+uiEsc(title)+'</h2>'+body+'</section>';
+// Blank is not zero (2H-c): show how many services have no count yet.
+const served=c=>num(c.total)+(c.blank?' ('+num(c.blank)+' pelayanan belum diisi)':'');
+
+function sections(r){
+  const out=[];
+  if(r.services){const s=r.services;
+    out.push(card('services','Pelayanan',rows([['Jumlah pelayanan',num(s.count)],['Dari impor riwayat',s.imported?num(s.imported):null],['Anak terlayani',served(s.children)],['Dewasa terlayani',served(s.adults)]])
+      +(s.byProgram.length?'<h3 class="rp-sub">Per program</h3>'+rows(s.byProgram.map(p=>[p.name??'Tanpa program',num(p.count)])):'')));}
+  if(r.receipts){const n=r.receipts;
+    out.push(card('receipts','Nota pembelian',rows([['Disetujui',num(n.approved)],['Total disetujui',rupiah(n.approvedTotal)],['Masih diproses',num(n.waiting)],['Ditolak',num(n.rejected)]])
+      +'<p class="ptn-text">Hanya nota yang disetujui yang dihitung sebagai pengeluaran.</p>'));}
+  if(r.cash){const c=r.cash;
+    out.push(card('cash','Kas kecil',rows([['Jumlah dana',num(c.funds)],['Uang masuk',rupiah(c.in)],['Uang keluar',rupiah(c.out)]])));}
+  if(r.inventory){const v=r.inventory;
+    const units=v.byUnit.map(u=>'<h3 class="rp-sub">'+uiEsc('Satuan '+u.unit)+'</h3>'+rows([
+      ['Masuk: dibeli',num(u.received.purchased)],['Masuk: donasi',num(u.received.donated)],['Masuk: transfer',num(u.received.transferred)],['Masuk: lainnya',u.received.other?num(u.received.other):null],
+      ['Keluar: dibagikan',num(u.issued.distribute)],['Keluar: dimusnahkan',num(u.issued.dispose)],['Keluar: transfer',num(u.issued.transfer)],['Keluar: dipinjam',num(u.issued.loan)],['Keluar: lainnya',u.issued.other?num(u.issued.other):null],
+      ['Kembali dari pinjaman',num(u.loanReturns)],['Penyesuaian opname (+/−)',num(u.adjustments.in)+' / '+num(u.adjustments.out)]])).join('');
+    out.push(card('inventory','Inventaris',rows([['Pergerakan',num(v.movements)]])+(units||'<p class="ptn-text">Tidak ada pergerakan barang bulan ini.</p>')
+      +'<p class="ptn-text">Jumlah dijumlahkan per satuan; satuan yang berbeda tidak digabung.</p>'));}
+  return out;
+}
+function render(){
+  root.removeAttribute('aria-busy');
+  const tools='<form class="ptn-tools rp-tools" id="rp-form"><div class="ui-field"><label class="ui-field__label" for="rp-month">Bulan</label><input id="rp-month" name="month" class="ui-input" type="month" required value="'+uiEsc(month)+'"></div>'
+    +'<button type="submit" class="ui-btn ui-btn--secondary">Tampilkan</button>'+(report?.sections?.length?'<button type="button" class="ui-btn ui-btn--gray" data-act="print">Cetak</button>':'')+'</form>';
+  let body;
+  if(error)body=stateHtml('Laporan belum dapat dimuat',error,true);
+  else if(!report)body='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat laporan…</p></div>';
+  else if(!report.sections.length)body=stateHtml('Tidak ada bagian yang dapat ditampilkan','Modul sumber laporan belum aktif atau akun Anda tidak punya izin membaca bagian mana pun.');
+  else body='<p class="ptn-text rp-period">'+uiEsc(monthText(report.month))+'</p><div class="rp-grid">'+sections(report).join('')+'</div>';
+  root.innerHTML=head()+tools+'<div id="rp-body" aria-live="polite">'+body+'</div>';
+}
+async function load(){
+  const mine=++seq;report=null;error='';render();
+  try{
+    const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(org)+'/reports?month='+encodeURIComponent(month),{signal:AbortSignal.timeout(20000)});
+    let data=null;try{data=await response.json();}catch{/* Badan bukan JSON. */}
+    if(mine!==seq)return;
+    if(response.ok&&Array.isArray(data?.report?.sections))report=data.report;
+    else error=response.status===403?'Akun Anda tidak punya izin membaca laporan organisasi ini.':response.status===503?'Laporan organisasi belum aktif di server ini.':data?.error??'Coba lagi beberapa saat lagi.';
+  }catch{if(mine===seq)error='Koneksi terputus. Coba lagi.';}
+  if(mine===seq)render();
+}
+root.addEventListener('submit',e=>{
+  if(e.target.id!=='rp-form')return;
+  e.preventDefault();
+  const value=e.target.month.value;
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return;
+  month=value;void load();
+});
+root.addEventListener('click',e=>{if(e.target.closest('[data-act=print]'))window.print();});
+void resumeMsaSession(async()=>{
+  org=msaActiveOrganization()?.id??'';
+  if(!org){root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Organisasi belum dipilih','Pilih organisasi di bagian atas halaman, lalu muat ulang.',true);return;}
+  await load();
+},{onDenied:()=>{root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Halaman ini tidak dapat Anda buka','Masuk dengan akun yang punya izin laporan.',true);}});

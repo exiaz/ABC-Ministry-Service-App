@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {authzFixture,coreOrgA} from './msa-authz-fixture.mjs';
+const require=createRequire(import.meta.url);let chromium;
+try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
+
+// 5A-3 Chrome evidence: organization report page at 360 and 768 px, fictional data only.
+const body=(patch={})=>({requestId:randomUUID(),expectedRevision:0,reason:'Data fiktif untuk uji laporan',confirmed:true,...patch});
+const month=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()).slice(0,7);
+
+test('5A-3 Chrome: report page shows only the sections the API returns, changes month, prints and has no overflow',{timeout:240000},async t=>{
+  for(const key of ['ABC_MSA_ORG_REPORTS','ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_REPORTS','ABC_MSA_FINANCE_CASH']){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t),manager=await f.account();
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
+  await f.putGrant('rp-manager',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  const token=(await f.signIn(manager)).token;
+  const post=async(path,value)=>{const r=await f.request(path,value,token);assert.equal(r.status,200,path+' '+await r.clone().text());return r.json();};
+  const base=resource=>'/api/stage9a/organizations/'+coreOrgA+'/'+resource;
+  const hall=await post(base('inventory-locations'),body({name:'Gudang Fiktif',type:'building',parentId:null,status:'active'}));
+  const rice=await post(base('inventory-items'),body({name:'Beras Fiktif',category:'Konsumsi',type:'consumable',unit:'kg',tracking:'quantity',acquisitionSource:'donated',status:'active'}));
+  await post(base('inventory-stock'),body({itemId:rice.id,locationId:hall.id,direction:'in',quantity:25,acquisitionSource:'donated'}));
+  await post(base('finance-cash'),body({name:'Kas Kecil Fiktif',openingBalance:150000}));
+  const login=await f.portalLogin(manager);assert.equal(login.response.status,200);
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  try{
+    const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});
+    const cookie=login.cookie;
+    await context.addCookies([{name:cookie.split('=')[0],value:cookie.slice(cookie.indexOf('=')+1),url:f.portalBase}]);
+    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(f.portalBase+'/msa-reports.html');
+    await page.locator('[data-section]').first().waitFor({timeout:30000});
+    // org-manager has no events:read and receipts are off: only cash and inventory come back.
+    assert.deepEqual(await page.locator('[data-section]').evaluateAll(n=>n.map(x=>x.dataset.section)),['cash','inventory']);
+    const text=await page.locator('#rp-body').innerText();
+    assert.match(text,/Uang masuk\s*Rp\s?150\.000/);
+    assert.match(text,/Satuan kg[\s\S]*Masuk: donasi\s*25/);
+    assert.doesNotMatch(text,/Pelayanan|Nota pembelian/);
+    for(const [width,height] of [[360,800],[768,1024]]){
+      await page.setViewportSize({width,height});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'report: horizontal overflow at '+width+' px');
+    }
+    await page.evaluate(()=>{window.print=()=>{window.__printed=true;};});
+    await page.locator('[data-act=print]').click();
+    assert.equal(await page.evaluate(()=>window.__printed),true);
+    await page.emulateMedia({media:'print'});
+    assert.equal(await page.locator('#rp-form').isVisible(),false,'the month form is not printed');
+    await page.emulateMedia({media:'screen'});
+    await page.locator('#rp-month').fill('2020-01');
+    await page.locator('#rp-form [type=submit]').click();
+    await page.waitForFunction(()=>/Januari 2020/.test(document.querySelector('#rp-body')?.innerText??''),null,{timeout:30000});
+    assert.match(await page.locator('#rp-body').innerText(),/Tidak ada pergerakan barang bulan ini/);
+    // The module appears in the Kelola menu while the flag is on.
+    assert.equal(await page.locator('a[href="/msa-reports.html"]').count()>0,true);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close();}
+});

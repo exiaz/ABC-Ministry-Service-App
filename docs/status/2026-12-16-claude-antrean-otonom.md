@@ -208,3 +208,10 @@ K75: tugas Beranda `loan-approval` untuk akun dengan `inventory:loans:approve`, 
 - Kontrak baru: `GET inventory-stock?month=YYYY-MM` (tanpa `itemId`/`locationId`) → `{organizationReport}`.
 - Verifikasi: `npm.cmd run check` 350 berkas; `npm.cmd test` 465/465; emulator laporan 2/2; regresi inventaris (batch, stok, kustodian, pinjam, opname, transfer) 16/16, setiap run di bawah 5 menit.
 - Titik lanjut: 5A-3 UI `msa-reports.html` (bulan, kartu per bagian, cetak). P1–P8 menunggu pengguna.
+
+## Item 15 — 5A-3 halaman laporan organisasi
+
+- Changes: `msa-reports.html`, `msa-reports.js`, `ui/msa-reports.css` (baru); `admin-server.mjs` (berkas statis), `backend/msa-access.mjs` (modul "Laporan"), `msa-session.js` (ikon dan grup Kantor); `tests/emulator/msa-reports-ui.mjs` (baru).
+- K78: menu "Laporan" muncul bila flag `ABC_MSA_ORG_REPORTS` aktif dan akun punya salah satu izin bagian. Halaman hanya menampilkan bagian yang dikirim API; menyembunyikan menu bukan kontrol akses.
+- Verifikasi: Chrome 5A-3 1/1 (360/768 px tanpa overflow, cetak, ganti bulan, tanpa error halaman); regresi katalog modul (stage9b1), Chrome absensi kantor, emulator laporan 15/15; `npm.cmd run check` 352 berkas; `npm.cmd test` 465/465. Semua run emulator di bawah 5 menit. Belum diuji: perangkat fisik, Safari/iOS, pembaca layar, cetak ke printer.
+- Titik lanjut: 5A selesai untuk bagian yang tidak terblokir. Sisa 5A menunggu P8 (D1–D5). P1–P8 menunggu pengguna.
