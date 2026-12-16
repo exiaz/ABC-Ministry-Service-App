@@ -72,3 +72,12 @@ test('home summary: custodian tasks for incoming transfers and expiring batches'
   assert.deepEqual((await run(['inventory:stock:read'],{inventoryTransfers,inventoryStock})).tasks,[],'readers get no task');
   assert.deepEqual((await run(both,{inventoryTransfers:module(async()=>{throw err(503);}),inventoryStock:module(async()=>{throw err(403);})})).tasks,[]);
 });
+
+test('home summary: overdue loans need inventory:loans:release and use the Jakarta date',async()=>{
+  const inventoryLoans=module(async f=>{assert.deepEqual(f,{limit:'100'});return {loans:[
+    {status:'checked_out',dueOn:'2026-12-15'},{status:'checked_out',dueOn:'2026-12-16'},{status:'closed',dueOn:'2026-12-01'},{status:'approved',dueOn:'2026-12-01'}],nextCursor:'test-next'};});
+  const run2=(perms,today)=>buildHomeSummary({uid:'test-me',can:p=>perms.includes(p),api:{...api,inventoryLoans},today});
+  assert.deepEqual((await run2(['inventory:loans:release'],'2026-12-16')).tasks,[{kind:'loan-overdue',count:1,more:true,href:'/msa-inventory.html#pinjam'}],'due today is not late yet');
+  assert.deepEqual((await run2(['inventory:loans:request'],'2026-12-16')).tasks,[],'borrowers get no follow-up task');
+  assert.deepEqual((await run2(['inventory:loans:release'],undefined)).tasks,[]);
+});

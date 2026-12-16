@@ -8,7 +8,7 @@ import {authProvider} from './msa-core.mjs';
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
 const denied=()=>fail(403,'Akses ringkasan beranda ditolak.');
 const PERMISSIONS=['organization:read','office:attendance:record','office:attendance:review','finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve',
-  'inventory:stock:record','inventory:counts:approve','inventory:loans:request','inventory:transfers:manage','assignments:manage'];
+  'inventory:stock:record','inventory:counts:approve','inventory:loans:request','inventory:loans:release','inventory:transfers:manage','assignments:manage'];
 const ACTIONS=[
   {kind:'receipt-submit',label:'Ajukan nota',href:'/msa-finance.html#nota',icon:'receipt',permission:'finance:receipts:submit',api:'financeReceipts'},
   {kind:'office-checkin',label:'Check-in',href:'/msa-office.html#saya',icon:'map-pin',permission:'office:attendance:record',api:'officeAttendance'},
@@ -20,7 +20,8 @@ const ACTIONS=[
 async function optional(run){try{return await run();}catch(e){if([403,404,503].includes(e.status))return undefined;throw e;}}
 
 // Pure part, unit-tested: turns permission answers and module list results into the response.
-export async function buildHomeSummary({uid,can,api}){
+// today: YYYY-MM-DD in Asia/Jakarta, used for due dates.
+export async function buildHomeSummary({uid,can,api,today}){
   const tasks=[],actions=[];
   if(can('office:attendance:review')&&api.officeAttendance){
     // shortcut: counts the first 100 records under review; add a count() aggregation when review queues grow past that.
@@ -53,6 +54,13 @@ export async function buildHomeSummary({uid,can,api}){
     const count=page?.batches?.length??0;
     if(count)tasks.push({kind:'batch-expiring',count,more:Boolean(page.more),href:'/msa-inventory.html#stok'});
   }
+  if(can('inventory:loans:release')&&api.inventoryLoans&&today){
+    // Loans still out after their due date (brief §8 "Return verification"); the releaser follows them up.
+    // shortcut: reads the first 100 loans of the organization; filter by status in the store when loans grow past that.
+    const page=await optional(()=>api.inventoryLoans.list({limit:'100'}));
+    const count=page?.loans?.filter(l=>l.status==='checked_out'&&typeof l.dueOn==='string'&&l.dueOn<today).length??0;
+    if(count)tasks.push({kind:'loan-overdue',count,more:Boolean(page.nextCursor),href:'/msa-inventory.html#pinjam'});
+  }
   if(can('assignments:manage')&&api.assignments?.mentors){
     // Groups this account may change that have no fixed Mentor today (defaultMentorAt always returns an object; mentorId is empty then).
     // shortcut: mentors() reads every group of the legacy source (pilot limit 200); add a count query when that grows.
@@ -81,7 +89,8 @@ export function createMsaHomeSummary({db,root,auth,core,api,now=Date.now}){
     if(!allowed.size)denied();
     const bound=Object.fromEntries(Object.entries(api).filter(([,m])=>m&&typeof m.list==='function'&&typeof m.enabled==='function')
       .map(([name,m])=>[name,{enabled:()=>m.enabled(),list:filter=>m.list(actor,org,filter),...(typeof m.mentors==='function'?{mentors:()=>m.mentors(actor,org)}:{})}]));
-    const result=await buildHomeSummary({uid:actor.uid,can:p=>allowed.has(p),api:bound});
+    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(at);
+    const result=await buildHomeSummary({uid:actor.uid,can:p=>allowed.has(p),api:bound,today});
     if(!await actor.check())fail(401,'Sesi berakhir. Masuk kembali.');
     return {organizationId:org,...result};
   }

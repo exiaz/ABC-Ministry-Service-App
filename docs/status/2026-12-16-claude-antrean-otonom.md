@@ -139,3 +139,13 @@ Keputusan K65–K68: lihat [SPEC-3J](../msa-plan/SPEC-3J-aset-per-unit.md) bagia
   2. Label QR untuk tag unit: cek dulu apakah repo punya encoder QR. Kalau tidak ada, catat "tambah dependensi" sebagai keputusan yang menunggu pengguna (aturan: tanpa dependensi npm baru tanpa persetujuan).
   3. Transfer per unit dengan status dalam perjalanan (opsional; `move` 3J-1 sudah mencatat perpindahan langsung).
 - Keputusan yang menunggu tetap P1–P6.
+
+## Item 8 — tugas Beranda "pinjaman terlambat"
+
+K69: Beranda menampilkan `loan-overdue` bagi akun dengan `inventory:loans:release`: pinjaman `checked_out` dengan `dueOn` sebelum hari ini (Asia/Jakarta; jatuh tempo hari ini belum terlambat). Alasan: brief §8 meminta verifikasi pengembalian, dan pelepas barang adalah pihak yang menindaklanjuti. Peminjam tidak mendapat tugas ini (pengingat untuk peminjam butuh kanal komunikasi; ditunda).
+
+- Changes: `backend/msa-home-summary.mjs` (izin `inventory:loans:release`, parameter `today`), `msa-portal.js` (label), `tests/msa-home-summary.test.mjs`.
+- Kontrak yang berubah: jenis tugas Beranda baru `loan-overdue`.
+- Shortcut: dihitung dari 100 pinjaman pertama organisasi.
+- Verifikasi: `npm.cmd test` 462/462; `npm.cmd run check` 347 berkas; emulator home summary + loans 4/4.
+- Titik lanjut berikutnya: label QR untuk tag unit (cek encoder QR di repo; kalau tidak ada, dependensi baru menunggu persetujuan), lalu transfer per unit dalam perjalanan.
