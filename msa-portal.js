@@ -17,6 +17,7 @@ const TASKS={
   'group-no-mentor':{icon:'users',title:n=>n+' Kelompok tanpa Mentor',meta:'Tetapkan Mentor tetap'},
   'transfer-incoming':{icon:'truck',title:n=>n+' transfer',meta:'Dalam perjalanan, menunggu diterima'},
   'batch-expiring':{icon:'clock',title:n=>n+' batch segera kedaluwarsa',meta:'Bagikan lebih dulu (FEFO) atau musnahkan'},
+  'loan-approval':{icon:'hand',title:n=>n+' pengajuan pinjaman',meta:'Menunggu persetujuan'},
   'loan-overdue':{icon:'hand',title:n=>n+' pinjaman terlambat',meta:'Lewat tanggal kembali, perlu ditindaklanjuti'}
 };
 const note=(text,tone)=>{const el=$('portal-feedback');el.textContent=text;if(text&&tone)el.setAttribute('data-tone',tone);else el.removeAttribute?.('data-tone');};

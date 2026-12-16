@@ -8,7 +8,7 @@ import {authProvider} from './msa-core.mjs';
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
 const denied=()=>fail(403,'Akses ringkasan beranda ditolak.');
 const PERMISSIONS=['organization:read','office:attendance:record','office:attendance:review','finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve',
-  'inventory:stock:record','inventory:counts:approve','inventory:loans:request','inventory:loans:release','inventory:transfers:manage','assignments:manage'];
+  'inventory:stock:record','inventory:counts:approve','inventory:loans:request','inventory:loans:approve','inventory:loans:release','inventory:transfers:manage','assignments:manage'];
 const ACTIONS=[
   {kind:'receipt-submit',label:'Ajukan nota',href:'/msa-finance.html#nota',icon:'receipt',permission:'finance:receipts:submit',api:'financeReceipts'},
   {kind:'office-checkin',label:'Check-in',href:'/msa-office.html#saya',icon:'map-pin',permission:'office:attendance:record',api:'officeAttendance'},
@@ -54,12 +54,17 @@ export async function buildHomeSummary({uid,can,api,today}){
     const count=page?.batches?.length??0;
     if(count)tasks.push({kind:'batch-expiring',count,more:Boolean(page.more),href:'/msa-inventory.html#stok'});
   }
-  if(can('inventory:loans:release')&&api.inventoryLoans&&today){
-    // Loans still out after their due date (brief §8 "Return verification"); the releaser follows them up.
+  const approver=can('inventory:loans:approve'),releaser=can('inventory:loans:release')&&Boolean(today);
+  if((approver||releaser)&&api.inventoryLoans){
     // shortcut: reads the first 100 loans of the organization; filter by status in the store when loans grow past that.
     const page=await optional(()=>api.inventoryLoans.list({limit:'100'}));
-    const count=page?.loans?.filter(l=>l.status==='checked_out'&&typeof l.dueOn==='string'&&l.dueOn<today).length??0;
-    if(count)tasks.push({kind:'loan-overdue',count,more:Boolean(page.nextCursor),href:'/msa-inventory.html#pinjam'});
+    const more=Boolean(page?.nextCursor),loans=page?.loans??[];
+    // Brief §7 "Pending inventory/finance items": requests the account may approve (never its own, as the loans module enforces).
+    const waiting=approver?loans.filter(l=>l.status==='requested'&&l.borrowerUid!==uid).length:0;
+    if(waiting)tasks.push({kind:'loan-approval',count:waiting,more,href:'/msa-inventory.html#pinjam'});
+    // Loans still out after their due date (brief §8 "Return verification"); the releaser follows them up.
+    const late=releaser?loans.filter(l=>l.status==='checked_out'&&typeof l.dueOn==='string'&&l.dueOn<today).length:0;
+    if(late)tasks.push({kind:'loan-overdue',count:late,more,href:'/msa-inventory.html#pinjam'});
   }
   if(can('assignments:manage')&&api.assignments?.mentors){
     // Groups this account may change that have no fixed Mentor today (defaultMentorAt always returns an object; mentorId is empty then).

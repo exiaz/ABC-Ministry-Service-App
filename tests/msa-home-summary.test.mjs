@@ -81,3 +81,12 @@ test('home summary: overdue loans need inventory:loans:release and use the Jakar
   assert.deepEqual((await run2(['inventory:loans:request'],'2026-12-16')).tasks,[],'borrowers get no follow-up task');
   assert.deepEqual((await run2(['inventory:loans:release'],undefined)).tasks,[]);
 });
+
+test('home summary: loan requests waiting for approval skip the account own requests',async()=>{
+  const inventoryLoans=module(async()=>({loans:[
+    {status:'requested',borrowerUid:'test-other'},{status:'requested',borrowerUid:'test-me'},{status:'approved',borrowerUid:'test-other'},
+    {status:'checked_out',borrowerUid:'test-other',dueOn:'2026-12-01'}]}));
+  const run2=perms=>buildHomeSummary({uid:'test-me',can:p=>perms.includes(p),api:{...api,inventoryLoans},today:'2026-12-16'});
+  assert.deepEqual((await run2(['inventory:loans:approve'])).tasks,[{kind:'loan-approval',count:1,more:false,href:'/msa-inventory.html#pinjam'}]);
+  assert.deepEqual((await run2(['inventory:loans:approve','inventory:loans:release'])).tasks.map(t=>[t.kind,t.count]),[['loan-approval',1],['loan-overdue',1]]);
+});

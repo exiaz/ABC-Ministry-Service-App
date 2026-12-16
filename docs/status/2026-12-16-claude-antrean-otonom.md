@@ -174,3 +174,13 @@ Keputusan K71–K74: lihat [SPEC-3J](../msa-plan/SPEC-3J-aset-per-unit.md) bagia
 - Aturan baru dari pengguna (16 Des): setiap run tes emulator dibatasi 5 menit (`timeout 300`). Regresi dipecah menjadi dua run.
 - Verifikasi: emulator inventaris + Beranda (10 berkas) 25/25; Chrome Inventaris 5/5; `npm.cmd run check` 347 berkas; `npm.cmd test` 462/462.
 - Titik lanjut: antrean 3J selesai kecuali QR (P7). Keputusan yang menunggu: P1–P7. Item tidak terblokir berikutnya ada di grand plan §6 (ringkasan "item tertunda" untuk supervisor).
+
+## Item 11 — ringkasan supervisor "Pending inventory/finance items" (brief §7)
+
+Pemeriksaan: tugas Beranda yang sudah ada sudah mencakup sebagian besar daftar ini, yaitu nota menunggu (`receipts-waiting`), selisih opname (`count-variance`), transfer masuk, batch segera kedaluwarsa dan pinjaman terlambat. Yang belum ada: pengajuan pinjaman yang menunggu persetujuan.
+
+K75: tugas Beranda `loan-approval` untuk akun dengan `inventory:loans:approve`, yang menghitung pinjaman berstatus `requested` dari akun lain (akun tidak boleh menyetujui pengajuannya sendiri, sesuai aturan modul pinjaman). Pinjaman hanya dibaca sekali untuk tugas persetujuan dan tugas terlambat (100 pertama, shortcut yang sama).
+
+- Changes: `backend/msa-home-summary.mjs`, `msa-portal.js` (label), `tests/msa-home-summary.test.mjs`.
+- Verifikasi: `npm.cmd test` 463/463; `npm.cmd run check` 347 berkas; emulator Beranda + loans 4/4 (batas 5 menit). Tes Chrome portal tidak dijalankan ulang, karena hanya entri peta label yang bertambah.
+- Titik lanjut: P1–P7 menunggu pengguna. Item tidak terblokir yang tersisa di brief §7: "Missing documentation" (nota tanpa foto, terblokir P2), laporan aktivitas organisasi (perlu spesifikasi).
