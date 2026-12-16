@@ -41,7 +41,10 @@ function failText(response,data){
 const badge=(ok,yes,no)=>ok?'<span class="ui-badge ui-badge--published">'+uiIcon('circle-check')+yes+'</span>':'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+no+'</span>';
 const stateHtml=(title,text,{alert=false,retry=false}={})=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button>':'')+'</div>';
 const tabs=()=>custody?TABS.filter(([k])=>['stok','opname','pinjam'].includes(k)):TABS;
-const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Inventaris</h1><p>'+(custody?'Lokasi yang Anda jaga':'Lokasi, barang dan stok organisasi')+'</p></div></header>';
+// P6 port (69694d1): a custodian sees which top-level places they keep.
+const guardedText=()=>{const ids=new Set(locations.map(l=>l.id)),names=locations.filter(l=>l.status==='active'&&!ids.has(l.parentId)).map(l=>l.name);
+  return names.length?'Lokasi yang Anda jaga: '+names.slice(0,3).join(', ')+(names.length>3?' dan '+(names.length-3)+' lainnya':''):'Lokasi yang Anda jaga';};
+const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Inventaris</h1><p>'+uiEsc(custody?guardedText():'Lokasi, barang dan stok organisasi')+'</p></div></header>';
 function denied(){
   root.removeAttribute('aria-busy');
   root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+uiIcon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin melihat inventaris. Tidak ada data inventaris yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/">Kembali ke Beranda</a></div>';

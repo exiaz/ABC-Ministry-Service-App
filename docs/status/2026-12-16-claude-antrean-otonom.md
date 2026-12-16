@@ -226,3 +226,20 @@ K75: tugas Beranda `loan-approval` untuk akun dengan `inventory:loans:approve`, 
 | P8 D4 | Ya, semua bagian | Izin baru `reports:organization:read` untuk peran Pemimpin; membuka semua bagian laporan, angka saja, termasuk total keuangan yang disetujui |
 
 Masih menunggu: P1, P3, P4, P5, P7 (QR), P8 D1 (laporan gabungan) dan D5 (XLSX).
+
+## Item 16 — P6: tinjauan branch `claude/login-logistik-ux`
+
+Enam commit dibandingkan dengan `development`. Branch tidak di-merge dan tidak dihapus.
+
+| Commit | Isi | Hasil |
+| --- | --- | --- |
+| `5c20b76` | Form masuk portal, ubin modul Beranda | Diport sebagian: placeholder yang mengulang label dihapus, `enterkeyhint` next/go, dan gagal masuk menandai kata sandi (`aria-invalid`, `aria-describedby`) serta mengembalikan fokus ke sana (WCAG 3.3.1). Ubin modul tidak diambil karena Beranda sudah didesain ulang di R2. Teks intro tidak diubah |
+| `69694d1` | Ringkasan lokasi, konteks kustodian, pilih otomatis satu lokasi | Diport: header kustodian menyebut lokasi yang dijaga. Tidak diambil: ringkasan lokasi (sudah ada di R5 `74862e9`) dan pilih otomatis satu lokasi (bertabrakan dengan daftar akar lokasi R5; 2 tes Chrome gagal, lalu dibuang) |
+| `054fbb3` | Lencana demo "Fokus K49 · Kustodian" | Diport: "Penjaga satu gudang" |
+| `54ca75b` | Absensi kantor tanpa `confirm` | Sudah ada di `development` (K56); tidak diambil |
+| `d205ca1` | Rundown: lembar in-app sebelum membuang perubahan | Diterapkan apa adanya (`git apply`, bersih) |
+| `89da06a` | Laporan status branch | Tidak disalin; ringkasannya ada di tabel ini |
+
+- Kontrak yang berubah: `#portal-username`/`#portal-password` tanpa atribut `placeholder`; teks lencana demo kustodian (old: "Fokus K49 · Kustodian" → new: "Penjaga satu gudang"; tidak di-assert tes).
+- Verifikasi: Chrome Inventaris + Rundown 6/6; `node tests/stage3.mjs --a2-3` PASS (Chrome portal: login, navigasi, kedaluwarsa sesi); `npm.cmd run check` 352 berkas; `npm.cmd test` 465/465. Semua run di bawah 5 menit. Tidak ada tes yang menjalankan jalur lembar "Buang dan muat ulang" Rundown; perlu cek manual.
+- Saran: branch `origin/claude/login-logistik-ux` sudah tidak perlu digabung. Penghapusannya tetap keputusan Anda.

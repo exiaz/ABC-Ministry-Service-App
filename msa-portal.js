@@ -35,7 +35,7 @@ function clear(){
   $('portal-schedule').replaceChildren();$('portal-schedule').className='';$('portal-stats').replaceChildren();$('portal-services').hidden=true;$('portal-new').hidden=true;
   $('portal-title').textContent='Selamat datang kembali';$('portal-eyebrow').textContent='SELAMAT DATANG';$('portal-back').hidden=false;
   $('portal-intro').textContent='Masuk untuk melihat jadwal dan ruang pelayanan Anda.';
-  $('portal-local').hidden=false;$('portal-password').value='';route();
+  $('portal-local').hidden=false;$('portal-password').value='';$('portal-password').removeAttribute?.('aria-invalid');route();
   $('portal-password').type='password';$('portal-show').textContent='Tampilkan';$('portal-show').setAttribute('aria-label','Tampilkan kata sandi');$('portal-show').setAttribute('aria-pressed','false');
 }
 // Kartu organisasi (hanya bila profil memuat `organizations`). Teks penugasan/modul dipakai apa adanya dari server.
@@ -110,14 +110,18 @@ async function request(path,body){
   let v={};try{v=await r.json();}catch{/* Badan bukan JSON. */}
   if(!r.ok){if(r.status===401)clear();throw Error(v.error??'Permintaan belum berhasil.');}return v;
 }
-async function action(fn){
+async function action(fn,onError){
   if(busy)return;busy=true;$('portal-login').setAttribute('aria-busy','true');$('portal-workspace').setAttribute('aria-busy','true');
   document.querySelectorAll('main button,#msa-account button').forEach(n=>n.disabled=true);$('portal-submit').textContent='Memeriksa…';
-  try{await fn();}catch(e){note(e.name==='TimeoutError'||e instanceof TypeError?'Koneksi belum tersedia. Coba lagi.':e.message,'error');$('portal-feedback').focus();}
+  try{await fn();}catch(e){const offline=e.name==='TimeoutError'||e instanceof TypeError;note(offline?'Koneksi belum tersedia. Coba lagi.':e.message,'error');(onError?.(offline)??$('portal-feedback')).focus();}
   finally{busy=false;document.querySelectorAll('main button,#msa-account button').forEach(n=>n.disabled=false);$('portal-submit').textContent='Masuk';$('portal-login').setAttribute('aria-busy','false');$('portal-workspace').setAttribute('aria-busy','false');}
 }
 $('portal-show').onclick=()=>{const show=$('portal-password').type==='password';$('portal-password').type=show?'text':'password';$('portal-show').textContent=show?'Sembunyikan':'Tampilkan';$('portal-show').setAttribute('aria-label',show?'Sembunyikan kata sandi':'Tampilkan kata sandi');$('portal-show').setAttribute('aria-pressed',String(show));};
-$('portal-login').onsubmit=e=>{e.preventDefault();void action(async()=>{note('Memeriksa akun dan izin…');let password=$('portal-password').value;$('portal-password').value='';try{await show(await request('login',{username:$('portal-username').value,password}));note('');}finally{password='';}});};
+// P6 port (claude/login-logistik-ux 5c20b76): a rejected sign-in marks the password field and returns focus there, so it can be retyped
+// at once (WCAG 3.3.1). #portal-feedback still announces the message; a connection failure keeps focus on the message.
+function invalidLogin(offline){const field=$('portal-password');if(offline||!$('portal-workspace').hidden)return $('portal-feedback');field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby','portal-feedback');return field;}
+for(const id of ['portal-username','portal-password'])$(id).oninput=()=>{$('portal-password').removeAttribute?.('aria-invalid');$('portal-password').removeAttribute?.('aria-describedby');};
+$('portal-login').onsubmit=e=>{e.preventDefault();void action(async()=>{note('Memeriksa akun dan izin…');let password=$('portal-password').value;$('portal-password').value='';try{await show(await request('login',{username:$('portal-username').value,password}));note('');}finally{password='';}},invalidLogin);};
 $('portal-refresh').onclick=()=>void action(async()=>{clear();await show(await request('session'));});
 $('portal-logout').onclick=()=>void action(async()=>{await request('logout',{});clear();note('Anda sudah keluar.');});
 const mentorOrigin=document.body.dataset.mentorOrigin;
