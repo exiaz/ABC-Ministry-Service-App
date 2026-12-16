@@ -282,6 +282,15 @@ test('3J-1 Chrome: register a unit at a location, move it, and hide the section 
     await submit('Proyektor donasi fiktif');
     await page.waitForFunction(()=>/PRJ-001 · Proyektor Fiktif/.test(document.querySelector('#partners-root').innerText),null,{timeout:30000});
     assert.match(await text(),/Serial SN-FIKTIF-9/);
+    // P7 (c): the label sheet holds the tag, item, serial and place, and only the label sheet is shown on paper.
+    await page.evaluate(()=>{window.print=()=>{window.__printed=true;};});
+    await page.locator('[data-act=unit-labels]').click();
+    assert.equal(await page.evaluate(()=>window.__printed),true);
+    assert.match(await page.locator('#inv-print').innerText(),/PRJ-001[\s\S]*Proyektor Fiktif[\s\S]*SN SN-FIKTIF-9[\s\S]*Aula Fiktif/);
+    await page.emulateMedia({media:'print'});
+    assert.deepEqual(await page.evaluate(()=>[getComputedStyle(document.querySelector('#inv-print')).display,document.querySelector('#partners-root').getClientRects().length]),['grid',0],'only the label sheet renders on paper');
+    await page.emulateMedia({media:'screen'});
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#inv-print')).display),'none');
     for(const [width,height] of [[360,800],[768,1024]]){
       await page.setViewportSize({width,height});
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'units: horizontal overflow at '+width+' px');

@@ -29,7 +29,7 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 | P4 | Chip tim di kartu Pelayanan | Butuh tautan data `msaServiceEvents` ↔ Kelompok; menyangkut model data Absensi |
 | P5 | Data donor (brief §8 "Donor records") | Donor bisa orang pribadi; nama/kontak donor adalah keputusan data pribadi. Laporan bulanan K57 hanya memakai sumber perolehan `donated` |
 | P6 | Branch `origin/claude/login-logistik-ux` (6 commit, 14 Des, bercabang dari `b6079bf` sebelum overhaul R0–R11) belum di-merge | Bukan pekerjaan cloud semalam (`claude/otonom-16des` dan bundle tidak ada). Isinya tumpang tindih dengan overhaul dan item 2 (`54ca75b` juga mengganti `confirm` lokasi). Merge butuh keputusan Anda: ambil sebagian, rebase, atau tutup |
-| P7 | Label QR untuk tag unit (3J) | Repo tidak punya encoder QR; dependensi runtime hanya `firebase-admin`. Pilihan: (a) setujui dependensi npm encoder QR; (b) encoder buatan sendiri tanpa dependensi (sekitar 250 baris, perlu tes vektor); (c) cetak label teks tag saja (tanpa QR). Rekomendasi: (c) dulu, (a) bila pemindaian dibutuhkan |
+| P7 | Label QR untuk tag unit (3J) | Repo tidak punya encoder QR; dependensi runtime hanya `firebase-admin`. Pilihan: (a) setujui dependensi npm encoder QR; (b) encoder buatan sendiri tanpa dependensi (sekitar 250 baris, perlu tes vektor); (c) cetak label teks tag saja (tanpa QR). Pengguna memilih (c) "Label teks dulu" (16 Des); (a)/(b) tetap terbuka bila pemindaian dibutuhkan |
 
 ## Item 1 — 3F-2 transfer dan opname barang ber-batch
 
@@ -156,3 +156,12 @@ K69: Beranda menampilkan `loan-overdue` bagi akun dengan `inventory:loans:releas
 - Commit terakhir: `1f6766a`, sudah di `origin/development`. Working tree bersih.
 - Label QR menunggu P7. Item tidak terblokir berikutnya: transfer per unit dengan status dalam perjalanan (3J-3), atau label teks tag yang bisa dicetak (opsi (c) dari P7, UI saja).
 - Keputusan yang menunggu: P1–P7.
+
+## Item 9 — label teks tag unit (P7 opsi c, dipilih pengguna)
+
+K70: bagian "Unit aset di sini" mendapat tombol "Cetak label tag". Tombol itu membuat lembar label (tag besar monospace, nama barang, serial, jalur lokasi) lalu memanggil `window.print()`. Pada media cetak hanya lembar label yang tampil (3 kolom, garis potong putus-putus); di layar lembar itu tersembunyi dan dihapus setelah `afterprint`. Tanpa QR dan tanpa dependensi baru.
+
+- Changes: `msa-inventory.js` (`printLabels`), `ui/msa-inventory.css` (aturan `@media print`), `tests/emulator/msa-inventory-ui.mjs` (langkah cetak di tes 3J-1; `window.print` diganti stub, lalu dicek dengan `emulateMedia('print')`).
+- Kontrak yang berubah: elemen baru `[data-act=unit-labels]`, `#inv-print`, `.inv-label`.
+- Verifikasi: Chrome Inventaris 5/5; `npm.cmd run check` 347 berkas; `npm.cmd test` 462/462. Belum diuji: cetak ke printer fisik dan ukuran kertas label.
+- Titik lanjut: transfer per unit dengan status dalam perjalanan (3J-3), atau keputusan P1–P7.

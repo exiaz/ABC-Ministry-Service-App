@@ -177,7 +177,8 @@ function unitSection(){
   if(!Array.isArray(here?.units))return '';
   const add=unitItems().length?'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--secondary" data-act="unit-add">'+uiIcon('plus')+'Daftarkan unit</button></div>':'';
   const rows=here.units.filter(u=>u.status==='active');
-  return '<section class="ptn-section" aria-labelledby="inv-h-unit"><h2 id="inv-h-unit">Unit aset di sini</h2>'+add
+  const labels=rows.length?'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--gray" data-act="unit-labels">Cetak label tag</button></div>':'';
+  return '<section class="ptn-section" aria-labelledby="inv-h-unit"><h2 id="inv-h-unit">Unit aset di sini</h2>'+add+labels
     +(rows.length?'<ul class="ptn-list">'+rows.map(u=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(u.tag+' · '+(u.itemSnapshot?.name??nameOf(u.itemId)))+'</strong>'
       +badge(u.condition==='good','Baik',CONDITION[u.condition]??u.condition)+'</span>'+(u.serial?'<span class="ptn-card__meta">'+uiEsc('Serial '+u.serial)+'</span>':'')
       +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--gray" data-act="unit-move" data-id="'+uiEsc(u.id)+'">Pindahkan<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button>'
@@ -185,7 +186,19 @@ function unitSection(){
       +'<button type="button" class="ui-btn ui-btn--gray" data-act="unit-retire" data-id="'+uiEsc(u.id)+'">Pensiunkan<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button></div></li>').join('')+'</ul>'
       :'<p class="ptn-text">Belum ada unit aset di lokasi ini.</p>')+'</section>';
 }
+// P7 option (c): printable text labels with the tag only (no QR encoder in the repo yet). Only the label sheet prints.
+function printLabels(){
+  const rows=(here?.units??[]).filter(u=>u.status==='active'),loc=locations.find(l=>l.id===pick.locationId);
+  document.getElementById('inv-print')?.remove();
+  const sheet=document.createElement('div');sheet.id='inv-print';sheet.className='inv-print';
+  sheet.innerHTML=rows.map(u=>'<div class="inv-label"><span class="inv-label__tag">'+uiEsc(u.tag)+'</span><span>'+uiEsc(u.itemSnapshot?.name??nameOf(u.itemId))+'</span>'
+    +(u.serial?'<span>'+uiEsc('SN '+u.serial)+'</span>':'')+'<span>'+uiEsc(loc?pathOf(loc):'')+'</span></div>').join('');
+  document.body.append(sheet);
+  window.addEventListener('afterprint',()=>sheet.remove(),{once:true});
+  window.print();
+}
 function unitAction(kind,id){
+  if(kind==='unit-labels')return printLabels();
   const u=here?.units?.find(x=>x.id===id),step=(action,extra)=>v=>post(base('units')+'/'+encodeURIComponent(u.id),{...v.meta,expectedRevision:u.revision,action,...extra(v)});
   const conditionField=field('Kondisi','un-cond',select('un-cond','condition',Object.entries(CONDITION)));
   if(kind==='unit-add')return openSheet({title:'Daftarkan unit aset',label:'Daftarkan',

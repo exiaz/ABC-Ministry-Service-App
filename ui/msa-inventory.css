@@ -28,3 +28,11 @@ body.msa-inventory #msa-inventory-page{max-width:960px}
 .msa-inventory .ui-item-list .ui-item-row{padding:0}
 .msa-inventory .inv-crumb button{min-height:48px;padding:0;border:0;background:none;color:var(--accent-3-text);font:inherit;text-decoration:underline;cursor:pointer}
 .msa-inventory .inv-crumb [aria-current]{display:inline-flex;align-items:center;min-height:48px}
+/* P7 (c): printable tag labels; hidden on screen, the only content on paper. */
+.inv-print{display:none}
+@media print{
+  body>*:not(.inv-print){display:none!important}
+  .inv-print{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;color:#000;background:#fff}
+  .inv-label{display:grid;gap:1mm;padding:3mm;border:1px dashed #000;break-inside:avoid;font:9pt/1.3 system-ui,sans-serif}
+  .inv-label__tag{font:700 18pt/1.1 ui-monospace,monospace;letter-spacing:.04em}
+}
