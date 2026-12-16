@@ -83,3 +83,18 @@ Shortcut for the first version: each section reads at most 2000 source rows for 
 - K77: a 503 from a source module (a report flag is off) also leaves the section out.
 - Not in this version: loans opened/closed, lost/damaged units and approved stocktakes as separate counts (their movements already show in `issued.loan`, `loanReturns` and `adjustments`); `volunteers`/`office` (P8 D2/D3); UI (5A-3).
 - 5A-3 UI (built): `msa-reports.html`/`msa-reports.js`/`ui/msa-reports.css`. Month picker (`#rp-month`, `#rp-form`), one card per returned section (`[data-section]`), label/value rows, a "Cetak" button (`[data-act=print]`) with print CSS that hides the form and navigation. Menu entry "Laporan" in the Kantor group, only with `ABC_MSA_ORG_REPORTS` and one of the section permissions (K78). Blank child/adult counts show "(n pelayanan belum diisi)".
+
+## 9. Design for the user's answers of 16 December (D2, D3, D4), not built yet
+
+**D4: `reports:organization:read` for the leader role.** This is a high-risk change to the authorization catalog. Before the merge, a read-only collaborator from another provider reviews the plan and the diff (AGENTS.md, "Collaborator rules").
+- `backend/msa-authz.mjs`: add `'reports:organization:read':['organization']` to the active permission list, and add it to the `leader` role. Do not give it to any other built-in role.
+- The report must not reuse the modules' `list()` for a leader: `list()` returns rows (names, vendors, borrowers), and a leader may get counts only. Each source module gets a new `aggregate(actor,org,{month})` function. It returns the same counts as the report section today. It is allowed when the actor holds the module's own read permission (as today) **or** `reports:organization:read`. It never returns rows.
+- `backend/msa-org-reports.mjs` calls `aggregate()` instead of `list()` and adds `reports:organization:read` to the section permission check (any section permission, or the new one, opens the report).
+- Modules: recap (services), finance receipts, finance cash, inventory stock (`orgMonth` already returns counts only), office attendance (D3), volunteers (D2).
+- Tests: a leader account gets every section and no field that holds a name; a leader still gets 403 from each module's `list()`; the other roles behave as today.
+
+**D2: `volunteers` section.** Source: `msaAssignments` of type `event-team` and `event-division` whose event starts in the month, at organization scope. Counts: `distinct` (distinct uids) and `slots` (assignments). Read permission: `volunteers:read` (or `reports:organization:read`). No names, no uids in the response.
+
+**D3: `office` section.** Source: office attendance records of the month (4D). Counts: `daysWithCheckIn` (distinct date values with a check-in, all staff together), `corrections` and `leave` by status (`submitted/approved/rejected`). Read permission: `office:attendance:review` (or `reports:organization:read`). No coordinates, no uids, no per-person rows.
+
+**Order of work:** D2 and D3 first (each a new aggregate in its module plus the section; low risk), then D4 (catalog change, collaborator review of the plan and the diff, then the `aggregate()` switch for every module).

@@ -243,3 +243,10 @@ Enam commit dibandingkan dengan `development`. Branch tidak di-merge dan tidak d
 - Kontrak yang berubah: `#portal-username`/`#portal-password` tanpa atribut `placeholder`; teks lencana demo kustodian (old: "Fokus K49 · Kustodian" → new: "Penjaga satu gudang"; tidak di-assert tes).
 - Verifikasi: Chrome Inventaris + Rundown 6/6; `node tests/stage3.mjs --a2-3` PASS (Chrome portal: login, navigasi, kedaluwarsa sesi); `npm.cmd run check` 352 berkas; `npm.cmd test` 465/465. Semua run di bawah 5 menit. Tidak ada tes yang menjalankan jalur lembar "Buang dan muat ulang" Rundown; perlu cek manual.
 - Saran: branch `origin/claude/login-logistik-ux` sudah tidak perlu digabung. Penghapusannya tetap keputusan Anda.
+
+## Titik lanjut (16 Desember 2026, setelah P6)
+
+- Commit terakhir: `c8ae170` di `origin/development`. Working tree bersih.
+- Berikutnya: P8 D2/D3/D4, sesuai rancangan di [SPEC-5A](../msa-plan/SPEC-5A-laporan-aktivitas-DRAF.md) §9. Urutan: D2 relawan, D3 kantor, lalu D4 (izin baru di katalog; tinjauan collaborator baca-saja untuk rencana dan diff).
+- Masih menunggu pengguna: P1, P3, P4, P5, P7 (QR), P8 D1 (laporan gabungan) dan D5 (XLSX). Penghapusan branch `claude/login-logistik-ux` juga keputusan pengguna.
+- Aturan sesi: setiap run tes emulator dibatasi 5 menit (`timeout 300`).
