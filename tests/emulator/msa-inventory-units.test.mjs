@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
+
+// Fictional data only. 3J-1 per-unit asset registry (SPEC-3J, K60-K64).
+const flags=['ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_UNITS','ABC_MSA_INVENTORY_CUSTODIAN'];
+const meta=expectedRevision=>({requestId:randomUUID(),expectedRevision,confirmed:true,reason:'Uji unit aset fiktif'});
+const base=(resource,org=coreOrgA)=>'/api/stage9a/organizations/'+org+'/inventory-'+resource;
+const place=(name,parentId=null,type='building')=>({name,type,parentId,status:'active'});
+const projector={name:'Proyektor Fiktif',category:'Multimedia',type:'durable',unit:'buah',tracking:'individual',acquisitionSource:'donated',status:'active'};
+
+test('3J-1: register, unique tags, move, condition, retire, archive guard, custodian scope and flag gate',async t=>{
+  for(const key of flags){
+    const prior=process.env[key];
+    process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t);
+  const manager=await f.account(),keeper=await f.account();
+  await f.putGrant('manager',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  const admin=(await f.signIn(manager)).token,custodian=(await f.signIn(keeper)).token;
+  async function request({resource='units',path='',value,token=admin,status=200,org}={}){
+    const response=await f.request(base(resource,org)+path,value,token),body=await response.json();
+    assert.equal(response.status,status,resource+path+' '+JSON.stringify(body));
+    return body;
+  }
+  const hall=(await request({resource:'locations',value:{...place('Aula Fiktif'),...meta(0)}})).id;
+  const store=(await request({resource:'locations',value:{...place('Gudang Fiktif'),...meta(0)}})).id;
+  const itemId=(await request({resource:'items',value:{...projector,...meta(0)}})).id;
+  const plainId=(await request({resource:'items',value:{...projector,name:'Kabel Fiktif',tracking:'quantity',...meta(0)}})).id;
+  const register=(value,status)=>request({value:{...meta(0),itemId,locationId:hall,condition:'good',...value},status});
+
+  const first=await register({tag:'PRJ-001',serial:'SN-FIKTIF-1'});
+  assert.deepEqual([first.revision,first.status,first.condition,first.locationId],[1,'active','good',hall]);
+  const replay={...meta(0),itemId,locationId:hall,condition:'good',tag:'PRJ-002'};
+  const second=await request({value:replay});
+  assert.deepEqual(await request({value:replay}),second,'same requestId gives the same result');
+  await register({tag:'prj-001'},409);
+  await register({tag:'PRJ 003'},400);
+  await register({tag:'PRJ-003',condition:'broken'},400);
+  await register({tag:'PRJ-003',itemId:plainId},409);
+  await register({tag:'PRJ-003',locationId:'test-missing-location'},404);
+  await f.request(base('stock'),{...meta(0),itemId,locationId:hall,direction:'in',quantity:1,acquisitionSource:'donated'},admin).then(r=>assert.equal(r.status,409,'quantity ledger rejects individual items'));
+
+  const path='/'+first.id;
+  const moved=await request({path,value:{...meta(1),action:'move',locationId:store}});
+  assert.deepEqual([moved.revision,moved.locationId],[2,store]);
+  await request({path,value:{...meta(1),action:'move',locationId:hall},status:409});
+  await request({path,value:{...meta(2),action:'move',locationId:store},status:409});
+  await request({path,value:{...meta(2),action:'condition',condition:'maintenance'}});
+  const detail=await request({path:'?unitId='+first.id});
+  assert.deepEqual([detail.unit.tag,detail.unit.serial,detail.unit.condition,detail.unit.locationId],['PRJ-001','SN-FIKTIF-1','maintenance',store]);
+  assert.deepEqual(detail.history.map(row=>[row.revision,row.action]),[[3,'condition'],[2,'move'],[1,'register']]);
+  assert.deepEqual([detail.history[1].fromLocationId,detail.history[1].locationId,detail.history[0].fromCondition],[hall,store,'good']);
+  assert.deepEqual((await request({path:'?itemId='+itemId})).units.map(row=>row.tag).sort(),['PRJ-001','PRJ-002']);
+  assert.deepEqual((await request({path:'?locationId='+store})).units.map(row=>row.tag),['PRJ-001']);
+  await request({path:'?itemId='+itemId+'&locationId='+store,status:400});
+  await request({path:'?unitId='+first.id,org:coreOrgB,status:403});
+
+  // K64: an active unit keeps its location and item from being archived; retiring releases them.
+  const archive=(resource,id,revision,status)=>request({resource,path:'/'+id,value:{...(resource==='locations'?place('Gudang Fiktif'):projector),status:'archived',...meta(revision)},status});
+  await archive('locations',store,1,409);
+  await request({path,value:{...meta(3),action:'retire'}});
+  await request({path,value:{...meta(4),action:'condition',condition:'good'},status:409});
+  await archive('locations',store,1);
+  await archive('items',itemId,1,409);  // PRJ-002 is still active in the hall.
+  await register({tag:'PRJ-001'},409);
+
+  // K63: a custodian of the hall registers there but cannot move a unit out of its location.
+  const {accountRevision,identityRevision}=await f.bind(keeper.uid);
+  await f.root.collection('msaAssignments').doc('custody-hall').set({id:'custody-hall',uid:keeper.uid,type:'inventory-custodian',
+    resource:{type:'location',id:hall,organizationId:coreOrgA},scope:{type:'resource',resourceType:'location',id:hall,organizationId:coreOrgA},
+    status:'active',revision:1,accountRevision,identityRevision,validFrom:Date.now()-60000,validUntil:Date.now()+86400000,authority:'superadmin',grantorUid:f.uid});
+  const office=(await request({resource:'locations',value:{...place('Kantor Fiktif'),...meta(0)}})).id;
+  const laptopId=(await request({resource:'items',value:{...projector,name:'Laptop Fiktif',...meta(0)}})).id;
+  const laptop=await request({value:{...meta(0),itemId:laptopId,locationId:hall,condition:'good',tag:'LTP-001'},token:custodian});
+  await request({path:'/'+laptop.id,value:{...meta(1),action:'move',locationId:office},token:custodian,status:403});
+  await request({value:{...meta(0),itemId:laptopId,locationId:office,condition:'good',tag:'LTP-002'},token:custodian,status:403});
+  assert.equal((await request({path:'?locationId='+hall,token:custodian})).units.length,2);
+
+  delete process.env.ABC_MSA_INVENTORY_UNITS;
+  await request({path:'?locationId='+hall,status:503});
+});

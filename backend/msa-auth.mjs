@@ -158,6 +158,7 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     api.inventoryTransfers=inventoryService(async options=>(await stockService(options)).transfers);
     api.inventoryCounts=inventoryService(async options=>(await stockService(options)).counts);
     api.inventoryLoans=inventoryService(async options=>(await stockService(options)).loans);
+    api.inventoryUnits=inventoryService(async options=>(await stockService(options)).units);
     api.financeReceipts=inventoryService(async options=>{
       const {createMsaFinanceReceipts}=await import('./msa-finance-receipts.mjs');
       return createMsaFinanceReceipts(options);

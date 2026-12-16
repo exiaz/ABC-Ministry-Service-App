@@ -249,3 +249,52 @@ test('K49 Chrome: custodian sees only its locations, records stock and cannot ap
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });
+
+test('3J-1 Chrome: register a unit at a location, move it, and hide the section when the registry is off',{timeout:240000},async t=>{
+  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_UNITS']){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t),manager=await f.account();
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
+  await f.putGrant('unit-manager',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  const token=(await f.signIn(manager)).token;
+  const post=async(path,value)=>{const r=await f.request(path,value,token);assert.equal(r.status,200,path+' '+await r.clone().text());return r.json();};
+  const base=resource=>'/api/stage9a/organizations/'+coreOrgA+'/inventory-'+resource;
+  const hall=await post(base('locations'),body({name:'Aula Fiktif',type:'building',parentId:null,status:'active'}));
+  const store=await post(base('locations'),body({name:'Gudang Fiktif',type:'building',parentId:null,status:'active'}));
+  const projector=await post(base('items'),body({name:'Proyektor Fiktif',category:'Multimedia',type:'durable',unit:'buah',tracking:'individual',acquisitionSource:'donated',status:'active'}));
+  const login=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return l.cookie;};
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  try{
+    const cookie=await login(manager);
+    const context=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});
+    await context.addCookies([{name:cookie.split('=')[0],value:cookie.slice(cookie.indexOf('=')+1),url:f.portalBase}]);
+    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const submit=async reason=>{await page.locator('dialog #inv-reason').fill(reason);await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached',timeout:30000});};
+    const text=()=>page.locator('#partners-root').innerText();
+    await page.goto(f.portalBase+'/msa-inventory.html#stok');
+    await page.locator('[data-act=loc-open][data-id="'+hall.id+'"]').click();
+    await page.locator('#inv-h-unit').waitFor({timeout:30000});
+    assert.match(await text(),/Belum ada unit aset di lokasi ini/);
+    await page.locator('[data-act=unit-add]').click();
+    await page.locator('dialog #un-item').selectOption(projector.id);await page.locator('dialog #un-tag').fill('PRJ-001');await page.locator('dialog #un-serial').fill('SN-FIKTIF-9');
+    await submit('Proyektor donasi fiktif');
+    await page.waitForFunction(()=>/PRJ-001 · Proyektor Fiktif/.test(document.querySelector('#partners-root').innerText),null,{timeout:30000});
+    assert.match(await text(),/Serial SN-FIKTIF-9/);
+    for(const [width,height] of [[360,800],[768,1024]]){
+      await page.setViewportSize({width,height});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'units: horizontal overflow at '+width+' px');
+    }
+    await page.setViewportSize({width:360,height:800});
+    await page.locator('[data-act=unit-move]').click();await page.locator('dialog #un-loc').selectOption(store.id);await submit('Dipindah ke gudang fiktif');
+    await page.waitForFunction(()=>/Belum ada unit aset di lokasi ini/.test(document.querySelector('#partners-root').innerText),null,{timeout:30000});
+    const units=await (await f.request(base('units')+'?locationId='+store.id,undefined,token)).json();
+    assert.deepEqual(units.units.map(u=>[u.tag,u.locationId]),[['PRJ-001',store.id]]);
+    delete process.env.ABC_MSA_INVENTORY_UNITS;
+    await page.reload();await page.locator('[data-act=loc-open][data-id="'+hall.id+'"]').click();
+    await page.locator('#inv-h-sini').waitFor({timeout:30000});
+    assert.equal(await page.locator('#inv-h-unit').count(),0,'section hidden while the registry is off');
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close();}
+});

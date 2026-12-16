@@ -1,0 +1,157 @@
+import {FieldPath} from 'firebase-admin/firestore';
+import {fail,hash} from './msa-accounts.mjs';
+import {coreMutationInput} from './msa-core.mjs';
+
+// 3J-1 per-unit asset registry (SPEC-3J, K60-K64). Behind ABC_MSA_INVENTORY_UNITS.
+const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
+const positive=value=>Number.isSafeInteger(value)&&value>0;
+const validTag=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(value);
+const validSerial=value=>value===null||(typeof value==='string'&&value.trim().length>0&&value.length<=80&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value));
+const conditions=['good','damaged','maintenance'];
+const registerFields=['itemId','locationId','tag','serial','condition'];
+const actionFields={move:['action','locationId'],condition:['action','condition'],retire:['action']};
+
+function validateInput(key,value){
+  if(key===undefined){
+    coreMutationInput(value,registerFields);
+    const {itemId,locationId,tag,serial=null,condition}=value;
+    if(!validId(itemId)||!validId(locationId)||!validTag(tag)||!validSerial(serial)||!conditions.includes(condition)||
+      value.expectedRevision!==0)fail(400,'Pendaftaran unit tidak valid.');
+    return 'register';
+  }
+  const action=value?.action;
+  if(!validId(key)||typeof action!=='string'||!Object.hasOwn(actionFields,action))fail(400,'Tindakan unit tidak valid.');
+  coreMutationInput(value,actionFields[action]);
+  if((action==='move'&&!validId(value.locationId))||(action==='condition'&&!conditions.includes(value.condition)))fail(400,'Tindakan unit tidak valid.');
+  return action;
+}
+
+function validateStored(row,org,key){
+  if(row&&(row.id!==key||row.organizationId!==org||!validId(row.itemId)||!validId(row.locationId)||!validTag(row.tag)||
+    !validSerial(row.serial)||!conditions.includes(row.condition)||!['active','retired'].includes(row.status)||!positive(row.revision)))fail(409,'Data unit tidak konsisten.');
+  return row;
+}
+
+const view=({id,organizationId,itemId,locationId,tag,serial,condition,status,revision,itemSnapshot,locationPath,createdAt,updatedAt})=>
+  ({id,organizationId,itemId,locationId,tag,serial,condition,status,revision,itemSnapshot,locationPath,createdAt,updatedAt});
+
+export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,access,validateLocation,activePath}){
+  function enabled(){
+    stockEnabled();
+    if(process.env.ABC_MSA_INVENTORY_UNITS!=='1')fail(503,'Registri unit aset uji tidak aktif.');
+  }
+  const units=org=>orgRef(org).collection('inventoryUnits');
+  const marker=(org,id)=>orgRef(org).collection('inventoryStockPresence').doc('unit-'+id);
+  async function activeLocation(tx,org,locationId){
+    const row=(await tx.get(orgRef(org).collection('inventoryLocations').doc(locationId))).data();
+    if(!row)fail(404,'Lokasi inventaris tidak ditemukan.');
+    validateLocation(row,org,locationId);
+    return activePath(tx,org,row);
+  }
+  async function mutate(actor,org,key,value){
+    enabled();
+    if(!validId(org))fail(400,'ID organisasi tidak valid.');
+    const action=validateInput(key,value);
+    const fingerprint=hash(JSON.stringify([org,key??null,action,value.itemId,value.locationId,value.tag,value.serial,value.condition,value.expectedRevision,value.reason]));
+    return db.runTransaction(async tx=>{
+      const at=now();
+      // Read the unit's current location first so a custodian of that location can act (K63).
+      const stored=key===undefined?undefined:(await tx.get(units(org).doc(key))).data();
+      const places=[...new Set([key===undefined?value.locationId:stored?.locationId,action==='move'?value.locationId:undefined].filter(validId))];
+      const authorize=async()=>{
+        enabled();
+        if(!places.length)return access(tx,actor,org,at,null,'inventory:stock:read','inventory:stock:record');
+        for(const place of places)await access(tx,actor,org,at,place,'inventory:stock:read','inventory:stock:record');
+      };
+      await authorize();
+      const requestKey=hash(actor.uid+':'+value.requestId);
+      const receipt=root.collection('msaInventoryUnitReceipts').doc(requestKey);
+      const prior=(await tx.get(receipt)).data();
+      if(prior){
+        if(prior.fingerprint!==fingerprint)fail(409,'ID pengajuan telah digunakan.');
+        await authorize();
+        return prior.result;
+      }
+      const id=key??'unit-'+requestKey.slice(0,24);
+      const ref=units(org).doc(id);
+      const old=validateStored(key===undefined?(await tx.get(ref)).data():stored,org,id);
+      const event={action,actorUid:actor.uid,at,reason:value.reason.trim()};
+      let next,tagRef;
+      if(action==='register'){
+        if(old)fail(409,'Unit sudah ada.');
+        const item=(await tx.get(orgRef(org).collection('inventoryItems').doc(value.itemId))).data();
+        if(!item||item.organizationId!==org)fail(404,'Barang inventaris tidak ditemukan.');
+        if(item.status!=='active'||item.type!=='durable'||item.tracking!=='individual')fail(409,'Unit hanya untuk barang tahan lama aktif yang dicatat per unit.');
+        tagRef=orgRef(org).collection('inventoryUnitTags').doc(hash(value.tag.toLowerCase()));
+        if((await tx.get(tagRef)).exists)fail(409,'Tag unit sudah dipakai di organisasi ini.');
+        const locationPath=await activeLocation(tx,org,value.locationId);
+        next={id,organizationId:org,itemId:value.itemId,locationId:value.locationId,tag:value.tag,serial:value.serial?.trim()??null,
+          condition:value.condition,status:'active',itemSnapshot:{name:item.name,unit:item.unit},locationPath,createdAt:at};
+        Object.assign(event,{locationId:next.locationId,condition:next.condition,tag:next.tag});
+      }else{
+        if(!old)fail(404,'Unit tidak ditemukan.');
+        if(old.revision!==value.expectedRevision)fail(409,'Unit sudah berubah. Muat ulang sebelum mencoba lagi.');
+        if(old.status!=='active')fail(409,'Unit sudah dipensiunkan.');
+        next={...old};
+        if(action==='move'){
+          if(value.locationId===old.locationId)fail(409,'Unit sudah berada di lokasi itu.');
+          next.locationPath=await activeLocation(tx,org,value.locationId);
+          next.locationId=value.locationId;
+          Object.assign(event,{fromLocationId:old.locationId,fromPath:old.locationPath,locationId:next.locationId,locationPath:next.locationPath});
+        }else if(action==='condition'){
+          if(value.condition===old.condition)fail(409,'Kondisi unit tidak berubah.');
+          next.condition=value.condition;
+          Object.assign(event,{fromCondition:old.condition,condition:next.condition});
+        }else next.status='retired';
+      }
+      next.revision=value.expectedRevision+1;
+      next.updatedAt=at;
+      if(!positive(next.revision))fail(409,'Batas revisi unit tercapai.');
+      await authorize();
+      const result={id,revision:next.revision,status:next.status,condition:next.condition,locationId:next.locationId};
+      if(tagRef)tx.create(tagRef,{unitId:id,tag:next.tag});
+      if(next.status==='active')tx.set(marker(org,id),{itemId:next.itemId,locationId:next.locationId,unitId:id});
+      else tx.delete(marker(org,id));
+      tx.set(ref,next);
+      tx.create(ref.collection('history').doc(String(next.revision)),{...event,revision:next.revision,status:next.status});
+      tx.create(receipt,{fingerprint,result});
+      return result;
+    });
+  }
+
+  async function list(actor,org,filter={}){
+    enabled();
+    const {unitId,itemId,locationId,cursor,limit='50'}=filter;
+    const scopes=[unitId,itemId,locationId].filter(value=>value!==undefined);
+    if(!validId(org)||scopes.length!==1||!scopes.every(validId)||(cursor!==undefined&&!validId(cursor))||
+      typeof limit!=='string'||!/^\d{1,3}$/.test(limit)||Number(limit)<1||Number(limit)>100)fail(400,'Filter unit tidak valid.');
+    const size=Number(limit);
+    return db.runTransaction(async tx=>{
+      const at=now();
+      const place=locationId??(unitId?(await tx.get(units(org).doc(unitId))).data()?.locationId:undefined);
+      const authorize=()=>access(tx,actor,org,at,validId(place)?place:null,'inventory:stock:read');
+      await authorize();
+      let collection=units(org),unit;
+      if(unitId){
+        const ref=collection.doc(unitId);
+        unit=validateStored((await tx.get(ref)).data(),org,unitId);
+        if(!unit)fail(404,'Unit tidak ditemukan.');
+        collection=ref.collection('history');
+      }
+      let query=unit?collection.orderBy('revision','desc'):collection.where(itemId?'itemId':'locationId','==',itemId??locationId).orderBy(FieldPath.documentId());
+      if(cursor!==undefined){
+        const anchor=await tx.get(collection.doc(cursor));
+        if(!anchor.exists)fail(400,'Penanda halaman unit tidak valid.');
+        query=query.startAfter(anchor);
+      }
+      const page=await tx.get(query.limit(size+1));
+      const docs=page.docs.slice(0,size);
+      enabled();
+      await authorize();
+      const nextCursor=page.size>size?docs.at(-1).id:null;
+      if(unit)return {unit:view(unit),history:docs.map(doc=>doc.data()),nextCursor};
+      return {units:docs.map(doc=>view(validateStored(doc.data(),org,doc.id))),nextCursor};
+    });
+  }
+  return {enabled,list,create:(actor,org,value)=>mutate(actor,org,undefined,value),save:mutate};
+}

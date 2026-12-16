@@ -162,9 +162,42 @@ async function loadLedger(more=false,mine=seq){
 async function loadHere(mine=seq){
   const locationId=pick.locationId;
   if(!locationId||pick.itemId){here=null;return;}
-  const {response,data}=await api(base('stock')+'?locationId='+encodeURIComponent(locationId));
+  const [{response,data},unitRows]=await Promise.all([api(base('stock')+'?locationId='+encodeURIComponent(locationId)),loadUnits(locationId)]);
   if(mine!==seq||pick.locationId!==locationId)return;
-  here=response.ok&&Array.isArray(data?.items)?{locationId,items:data.items}:{locationId,error:failText(response,data)};
+  here=response.ok&&Array.isArray(data?.items)?{locationId,items:data.items,units:unitRows}:{locationId,error:failText(response,data)};
+}
+// 3J-1: units at a location; null hides the section (registry switched off or not permitted), so the UI implies nothing the API refuses.
+async function loadUnits(locationId){
+  try{const {response,data}=await api(base('units')+'?locationId='+encodeURIComponent(locationId)+'&limit=100');return response.ok&&Array.isArray(data?.units)?data.units:null;}
+  catch{return null;}
+}
+const CONDITION={good:'Baik',damaged:'Rusak',maintenance:'Perbaikan'};
+const unitItems=()=>items.filter(i=>i.status==='active'&&i.type==='durable'&&i.tracking==='individual');
+function unitSection(){
+  if(!Array.isArray(here?.units))return '';
+  const add=unitItems().length?'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--secondary" data-act="unit-add">'+uiIcon('plus')+'Daftarkan unit</button></div>':'';
+  const rows=here.units.filter(u=>u.status==='active');
+  return '<section class="ptn-section" aria-labelledby="inv-h-unit"><h2 id="inv-h-unit">Unit aset di sini</h2>'+add
+    +(rows.length?'<ul class="ptn-list">'+rows.map(u=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(u.tag+' · '+(u.itemSnapshot?.name??nameOf(u.itemId)))+'</strong>'
+      +badge(u.condition==='good','Baik',CONDITION[u.condition]??u.condition)+'</span>'+(u.serial?'<span class="ptn-card__meta">'+uiEsc('Serial '+u.serial)+'</span>':'')
+      +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--gray" data-act="unit-move" data-id="'+uiEsc(u.id)+'">Pindahkan<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button>'
+      +'<button type="button" class="ui-btn ui-btn--gray" data-act="unit-cond" data-id="'+uiEsc(u.id)+'">Ubah kondisi<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button>'
+      +'<button type="button" class="ui-btn ui-btn--gray" data-act="unit-retire" data-id="'+uiEsc(u.id)+'">Pensiunkan<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button></div></li>').join('')+'</ul>'
+      :'<p class="ptn-text">Belum ada unit aset di lokasi ini.</p>')+'</section>';
+}
+function unitAction(kind,id){
+  const u=here?.units?.find(x=>x.id===id),step=(action,extra)=>v=>post(base('units')+'/'+encodeURIComponent(u.id),{...v.meta,expectedRevision:u.revision,action,...extra(v)});
+  const conditionField=field('Kondisi','un-cond',select('un-cond','condition',Object.entries(CONDITION)));
+  if(kind==='unit-add')return openSheet({title:'Daftarkan unit aset',label:'Daftarkan',
+    send:v=>post(base('units'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:pick.locationId,tag:v.tag,...(v.serial?{serial:v.serial}:{}),condition:v.condition}),
+    fields:field('Barang','un-item',select('un-item','itemId',[['','Pilih barang…'],...unitItems().map(i=>[i.id,i.name])]))
+      +field('Tag aset','un-tag','<input id="un-tag" name="tag" class="ui-input" required maxlength="40" autocomplete="off" aria-describedby="un-tag-hint">','Kode unik yang ditempel pada barang, misalnya PRJ-001. Huruf, angka, titik, garis bawah atau tanda hubung.')
+      +field('Nomor seri (opsional)','un-serial','<input id="un-serial" name="serial" class="ui-input" maxlength="80" autocomplete="off">')+conditionField});
+  if(!u)return;
+  if(kind==='unit-move')return openSheet({title:'Pindahkan '+u.tag,label:'Pindahkan',send:step('move',v=>({locationId:v.locationId})),
+    fields:field('Lokasi tujuan','un-loc',select('un-loc','locationId',locationOptions().filter(([k])=>k!==u.locationId)))});
+  if(kind==='unit-cond')return openSheet({title:'Kondisi '+u.tag,label:'Simpan kondisi',send:step('condition',v=>({condition:v.condition})),fields:conditionField});
+  if(kind==='unit-retire')return openSheet({title:'Pensiunkan '+u.tag,label:'Pensiunkan',send:step('retire',()=>({})),text:'Unit tidak dapat diubah lagi. Tag tetap tercatat dan tidak dapat dipakai unit lain.'});
 }
 const loadStock=mine=>Promise.all([loadLedger(false,mine),loadHere(mine)]);
 function inSheet(){
@@ -270,7 +303,7 @@ function browseView(){
     :here.items.length?'<ul class="ui-item-list">'+here.items.map(r=>{const i=items.find(x=>x.id===r.itemId);return '<li class="ui-item-row"><button type="button" class="inv-row" data-act="item-open" data-id="'+uiEsc(r.itemId)+'"><span class="ui-item-row__body"><span class="ui-item-row__title">'+uiEsc(i?.name??'Barang tidak aktif')+'</span><span class="ui-item-row__meta">'+uiEsc(i?TYPE[i.type]??'':'')+'</span></span><span class="ui-item-row__qty">'+r.balance+'<small>'+uiEsc(i?.unit??'')+'</small></span></button></li>';}).join('')+'</ul>'
     :'<p class="ptn-text">Belum ada barang di lokasi ini.</p>';
   return (kids.length?'<section class="ptn-section" aria-labelledby="inv-h-anak"><h2 id="inv-h-anak">Di dalam lokasi ini</h2>'+locationRows(kids)+'</section>':'')
-    +'<section class="ptn-section" aria-labelledby="inv-h-sini"><h2 id="inv-h-sini">Barang di sini</h2>'+list+'</section>';
+    +'<section class="ptn-section" aria-labelledby="inv-h-sini"><h2 id="inv-h-sini">Barang di sini</h2>'+list+'</section>'+unitSection();
 }
 
 // ---------- Transfer, opname, pinjam (3I-b) ----------
@@ -435,6 +468,7 @@ root.addEventListener('click',async e=>{
   if(act==='item-add')return itemSheet();
   if(act==='item-archive'){const i=byId(items);if(i)return archiveItem(i);return;}
   if(act==='item-stock'){const mine=++seq;pick.itemId=t.dataset.id;ledger=null;here=null;tab='stok';history.replaceState(null,'','#stok');render();await loadStock(mine);if(mine===seq)render();return;}
+  if(act?.startsWith('unit-'))return unitAction(act,t.dataset.id);
   if(act==='stock-report')return loadReport();
   if(act==='stock-in')return inSheet();
   if(act==='stock-out')return outSheet();

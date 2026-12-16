@@ -5,6 +5,7 @@ import {authProvider,coreMutationInput} from './msa-core.mjs';
 import {createInventoryTransfers} from './msa-inventory-transfers.mjs';
 import {createInventoryCounts} from './msa-inventory-counts.mjs';
 import {createInventoryLoans} from './msa-inventory-loans.mjs';
+import {createInventoryUnits} from './msa-inventory-units.mjs';
 
 const levels=['building','floor','room','rack'];
 const fields=['itemId','locationId','direction','quantity','acquisitionSource','batch','batchId','purpose','fefoException'];
@@ -423,5 +424,6 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   const transfers=createInventoryTransfers({db,root,now,orgRef,enabled,access,activePair,appendMovement,batchAt,planBatchChange});
   const counts=createInventoryCounts({db,root,now,orgRef,enabled,access:accessAt,activePair,activePath,validateLocation,readLedger,planMovement,batchAt,planBatchChange});
   const loans=createInventoryLoans({db,root,now,orgRef,enabled,access:accessAt,activePair,appendMovement});
-  return {enabled,list,create,transfers,counts,loans};
+  const units=createInventoryUnits({db,root,now,orgRef,enabled,access:accessAt,validateLocation,activePath});
+  return {enabled,list,create,transfers,counts,loans,units};
 }

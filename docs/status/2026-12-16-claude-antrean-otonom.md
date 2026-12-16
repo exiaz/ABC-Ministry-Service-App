@@ -17,7 +17,7 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 | 3 | Laporan donasi/pemakaian bulanan (Fase 3, sisa) | ✅ selesai (per barang+lokasi) | K57; data donor ditunda (P5) |
 | 4 | Ringkasan saldo per lokasi | ✅ sudah ada (overhaul R5) | `GET inventory-stock?locationId=` + daftar barang bersaldo di tab Stok (`74862e9`); tidak ada kode baru |
 | 5 | Dasbor per tanggung jawab (Fase 4) | sebagian (K59) | Beranda R2 sudah berbasis izin; ditambah tugas kustodian. Tanpa data lokasi staf |
-| — | Aset per unit (K15–K16) | ditunda | Model data baru (nomor seri/QR); dikerjakan setelah item kecil |
+| 6 | Aset per unit (K15–K16) | ✅ 3J-1 selesai | K60–K64; 3J-2 (pinjam/transfer per unit, QR) berikutnya |
 
 ## Keputusan yang menunggu pengguna
 
@@ -101,3 +101,13 @@ Beranda (R2, `msa-home-summary.mjs`) sudah menjadi dasbor per tanggung jawab: tu
 - Kontrak yang berubah: query `expiring=1` baru di `GET inventory-stock` (`{batches:[{itemId,locationId,batchId,code,expiresOn,balance,expired}],more}`); jenis tugas Beranda baru `transfer-incoming` dan `batch-expiring`.
 - Shortcut: transfer dihitung dari 100 transfer pertama; batch dari 500 baris dengan kedaluwarsa terbaru sampai batas (baris saldo 0 ikut terbaca).
 - Verifikasi: emulator home + batches + stock + custodian + transfers 13/13; `npm.cmd test` 461/461; `npm.cmd run check` 345 berkas. Tes Chrome portal (sekitar 11 menit) tidak dijalankan ulang: perubahan `msa-portal.js` hanya menambah dua entri peta `TASKS`, dan logika render tidak berubah.
+
+## Item 6 — 3J-1 registri aset per unit
+
+Keputusan K60–K64: lihat [SPEC-3J](../msa-plan/SPEC-3J-aset-per-unit.md) dan log keputusan Fase 3.
+
+- Changes: `backend/msa-inventory-units.mjs` (baru), `backend/msa-inventory-stock.mjs` (membuat modul unit), `backend/msa-auth.mjs` (`api.inventoryUnits`), `backend/msa-route.mjs` (`inventory-units`), `msa-inventory.js` (bagian "Unit aset di sini" pada tampilan lokasi: daftarkan, pindahkan, ubah kondisi, pensiunkan; disembunyikan bila API menjawab selain 200).
+- Kontrak yang berubah: endpoint baru `GET/POST /api/stage9a/organizations/:org/inventory-units[/:id]`; koleksi baru `inventoryUnits`, `inventoryUnitTags`, `msaInventoryUnitReceipts`; marker `inventoryStockPresence/unit-<id>`. Elemen UI baru `#inv-h-unit`, `[data-act=unit-add|unit-move|unit-cond|unit-retire]`, `#un-item`, `#un-tag`, `#un-serial`, `#un-cond`, `#un-loc`.
+- Kebutuhan integrasi: flag baru `ABC_MSA_INVENTORY_UNITS` (mati). `firestore.rules` tidak berubah (akses lewat server). Query daftar memakai equality + urutan id dokumen (index otomatis).
+- Verifikasi: emulator `msa-inventory-units.test.mjs` 1/1; items/locations/stock/custodian 9/9; Chrome `msa-inventory-ui.mjs` 4/4 (termasuk 3J-1 di 360/768 px); `npm.cmd run check` 347 berkas; `npm.cmd test` 461/461.
+- Catatan uji: run gabungan pertama macet sekitar satu jam di tes Chrome terakhir tanpa proses Chrome tersisa. Proses run itu saya hentikan (`taskkill` pada pohon proses tes saya sendiri). Setelah itu tes 3J-1 sendiri (20 s) dan seluruh file UI (4/4, sekitar 2 menit) lulus. Penyebab macet belum diketahui dan tidak terulang.
