@@ -130,3 +130,12 @@ Keputusan K65–K68: lihat [SPEC-3J](../msa-plan/SPEC-3J-aset-per-unit.md) bagia
 - Changes: `backend/msa-inventory-units.mjs` (`planLoan`, status `lost`, unit dipinjam terkunci), `backend/msa-inventory-loans.mjs` (`unitIds`, `unitResults`, tanpa pergerakan stok untuk pinjam per unit), `backend/msa-inventory-stock.mjs` (urutan pembuatan modul), `msa-inventory.js` (pilihan unit berupa kotak centang di formulir pinjam, pemeriksaan per unit saat kembali, tag unit di kartu pinjaman).
 - Kontrak yang berubah: lihat SPEC-3J. Elemen UI baru: `.inv-units`, `input[name=unitIds]`, `select[data-unit]` di sheet pengembalian.
 - Verifikasi: emulator unit (3J-1 + 3J-2), loans, custodian 5/5; Chrome 3J-2 1/1; `npm.cmd run check` 347 berkas; `npm.cmd test` 461/461. Regresi inventaris lengkap (11 berkas emulator + Chrome) 29/29.
+
+## Titik lanjut (16 Desember 2026, setelah 3J-2)
+
+- Commit terakhir: `b82d538` (3J-2), sudah di `origin/development`. Working tree bersih.
+- Langkah berikutnya, satu paket per commit:
+  1. Tugas Beranda "pinjaman terlambat" (`inventory:loans:release`; pinjaman `checked_out` dengan `dueOn` < hari ini, Asia/Jakarta) di `backend/msa-home-summary.mjs` + label di `msa-portal.js`.
+  2. Label QR untuk tag unit: cek dulu apakah repo punya encoder QR. Kalau tidak ada, catat "tambah dependensi" sebagai keputusan yang menunggu pengguna (aturan: tanpa dependensi npm baru tanpa persetujuan).
+  3. Transfer per unit dengan status dalam perjalanan (opsional; `move` 3J-1 sudah mencatat perpindahan langsung).
+- Keputusan yang menunggu tetap P1–P6.
