@@ -165,3 +165,12 @@ K70: bagian "Unit aset di sini" mendapat tombol "Cetak label tag". Tombol itu me
 - Kontrak yang berubah: elemen baru `[data-act=unit-labels]`, `#inv-print`, `.inv-label`.
 - Verifikasi: Chrome Inventaris 5/5; `npm.cmd run check` 347 berkas; `npm.cmd test` 462/462. Belum diuji: cetak ke printer fisik dan ukuran kertas label.
 - Titik lanjut: transfer per unit dengan status dalam perjalanan (3J-3), atau keputusan P1–P7.
+
+## Item 10 — 3J-3 transfer unit dalam perjalanan
+
+Keputusan K71–K74: lihat [SPEC-3J](../msa-plan/SPEC-3J-aset-per-unit.md) bagian 3J-3.
+
+- Changes: `backend/msa-inventory-units.mjs` (aksi `dispatch`/`receive`, field `transit`, marker tujuan, filter `toLocationId`), `backend/msa-route.mjs` (filter), `msa-inventory.js` (tombol Kirim, status dalam perjalanan, bagian "Unit menuju lokasi ini" dengan tombol Terima), tes emulator 3J-3 dan langkah Chrome di tes 3J-2.
+- Aturan baru dari pengguna (16 Des): setiap run tes emulator dibatasi 5 menit (`timeout 300`). Regresi dipecah menjadi dua run.
+- Verifikasi: emulator inventaris + Beranda (10 berkas) 25/25; Chrome Inventaris 5/5; `npm.cmd run check` 347 berkas; `npm.cmd test` 462/462.
+- Titik lanjut: antrean 3J selesai kecuali QR (P7). Keputusan yang menunggu: P1–P7. Item tidak terblokir berikutnya ada di grand plan §6 (ringkasan "item tertunda" untuk supervisor).

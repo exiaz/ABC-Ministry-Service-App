@@ -35,3 +35,14 @@ Ditetapkan orkestrator Claude pada 16 Desember 2026 dalam sesi kerja mandiri. Pa
 | K68 | Riwayat unit mencatat `loan-checkout` dan `loan-return` (dengan `loanId`, hasil dan kondisi sebelumnya). "Terakhir dipakai oleh" tetap diturunkan dari peminjaman 3G. | Jejak audit per unit tanpa duplikasi data peminjam. |
 
 Kontrak: `POST inventory-loans` field opsional `unitIds`; `POST inventory-loans/:id` (`return`) field opsional `unitResults`; dokumen pinjaman: `unitIds`, `unitTags`, `unitResults`; status unit baru `lost`; field unit `loanId`.
+
+## 3J-3 — Transfer unit dalam perjalanan (16 Desember 2026)
+
+| ID | Keputusan | Alasan |
+| --- | --- | --- |
+| K71 | Aksi unit baru `dispatch` (dengan `locationId` tujuan) dan `receive`. `dispatch` butuh izin catat stok di asal dan tujuan; `receive` butuh izin catat stok di tujuan. Selama perjalanan unit tetap tercatat di lokasi asal dengan field `transit {locationId, locationPath, senderUid, at}`. | Sama dengan pola transfer jumlah 3E: barang belum pindah sampai diterima. |
+| K72 | Penerima harus akun lain selain pengirim (403). Unit dalam perjalanan tidak bisa dipindah, diubah kondisinya, dipensiunkan, dikirim lagi, atau dikeluarkan untuk pinjaman. Unit yang sedang dipinjam tidak bisa dikirim. | Pemisahan tugas, dan satu unit hanya punya satu status aktif. |
+| K73 | Selama perjalanan, marker `unit-<id>-in` melindungi lokasi tujuan dari pengarsipan; lokasi asal tetap terlindungi oleh marker unit biasa. `GET inventory-units?toLocationId=` menampilkan unit yang menuju sebuah lokasi. | Lokasi yang menunggu barang tidak boleh hilang dari daftar. |
+| K74 | `move` (3J-1) tetap ada untuk pemindahan langsung oleh satu orang; `dispatch`/`receive` untuk serah terima antarpetugas. | Tidak memaksa dua langkah untuk pemindahan di dalam satu gedung. |
+
+Kontrak: aksi `dispatch`/`receive` di `POST inventory-units/:id`; filter `toLocationId`; field unit `transit`. UI: `[data-act=unit-send]`, `[data-act=unit-receive]`, `#inv-h-unit-in`, `#un-dest`.

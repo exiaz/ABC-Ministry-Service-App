@@ -162,13 +162,13 @@ async function loadLedger(more=false,mine=seq){
 async function loadHere(mine=seq){
   const locationId=pick.locationId;
   if(!locationId||pick.itemId){here=null;return;}
-  const [{response,data},unitRows]=await Promise.all([api(base('stock')+'?locationId='+encodeURIComponent(locationId)),loadUnits(locationId)]);
+  const [{response,data},unitRows,incoming]=await Promise.all([api(base('stock')+'?locationId='+encodeURIComponent(locationId)),loadUnits(locationId),loadUnits(locationId,'toLocationId')]);
   if(mine!==seq||pick.locationId!==locationId)return;
-  here=response.ok&&Array.isArray(data?.items)?{locationId,items:data.items,units:unitRows}:{locationId,error:failText(response,data)};
+  here=response.ok&&Array.isArray(data?.items)?{locationId,items:data.items,units:unitRows,incoming:incoming??[]}:{locationId,error:failText(response,data)};
 }
 // 3J-1: units at a location; null hides the section (registry switched off or not permitted), so the UI implies nothing the API refuses.
-async function loadUnits(locationId){
-  try{const {response,data}=await api(base('units')+'?locationId='+encodeURIComponent(locationId)+'&limit=100');return response.ok&&Array.isArray(data?.units)?data.units:null;}
+async function loadUnits(locationId,filter='locationId'){
+  try{const {response,data}=await api(base('units')+'?'+filter+'='+encodeURIComponent(locationId)+'&limit=100');return response.ok&&Array.isArray(data?.units)?data.units:null;}
   catch{return null;}
 }
 const CONDITION={good:'Baik',damaged:'Rusak',maintenance:'Perbaikan'};
@@ -181,10 +181,15 @@ function unitSection(){
   return '<section class="ptn-section" aria-labelledby="inv-h-unit"><h2 id="inv-h-unit">Unit aset di sini</h2>'+add+labels
     +(rows.length?'<ul class="ptn-list">'+rows.map(u=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(u.tag+' · '+(u.itemSnapshot?.name??nameOf(u.itemId)))+'</strong>'
       +badge(u.condition==='good','Baik',CONDITION[u.condition]??u.condition)+'</span>'+(u.serial?'<span class="ptn-card__meta">'+uiEsc('Serial '+u.serial)+'</span>':'')
-      +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--gray" data-act="unit-move" data-id="'+uiEsc(u.id)+'">Pindahkan<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button>'
+      +(u.loanId?'<span class="ptn-card__meta">Sedang dipinjam</span>':'')
+      +(u.transit?'<span class="ptn-card__meta">'+uiEsc('Dalam perjalanan ke '+pathText(u.transit.locationPath))+'</span>':u.loanId?'':'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--gray" data-act="unit-send" data-id="'+uiEsc(u.id)+'">Kirim<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button>'
+      +'<button type="button" class="ui-btn ui-btn--gray" data-act="unit-move" data-id="'+uiEsc(u.id)+'">Pindahkan<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button>'
       +'<button type="button" class="ui-btn ui-btn--gray" data-act="unit-cond" data-id="'+uiEsc(u.id)+'">Ubah kondisi<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button>'
-      +'<button type="button" class="ui-btn ui-btn--gray" data-act="unit-retire" data-id="'+uiEsc(u.id)+'">Pensiunkan<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button></div></li>').join('')+'</ul>'
-      :'<p class="ptn-text">Belum ada unit aset di lokasi ini.</p>')+'</section>';
+      +'<button type="button" class="ui-btn ui-btn--gray" data-act="unit-retire" data-id="'+uiEsc(u.id)+'">Pensiunkan<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button></div>')+'</li>').join('')+'</ul>'
+      :'<p class="ptn-text">Belum ada unit aset di lokasi ini.</p>')+'</section>'
+    // 3J-3: units sent here wait for a receiver other than the sender.
+    +(here.incoming?.length?'<section class="ptn-section" aria-labelledby="inv-h-unit-in"><h2 id="inv-h-unit-in">Unit menuju lokasi ini</h2><ul class="ptn-list">'+here.incoming.map(u=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(u.tag+' · '+(u.itemSnapshot?.name??nameOf(u.itemId)))+'</strong></span>'
+      +'<span class="ptn-card__meta">'+uiEsc('Dari '+pathText(u.locationPath))+'</span><div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="unit-receive" data-id="'+uiEsc(u.id)+'">Terima<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button></div></li>').join('')+'</ul></section>':'');
 }
 // P7 option (c): printable text labels with the tag only (no QR encoder in the repo yet). Only the label sheet prints.
 function printLabels(){
@@ -199,7 +204,7 @@ function printLabels(){
 }
 function unitAction(kind,id){
   if(kind==='unit-labels')return printLabels();
-  const u=here?.units?.find(x=>x.id===id),step=(action,extra)=>v=>post(base('units')+'/'+encodeURIComponent(u.id),{...v.meta,expectedRevision:u.revision,action,...extra(v)});
+  const u=[...(here?.units??[]),...(here?.incoming??[])].find(x=>x.id===id),step=(action,extra)=>v=>post(base('units')+'/'+encodeURIComponent(u.id),{...v.meta,expectedRevision:u.revision,action,...extra(v)});
   const conditionField=field('Kondisi','un-cond',select('un-cond','condition',Object.entries(CONDITION)));
   if(kind==='unit-add')return openSheet({title:'Daftarkan unit aset',label:'Daftarkan',
     send:v=>post(base('units'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:pick.locationId,tag:v.tag,...(v.serial?{serial:v.serial}:{}),condition:v.condition}),
@@ -209,6 +214,10 @@ function unitAction(kind,id){
   if(!u)return;
   if(kind==='unit-move')return openSheet({title:'Pindahkan '+u.tag,label:'Pindahkan',send:step('move',v=>({locationId:v.locationId})),
     fields:field('Lokasi tujuan','un-loc',select('un-loc','locationId',locationOptions().filter(([k])=>k!==u.locationId)))});
+  if(kind==='unit-send')return openSheet({title:'Kirim '+u.tag,label:'Kirim',send:step('dispatch',v=>({locationId:v.locationId})),
+    text:'Unit berstatus dalam perjalanan sampai akun lain di lokasi tujuan menerimanya.',
+    fields:field('Lokasi tujuan','un-dest',select('un-dest','locationId',locationOptions().filter(([k])=>k!==u.locationId)))});
+  if(kind==='unit-receive')return openSheet({title:'Terima '+u.tag,label:'Terima',send:step('receive',()=>({})),text:'Pastikan tag pada barang sama dengan '+u.tag+'.'});
   if(kind==='unit-cond')return openSheet({title:'Kondisi '+u.tag,label:'Simpan kondisi',send:step('condition',v=>({condition:v.condition})),fields:conditionField});
   if(kind==='unit-retire')return openSheet({title:'Pensiunkan '+u.tag,label:'Pensiunkan',send:step('retire',()=>({})),text:'Unit tidak dapat diubah lagi. Tag tetap tercatat dan tidak dapat dipakai unit lain.'});
 }

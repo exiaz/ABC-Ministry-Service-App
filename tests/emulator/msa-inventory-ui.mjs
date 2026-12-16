@@ -308,7 +308,7 @@ test('3J-1 Chrome: register a unit at a location, move it, and hide the section 
   }finally{await browser.close();}
 });
 
-test('3J-2 Chrome: request a per-unit loan by ticking units and inspect the return per unit',{timeout:240000},async t=>{
+test('3J-2 Chrome: request a per-unit loan by ticking units and inspect the return per unit, then send and receive it (3J-3)',{timeout:240000},async t=>{
   for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_UNITS','ABC_MSA_INVENTORY_LOANS']){
     const prior=process.env[key];process.env[key]='1';
     t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
@@ -354,6 +354,22 @@ test('3J-2 Chrome: request a per-unit loan by ticking units and inspect the retu
     }
     const back=await (await f.request(base('units')+'?unitId='+unit.id,undefined,token)).json();
     assert.deepEqual([back.unit.condition,back.unit.loanId],['damaged',undefined]);
+    // 3J-3: the staff account sends the unit to the store; the other account receives it there.
+    const store=await post(base('locations'),body({name:'Gudang Fiktif',type:'building',parentId:null,status:'active'}));
+    await s.page.setViewportSize({width:360,height:800});
+    await s.page.goto(f.portalBase+'/msa-inventory.html#stok');await s.page.reload();
+    await s.page.locator('[data-act=loc-open][data-id="'+hall.id+'"]').click();
+    await s.page.locator('[data-act=unit-send][data-id="'+unit.id+'"]').click();
+    await s.page.locator('dialog #un-dest').selectOption(store.id);
+    await submit(s.page,'Kirim proyektor ke gudang fiktif');await waitText(s.page,/Dalam perjalanan ke Gudang Fiktif/);
+    await b.page.goto(f.portalBase+'/msa-inventory.html#stok');await b.page.reload();
+    await b.page.locator('[data-act=loc-open][data-id="'+store.id+'"]').click();
+    await b.page.locator('[data-act=unit-receive][data-id="'+unit.id+'"]').click();
+    await submit(b.page,'Diterima di gudang, tag cocok');
+    await b.page.locator('#inv-h-unit-in').waitFor({state:'detached',timeout:30000});
+    await b.page.locator('[data-act=unit-send][data-id="'+unit.id+'"]').waitFor({timeout:30000});
+    const moved=await (await f.request(base('units')+'?unitId='+unit.id,undefined,token)).json();
+    assert.deepEqual([moved.unit.locationId,moved.unit.transit],[store.id,undefined]);
     assert.deepEqual([b.errors,s.errors],[[],[]]);
   }finally{await browser.close();}
 });

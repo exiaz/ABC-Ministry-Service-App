@@ -9,7 +9,7 @@ const validTag=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}
 const validSerial=value=>value===null||(typeof value==='string'&&value.trim().length>0&&value.length<=80&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value));
 const conditions=['good','damaged','maintenance'];
 const registerFields=['itemId','locationId','tag','serial','condition'];
-const actionFields={move:['action','locationId'],condition:['action','condition'],retire:['action']};
+const actionFields={move:['action','locationId'],condition:['action','condition'],retire:['action'],dispatch:['action','locationId'],receive:['action']};
 
 function validateInput(key,value){
   if(key===undefined){
@@ -22,19 +22,20 @@ function validateInput(key,value){
   const action=value?.action;
   if(!validId(key)||typeof action!=='string'||!Object.hasOwn(actionFields,action))fail(400,'Tindakan unit tidak valid.');
   coreMutationInput(value,actionFields[action]);
-  if((action==='move'&&!validId(value.locationId))||(action==='condition'&&!conditions.includes(value.condition)))fail(400,'Tindakan unit tidak valid.');
+  if((['move','dispatch'].includes(action)&&!validId(value.locationId))||(action==='condition'&&!conditions.includes(value.condition)))fail(400,'Tindakan unit tidak valid.');
   return action;
 }
 
 function validateStored(row,org,key){
   if(row&&(row.id!==key||row.organizationId!==org||!validId(row.itemId)||!validId(row.locationId)||!validTag(row.tag)||
     !validSerial(row.serial)||!conditions.includes(row.condition)||!['active','retired','lost'].includes(row.status)||!positive(row.revision)||
-    (row.loanId!==undefined&&(!validId(row.loanId)||row.status!=='active'))))fail(409,'Data unit tidak konsisten.');
+    (row.loanId!==undefined&&(!validId(row.loanId)||row.status!=='active'))||
+    (row.transit!==undefined&&(!validId(row.transit?.locationId)||!validId(row.transit.senderUid)||row.status!=='active'||row.loanId!==undefined))))fail(409,'Data unit tidak konsisten.');
   return row;
 }
 
-const view=({id,organizationId,itemId,locationId,tag,serial,condition,status,loanId,revision,itemSnapshot,locationPath,createdAt,updatedAt})=>
-  ({id,organizationId,itemId,locationId,tag,serial,condition,status,...(loanId?{loanId}:{}),revision,itemSnapshot,locationPath,createdAt,updatedAt});
+const view=({id,organizationId,itemId,locationId,tag,serial,condition,status,loanId,transit,revision,itemSnapshot,locationPath,createdAt,updatedAt})=>
+  ({id,organizationId,itemId,locationId,tag,serial,condition,status,...(loanId?{loanId}:{}),...(transit?{transit}:{}),revision,itemSnapshot,locationPath,createdAt,updatedAt});
 
 export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,access,validateLocation,activePath}){
   function enabled(){
@@ -58,7 +59,9 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
       const at=now();
       // Read the unit's current location first so a custodian of that location can act (K63).
       const stored=key===undefined?undefined:(await tx.get(units(org).doc(key))).data();
-      const places=[...new Set([key===undefined?value.locationId:stored?.locationId,action==='move'?value.locationId:undefined].filter(validId))];
+      // 3J-3 (K71): dispatch needs the source and destination; receive needs the destination only.
+      const places=[...new Set(action==='receive'?[stored?.transit?.locationId].filter(validId)
+        :[key===undefined?value.locationId:stored?.locationId,['move','dispatch'].includes(action)?value.locationId:undefined].filter(validId))];
       const authorize=async()=>{
         enabled();
         if(!places.length)return access(tx,actor,org,at,null,'inventory:stock:read','inventory:stock:record');
@@ -94,8 +97,20 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
         if(old.revision!==value.expectedRevision)fail(409,'Unit sudah berubah. Muat ulang sebelum mencoba lagi.');
         if(old.status!=='active')fail(409,'Unit sudah dipensiunkan atau hilang.');
         if(old.loanId)fail(409,'Unit sedang dipinjam.');
+        if(old.transit&&action!=='receive')fail(409,'Unit sedang dalam perjalanan.');
         next={...old};
-        if(action==='move'){
+        if(action==='dispatch'){
+          if(value.locationId===old.locationId)fail(409,'Unit sudah berada di lokasi itu.');
+          next.transit={locationId:value.locationId,locationPath:await activeLocation(tx,org,value.locationId),senderUid:actor.uid,at};
+          Object.assign(event,{fromLocationId:old.locationId,locationId:value.locationId,locationPath:next.transit.locationPath});
+        }else if(action==='receive'){
+          if(!old.transit)fail(409,'Unit tidak sedang dalam perjalanan.');
+          if(old.transit.senderUid===actor.uid)fail(403,'Penerima harus berbeda dari pengirim.');
+          next.locationPath=await activeLocation(tx,org,old.transit.locationId);
+          next.locationId=old.transit.locationId;
+          delete next.transit;
+          Object.assign(event,{fromLocationId:old.locationId,fromPath:old.locationPath,locationId:next.locationId,locationPath:next.locationPath});
+        }else if(action==='move'){
           if(value.locationId===old.locationId)fail(409,'Unit sudah berada di lokasi itu.');
           next.locationPath=await activeLocation(tx,org,value.locationId);
           next.locationId=value.locationId;
@@ -114,6 +129,10 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
       if(tagRef)tx.create(tagRef,{unitId:id,tag:next.tag});
       if(next.status==='active')tx.set(marker(org,id),{itemId:next.itemId,locationId:next.locationId,unitId:id});
       else tx.delete(marker(org,id));
+      // An incoming unit also keeps its destination from being archived while in transit.
+      const incoming=orgRef(org).collection('inventoryStockPresence').doc('unit-'+id+'-in');
+      if(next.transit)tx.set(incoming,{itemId:next.itemId,locationId:next.transit.locationId,unitId:id});
+      else if(old?.transit)tx.delete(incoming);
       tx.set(ref,next);
       tx.create(ref.collection('history').doc(String(next.revision)),{...event,revision:next.revision,status:next.status});
       tx.create(receipt,{fingerprint,result});
@@ -123,14 +142,14 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
 
   async function list(actor,org,filter={}){
     enabled();
-    const {unitId,itemId,locationId,cursor,limit='50'}=filter;
-    const scopes=[unitId,itemId,locationId].filter(value=>value!==undefined);
+    const {unitId,itemId,locationId,toLocationId,cursor,limit='50'}=filter;
+    const scopes=[unitId,itemId,locationId,toLocationId].filter(value=>value!==undefined);
     if(!validId(org)||scopes.length!==1||!scopes.every(validId)||(cursor!==undefined&&!validId(cursor))||
       typeof limit!=='string'||!/^\d{1,3}$/.test(limit)||Number(limit)<1||Number(limit)>100)fail(400,'Filter unit tidak valid.');
     const size=Number(limit);
     return db.runTransaction(async tx=>{
       const at=now();
-      const place=locationId??(unitId?(await tx.get(units(org).doc(unitId))).data()?.locationId:undefined);
+      const place=locationId??toLocationId??(unitId?(await tx.get(units(org).doc(unitId))).data()?.locationId:undefined);
       const authorize=()=>access(tx,actor,org,at,validId(place)?place:null,'inventory:stock:read');
       await authorize();
       let collection=units(org),unit;
@@ -140,7 +159,7 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
         if(!unit)fail(404,'Unit tidak ditemukan.');
         collection=ref.collection('history');
       }
-      let query=unit?collection.orderBy('revision','desc'):collection.where(itemId?'itemId':'locationId','==',itemId??locationId).orderBy(FieldPath.documentId());
+      let query=unit?collection.orderBy('revision','desc'):collection.where(itemId?'itemId':toLocationId?'transit.locationId':'locationId','==',itemId??toLocationId??locationId).orderBy(FieldPath.documentId());
       if(cursor!==undefined){
         const anchor=await tx.get(collection.doc(cursor));
         if(!anchor.exists)fail(400,'Penanda halaman unit tidak valid.');
@@ -169,7 +188,7 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
       if(!row||row.itemId!==itemId)fail(404,'Unit tidak ditemukan untuk barang ini.');
       if(action==='return'){if(row.loanId!==loanId)fail(409,'Unit tidak sedang dipinjam lewat peminjaman ini.');return;}
       if(row.status!=='active'||row.locationId!==locationId)fail(409,'Unit tidak aktif atau tidak berada di lokasi peminjaman.');
-      if(action==='checkout'&&(row.loanId||row.condition!=='good'))fail(409,'Unit sedang dipinjam atau tidak dalam kondisi baik.');
+      if(action==='checkout'&&(row.loanId||row.transit||row.condition!=='good'))fail(409,'Unit sedang dipinjam, dalam perjalanan, atau tidak dalam kondisi baik.');
     });
     return {rows,write(){
       if(action!=='checkout'&&action!=='return')return;

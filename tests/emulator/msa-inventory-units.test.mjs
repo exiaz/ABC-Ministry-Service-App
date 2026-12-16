@@ -134,3 +134,43 @@ test('3J-2: per-unit loan checkout and inspected return update each unit without
   // A lost unit no longer keeps the location from being archived; the damaged one still does.
   assert.deepEqual((await request({path:'?locationId='+hall})).units.filter(row=>row.status==='active').map(row=>row.tag).sort(),['PRJ-A','PRJ-C']);
 });
+
+test('3J-3: unit transfer in transit, separate receiver, locks and incoming list',async t=>{
+  for(const key of [...flags,'ABC_MSA_INVENTORY_LOANS']){
+    const prior=process.env[key];
+    process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const f=await authzFixture(t);
+  const senderAccount=await f.account(),receiverAccount=await f.account();
+  await f.putGrant('sender',senderAccount.uid,'org-manager',f.orgScope(coreOrgA));
+  await f.putGrant('receiver',receiverAccount.uid,'org-manager',f.orgScope(coreOrgA));
+  const sender=(await f.signIn(senderAccount)).token,receiver=(await f.signIn(receiverAccount)).token;
+  async function request({resource='units',path='',value,token=sender,status=200}={}){
+    const response=await f.request(base(resource)+path,value,token),body=await response.json();
+    assert.equal(response.status,status,resource+path+' '+JSON.stringify(body));
+    return body;
+  }
+  const hall=(await request({resource:'locations',value:{...place('Aula Fiktif'),...meta(0)}})).id;
+  const store=(await request({resource:'locations',value:{...place('Gudang Fiktif'),...meta(0)}})).id;
+  const itemId=(await request({resource:'items',value:{...projector,...meta(0)}})).id;
+  const id=(await request({value:{...meta(0),itemId,locationId:hall,condition:'good',tag:'PRJ-T1'}})).id,path='/'+id;
+  await request({path,value:{...meta(1),action:'dispatch',locationId:hall},status:409});
+  await request({path,value:{...meta(1),action:'receive'},token:receiver,status:409});
+  await request({path,value:{...meta(1),action:'dispatch',locationId:store}});
+  for(const value of [{action:'move',locationId:store},{action:'condition',condition:'damaged'},{action:'retire'},{action:'dispatch',locationId:store}])
+    await request({path,value:{...meta(2),...value},status:409});
+  await request({resource:'loans',value:{...meta(0),itemId,locationId:hall,dueOn:'2027-01-10',quantity:1,unitIds:[id]},token:receiver});
+  const incoming=await request({path:'?toLocationId='+store});
+  assert.deepEqual(incoming.units.map(u=>[u.tag,u.locationId,u.transit.locationId]),[['PRJ-T1',hall,store]]);
+  // Both endpoints stay protected from archiving while the unit travels.
+  await request({resource:'locations',path:'/'+store,value:{...place('Gudang Fiktif'),status:'archived',...meta(1)},status:409});
+  await request({path,value:{...meta(2),action:'receive'},status:403});
+  const received=await request({path,value:{...meta(2),action:'receive'},token:receiver});
+  assert.deepEqual([received.revision,received.locationId],[3,store]);
+  const detail=await request({path:'?unitId='+id});
+  assert.equal(detail.unit.transit,undefined);
+  assert.deepEqual(detail.history.slice(0,2).map(row=>[row.action,row.fromLocationId,row.locationId]),[['receive',hall,store],['dispatch',hall,store]]);
+  assert.deepEqual((await request({path:'?toLocationId='+store})).units,[]);
+  await request({resource:'locations',path:'/'+hall,value:{...place('Aula Fiktif'),status:'archived',...meta(1)}});
+});
