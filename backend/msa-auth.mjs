@@ -173,7 +173,7 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
       return office??=createMsaOfficeAttendance(options);
     };
     api.officeSites=inventoryService(async options=>(await officeService(options)).sites);
-    api.officeAttendance=inventoryService(async options=>(await officeService(options)).attendance);
+    api.officeAttendance=inventoryService(async options=>(await officeService(options)).attendance,['enabled','list','aggregate','create','save']);
     api.officeExceptions=inventoryService(async options=>(await officeService(options)).exceptions);
     let home;
     const homeService=()=>home??=import('./msa-home-summary.mjs').then(({createMsaHomeSummary})=>createMsaHomeSummary({db,root,auth,core:api.core,api,now}));
@@ -191,7 +191,7 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     api.rundown.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Susunan acara uji tidak aktif.');api.core.enabled();};
     let volunteers;
     const volunteersService=()=>volunteers??=import('./msa-volunteers.mjs').then(({createMsaVolunteers})=>createMsaVolunteers({db,root,auth,core:api.core,assertLocal,now}));
-    api.volunteers=Object.fromEntries(['list','detail','candidates','save','contact','saveContact'].map(name=>[name,async(...args)=>(await volunteersService())[name](...args)]));
+    api.volunteers=Object.fromEntries(['list','aggregate','detail','candidates','save','contact','saveContact'].map(name=>[name,async(...args)=>(await volunteersService())[name](...args)]));
     let invitations;
     const invitationsService=()=>invitations??=import('./msa-invitations.mjs').then(({createMsaInvitations})=>createMsaInvitations({db,root,auth,core:api.core,assertLocal,now}));
     api.invitations=Object.fromEntries(['list','candidates','preview','save','open'].map(name=>[name,async(...args)=>(await invitationsService())[name](...args)]));

@@ -19,6 +19,13 @@ function sections(r){
   if(r.services){const s=r.services;
     out.push(card('services','Pelayanan',rows([['Jumlah pelayanan',num(s.count)],['Dari impor riwayat',s.imported?num(s.imported):null],['Anak terlayani',served(s.children)],['Dewasa terlayani',served(s.adults)]])
       +(s.byProgram.length?'<h3 class="rp-sub">Per program</h3>'+rows(s.byProgram.map(p=>[p.name??'Tanpa program',num(p.count)])):'')));}
+  if(r.volunteers){const v=r.volunteers;
+    out.push(card('volunteers','Relawan',rows([['Relawan yang melayani',num(v.distinct)],['Tugas tim terisi',num(v.slots)],['Pelayanan dengan tim',num(v.events)]])
+      +'<p class="ptn-text">Hanya jumlah; nama relawan ada di halaman Relawan.</p>'));}
+  if(r.office){const o=r.office,trio=x=>num(x.review)+' ditinjau · '+num(x.accepted)+' diterima · '+num(x.rejected)+' ditolak';
+    out.push(card('office','Absensi kantor',rows([['Hari dengan check-in',num(o.daysWithCheckIn)],['Check-in',num(o.checkIns)],['Hadir tanpa catatan',num(o.present)],
+      ['Perlu ditinjau',trio(o.review)],['Koreksi',trio(o.corrections)],['Izin, sakit, cuti',trio(o.leave)]])
+      +'<p class="ptn-text">Hanya jumlah; tanpa nama staf dan tanpa lokasi.</p>'));}
   if(r.receipts){const n=r.receipts;
     out.push(card('receipts','Nota pembelian',rows([['Disetujui',num(n.approved)],['Total disetujui',rupiah(n.approvedTotal)],['Masih diproses',num(n.waiting)],['Ditolak',num(n.rejected)]])
       +'<p class="ptn-text">Hanya nota yang disetujui yang dihitung sebagai pengeluaran.</p>'));}

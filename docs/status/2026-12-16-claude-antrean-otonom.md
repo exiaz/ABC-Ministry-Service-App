@@ -250,3 +250,10 @@ Enam commit dibandingkan dengan `development`. Branch tidak di-merge dan tidak d
 - Berikutnya: P8 D2/D3/D4, sesuai rancangan di [SPEC-5A](../msa-plan/SPEC-5A-laporan-aktivitas-DRAF.md) §9. Urutan: D2 relawan, D3 kantor, lalu D4 (izin baru di katalog; tinjauan collaborator baca-saja untuk rencana dan diff).
 - Masih menunggu pengguna: P1, P3, P4, P5, P7 (QR), P8 D1 (laporan gabungan) dan D5 (XLSX). Penghapusan branch `claude/login-logistik-ux` juga keputusan pengguna.
 - Aturan sesi: setiap run tes emulator dibatasi 5 menit (`timeout 300`).
+
+## Item 17 — P8 D2/D3: bagian relawan dan absensi kantor di laporan
+
+- Changes: `backend/msa-volunteers.mjs` (`aggregate`), `backend/msa-office-attendance.mjs` (`attendance.aggregate`), `backend/msa-auth.mjs` (ekspor method), `backend/msa-org-reports.mjs` (bagian `volunteers`, `office`), `backend/msa-access.mjs` (menu), `msa-reports.js` (kartu), tes unit/emulator/Chrome laporan.
+- Rincian dan catatan tes old → new: SPEC-5A §10.
+- Verifikasi: emulator laporan 3/3 + Chrome laporan; absensi kantor, relawan, Beranda, katalog modul, Chrome kantor dan relawan, semuanya lulus (6/6 dan 16/16); `npm.cmd run check` 352 berkas; `npm.cmd test` 466/466. Setiap run di bawah 5 menit.
+- Titik lanjut: D4 (izin `reports:organization:read` untuk Pemimpin) sesuai SPEC-5A §9. Perubahan katalog izin, jadi butuh tinjauan collaborator baca-saja untuk rencana dan diff.

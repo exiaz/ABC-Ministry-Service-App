@@ -290,6 +290,24 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
     });
   }
 
+  // 5A D3 (user decision 16 Dec): month counts for the organization report. Reviewers only; never uids, names or coordinates.
+  async function aggregate(actor,org,filter={}){
+    enabled();
+    const {month}=filter;
+    if(!validId(org)||Object.keys(filter).length!==1||typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))fail(400,'Filter rangkuman absensi kantor tidak valid.');
+    const [y,m]=month.split('-').map(Number),next=m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0');
+    return db.runTransaction(async tx=>{
+      const at=now(),can=await snapshot(tx,actor,org,at);
+      if(!can('office:attendance:review'))denied();
+      // shortcut: reads at most 5000 records of one month; add a monthly projection past that.
+      const page=await tx.get(records(org).where('date','>=',month+'-01').where('date','<',next+'-01').limit(5001));
+      if(page.size>5000)fail(409,'Data absensi kantor terlalu banyak untuk satu bulan.');
+      const rows=page.docs.map(doc=>doc.data()),by=list=>({review:list.filter(r=>r.status==='review').length,accepted:list.filter(r=>r.status==='accepted').length,rejected:list.filter(r=>r.status==='rejected').length});
+      const visits=rows.filter(r=>r.kind!=='leave'),leave=rows.filter(r=>r.kind==='leave');
+      return {month,daysWithCheckIn:new Set(visits.filter(r=>r.checkIn).map(r=>r.date)).size,checkIns:visits.filter(r=>r.checkIn).length,
+        present:visits.filter(r=>r.status==='present').length,review:by(visits.filter(r=>!r.correction)),corrections:by(visits.filter(r=>r.correction)),leave:by(leave)};
+    });
+  }
   // A5: per-person exceptions (e.g. field work) with reason, bounded validity and an audit trail.
   async function saveException(actor,org,key,value){
     enabled();
@@ -365,7 +383,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
   return {enabled,
     sites:{enabled,list:async(actor,org,filter={})=>{const {rows,nextCursor}=await pageOf(actor,org,filter,sites,'office:sites:manage',['cursor','limit']);return {sites:rows,nextCursor};},
       create:(actor,org,value)=>saveSite(actor,org,undefined,value),save:saveSite},
-    attendance:{enabled,list,create:checkIn,save:saveRecord},
+    attendance:{enabled,list,aggregate,create:checkIn,save:saveRecord},
     exceptions:{enabled,list:async(actor,org,filter={})=>{if(filter.q!==undefined)return findAccounts(actor,org,filter.q);const {rows,people,nextCursor}=await pageOf(actor,org,filter,exceptions,'office:exceptions:manage',['cursor','limit']);return {exceptions:rows,people,nextCursor};},
       create:(actor,org,value)=>saveException(actor,org,undefined,value),save:saveException}};
 }

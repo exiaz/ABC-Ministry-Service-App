@@ -8,6 +8,9 @@ const flags=['ABC_MSA_ORG_REPORTS','ABC_MSA_FINANCE_RECEIPTS','ABC_MSA_FINANCE_C
 const meta=expectedRevision=>({requestId:randomUUID(),expectedRevision,confirmed:true,reason:'Uji laporan fiktif'});
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()),month=today.slice(0,7);
 const base=(org,resource)=>'/api/stage9a/organizations/'+org+'/'+resource;
+// D2 (16 Dec): accounts with volunteers:read now also get the volunteers section; it is tested on its own below,
+// so the older section checks compare the other sections only (old: exact list → new: list without 'volunteers').
+const others=sections=>sections.filter(name=>name!=='volunteers');
 const nota=price=>({vendor:'Toko Fiktif',purchaseDate:today,category:'Konsumsi',proof:'kept',notes:'',lines:[{description:'Snack fiktif',quantity:10,unitPrice:price}]});
 
 test('5A-1: monthly report sections follow permissions, count approved money only and leave out switched-off modules',async t=>{
@@ -29,7 +32,7 @@ test('5A-1: monthly report sections follow permissions, count approved money onl
   }
   const report=(query,options)=>request(base(coreOrgA,'reports')+query,options);
   // A supervisor role alone is refused by the events module (no core membership yet): the section is left out, not a failure.
-  assert.deepEqual((await report('?month='+month,{as:'supervisor'})).report.sections,[]);
+  assert.deepEqual(others((await report('?month='+month,{as:'supervisor'})).report.sections),[]);
   // events:read needs organization:read through a core membership, as in the 2H-c recap test.
   await f.root.collection('msaAccounts').doc(accounts.supervisor.uid).update({category:'staff'});
   assert.equal((await f.grant(accounts.supervisor,coreOrgA,'viewer')).status,200);
@@ -54,9 +57,9 @@ test('5A-1: monthly report sections follow permissions, count approved money onl
   await report('?month='+month,{as:'outsider',status:403});
   // The organization manager role has no events:read, so its report has finance sections only; the supervisor reads services.
   const full=(await report('?month='+month)).report;
-  assert.deepEqual(full.sections,['receipts','cash']);
+  assert.deepEqual(others(full.sections),['receipts','cash']);
   const services=(await report('?month='+month,{as:'supervisor'})).report;
-  assert.deepEqual(services.sections,['services']);
+  assert.deepEqual(others(services.sections),['services']);
   assert.deepEqual([services.services.count,services.services.children,services.services.adults],[2,{total:12,recorded:1,blank:1},{total:5,recorded:2,blank:0}]);
   assert.deepEqual(full.receipts,{approved:1,approvedTotal:50000,waiting:1,rejected:0});
   assert.deepEqual([full.cash.funds,full.cash.in,full.cash.out],[1,200000,0]);
@@ -66,7 +69,7 @@ test('5A-1: monthly report sections follow permissions, count approved money onl
   assert.deepEqual([other.receipts.approvedTotal,other.cash.in],[0,0]);
   assert.equal((await report('?month=2020-01',{as:'supervisor'})).report.services.count,0);
   process.env.ABC_MSA_FINANCE_CASH='0';
-  assert.deepEqual((await report('?month='+month)).report.sections,['receipts'],'a switched-off module is left out');
+  assert.deepEqual(others((await report('?month='+month)).report.sections),['receipts'],'a switched-off module is left out');
   process.env.ABC_MSA_FINANCE_CASH='1';
   process.env.ABC_MSA_ORG_REPORTS='0';
   await report('?month='+month,{status:503});
@@ -93,7 +96,7 @@ test('5A-1b: inventory section totals movements per unit for the month, org-leve
   await move(milk,1,{direction:'out',quantity:4});
   await move(rice,0,{direction:'in',quantity:25,acquisitionSource:'purchased'});
   const {report}=await request(base(coreOrgA,'reports')+'?month='+month);
-  assert.deepEqual(report.sections,['inventory']);
+  assert.deepEqual(others(report.sections),['inventory']);
   assert.deepEqual([report.inventory.pairs,report.inventory.movements],[2,3]);
   const byUnit=Object.fromEntries(report.inventory.byUnit.map(u=>[u.unit,u]));
   assert.deepEqual([byUnit.dus.received.donated,byUnit.dus.issued.other,byUnit.kg.received.purchased],[10,4,25],'kg and dus are never added together');
@@ -101,5 +104,43 @@ test('5A-1b: inventory section totals movements per unit for the month, org-leve
   // The direct stock filter is org-level and validated like the per-pair report.
   await request(inv('stock')+'?month=2026-13',undefined,400);
   process.env.ABC_MSA_INVENTORY_REPORTS='0';
-  assert.deepEqual((await request(base(coreOrgA,'reports')+'?month='+month)).report.sections,[],'the inventory report flag off leaves the section out');
+  assert.deepEqual(others((await request(base(coreOrgA,'reports')+'?month='+month)).report.sections),[],'the inventory report flag off leaves the section out');
+});
+
+test('5A D2/D3: volunteer and office sections hold counts only, never names, uids or coordinates',async t=>{
+  for(const key of ['ABC_MSA_ORG_REPORTS','ABC_MSA_OFFICE_ATTENDANCE']){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  const {OFFICE_POLICY}=await import('../../backend/msa-office-attendance.mjs');
+  const f=await authzFixture(t),manager=await f.account(),worker=await f.account();
+  await f.putGrant('rp-manager',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  await f.putGrant('rp-worker',worker.uid,'staff',f.orgScope(coreOrgA));
+  const tokens={manager:(await f.signIn(manager)).token,worker:(await f.signIn(worker)).token};
+  async function request(path,{value,as='manager',status=200}={}){
+    const response=await f.request(path,value,tokens[as]),body=await response.json();
+    assert.equal(response.status,status,path+' '+JSON.stringify(body));return body;
+  }
+  // Office: a site, then one check-in outside the radius (review) by the staff account. Fictional coordinates only.
+  await request(base(coreOrgA,'office-sites'),{value:{...meta(0),name:'Kantor Fiktif',latitude:-6.2,longitude:106.8166,radiusM:150,status:'active'}});
+  const secretPoint={latitude:-6.21,longitude:106.8166,accuracyM:250};
+  await request(base(coreOrgA,'office-attendance'),{value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...secretPoint},as:'worker'});
+  // Volunteers: two team assignments for one event this month, one for an event last year, one revoked.
+  const events=f.root.collection('msaServiceEvents');
+  await events.doc('test-ev-now').set({id:'test-ev-now',organizationId:coreOrgA,name:'Pelayanan Fiktif',startDate:today,startAt:Date.now(),status:'published',revision:1});
+  await events.doc('test-ev-old').set({id:'test-ev-old',organizationId:coreOrgA,name:'Pelayanan Lama Fiktif',startDate:'2025-02-02',startAt:Date.parse('2025-02-02T02:00:00Z'),status:'published',revision:1});
+  const assign=(id,uid,eventId,status='active')=>f.root.collection('msaAssignments').doc(id).set({id,uid,type:'event-team',status,resource:{type:'event',id:eventId,organizationId:coreOrgA},revision:1});
+  await assign('test-as-1','test-vol-a','test-ev-now');
+  await assign('test-as-2','test-vol-b','test-ev-now');
+  await assign('test-as-3','test-vol-a','test-ev-old');
+  await assign('test-as-4','test-vol-c','test-ev-now','revoked');
+  const {report}=await request(base(coreOrgA,'reports')+'?month='+month);
+  assert.ok(report.sections.includes('volunteers')&&report.sections.includes('office'),JSON.stringify(report.sections));
+  assert.deepEqual(report.volunteers,{distinct:2,slots:2,events:1});
+  assert.deepEqual([report.office.daysWithCheckIn,report.office.checkIns,report.office.review.review],[1,1,1]);
+  const text=JSON.stringify(report);
+  for(const secret of [worker.uid,'test-vol-a','106.8166','-6.21'])assert.ok(!text.includes(secret),'report leaks '+secret);
+  // Staff without office:attendance:review get no office section.
+  const staffView=(await request(base(coreOrgA,'reports')+'?month='+month,{as:'worker'})).report;
+  assert.equal(staffView.sections.includes('office'),false);
 });

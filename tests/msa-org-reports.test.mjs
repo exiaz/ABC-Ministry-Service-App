@@ -43,3 +43,14 @@ test('5A-1b: inventory section passes the organization totals through and skips 
   const off={list:async()=>{throw Object.assign(new Error('off'),{status:503});}};
   assert.deepEqual((await buildOrgReport({month,can:()=>true,api:{inventoryStock:off},monthStart,monthEnd})).sections,[]);
 });
+
+test('5A D2/D3: volunteer and office sections pass counts only from the module aggregates',async()=>{
+  const volunteers={aggregate:async f=>{assert.deepEqual(f,{month});return {month,distinct:3,slots:5,events:2};}};
+  const trio={review:1,accepted:2,rejected:0};
+  const officeAttendance={aggregate:async f=>{assert.deepEqual(f,{month});return {month,daysWithCheckIn:4,checkIns:9,present:7,review:trio,corrections:trio,leave:trio};}};
+  const r=await buildOrgReport({month,can:p=>['volunteers:read','office:attendance:review'].includes(p),api:{volunteers,officeAttendance},monthStart,monthEnd});
+  assert.deepEqual(r.sections,['volunteers','office']);
+  assert.deepEqual(r.volunteers,{distinct:3,slots:5,events:2});
+  assert.deepEqual(Object.keys(r.office),['daysWithCheckIn','checkIns','present','review','corrections','leave']);
+  assert.deepEqual((await buildOrgReport({month,can:p=>p==='volunteers:read',api:{volunteers,officeAttendance},monthStart,monthEnd})).sections,['volunteers']);
+});

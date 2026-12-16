@@ -6,7 +6,7 @@ import {authProvider} from './msa-core.mjs';
 // 5A-1: monthly organization activity report (docs/msa-plan/SPEC-5A-laporan-aktivitas-DRAF.md). Read only, counts only.
 // Each section reads through its own module's list(), so per-item authorization stays there; a section the actor may not read is left out.
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
-const SECTION_PERMISSIONS={services:'events:read',receipts:'finance:receipts:read',cash:'finance:cash:read',inventory:'inventory:stock:read'};
+const SECTION_PERMISSIONS={services:'events:read',receipts:'finance:receipts:read',cash:'finance:cash:read',inventory:'inventory:stock:read',office:'office:attendance:review',volunteers:'volunteers:read'};
 // shortcut: each section pages through at most 2000 source rows; past that the report fails with 409. Add a monthly projection when an organization grows past it.
 const MAX_ROWS=2000;
 const tooMany=()=>fail(409,'Data terlalu banyak untuk laporan satu bulan.');
@@ -60,6 +60,10 @@ export async function buildOrgReport({month,can,api,monthStart,monthEnd}){
     const {organizationReport:{pairs,movements,byUnit}}=await api.inventoryStock.list({month});
     return {pairs,movements,byUnit};
   });
+  // D2: counts only; the volunteers module checks volunteers:read itself.
+  if(can('volunteers:read')&&api.volunteers?.aggregate)await section('volunteers',async()=>{const {month:_,...counts}=await api.volunteers.aggregate({month});return counts;});
+  // D3: counts only (no uids, names or coordinates); the office module checks office:attendance:review itself.
+  if(can('office:attendance:review')&&api.officeAttendance?.aggregate)await section('office',async()=>{const {month:_,...counts}=await api.officeAttendance.aggregate({month});return counts;});
   return {sections,...report};
 }
 
@@ -79,9 +83,9 @@ export function createMsaOrgReports({db,root,auth,core,api,now=Date.now}){
     if(!allowed.size)fail(403,'Akses laporan organisasi ditolak.');
     // A section whose module is switched off is left out instead of failing the whole report.
     const live={};
-    for(const name of ['recap','financeReceipts','financeCash','inventoryStock']){
+    for(const name of ['recap','financeReceipts','financeCash','inventoryStock','officeAttendance','volunteers']){
       const m=api[name];
-      try{if(m){await m.enabled();live[name]={list:f=>m.list(actor,org,f)};}}catch(e){if(e.status!==503)throw e;}
+      try{if(m){await m.enabled();live[name]={list:f=>m.list(actor,org,f),...(typeof m.aggregate==='function'?{aggregate:f=>m.aggregate(actor,org,f)}:{})};}}catch(e){if(e.status!==503)throw e;}
     }
     // Month bounds in Asia/Jakarta (UTC+7, no daylight saving).
     const [y,m]=filter.month.split('-').map(Number);

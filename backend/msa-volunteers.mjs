@@ -70,6 +70,19 @@ export function createMsaVolunteers({db,root,auth,core,assertLocal=()=>{},now=Da
   }
   return {
     enabled,
+    // 5A D2 (user decision 16 Dec): month counts of team and division assignments for the organization report. Never uids or names.
+    async aggregate(actor,org,filter={}){enabled();
+      if(Object.keys(filter).length!==1||typeof filter.month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month))fail(400,'Filter rangkuman relawan tidak valid.');
+      return db.runTransaction(async tx=>{const at=now();await access(tx,actor,org,'volunteers:read',at);
+        const assigned=(await rows(tx,col('msaAssignments').where('resource.organizationId','==',org)))
+          .filter(a=>(a.type==='event-team'||a.type==='event-division')&&a.resource?.type==='event'&&a.status!=='revoked');
+        const events=new Map();
+        for(const id of new Set(assigned.map(a=>a.resource.id))){const e=(await tx.get(col('msaServiceEvents').doc(id))).data();if(e?.organizationId===org)events.set(id,e);}
+        const inMonth=assigned.filter(a=>events.get(a.resource.id)?.startDate?.startsWith(filter.month));
+        await access(tx,actor,org,'volunteers:read',at);
+        return {month:filter.month,distinct:new Set(inMonth.map(a=>a.uid)).size,slots:inMonth.length,events:new Set(inMonth.map(a=>a.resource.id)).size};
+      });
+    },
     async list(actor,org,filter={}){enabled();
       if(!filter||Object.keys(filter).some(k=>!['q','status','interest','channel'].includes(k))||Object.values(filter).some(v=>!text(v,0,120))||filter.status&&!['active','inactive'].includes(filter.status)||filter.channel&&!channels.includes(filter.channel))fail(400,'Parameter relawan tidak valid.');
       return db.runTransaction(async tx=>{const at=now();await access(tx,actor,org,'volunteers:read',at);

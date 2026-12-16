@@ -98,3 +98,10 @@ Shortcut for the first version: each section reads at most 2000 source rows for 
 **D3: `office` section.** Source: office attendance records of the month (4D). Counts: `daysWithCheckIn` (distinct date values with a check-in, all staff together), `corrections` and `leave` by status (`submitted/approved/rejected`). Read permission: `office:attendance:review` (or `reports:organization:read`). No coordinates, no uids, no per-person rows.
 
 **Order of work:** D2 and D3 first (each a new aggregate in its module plus the section; low risk), then D4 (catalog change, collaborator review of the plan and the diff, then the `aggregate()` switch for every module).
+
+## 10. D2/D3 as built (16 December 2026)
+
+- `volunteers` section: `msa-volunteers.mjs` `aggregate(actor,org,{month})` with `volunteers:read`. Counts `event-team` and `event-division` assignments (not `revoked`) whose event `startDate` falls in the month: `{distinct,slots,events}`. Pilot limit: the module's 200-row bound on assignments per organization (409 past it).
+- `office` section: `msa-office-attendance.mjs` `attendance.aggregate(actor,org,{month})` with `office:attendance:review`, range on `date` (single field, no new index), limit 5000. Returns `{daysWithCheckIn,checkIns,present,review,corrections,leave}`; the last three are `{review,accepted,rejected}` (the module's own status names, not the "submitted/approved" wording of §3).
+- Neither returns a uid, name or coordinate (emulator test scans the JSON for them). The menu entry "Laporan" also opens for `volunteers:read` and `office:attendance:review`.
+- Test change (old → new): older section assertions compare the list without `volunteers`, because `org-manager` now also gets that section; the Chrome card order is `['volunteers','cash','inventory']`.

@@ -35,11 +35,12 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     await page.goto(f.portalBase+'/msa-reports.html');
     await page.locator('[data-section]').first().waitFor({timeout:30000});
     // org-manager has no events:read and receipts are off: only cash and inventory come back.
-    assert.deepEqual(await page.locator('[data-section]').evaluateAll(n=>n.map(x=>x.dataset.section)),['cash','inventory']);
+    // D2: org-manager also holds volunteers:read (old: ['cash','inventory'] → new: with 'volunteers').
+    assert.deepEqual(await page.locator('[data-section]').evaluateAll(n=>n.map(x=>x.dataset.section)),['volunteers','cash','inventory']);
     const text=await page.locator('#rp-body').innerText();
     assert.match(text,/Uang masuk\s*Rp\s?150\.000/);
     assert.match(text,/Satuan kg[\s\S]*Masuk: donasi\s*25/);
-    assert.doesNotMatch(text,/Pelayanan|Nota pembelian/);
+    assert.doesNotMatch(text,/Nota pembelian|Jumlah pelayanan/);
     for(const [width,height] of [[360,800],[768,1024]]){
       await page.setViewportSize({width,height});
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'report: horizontal overflow at '+width+' px');
