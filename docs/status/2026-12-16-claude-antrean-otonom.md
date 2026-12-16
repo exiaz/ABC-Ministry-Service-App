@@ -215,3 +215,14 @@ K75: tugas Beranda `loan-approval` untuk akun dengan `inventory:loans:approve`, 
 - K78: menu "Laporan" muncul bila flag `ABC_MSA_ORG_REPORTS` aktif dan akun punya salah satu izin bagian. Halaman hanya menampilkan bagian yang dikirim API; menyembunyikan menu bukan kontrol akses.
 - Verifikasi: Chrome 5A-3 1/1 (360/768 px tanpa overflow, cetak, ganti bulan, tanpa error halaman); regresi katalog modul (stage9b1), Chrome absensi kantor, emulator laporan 15/15; `npm.cmd run check` 352 berkas; `npm.cmd test` 465/465. Semua run emulator di bawah 5 menit. Belum diuji: perangkat fisik, Safari/iOS, pembaca layar, cetak ke printer.
 - Titik lanjut: 5A selesai untuk bagian yang tidak terblokir. Sisa 5A menunggu P8 (D1–D5). P1–P8 menunggu pengguna.
+
+## Jawaban pengguna (16 Desember 2026)
+
+| ID | Jawaban | Akibat |
+| --- | --- | --- |
+| P2 | Tunda unggah foto nota | Nota tetap memakai field bukti `kept`/`missing`; tidak ada Firebase Storage |
+| P6 | Tinjau branch `claude/login-logistik-ux`, ambil yang berguna | Bandingkan 6 commit dengan `development`, port hanya yang belum ada lewat commit baru. Branch tidak di-merge dan tidak dihapus |
+| P8 D2/D3 | Boleh, angka saja | Bagian `volunteers` (relawan unik, slot terisi; `volunteers:read`) dan `office` (hari dengan check-in, koreksi dan izin per status; `office:attendance:review`). Tanpa nama, koordinat atau baris per orang |
+| P8 D4 | Ya, semua bagian | Izin baru `reports:organization:read` untuk peran Pemimpin; membuka semua bagian laporan, angka saja, termasuk total keuangan yang disetujui |
+
+Masih menunggu: P1, P3, P4, P5, P7 (QR), P8 D1 (laporan gabungan) dan D5 (XLSX).
