@@ -298,11 +298,14 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
     const [y,m]=month.split('-').map(Number),next=m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0');
     return db.runTransaction(async tx=>{
       const at=now(),can=await snapshot(tx,actor,org,at);
-      if(!can('office:attendance:review'))denied();
+      // D4: leaders read these counts through reports:organization:read; records stay closed to them.
+      if(!can('office:attendance:review')&&!can('reports:organization:read'))denied();
       // shortcut: reads at most 5000 records of one month; add a monthly projection past that.
       const page=await tx.get(records(org).where('date','>=',month+'-01').where('date','<',next+'-01').limit(5001));
       if(page.size>5000)fail(409,'Data absensi kantor terlalu banyak untuk satu bulan.');
       const rows=page.docs.map(doc=>doc.data()),by=list=>({review:list.filter(r=>r.status==='review').length,accepted:list.filter(r=>r.status==='accepted').length,rejected:list.filter(r=>r.status==='rejected').length});
+      const again=await snapshot(tx,actor,org,at);
+      if(!again('office:attendance:review')&&!again('reports:organization:read'))denied();
       const visits=rows.filter(r=>r.kind!=='leave'),leave=rows.filter(r=>r.kind==='leave');
       return {month,daysWithCheckIn:new Set(visits.filter(r=>r.checkIn).map(r=>r.date)).size,checkIns:visits.filter(r=>r.checkIn).length,
         present:visits.filter(r=>r.status==='present').length,review:by(visits.filter(r=>!r.correction)),corrections:by(visits.filter(r=>r.correction)),leave:by(leave)};

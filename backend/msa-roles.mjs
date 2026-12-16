@@ -38,7 +38,8 @@ const hints={
   'finance:receipts:approve':'Sensitif · menyetujui nota pembelian','finance:cash:read':'Melihat kas kecil','finance:cash:manage':'Mencatat transaksi kas kecil',
   'finance:cash:approve':'Sensitif · menyetujui selisih kas kecil',
   'office:sites:manage':'Mengelola titik absensi kantor','office:attendance:record':'Mencatat absensi kantor sendiri','office:attendance:review':'Meninjau absensi kantor staf',
-  'office:exceptions:manage':'Mengelola pengecualian absensi kantor'
+  'office:exceptions:manage':'Mengelola pengecualian absensi kantor',
+  'reports:organization:read':'Membaca laporan bulanan organisasi; hanya jumlah, tanpa nama atau baris data'
 };
 const catalog=()=>Object.keys(permissionCatalog).map(code=>({code,name:names[code]??code,hint:selectable(code)?hints[code]??'':'Tidak tersedia untuk peran khusus',category:category(code),selectable:selectable(code)}));
 

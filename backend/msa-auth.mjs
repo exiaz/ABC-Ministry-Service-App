@@ -154,7 +154,7 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
       const {createMsaInventoryStock}=await import('./msa-inventory-stock.mjs');
       return stock??=createMsaInventoryStock(options);
     };
-    api.inventoryStock=inventoryService(stockService,['enabled','list','create']);
+    api.inventoryStock=inventoryService(stockService,['enabled','list','aggregate','create']);
     api.inventoryTransfers=inventoryService(async options=>(await stockService(options)).transfers);
     api.inventoryCounts=inventoryService(async options=>(await stockService(options)).counts);
     api.inventoryLoans=inventoryService(async options=>(await stockService(options)).loans);
@@ -162,11 +162,11 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     api.financeReceipts=inventoryService(async options=>{
       const {createMsaFinanceReceipts}=await import('./msa-finance-receipts.mjs');
       return createMsaFinanceReceipts(options);
-    });
+    },['enabled','list','aggregate','create','save']);
     api.financeCash=inventoryService(async options=>{
       const {createMsaFinanceCash}=await import('./msa-finance-cash.mjs');
       return createMsaFinanceCash(options);
-    });
+    },['enabled','list','aggregate','create','save']);
     let office;
     const officeService=async options=>{
       const {createMsaOfficeAttendance}=await import('./msa-office-attendance.mjs');
@@ -206,7 +206,7 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
   if(api.events&&api.imports){
     let recap;
     const recapService=()=>recap??=import('./msa-recap.mjs').then(({createMsaRecap})=>createMsaRecap({db,root,auth,core:api.core,events:api.events,assertLocal,now}));
-    api.recap=Object.fromEntries(['list','exportXlsx'].map(name=>[name,async(...args)=>(await recapService())[name](...args)]));
+    api.recap=Object.fromEntries(['list','aggregate','exportXlsx'].map(name=>[name,async(...args)=>(await recapService())[name](...args)]));
     api.recap.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Rekap riwayat uji tidak aktif.');api.core.enabled();};
   }
   if(api.events&&process.env.ABC_MSA_STAGE9B1==='1')api.calendar=createMsaCalendar({db,root,core:api.core,events:api.events,now});

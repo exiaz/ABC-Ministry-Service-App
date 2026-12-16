@@ -464,3 +464,14 @@ test('K19 custodian assignment covers its location and descendants only when ABC
     if(previous===undefined)delete process.env.ABC_MSA_INVENTORY_CUSTODIAN;else process.env.ABC_MSA_INVENTORY_CUSTODIAN=previous;
   }
 });
+
+test('5A D4: only the leader role (and the platform superadmin, which holds every active permission) gets reports:organization:read',()=>{
+  assert.equal(permissionCatalog['reports:organization:read'].status,'active');
+  assert.deepEqual(permissionCatalog['reports:organization:read'].allowedScopes,['organization']);
+  const holders=Object.values(systemRoles).filter(r=>r.permissions.includes('reports:organization:read')).map(r=>r.id).sort();
+  assert.ok(holders.includes('leader'));
+  for(const id of holders)assert.ok(['leader','platform-superadmin'].includes(id),id);
+  // The leader still holds no module read permission: rows stay closed.
+  for(const p of ['events:read','finance:receipts:read','finance:cash:read','inventory:stock:read','volunteers:read','office:attendance:review'])
+    assert.equal(systemRoles.leader.permissions.includes(p),false,p);
+});

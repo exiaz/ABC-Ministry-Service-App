@@ -32,6 +32,8 @@ const active={
   'finance:cash:read':['organization'],'finance:cash:manage':['organization'],'finance:cash:approve':['organization'],
   'inventory:loans:read':['organization'],'inventory:loans:request':['organization'],'inventory:loans:approve':['organization'],'inventory:loans:release':['organization'],
   'office:sites:manage':['organization'],'office:attendance:record':['organization'],'office:attendance:review':['organization'],'office:exceptions:manage':['organization'],
+  // 5A D4 (user decision 16 Dec 2026): counts-only organization report for leaders; opens no module list or row.
+  'reports:organization:read':['organization'],
   ...Object.fromEntries(['read','edit','publish'].map(p=>['rundown:'+p,['organization','program','event']])),
   'team:read':['event'],'partners:kinds:manage':['platform'],'divisions:manage':['organization','program'],
   'tags:define':['platform'],'tags:assign':['organization'],
@@ -58,7 +60,7 @@ export const systemRoles=freeze({
   'org-viewer':role('org-viewer','Pembaca',coreRoles.viewer.slice(),['organization']),
   supervisor:role('supervisor','Supervisor',['office:attendance:record','office:attendance:review',...Object.keys(active).filter(p=>p.startsWith('events:')),'programs:read','assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write','rundown:read','rundown:edit','rundown:publish'],['organization','program']),
   staff:role('staff','Staf',['office:attendance:record','events:read','events:create','events:edit','students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write','rundown:read','rundown:edit'],['organization','program']),
-  leader:role('leader','Pemimpin',['events:calendar:read','attendance:summary:read','students:private:read'],['organization']),
+  leader:role('leader','Pemimpin',['events:calendar:read','attendance:summary:read','students:private:read','reports:organization:read'],['organization']),
   volunteer:role('volunteer','Volunteer',[],['organization']),
   'legacy-admin-pic':role('legacy-admin-pic','Admin legacy (PIC)',Object.keys(active).filter(p=>p.startsWith('devices:pairing:')),['group'])
 });

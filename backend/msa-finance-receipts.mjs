@@ -152,5 +152,22 @@ export function createMsaFinanceReceipts({db,root,auth,core,assertLocal=()=>{},n
       return {receipts:docs.map(doc=>stored(doc.data(),org,doc.id)),followUp,nextCursor};
     });
   }
-  return {enabled,list,create:(actor,org,value)=>mutate(actor,org,undefined,value),save:mutate};
+  // 5A: month counts for the organization report (no rows, vendors or purchasers). Own read permission or reports:organization:read (D4).
+  async function aggregate(actor,org,filter={}){
+    enabled();
+    if(!validId(org)||Object.keys(filter).length!==1||typeof filter.month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month))fail(400,'Bulan laporan tidak valid.');
+    const {month}=filter;
+    return db.runTransaction(async tx=>{
+      const at=now(),check=async()=>{try{await access(tx,actor,org,at,'finance:receipts:read');}catch(e){if(e.status!==403)throw e;await access(tx,actor,org,at,'reports:organization:read');}};
+      await check();
+      // shortcut: at most 2000 receipts per month; add a monthly projection past that.
+      const page=await tx.get(receipts(org).where('purchaseDate','>=',month+'-01').where('purchaseDate','<=',month+'-31').limit(2001));
+      if(page.size>2000)fail(409,'Data terlalu banyak untuk laporan satu bulan.');
+      const rows=page.docs.map(doc=>stored(doc.data(),org,doc.id)),approved=rows.filter(r=>r.status==='approved'||r.status==='reconciled');
+      await check();
+      return {approved:approved.length,approvedTotal:approved.reduce((sum,r)=>sum+r.total,0),
+        waiting:rows.filter(r=>['submitted','missing_info','pending_verification'].includes(r.status)).length,rejected:rows.filter(r=>r.status==='rejected').length};
+    });
+  }
+  return {enabled,list,aggregate,create:(actor,org,value)=>mutate(actor,org,undefined,value),save:mutate};
 }

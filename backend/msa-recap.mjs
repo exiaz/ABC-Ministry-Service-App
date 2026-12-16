@@ -100,8 +100,33 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
         periods:distinct(rows.map(r=>r.period)),partners:distinct(rows.map(r=>r.partner)),organizations:distinct(rows.map(r=>r.organization))}};
     });
   }
+  // 5A: month counts for the organization report; never rows, names or contacts. Readers see their event read scope;
+  // reports:organization:read (D4, leaders) counts every event of the organization.
+  async function aggregate(actor,org,filter={}){
+    enabled();
+    if(!id(org)||Object.keys(filter).length!==1||typeof filter.month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month))fail(400,'Bulan laporan tidak valid.');
+    const {month}=filter;
+    return db.runTransaction(async tx=>{
+      let rows;
+      if(await orgAllows(tx,actor,org,'reports:organization:read')){
+        const snap=await tx.get(col('msaServiceEvents').where('organizationId','==',org).limit(recapLimits.events+1));
+        if(snap.size>recapLimits.events)fail(409,'Data pelayanan organisasi melebihi batas rekap.');
+        const programs=new Map((await core.authority.bounded(tx,col('msaCorePrograms').where('organizationId','==',org))).map(p=>[p.id,p.name]));
+        rows=snap.docs.map(d=>d.data()).map(e=>({date:e.startDate??null,program:programs.get(e.programId)??e.importedFields?.programName??null,
+          children:typeof e.childrenServed==='number'?e.childrenServed:null,adults:typeof e.adultsServed==='number'?e.adultsServed:null,imported:Boolean(e.imported)}));
+        if(!await actor.check()||!await orgAllows(tx,actor,org,'reports:organization:read'))fail(403,'Akses rekap riwayat ditolak.');
+      }else{rows=(await load(tx,actor,org)).rows;await readableRows(tx,actor,org,[]);}
+      const held=rows.filter(r=>typeof r.date==='string'&&r.date.startsWith(month)),byProgram=new Map();
+      for(const r of held)byProgram.set(r.program??null,(byProgram.get(r.program??null)??0)+1);
+      const counted=key=>{const values=held.map(r=>r[key]),recorded=values.filter(v=>typeof v==='number');return {total:recorded.reduce((a,b)=>a+b,0),recorded:recorded.length,blank:values.length-recorded.length};};
+      return {count:held.length,imported:held.filter(r=>r.imported).length,
+        byProgram:[...byProgram].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count||String(a.name).localeCompare(String(b.name),'id')),
+        children:counted('children'),adults:counted('adults')};
+    });
+  }
   return {
     enabled,
+    aggregate,
     async list(actor,org,filter={}){
       const {rows,contacts,filters}=await query(actor,org,filter);
       return {rows:rows.map(publicRow),totals:{services:rows.length,children:total(rows,'children'),adults:total(rows,'adults')},filters,contactsIncluded:contacts};

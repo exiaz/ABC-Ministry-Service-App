@@ -21,7 +21,7 @@ test('5A-1: monthly report sections follow permissions, count approved money onl
   const f=await authzFixture(t);
   const tokens={},accounts={};
   const cashOnly=await f.role('report-cash-reader','Pembaca Kas Fiktif',['finance:cash:read']);
-  for(const [name,role,org] of [['buyer','org-manager',coreOrgA],['finance','org-manager',coreOrgA],['cash',cashOnly,coreOrgA],['supervisor','supervisor',coreOrgA],['outsider','org-manager',coreOrgB],['nobody']]){
+  for(const [name,role,org] of [['buyer','org-manager',coreOrgA],['finance','org-manager',coreOrgA],['cash',cashOnly,coreOrgA],['supervisor','supervisor',coreOrgA],['leader','leader',coreOrgA],['outsider','org-manager',coreOrgB],['nobody']]){
     const account=await f.account();accounts[name]=account;
     if(role)await f.putGrant(name,account.uid,role,f.orgScope(org));
     tokens[name]=(await f.signIn(account)).token;
@@ -65,6 +65,14 @@ test('5A-1: monthly report sections follow permissions, count approved money onl
   assert.deepEqual([full.cash.funds,full.cash.in,full.cash.out],[1,200000,0]);
   const narrow=(await report('?month='+month,{as:'cash'})).report;
   assert.deepEqual([narrow.sections,narrow.services,narrow.receipts],[['cash'],undefined,undefined]);
+  // D4: the leader role reads every section as counts through reports:organization:read, but never the module rows.
+  const lead=(await report('?month='+month,{as:'leader'})).report;
+  assert.deepEqual(lead.sections,['services','receipts','cash','volunteers']);
+  assert.deepEqual([lead.services,lead.receipts,lead.cash],[services.services,full.receipts,full.cash]);
+  assert.doesNotMatch(JSON.stringify(lead),/Toko Fiktif|Snack fiktif|Pelayanan Fiktif|Kas Kecil Fiktif|test-ev-/,'no rows leave the leader report');
+  for(const path of [base(coreOrgA,'finance-receipts'),base(coreOrgA,'finance-cash'),base(coreOrgA,'recap')+'?year='+month.slice(0,4),base(coreOrgA,'volunteers')])
+    await request(path,{as:'leader',status:403});
+  await request(base(coreOrgB,'reports')+'?month='+month,{as:'leader',status:403});
   const other=(await report('?month=2020-01')).report;
   assert.deepEqual([other.receipts.approvedTotal,other.cash.in],[0,0]);
   assert.equal((await report('?month=2020-01',{as:'supervisor'})).report.services.count,0);
@@ -103,6 +111,13 @@ test('5A-1b: inventory section totals movements per unit for the month, org-leve
   assert.equal((await request(base(coreOrgA,'reports')+'?month=2020-01')).report.inventory.movements,0);
   // The direct stock filter is org-level and validated like the per-pair report.
   await request(inv('stock')+'?month=2026-13',undefined,400);
+  // D4: a leader gets the same inventory totals through reports:organization:read, but the stock list itself stays closed.
+  const leader=await f.account();
+  await f.putGrant('inv-leader',leader.uid,'leader',f.orgScope(coreOrgA));
+  const leaderToken=(await f.signIn(leader)).token;
+  const asLeader=async(path,status)=>{const response=await f.request(path,undefined,leaderToken);assert.equal(response.status,status,path);return response.json();};
+  assert.deepEqual((await asLeader(base(coreOrgA,'reports')+'?month='+month,200)).report.inventory,report.inventory);
+  await asLeader(inv('stock')+'?month='+month,403);
   process.env.ABC_MSA_INVENTORY_REPORTS='0';
   assert.deepEqual(others((await request(base(coreOrgA,'reports')+'?month='+month)).report.sections),[],'the inventory report flag off leaves the section out');
 });

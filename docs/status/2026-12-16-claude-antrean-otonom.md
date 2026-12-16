@@ -257,3 +257,11 @@ Enam commit dibandingkan dengan `development`. Branch tidak di-merge dan tidak d
 - Rincian dan catatan tes old → new: SPEC-5A §10.
 - Verifikasi: emulator laporan 3/3 + Chrome laporan; absensi kantor, relawan, Beranda, katalog modul, Chrome kantor dan relawan, semuanya lulus (6/6 dan 16/16); `npm.cmd run check` 352 berkas; `npm.cmd test` 466/466. Setiap run di bawah 5 menit.
 - Titik lanjut: D4 (izin `reports:organization:read` untuk Pemimpin) sesuai SPEC-5A §9. Perubahan katalog izin, jadi butuh tinjauan collaborator baca-saja untuk rencana dan diff.
+
+## Item 18 — P8 D4: izin `reports:organization:read` untuk Pemimpin
+
+- Perubahan katalog izin (berisiko tinggi): izin baru hanya untuk peran `leader`. Laporan kini dibaca lewat `aggregate()` di tiap modul (hanya jumlah); `list()` modul tidak menerima izin baru. Rincian: SPEC-5A §11.
+- Tinjauan: collaborator Codex baca-saja, 2 panggilan (rencana dan diff). Semua temuan sudah ditangani: entry inventaris terpisah, scope rekap dipertahankan, cek ulang izin setelah baca di rekap dan kantor, validasi baris tersimpan di keuangan, batas dana 2000.
+- Kontrak yang berubah: izin baru `reports:organization:read` (label "Baca laporan bulanan organisasi (jumlah saja)"); peran Pemimpin melihat menu Laporan; `buildOrgReport` tidak lagi menerima `monthStart/monthEnd` dan membaca hanya `aggregate()`.
+- Verifikasi: `npm.cmd run check` 352 berkas; `npm.cmd test` 467/467; emulator laporan (termasuk akun Pemimpin) + Chrome laporan, keuangan nota/kas, rekap, absensi kantor, relawan, Beranda, katalog modul, stok inventaris: semua lulus (8/8, 8/8, 20/20). Setiap run di bawah 5 menit.
+- Kebutuhan integrasi: produksi belum; rules/index Firestore tidak berubah (query `purchaseDate` dan `date` satu field).

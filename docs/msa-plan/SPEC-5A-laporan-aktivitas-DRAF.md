@@ -105,3 +105,15 @@ Shortcut for the first version: each section reads at most 2000 source rows for 
 - `office` section: `msa-office-attendance.mjs` `attendance.aggregate(actor,org,{month})` with `office:attendance:review`, range on `date` (single field, no new index), limit 5000. Returns `{daysWithCheckIn,checkIns,present,review,corrections,leave}`; the last three are `{review,accepted,rejected}` (the module's own status names, not the "submitted/approved" wording of §3).
 - Neither returns a uid, name or coordinate (emulator test scans the JSON for them). The menu entry "Laporan" also opens for `volunteers:read` and `office:attendance:review`.
 - Test change (old → new): older section assertions compare the list without `volunteers`, because `org-manager` now also gets that section; the Chrome card order is `['volunteers','cash','inventory']`.
+
+## 11. D4 as built (16 December 2026)
+
+- `reports:organization:read` (organization scope) is active and given to the built-in `leader` role only; the platform superadmin holds it like every active permission. Label and custom-role hint added.
+- Every report section now reads through a module `aggregate(actor,org,{month})` that returns counts only. Each accepts the module's own read permission or `reports:organization:read`; no module `list()`/export accepts the new permission.
+  - `recap.aggregate`: ordinary readers keep the `readableRows()` scope (re-checked after reads); the report permission counts every event of the organization.
+  - `financeReceipts.aggregate`: range on `purchaseDate`, limit 2000, `stored()` validation. `financeCash.aggregate`: at most 2000 funds (`storedFund()` validation) and 2000 entries in the Jakarta month bounds.
+  - `inventoryStock.aggregate`: separate entry, behind `ABC_MSA_INVENTORY_REPORTS`; `list({month})` still needs `inventory:stock:read`.
+  - Volunteers and office aggregates accept the report permission too; office re-checks permission after reads.
+- `msa-org-reports.mjs` no longer reads through `list()`; the old counting code moved into the modules.
+- Review: a read-only Codex collaborator checked the plan and the diff. Plan findings (separate inventory entry, recap scope, menu and admission) and diff findings (re-check after reads in recap and office, stored-row validation in finance, fund limit back to 2000) are handled.
+- Leader view: services (with program names), receipts (approved count and total), cash in/out, inventory totals, volunteers and office counts. No vendor, purchaser, event, person or location rows (emulator test scans the JSON). Leaders still get 403 from receipts, cash, recap, volunteers and stock lists, and from another organization's report.

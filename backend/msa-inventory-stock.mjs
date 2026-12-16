@@ -328,12 +328,15 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   // Monthly donation and usage report for one item at one location (brief §8). Month boundaries follow Asia/Jakarta (UTC+7, no DST).
   // 5A-1b: organization-wide movement totals for one month, per item unit (no adding kg to pieces). Org-level inventory:stock:read only.
   // Reads each item-location pair's own movements (single-field range on at), so no collection-group index is needed.
-  async function orgMonth(actor,org,month){
+  // reportReader: only the aggregate() entry point (organization report) accepts reports:organization:read; list({month}) keeps inventory:stock:read.
+  async function orgMonth(actor,org,month,reportReader=false){
     const start=Date.parse(month+'-01T00:00:00+07:00'),[y,m]=month.split('-').map(Number);
     const end=Date.parse(new Date(Date.UTC(y,m,1)).toISOString().slice(0,10)+'T00:00:00+07:00');
     return db.runTransaction(async tx=>{
       const at=now();
-      await access(tx,actor,org,at,'inventory:stock:read');
+      // D4: leaders read these totals through reports:organization:read; the ledger rows stay closed to them.
+      const check=async()=>{try{await access(tx,actor,org,at,'inventory:stock:read');}catch(e){if(e.status!==403||!reportReader)throw e;await access(tx,actor,org,at,'reports:organization:read');}};
+      await check();
       // Pair presence docs have exactly itemId and locationId; markers (count-, loan-, unit-, transfer) carry more keys.
       // shortcut: reads at most 1000 pairs and 2000 movements per report; add a monthly projection past that.
       const presence=await tx.get(orgRef(org).collection('inventoryStockPresence').limit(1001));
@@ -350,7 +353,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
           if(group==='loanReturns')b.loanReturns+=row.quantity;else b[group][key]+=row.quantity;
         }
       }
-      await access(tx,actor,org,at,'inventory:stock:read');
+      await check();
       return {month,pairs:pairs.length,movements,byUnit:[...units.values()].sort((p,q)=>p.unit.localeCompare(q.unit,'id'))};
     });
   }
@@ -419,6 +422,13 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       return {batches,more:page.size===500};
     });
   }
+  // 5A: organization report entry point (counts only), behind the same inventory report flag as list({month}).
+  async function aggregate(actor,org,filter={}){
+    enabled();
+    if(process.env.ABC_MSA_INVENTORY_REPORTS!=='1')fail(503,'Laporan inventaris uji tidak aktif.');
+    if(!id(org)||Object.keys(filter).length!==1||typeof filter.month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month))fail(400,'Filter laporan inventaris tidak valid.');
+    return orgMonth(actor,org,filter.month,true);
+  }
   async function list(actor,org,filter={}){
     enabled();
     if(filter?.month!==undefined)return monthReport(actor,org,filter);
@@ -464,5 +474,5 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
   const counts=createInventoryCounts({db,root,now,orgRef,enabled,access:accessAt,activePair,activePath,validateLocation,readLedger,planMovement,batchAt,planBatchChange});
   const units=createInventoryUnits({db,root,now,orgRef,enabled,access:accessAt,validateLocation,activePath});
   const loans=createInventoryLoans({db,root,now,orgRef,enabled,access:accessAt,activePair,appendMovement,units});
-  return {enabled,list,create,transfers,counts,loans,units};
+  return {enabled,list,aggregate,create,transfers,counts,loans,units};
 }

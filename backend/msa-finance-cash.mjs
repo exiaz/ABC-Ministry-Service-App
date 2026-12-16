@@ -155,5 +155,27 @@ export function createMsaFinanceCash({db,root,auth,core,assertLocal=()=>{},now=D
       return {funds:docs.map(doc=>storedFund(doc.data(),org,doc.id)),nextCursor};
     });
   }
-  return {enabled,list,create:(actor,org,value)=>mutate(actor,org,undefined,value),save:mutate};
+  // 5A: month totals for the organization report (no ledger rows or actors). Own read permission or reports:organization:read (D4).
+  async function aggregate(actor,org,filter={}){
+    enabled();
+    if(!validId(org)||Object.keys(filter).length!==1||typeof filter.month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(filter.month))fail(400,'Bulan laporan tidak valid.');
+    const [y,m]=filter.month.split('-').map(Number),start=Date.UTC(y,m-1,1)-7*3600e3,end=Date.UTC(y,m,1)-7*3600e3;
+    return db.runTransaction(async tx=>{
+      const at=now(),check=async()=>{try{await access(tx,actor,org,at,'finance:cash:read');}catch(e){if(e.status!==403)throw e;await access(tx,actor,org,at,'reports:organization:read');}};
+      await check();
+      // shortcut: at most 2000 funds and 2000 entries per month; add a monthly projection past that.
+      const list=await tx.get(funds(org).limit(2001));
+      if(list.size>2000)fail(409,'Data terlalu banyak untuk laporan satu bulan.');
+      let cashIn=0,cashOut=0,read=0;
+      for(const fund of list.docs){
+        storedFund(fund.data(),org,fund.id);
+        const page=await tx.get(fund.ref.collection('entries').where('at','>=',start).where('at','<',end).limit(2001));
+        read+=page.size;if(read>2000)fail(409,'Data terlalu banyak untuk laporan satu bulan.');
+        for(const doc of page.docs){const e=doc.data();if(e.amount>0){if(e.direction==='in')cashIn+=e.amount;else cashOut+=e.amount;}}
+      }
+      await check();
+      return {funds:list.size,in:cashIn,out:cashOut};
+    });
+  }
+  return {enabled,list,aggregate,create:(actor,org,value)=>mutate(actor,org,undefined,value),save:mutate};
 }

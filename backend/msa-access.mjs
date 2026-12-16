@@ -28,7 +28,8 @@ export const names={
   'finance:receipts:read':'Baca nota pembelian','finance:receipts:submit':'Ajukan nota pembelian','finance:receipts:review':'Periksa dan cocokkan nota','finance:receipts:approve':'Setujui nota pembelian',
   'finance:cash:read':'Baca kas kecil','finance:cash:manage':'Kelola kas kecil','finance:cash:approve':'Setujui selisih kas kecil',
   'office:sites:manage':'Kelola titik kantor','office:attendance:record':'Catat absensi kantor sendiri','office:attendance:review':'Tinjau absensi kantor',
-  'office:exceptions:manage':'Kelola pengecualian absensi kantor'
+  'office:exceptions:manage':'Kelola pengecualian absensi kantor',
+  'reports:organization:read':'Baca laporan bulanan organisasi (jumlah saja)'
 };
 export const category=code=>code.startsWith('office:')?'Absensi kantor':code.startsWith('inventory:')?'Inventaris':code.startsWith('finance:')?'Keuangan':code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
 const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}).format(value);
@@ -152,7 +153,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&(process.env.ABC_MSA_FINANCE_RECEIPTS==='1'&&allowed.includes('finance:receipts:read')||process.env.ABC_MSA_FINANCE_CASH==='1'&&allowed.includes('finance:cash:read')))modules.push({href:'/msa-finance.html',label:'Keuangan'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_OFFICE_ATTENDANCE==='1'&&['office:attendance:record','office:attendance:review','office:sites:manage'].some(p=>allowed.includes(p)))modules.push({href:'/msa-office.html',label:'Absensi kantor'});
       // 5A-3: the report page appears when any section permission is held; the API still leaves out sections it may not read.
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_ORG_REPORTS==='1'&&['events:read','finance:receipts:read','finance:cash:read','inventory:stock:read','volunteers:read','office:attendance:review'].some(p=>allowed.includes(p)))modules.push({href:'/msa-reports.html',label:'Laporan'});
+      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_ORG_REPORTS==='1'&&['events:read','finance:receipts:read','finance:cash:read','inventory:stock:read','volunteers:read','office:attendance:review','reports:organization:read'].some(p=>allowed.includes(p)))modules.push({href:'/msa-reports.html',label:'Laporan'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('history:import'))modules.push({href:'/msa-import.html',label:'Impor riwayat'});
       if(events&&process.env.ABC_MSA_AUTHZ_M3==='1'&&(allowed.includes('events:read')||allowed.includes('history:import')||programPic))modules.push({href:'/msa-recap.html',label:'Rekap riwayat'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&managesAssignments)modules.push({href:'/msa-assignments.html',label:'Penugasan'});
