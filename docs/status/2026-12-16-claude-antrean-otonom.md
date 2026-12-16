@@ -29,6 +29,7 @@ Catatan push: `development` sudah ter-push ke `089e676` sebelum pesan "Belum pus
 | P4 | Chip tim di kartu Pelayanan | Butuh tautan data `msaServiceEvents` ↔ Kelompok; menyangkut model data Absensi |
 | P5 | Data donor (brief §8 "Donor records") | Donor bisa orang pribadi; nama/kontak donor adalah keputusan data pribadi. Laporan bulanan K57 hanya memakai sumber perolehan `donated` |
 | P6 | Branch `origin/claude/login-logistik-ux` (6 commit, 14 Des, bercabang dari `b6079bf` sebelum overhaul R0–R11) belum di-merge | Bukan pekerjaan cloud semalam (`claude/otonom-16des` dan bundle tidak ada). Isinya tumpang tindih dengan overhaul dan item 2 (`54ca75b` juga mengganti `confirm` lokasi). Merge butuh keputusan Anda: ambil sebagian, rebase, atau tutup |
+| P7 | Label QR untuk tag unit (3J) | Repo tidak punya encoder QR; dependensi runtime hanya `firebase-admin`. Pilihan: (a) setujui dependensi npm encoder QR; (b) encoder buatan sendiri tanpa dependensi (sekitar 250 baris, perlu tes vektor); (c) cetak label teks tag saja (tanpa QR). Rekomendasi: (c) dulu, (a) bila pemindaian dibutuhkan |
 
 ## Item 1 — 3F-2 transfer dan opname barang ber-batch
 
@@ -149,3 +150,9 @@ K69: Beranda menampilkan `loan-overdue` bagi akun dengan `inventory:loans:releas
 - Shortcut: dihitung dari 100 pinjaman pertama organisasi.
 - Verifikasi: `npm.cmd test` 462/462; `npm.cmd run check` 347 berkas; emulator home summary + loans 4/4.
 - Titik lanjut berikutnya: label QR untuk tag unit (cek encoder QR di repo; kalau tidak ada, dependensi baru menunggu persetujuan), lalu transfer per unit dalam perjalanan.
+
+## Titik lanjut (16 Desember 2026, setelah item 8)
+
+- Commit terakhir: `1f6766a`, sudah di `origin/development`. Working tree bersih.
+- Label QR menunggu P7. Item tidak terblokir berikutnya: transfer per unit dengan status dalam perjalanan (3J-3), atau label teks tag yang bisa dicetak (opsi (c) dari P7, UI saja).
+- Keputusan yang menunggu: P1–P7.
