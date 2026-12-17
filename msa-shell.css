@@ -25,7 +25,7 @@ body[data-msa-portal] .msa-eyebrow{font-size:12px;letter-spacing:1px;font-weight
 body[data-msa-portal] .msa-muted{font-size:14px;color:var(--msa-muted)}
 body[data-msa-portal] .msa-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:28px 0 12px}
 body[data-msa-portal] .msa-section-heading h2{margin:0}
-body[data-msa-portal].msa-portal main.intake{max-width:520px;padding:32px 24px}
+body[data-msa-portal].msa-portal:not([data-auth-screen]) main.intake{max-width:520px;padding:32px 24px}
 .msa-portal .portal-heading h1{margin:0;max-width:440px}
 .msa-portal #portal-feedback:empty{display:none}
 .msa-portal #portal-feedback{padding:12px 0;margin:0}
@@ -261,3 +261,29 @@ body.msa-org-active[data-msa-portal].msa-shell-active>main{padding-top:80px}
 .portal-org-list li{display:flex;flex-direction:column;gap:2px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-soft)}
 .portal-org-list li span{font:var(--type-caption);color:var(--ink-muted)}
 @media(min-width:900px){.portal-org{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-org>:first-child{grid-column:1/-1}}
+
+/* Kelola di ponsel: lembar modal gaya pengaturan ponsel. Scrim memisahkan lembar dari halaman;
+   klik scrim mengenai body sehingga penutup "klik luar" berjalan tanpa mengaktifkan tautan di bawahnya. */
+#msa-navigation .msa-sheet-head,#msa-navigation .msa-tile-chevron{display:none}
+@media(max-width:1100px){
+  body:has(#msa-navigation :is(.msa-sheet,#msa-account)[open])::after{content:"";position:fixed;inset:0;z-index:19;background:rgba(35,31,32,.5)}
+  #msa-navigation .msa-nav-menu .msa-nav-panel{max-height:min(75vh,640px);max-height:min(75dvh,640px);padding:0 var(--space-4) var(--space-5);background:var(--surface-soft)}
+  #msa-navigation .msa-sheet-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin:0 calc(-1*var(--space-4)) var(--space-2);padding:var(--space-3) var(--space-2) var(--space-2) var(--space-5);background:var(--surface-soft)}
+  #msa-navigation .msa-sheet-head h2{margin:0;font:var(--type-title)}
+  #msa-navigation .msa-nav-menu .msa-nav-group+.msa-nav-group{margin-top:var(--space-5)}
+  #msa-navigation .msa-nav-menu .ui-group-label{margin:0 0 var(--space-2) var(--space-4)}
+  #msa-navigation .msa-nav-menu .ui-tiles{display:flex;flex-direction:column;gap:0;background:var(--surface-100);border-radius:var(--radius-lg);overflow:hidden}
+  #msa-navigation .msa-nav-menu .ui-tile{min-height:56px;padding:var(--space-2) var(--space-3) var(--space-2) var(--space-4);gap:var(--space-3);border:0;border-radius:0;background:none;font:var(--type-body);font-weight:600}
+  #msa-navigation .msa-nav-menu .ui-tile+.ui-tile{border-top:1px solid var(--line)}
+  #msa-navigation .msa-nav-menu .ui-tile[aria-current="page"]{background:var(--accent-yellow)}
+  #msa-navigation .msa-nav-menu .msa-tile-label{flex:1;min-width:0}
+  #msa-navigation .msa-nav-menu .msa-tile-chevron{display:block;flex:none;color:var(--ink-muted)}
+}
+
+/* Dialog konfirmasi Keluar (portal). */
+dialog.msa-confirm{width:min(360px,calc(100% - 32px));padding:var(--space-6,24px);border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink);box-shadow:var(--shadow-float)}
+dialog.msa-confirm::backdrop{background:rgba(35,31,32,.5)}
+dialog.msa-confirm h2{margin:0 0 var(--space-2);font:var(--type-title)}
+dialog.msa-confirm p{margin:0 0 var(--space-5);color:var(--ink-muted);font:var(--type-body)}
+dialog.msa-confirm .msa-confirm-actions{display:flex;gap:var(--space-2)}
+dialog.msa-confirm .msa-confirm-actions .ui-btn{flex:1}

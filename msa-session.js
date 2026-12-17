@@ -131,9 +131,13 @@ function navItem(href,label,iconName,extra){
   const a=document.createElement('a');a.className='ui-nav__item'+(extra?' '+extra:'');a.href=href;return fillNavItem(a,label,iconName);
 }
 // Ubin menu (komponen R0): ikon dalam lingkaran + label satu tautan.
+// Label pendek untuk menu (gaya pengaturan ponsel); nama aksesibel tetap label lengkap dari server dan memuat teks pendek (WCAG 2.5.3).
+const shortLabels={'/msa-core.html':'Organisasi','/msa-users.html':'Pengguna & izin','/identity-review.html':'Identitas & perangkat','/account-recovery.html':'Pemulihan akun','/migration-readiness.html':'Kesiapan migrasi'};
 function menuTile(item,tone){
-  const a=document.createElement('a'),disc=document.createElement('span');a.className='ui-tile';a.href=item.href;
-  disc.className='ui-disc ui-disc--sm'+(tone?' ui-disc--'+tone:'');disc.setAttribute('aria-hidden','true');disc.append(icon(item.icon??navIcons[item.href]??'info'));a.append(disc,item.label);return a;
+  const a=document.createElement('a'),disc=document.createElement('span'),label=document.createElement('span'),short=shortLabels[item.href];a.className='ui-tile';a.href=item.href;
+  disc.className='ui-disc ui-disc--sm'+(tone?' ui-disc--'+tone:'');disc.setAttribute('aria-hidden','true');disc.append(icon(item.icon??navIcons[item.href]??'info'));
+  label.className='msa-tile-label';label.textContent=short??item.label;if(short)a.setAttribute('aria-label',item.label);
+  const chevron=icon('chevron-right',true);chevron.classList.add('msa-tile-chevron');a.append(disc,label,chevron);return a;
 }
 // Lembar menu (Kelola dan tombol tengah): Escape menutup, Tab terkurung, gulir halaman dikunci di bawah 1101 px, fokus kembali ke tombol.
 // `always`: lembar tetap berlaku di desktop (tombol tengah); Kelola menjadi daftar tetap terbuka di desktop.
@@ -144,11 +148,11 @@ function sheetBehavior(menu,always){
     if(!active())return;
     if(e.key==='Escape'){menu.open=false;summary.focus();return;}
     if(e.key!=='Tab')return;
-    const items=[summary,...panel.querySelectorAll('a')],at=items.indexOf(document.activeElement);
+    const items=[summary,...panel.querySelectorAll('a,button')],at=items.indexOf(document.activeElement);
     if(at<0||(e.shiftKey&&at===0)||(!e.shiftKey&&at===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0].focus();}
   };
   const outside=e=>{if(active()&&!menu.contains(e.target))menu.open=false;};
-  menu.addEventListener('toggle',()=>{syncScrollLock();if(active())panel.querySelector('a')?.focus();});
+  menu.addEventListener('toggle',()=>{syncScrollLock();if(active())panel.querySelector('button,a')?.focus();});
   // Tautan ke halaman yang sama (hash) tidak memuat ulang halaman: tutup lembar sendiri.
   panel.addEventListener('click',e=>{if(active()&&e.target.closest('a'))menu.open=false;});
   document.addEventListener('keydown',key);document.addEventListener('click',outside);
@@ -172,10 +176,28 @@ function renderCreate(){
   panel.className='msa-nav-panel';tiles.className='ui-tiles';tiles.append(...actionList.map(a=>menuTile(a,'yellow')));panel.append(tiles);menu.append(summary,panel);nav.append(menu);
   createCleanup=sheetBehavior(menu,true);
 }
+// Konfirmasi Keluar (hanya portal): satu penangkap fase capture untuk semua tombol Keluar halaman (id berakhiran "logout").
+// Mencegah keluar tak sengaja, misalnya ketukan saat gestur kembali di ponsel. Batal, Escape atau ketuk luar = tetap masuk.
+function confirmLogout(){
+  return new Promise(resolve=>{
+    const d=document.createElement('dialog');d.className='msa-confirm ui-tokens';d.setAttribute('aria-labelledby','msa-confirm-title');
+    d.innerHTML='<h2 id="msa-confirm-title">Keluar dari MSA?</h2><p>Anda perlu masuk lagi untuk melanjutkan.</p><div class="msa-confirm-actions"><button type="button" class="ui-btn ui-btn--gray" value="0">Batal</button><button type="button" class="ui-btn ui-btn--primary" value="1">Keluar</button></div>';
+    d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)d.close(b.value);else if(e.target===d)d.close('0');});
+    d.addEventListener('close',()=>{d.remove();resolve(d.returnValue==='1');});
+    document.body.append(d);d.showModal();d.querySelector('button').focus();
+  });
+}
+// Back-forward cache memulihkan snapshot lama (mis. layar masuk sebelum login) tanpa menjalankan skrip: muat ulang agar sesi diperiksa lagi.
+if(typeof window!=='undefined')window.addEventListener('pageshow',e=>{if(e.persisted&&isMsaPortal())location.reload();});
+if(typeof document!=='undefined')document.addEventListener('click',e=>{
+  const b=e.target.closest?.('button[id$="logout"]');if(!b||!isMsaPortal()||b.dataset.msaConfirmed)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  void confirmLogout().then(ok=>{if(!ok)return;b.dataset.msaConfirmed='1';b.click();delete b.dataset.msaConfirmed;});
+},true);
 function accountActions(options){
   if(options.accountActions)return options.accountActions;
   const box=document.createElement('div'),refresh=document.createElement('button'),logout=document.createElement('button');box.className='portal-actions';
-  refresh.type=logout.type='button';refresh.className='ui-btn ui-btn--tertiary';logout.className='ui-btn ui-btn--secondary';refresh.textContent='Periksa ulang izin';logout.textContent='Keluar';
+  refresh.type=logout.type='button';logout.id='msa-default-logout';refresh.className='ui-btn ui-btn--tertiary';logout.className='ui-btn ui-btn--secondary';refresh.textContent='Periksa ulang izin';logout.textContent='Keluar';
   refresh.onclick=()=>location.reload();
   logout.onclick=async()=>{
     logout.disabled=true;
@@ -288,6 +310,9 @@ export async function mountMsaShell(profile,options={}){
   const menu=document.createElement('details');menu.id='modul';menu.className='msa-nav-menu msa-sheet';
   const summary=fillNavItem(document.createElement('summary'),'Kelola','layout-grid');summary.className='ui-nav__item';menu.append(summary);
   const panel=document.createElement('div');panel.className='msa-nav-panel';menu.append(panel);
+  // Kepala lembar (hanya ponsel): judul + tombol tutup agar lembar terpisah jelas dari halaman.
+  const head=document.createElement('div'),headTitle=document.createElement('h2'),closeSheet=document.createElement('button');head.className='msa-sheet-head';headTitle.textContent='Kelola';
+  closeSheet.type='button';closeSheet.className='ui-btn ui-btn--icon';closeSheet.setAttribute('aria-label','Tutup menu Kelola');closeSheet.append(icon('x'));closeSheet.onclick=()=>{menu.open=false;summary.focus();};head.append(headTitle,closeSheet);panel.append(head);
   const groups=[['Pelayanan','yellow',['/msa-events.html#kalender','/msa-partners.html','/msa-stories.html','/msa-recap.html','/msa-core.html','/msa-dashboard.html']],['Orang','blue',['/msa-volunteers.html','/msa-assignments.html']],['Barang & uang','',['/msa-inventory.html','/msa-finance.html']],['Kantor','red',['/msa-office.html','/msa-reports.html']],['Sistem','dark',['/msa-users.html','/msa-devices.html','/msa-accounts.html','/msa-access.html','/msa-roles.html','/msa-partner-kinds.html','/msa-import.html','/identity-review.html','/account-recovery.html','/migration-readiness.html','/visual-studio.html']]];
   // Kalender pindah ke kelompok Pelayanan; tautannya tetap /msa-events.html#kalender dan hanya ada bila modul pelayanan ada.
   const remaining=[...(events?[{href:'/msa-events.html#kalender',label:'Kalender'}]:[]),...navModules.filter(m=>m.href!=='/msa-events.html')];menu.hidden=remaining.length===0;
