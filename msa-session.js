@@ -117,7 +117,7 @@ function removeShell(){
 }
 export function clearMsaShell(){shellToken++;actionList=[];orgs=[];activeOrg='';orgRevokedNote='';stored(createKey,false);removeShell();}
 function updateMsaNavigation(){
-  const current=location.pathname==='/'?(location.hash==='#modul'?'/#modul':'/'):location.pathname==='/msa-events.html'&&location.hash==='#kalender'?'/msa-events.html#kalender':location.pathname;
+  const current=location.pathname==='/'?(location.hash==='#modul'?'/#modul':'/'):location.pathname;
   if(location.hash==='#modul'){const menu=document.getElementById('modul');if(menu)menu.open=true;}
   document.querySelectorAll('#msa-navigation a').forEach(a=>{if(a.getAttribute('href')===current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   const menu=document.getElementById('modul');if(menu)menu.dataset.current=String(Boolean(menu.querySelector('a[aria-current]')));
@@ -152,11 +152,21 @@ function sheetBehavior(menu,always){
     if(at<0||(e.shiftKey&&at===0)||(!e.shiftKey&&at===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0].focus();}
   };
   const outside=e=>{if(active()&&!menu.contains(e.target))menu.open=false;};
-  menu.addEventListener('toggle',()=>{syncScrollLock();if(active())panel.querySelector('button,a')?.focus();});
+  let watcher;
+  const toggle=()=>{
+    watcher?.destroy();watcher=undefined;syncScrollLock();
+    if(!active())return;
+    panel.querySelector('button,a')?.focus();
+    if('CloseWatcher' in window){
+      watcher=new CloseWatcher();
+      watcher.onclose=()=>{menu.open=false;summary.focus();};
+    }
+  };
+  menu.addEventListener('toggle',toggle);
   // Tautan ke halaman yang sama (hash) tidak memuat ulang halaman: tutup lembar sendiri.
   panel.addEventListener('click',e=>{if(active()&&e.target.closest('a'))menu.open=false;});
   document.addEventListener('keydown',key);document.addEventListener('click',outside);
-  return ()=>{document.removeEventListener('keydown',key);document.removeEventListener('click',outside);};
+  return ()=>{watcher?.destroy();menu.removeEventListener('toggle',toggle);document.removeEventListener('keydown',key);document.removeEventListener('click',outside);};
 }
 const createAction={href:'/msa-events.html#baru',label:'Buat pelayanan',icon:'plus'};
 // Tombol tengah: 0 aksi = tidak tampil (bilah 4 kolom), 1 aksi = tautan langsung, 2+ aksi = lembar "Buat atau catat".

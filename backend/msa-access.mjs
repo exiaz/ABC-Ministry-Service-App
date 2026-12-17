@@ -148,7 +148,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
       if(events&&(allowed.includes('events:read')||programPic))modules.push(eventModule);
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('stories:read'))modules.push({href:'/msa-stories.html',label:'Cerita'});
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('volunteers:read'))modules.push({href:'/msa-volunteers.html',label:'Relawan'});
+      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('volunteers:read'))modules.push({href:'/msa-volunteers.html',label:'Volunteer'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_INVENTORY_LOCATIONS==='1'&&(custodian||['inventory:locations:read','inventory:items:read','inventory:stock:read'].some(p=>allowed.includes(p))))modules.push({href:'/msa-inventory.html',label:'Inventaris'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&(process.env.ABC_MSA_FINANCE_RECEIPTS==='1'&&allowed.includes('finance:receipts:read')||process.env.ABC_MSA_FINANCE_CASH==='1'&&allowed.includes('finance:cash:read')))modules.push({href:'/msa-finance.html',label:'Keuangan'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_OFFICE_ATTENDANCE==='1'&&['office:attendance:record','office:attendance:review','office:sites:manage'].some(p=>allowed.includes(p)))modules.push({href:'/msa-office.html',label:'Absensi kantor'});

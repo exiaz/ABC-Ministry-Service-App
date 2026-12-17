@@ -67,6 +67,10 @@ body[data-msa-portal].msa-events #event-brand{display:none}
 /* Tab tampilan */
 .msa-events #calendar-nav{margin:var(--space-4) 0;background:var(--surface-100)}
 .msa-events .ui-tab{margin:0}
+@media(max-width:520px){
+  .msa-events #calendar-nav{gap:4px;border-radius:var(--radius-lg)}
+  .msa-events #calendar-nav .ui-tab{flex:1 1 auto;min-width:0;padding:6px 8px;white-space:normal;line-height:1.25}
+}
 .msa-events :is(.ui-chip,.ui-tab,.calendar-week__day){font-size:16px;line-height:22px}
 .msa-events .ui-tab[aria-pressed="true"]{background:var(--accent-yellow);color:var(--on-accent)}
 .msa-events.dashboard-active #dashboard-show{display:none}

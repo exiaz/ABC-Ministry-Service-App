@@ -108,7 +108,7 @@ async function show(profile){
 async function request(path,body){
   const r=await msaFetch('/api/portal/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)});
   let v={};try{v=await r.json();}catch{/* Badan bukan JSON. */}
-  if(!r.ok){if(r.status===401)clear();throw Error(v.error??'Permintaan belum berhasil.');}return v;
+  if(!r.ok){if(r.status===401)clear();throw Object.assign(Error(v.error??'Permintaan belum berhasil.'),{status:r.status});}return v;
 }
 async function action(fn,onError){
   if(busy)return;busy=true;$('portal-login').setAttribute('aria-busy','true');$('portal-workspace').setAttribute('aria-busy','true');
@@ -134,7 +134,18 @@ if(mentorOrigin){
   $('portal-mentor').hidden=true;$('portal-mentor-entry').hidden=true;$('portal-mentor-login').hidden=true;
   $('portal-personal').append('Untuk akses Mentor, masuk kembali di halaman perangkat Mentor.');
 }
-void action(async()=>{try{await show(await request('session'));}catch{clear();note('Gunakan username dan kata sandi akun fiktif Anda.');}});
+void action(async()=>{
+  try{
+    const profile=await request('session');
+    $('portal-pending').hidden=true;
+    await show(profile);
+  }catch(e){
+    $('portal-pending').hidden=true;
+    if(e.status!==401){$('portal-retry').hidden=false;throw e;}
+    note('Gunakan username dan kata sandi akun fiktif Anda.');
+  }
+});
+$('portal-retry').onclick=()=>location.reload();
 window.addEventListener('focus',()=>{if(!$('portal-workspace').hidden)void action(async()=>{await show(await request('session'));});});
-window.addEventListener('pageshow',e=>{if(e.persisted){clear();void action(async()=>show(await request('session')));}});
+window.addEventListener('pageshow',e=>{if(e.persisted){$('portal-welcome').hidden=$('portal-login').hidden=$('portal-workspace').hidden=$('portal-heading').hidden=true;$('portal-retry').hidden=true;$('portal-pending').hidden=false;}});
 window.addEventListener('hashchange',()=>{route();note('');if($('portal-workspace').hidden)$(location.hash==='#masuk'||location.hash==='#portal-login'?'portal-title':'welcome-title').focus();});

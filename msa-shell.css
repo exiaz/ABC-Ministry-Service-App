@@ -94,7 +94,7 @@ body[data-msa-portal].msa-shell-active{background:var(--surface-200);padding-top
 #msa-account{order:5;flex:1;min-width:0}
 #msa-navigation .msa-sheet summary{list-style:none}
 #msa-navigation .msa-sheet summary::-webkit-details-marker{display:none}
-#msa-navigation .msa-nav-menu[open] summary .ui-nav__icon,#msa-navigation .msa-nav-menu[data-current="true"] summary .ui-nav__icon{background:var(--accent-yellow)}
+#msa-navigation .msa-nav-menu[data-current="true"] summary .ui-nav__icon{background:var(--accent-yellow)}
 #msa-navigation .msa-sheet[open]{position:static}
 /* Lembar menu (Kelola, tombol tengah): panel penuh lebar di atas bilah; ubin dari komponen R0. */
 #msa-navigation .msa-nav-panel{position:absolute;left:0;right:0;bottom:100%;margin-bottom:8px;max-height:60vh;max-height:60dvh;overflow:auto;overscroll-behavior:contain;padding:var(--space-4);background:var(--surface-100);border-radius:var(--radius-lg);box-shadow:var(--shadow-float)}
@@ -118,7 +118,7 @@ body[data-msa-portal].msa-shell-active{background:var(--surface-200);padding-top
   #msa-account .msa-avatar{display:none}
   #msa-account .msa-account-bar{display:flex;flex-direction:column;align-items:center;gap:2px}
   #msa-account .ui-nav__icon{width:56px;height:32px;border-radius:var(--radius-pill)}
-  #msa-account[open] .ui-nav__icon{background:var(--accent-yellow);color:var(--ink)}
+  #msa-account[open] .ui-nav__icon,#msa-navigation .msa-nav-menu[open] summary .ui-nav__icon{background:var(--ink);color:var(--surface-100)}
   #msa-account .msa-account-panel{right:0;bottom:100%;margin-bottom:8px;width:min(320px,100%)}
 }
 #msa-pilot-banner{position:relative;z-index:1}

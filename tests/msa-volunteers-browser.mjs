@@ -68,14 +68,14 @@ try{
     const method=route.request().method();
     if(pathname==='/api/portal/session')return json(route,200,{
       uid:'u1',role:'admin',expiresAt:Date.now()+3.6e6,modules:[],
-      organizations:[{id:org,name:'Organisasi Uji',status:'active',modules:[{href:'/msa-volunteers.html',label:'Relawan'}]}]
+      organizations:[{id:org,name:'Organisasi Uji',status:'active',modules:[{href:'/msa-volunteers.html',label:'Volunteer'}]}]
     });
     if(pathname==='/api/stage9a/organizations')return json(route,200,{
       organizations:[{id:org,name:'Organisasi Uji',permissions:['volunteers:read','volunteers:write','volunteer-contact:read']}]
     });
     if(pathname===base&&method==='GET'){
       requests.push(pathname+url.search);
-      if(denied)return json(route,403,{error:'Akun Anda tidak punya izin untuk melihat direktori relawan.'});
+      if(denied)return json(route,403,{error:'Akun Anda tidak punya izin untuk melihat direktori Volunteer.'});
       return json(route,200,{activeCount:1,canWrite:!readOnly,volunteers});
     }
     if(pathname===base+'/candidates'&&method==='GET'){
@@ -92,7 +92,7 @@ try{
     if(detailMatch&&method==='GET'){
       requests.push(pathname);
       const data=detailsByUid[detailMatch[1]];
-      return data?json(route,200,{...data,canWrite:!readOnly}):json(route,404,{error:'Relawan tidak ditemukan.'});
+      return data?json(route,200,{...data,canWrite:!readOnly}):json(route,404,{error:'Volunteer tidak ditemukan.'});
     }
     if(detailMatch&&method==='POST'){
       const body=JSON.parse(route.request().postData()||'{}');
@@ -113,8 +113,8 @@ try{
   };
 
   await page.goto(origin+'/msa-volunteers.html');
-  await page.getByRole('heading',{name:'Relawan',exact:true}).waitFor();
-  await page.getByText('1 relawan aktif').waitFor();
+  await page.getByRole('heading',{name:'Volunteer',exact:true}).waitFor();
+  await page.getByText('1 Volunteer aktif').waitFor();
   await page.locator('.vol-card strong',{hasText:'Budi Santoso'}).waitFor();
   await page.locator('.vol-card strong',{hasText:'Siti Aminah'}).waitFor();
   await page.getByText('Boleh dihubungi: Ya').waitFor();
@@ -146,9 +146,9 @@ try{
 
   await page.getByLabel('Minat (pisahkan dengan koma)',{exact:true}).fill('Musik, Boneka, Musik');
   await page.getByLabel('Alasan perubahan',{exact:true}).fill('Perbarui minat relawan');
-  await page.getByLabel('Saya mengonfirmasi perubahan data relawan ini.',{exact:true}).check();
+  await page.getByLabel('Saya mengonfirmasi perubahan data Volunteer ini.',{exact:true}).check();
   await page.getByRole('button',{name:'Simpan profil',exact:true}).click();
-  await page.getByText('Data relawan berhasil disimpan.').waitFor();
+  await page.getByText('Data Volunteer berhasil disimpan.').waitFor();
   const saved=savePosts.at(-1).body;
   assert.match(saved.requestId,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.equal(saved.expectedRevision,3);
@@ -164,14 +164,14 @@ try{
   await page.getByText('Kontak hanya untuk akun berizin.').waitFor();
 
   await page.getByRole('button',{name:'Kembali ke daftar',exact:true}).click();
-  await page.getByRole('button',{name:'Tambah relawan',exact:true}).click();
-  await page.getByLabel('Cari akun relawan',{exact:true}).fill('Andi');
+  await page.getByRole('button',{name:'Tambah Volunteer',exact:true}).click();
+  await page.getByLabel('Cari akun Volunteer',{exact:true}).fill('Andi');
   await page.getByRole('button',{name:'Cari akun',exact:true}).click();
   await page.getByRole('button',{name:'Pilih Andi Pratama',exact:true}).click();
   await page.getByLabel('Alasan perubahan',{exact:true}).fill('Daftarkan relawan baru');
-  await page.getByLabel('Saya mengonfirmasi perubahan data relawan ini.',{exact:true}).check();
+  await page.getByLabel('Saya mengonfirmasi perubahan data Volunteer ini.',{exact:true}).check();
   await page.getByRole('button',{name:'Simpan profil',exact:true}).click();
-  await page.getByText('Data relawan berhasil disimpan.').waitFor();
+  await page.getByText('Data Volunteer berhasil disimpan.').waitFor();
   assert.equal(savePosts.at(-1).body.expectedRevision,0);
   assert.equal(savePosts.at(-1).body.listedHere,true);
 
@@ -179,7 +179,7 @@ try{
   readOnly=true;contactDenied=false;
   await page.goto(origin+'/msa-volunteers.html');
   await page.locator('.vol-card strong',{hasText:'Budi Santoso'}).waitFor();
-  assert.equal(await page.getByRole('button',{name:'Tambah relawan',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Tambah Volunteer',exact:true}).count(),0);
   await page.getByRole('button',{name:'Detail Budi Santoso',exact:true}).click();
   await page.getByRole('heading',{name:'Budi Santoso',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Simpan profil',exact:true}).count(),0);
@@ -189,7 +189,7 @@ try{
 
   denied=true;
   await page.goto(origin+'/msa-volunteers.html');
-  await page.getByRole('alert').getByText('Akun Anda tidak punya izin untuk melihat direktori relawan.').waitFor();
+  await page.getByRole('alert').getByText('Akun Anda tidak punya izin untuk melihat direktori Volunteer.').waitFor();
   assert.deepEqual(errors,[]);
   console.log('UI 2D smoke: OK');
 }finally{

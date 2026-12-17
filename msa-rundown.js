@@ -90,6 +90,7 @@ async function load(){
     const [r]=await Promise.all([api(base()),loadEvent()]);
     if(mine!==seq)return;
     if([401,403].includes(r.response.status))phase='denied';
+    else if(r.response.status===503&&r.data?.error==='Susunan acara uji tidak aktif.')phase='inactive';
     else if(r.response.status===404){phase='create';createData=null;}
     else if(r.response.ok&&r.data?.rundown){fromServer(r.data);flags={...flags,offline:false,conflict:false,denied:false,message:''};}
     else{phase='error';flags.message=r.data?.error??'';}
@@ -185,6 +186,7 @@ function render(){
   if(phase==='loading')root.innerHTML='<p>Memuat susunan acara…</p>';
   else if(phase==='missing')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Pelayanan belum dipilih','Buka halaman ini dari detail pelayanan, lewat tombol susunan acara.',{alert:true});
   else if(phase==='denied')root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+icon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin menyunting susunan acara pelayanan ini. Tidak ada data yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a></div>';
+  else if(phase==='inactive')root.innerHTML='<div class="ui-state" role="status"><h1 class="ui-state__title">Susunan acara belum aktif</h1><p class="ui-state__text">Fitur ini belum tersedia di pilot lokal.</p><a class="ui-btn ui-btn--primary" href="/msa-events.html#organization='+encodeURIComponent(org)+'&amp;event='+encodeURIComponent(eventId)+'">Kembali ke pelayanan</a></div>';
   else if(phase==='error')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Susunan acara gagal dimuat',flags.message||'Server tidak menjawab. Tidak ada yang berubah.',{alert:true,retry:true});
   else if(phase==='create')root.innerHTML=createHtml();
   else root.innerHTML=main();

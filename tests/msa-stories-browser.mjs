@@ -45,6 +45,9 @@ try{
   await page.goto(origin+'/msa-events.html');await page.waitForSelector('#event-list [data-event]');await page.locator('#event-list [data-event]').click();await page.waitForSelector('#event-detail:not([hidden]) .ext-dl');
   const detail=await page.locator('#event-detail').innerText();
   assert.match(detail,/Belum ada tim ditugaskan/);assert.match(detail,/Kancil Lama \(diarsipkan\)/);assert.match(detail,/Mitra Lama/);
+  const emptyFields=page.locator('#event-detail details').filter({hasText:'kolom belum diisi'});
+  assert.equal(await emptyFields.locator('dl').isVisible(),false);
+  await emptyFields.locator('summary').click();
   assert.match(await page.locator('#event-detail dt:text("Peserta anak (aktual)") + dd').innerText(),/—/,'peserta kosong tampil kosong, bukan 0');
   await noOverflow('detail');
   await page.locator('#event-edit').click();await page.waitForSelector('#draft-ext:not([hidden])');await page.waitForFunction(()=>document.querySelectorAll('#draft-story-add option').length>1);

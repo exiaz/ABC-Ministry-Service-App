@@ -25,6 +25,7 @@ async function load(){
     let data=null;try{data=await response.json();}catch{/* Badan bukan JSON. */}
     if(mine!==seq)return;
     if([401,403].includes(response.status))phase='denied';
+    else if(response.status===503&&data?.error==='Susunan acara uji tidak aktif.')phase='inactive';
     else if(response.status===404)phase='none';
     else if(response.ok&&data?.version&&data.header&&Array.isArray(data.items)){d=data;phase='ready';}
     else phase='error';
@@ -189,6 +190,7 @@ function render(){
   if(phase==='loading')root.innerHTML='<p>Memuat Field…</p>';
   else if(phase==='missing')root.innerHTML=backHead()+stateHtml('Pelayanan belum dipilih','Buka halaman ini dari detail pelayanan, lewat tombol Field.',{alert:true,back:true});
   else if(phase==='denied')root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+icon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin membaca susunan acara pelayanan ini. Tidak ada data yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a></div>';
+  else if(phase==='inactive')root.innerHTML=backHead()+stateHtml('Susunan acara belum aktif','Fitur ini belum tersedia di pilot lokal.',{back:true});
   else if(phase==='none')root.innerHTML=backHead()+stateHtml('Belum ada versi terbit','Field hanya menampilkan versi yang sudah diterbitkan. Minta pengguna berwenang menerbitkan susunan acara lebih dulu.',{back:true});
   else if(phase==='error')root.innerHTML=backHead()+stateHtml('Field gagal dimuat','Server tidak menjawab. Tidak ada yang berubah.',{alert:true,retry:true,back:true});
   else{

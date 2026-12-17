@@ -70,6 +70,7 @@ function layout(){
   if(slot==='login'||slot==='dashboard'){const home=doc.createElement('a');home.href='#';home.className='btn';home.textContent='Beranda aplikasi';brand.append(home);}
   if(slot==='welcome'){
     doc.body.dataset.msaPortal='true';
+    doc.querySelector('#portal-welcome').hidden=false;doc.querySelector('#portal-pending').remove();
     const entry=doc.createElement('a');entry.href='#';entry.textContent='Masuk sebagai Mentor';doc.querySelector('#portal-mentor-entry').append(entry);
   }
   if(slot==='registration'){
@@ -107,7 +108,7 @@ async function load(){
   $('alt').value=meta.alt;$('x').value=meta.x;$('y').value=meta.y;$('zoom').value=meta.zoom??1;
   for(const key of ['headline','description']){$(key).placeholder=defaultCopy(slot,key);$(key).value=meta[key]??defaultCopy(slot,key);}
   $('copy-settings').hidden=!['welcome','login'].includes(slot);$('image').value='';$('image-info').textContent='';$('revision').textContent='Revisi slot: '+s.revision;
-  $('published-state').textContent=s.published?'Tampilan aktif':'Gambar bawaan';slotNavigation();layout();$('studio').hidden=false;controls();
+  $('published-state').textContent=s.published?'Tampilan aktif':'Gambar bawaan';slotNavigation();$('studio').hidden=false;layout();controls();
 }
 function slotNavigation(){const slot=$('slot');$('section-title').textContent=slot.options[slot.selectedIndex].textContent;document.querySelectorAll('[data-slot]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.slot===slot.value)));}
 function snapshot(){return {selected,dirty,x:$('x').value,y:$('y').value,zoom:$('zoom').value};}

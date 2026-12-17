@@ -2,7 +2,7 @@ import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './ms
 
 const root=document.getElementById('partners-root');
 const NETWORK_ERROR='Server tidak menjawab. Silakan coba lagi.';
-const DENIED='Akun Anda tidak punya izin untuk melihat direktori relawan.';
+const DENIED='Akun Anda tidak punya izin untuk melihat direktori Volunteer.';
 const CONTACT_DENIED='Kontak hanya untuk akun berizin.';
 
 const STATUS_BADGE={
@@ -36,8 +36,8 @@ let requestIds={profile:crypto.randomUUID(),contact:crypto.randomUUID()};
 const base=()=>'/api/stage9a/organizations/'+encodeURIComponent(org)+'/volunteers';
 const badge=(label,icon,style)=>`<span class="ui-badge ui-badge--${style}">${uiIcon(icon)}${uiEsc(label)}</span>`;
 const stateHtml=(title,text='',error=false)=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}"><span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><h2 class="ui-state__title">${uiEsc(title)}</h2>${text?`<p class="ui-state__text">${uiEsc(text)}</p>`:''}</div>`;
-const loading=(text='Memuat data relawan…')=>`<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">${uiEsc(text)}</p></div>`;
-const head=()=>`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a><div class="ptn-title"><h1>Relawan</h1><p>Direktori relawan organisasi ini.</p></div></header>`;
+const loading=(text='Memuat data Volunteer…')=>`<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">${uiEsc(text)}</p></div>`;
+const head=()=>`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a><div class="ptn-title"><h1>Volunteer</h1><p>Direktori Volunteer organisasi ini.</p></div></header>`;
 const failText=error=>error instanceof TypeError||error.name==='TimeoutError'?NETWORK_ERROR:error.message;
 
 function formatDate(ms,withTime=false){
@@ -110,7 +110,7 @@ function denied(){
 }
 
 function filtersHtml(){
-  return `<form class="vol-filters" data-form="filters" aria-label="Filter relawan">
+  return `<form class="vol-filters" data-form="filters" aria-label="Filter Volunteer">
     <div class="ui-field"><label class="ui-field__label" for="vol-q">Cari nama</label>
       <input class="ui-input" id="vol-q" name="q" type="search" value="${uiEsc(filters.q)}"></div>
     <div class="ui-field"><label class="ui-field__label" for="vol-status">Status</label>
@@ -156,17 +156,17 @@ function cardHtml(v){
 function listResultsHtml(){
   if(!listData.volunteers.length){
     return hasFilter()
-      ?stateHtml('Tidak ada relawan yang cocok dengan filter.')
-      :stateHtml('Belum ada relawan di organisasi ini.');
+      ?stateHtml('Tidak ada Volunteer yang cocok dengan filter.')
+      :stateHtml('Belum ada Volunteer di organisasi ini.');
   }
   return `<ul class="vol-list">${listData.volunteers.map(cardHtml).join('')}</ul>`;
 }
 
 function renderList(){
   root.removeAttribute('aria-busy');
-  const addBtn=canWrite?`<button type="button" class="ui-btn ui-btn--primary" data-act="open-add">Tambah relawan</button>`:'';
+  const addBtn=canWrite?`<button type="button" class="ui-btn ui-btn--primary" data-act="open-add">Tambah Volunteer</button>`:'';
   root.innerHTML=head()
-    +`<div class="vol-toolbar"><p class="vol-summary"><strong>${uiEsc(listData.activeCount??0)}</strong> relawan aktif</p>${addBtn}</div>`
+    +`<div class="vol-toolbar"><p class="vol-summary"><strong>${uiEsc(listData.activeCount??0)}</strong> Volunteer aktif</p>${addBtn}</div>`
     +filtersHtml()
     +`<div id="vol-results" aria-live="polite">${listResultsHtml()}</div>`;
 }
@@ -186,7 +186,7 @@ function profileFormHtml({uid,initial,isNew}){
   const v=initial??{status:'active',interests:[],skills:[],preferredChannel:'none',consent:{contact:false,note:''}};
   const prefix=isNew?'add':'edit';
   return `<form class="ptn-form vol-panel" data-form="profile" data-uid="${uiEsc(uid)}" data-new="${isNew?'1':'0'}">
-    <h3>${isNew?'Daftarkan relawan':'Ubah profil relawan'}</h3>
+    <h3>${isNew?'Daftarkan Volunteer':'Ubah profil Volunteer'}</h3>
     ${feedbackHtml(saveFeedback,'vol-profile-feedback',isNew?'':'reload-detail')}
     <div class="ui-field"><label class="ui-field__label" for="${prefix}-status">Status</label>
       <select class="ui-select" id="${prefix}-status" name="status">
@@ -205,13 +205,13 @@ function profileFormHtml({uid,initial,isNew}){
         <option value="email"${v.preferredChannel==='email'?' selected':''}>Email</option>
         <option value="none"${v.preferredChannel==='none'?' selected':''}>Tidak ada</option>
       </select></div>
-    <label class="vol-check"><input type="checkbox" name="consentContact"${v.consent?.contact?' checked':''}><span>Relawan setuju dihubungi</span></label>
+    <label class="vol-check"><input type="checkbox" name="consentContact"${v.consent?.contact?' checked':''}><span>Volunteer setuju dihubungi</span></label>
     <div class="ui-field"><label class="ui-field__label" for="${prefix}-note">Catatan persetujuan</label>
       <textarea class="ui-textarea" id="${prefix}-note" name="consentNote" rows="2" maxlength="300">${uiEsc(v.consent?.note??'')}</textarea></div>
     <div class="ui-field"><label class="ui-field__label" for="${prefix}-reason">Alasan perubahan</label>
       <textarea class="ui-textarea" id="${prefix}-reason" name="reason" rows="2" required minlength="5" maxlength="300" aria-describedby="${prefix}-reason-hint"></textarea>
       <p class="ui-field__hint" id="${prefix}-reason-hint">Minimal 5 karakter. Alasan dicatat di jejak perubahan.</p></div>
-    <label class="vol-check"><input type="checkbox" name="confirmed" required><span>Saya mengonfirmasi perubahan data relawan ini.</span></label>
+    <label class="vol-check"><input type="checkbox" name="confirmed" required><span>Saya mengonfirmasi perubahan data Volunteer ini.</span></label>
     <div class="ptn-actions">
       <button type="submit" class="ui-btn ui-btn--primary"${saving?' disabled':''}>Simpan profil</button>
     </div>
@@ -221,23 +221,23 @@ function profileFormHtml({uid,initial,isNew}){
 function contactBlockHtml(uid){
   if(contactState.status==='idle'){
     return `<section class="vol-panel" aria-labelledby="vol-contact-heading">
-      <h3 id="vol-contact-heading">Kontak relawan</h3>
+      <h3 id="vol-contact-heading">Kontak Volunteer</h3>
       <p class="vol-muted">Kontak pribadi tidak dimuat otomatis.</p>
       <div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="load-contact">Tampilkan kontak</button></div>
     </section>`;
   }
   if(contactState.status==='loading'){
-    return `<section class="vol-panel" aria-labelledby="vol-contact-heading"><h3 id="vol-contact-heading">Kontak relawan</h3>${loading('Memuat kontak relawan…')}</section>`;
+    return `<section class="vol-panel" aria-labelledby="vol-contact-heading"><h3 id="vol-contact-heading">Kontak Volunteer</h3>${loading('Memuat kontak Volunteer…')}</section>`;
   }
   if(contactState.status==='denied'){
     return `<section class="vol-panel" aria-labelledby="vol-contact-heading">
-      <h3 id="vol-contact-heading">Kontak relawan</h3>
+      <h3 id="vol-contact-heading">Kontak Volunteer</h3>
       ${stateHtml('Akses kontak dibatasi',CONTACT_DENIED,true)}
     </section>`;
   }
   if(contactState.status==='error'){
     return `<section class="vol-panel" aria-labelledby="vol-contact-heading">
-      <h3 id="vol-contact-heading">Kontak relawan</h3>
+      <h3 id="vol-contact-heading">Kontak Volunteer</h3>
       ${stateHtml('Kontak gagal dimuat',contactState.error,true)}
       <div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="load-contact">Coba lagi</button></div>
     </section>`;
@@ -254,11 +254,11 @@ function contactBlockHtml(uid){
     <div class="ui-field"><label class="ui-field__label" for="contact-reason">Alasan perubahan kontak</label>
       <textarea class="ui-textarea" id="contact-reason" name="reason" rows="2" required minlength="5" maxlength="300" aria-describedby="contact-reason-hint"></textarea>
       <p class="ui-field__hint" id="contact-reason-hint">Minimal 5 karakter. Alasan dicatat di jejak perubahan.</p></div>
-    <label class="vol-check"><input type="checkbox" name="confirmed" required><span>Saya mengonfirmasi perubahan kontak relawan ini.</span></label>
+    <label class="vol-check"><input type="checkbox" name="confirmed" required><span>Saya mengonfirmasi perubahan kontak Volunteer ini.</span></label>
     <div class="ptn-actions"><button type="submit" class="ui-btn ui-btn--primary"${saving?' disabled':''}>Simpan kontak</button></div>
   </form>`:'';
   return `<section class="vol-panel" aria-labelledby="vol-contact-heading">
-    <h3 id="vol-contact-heading">Kontak relawan</h3>
+    <h3 id="vol-contact-heading">Kontak Volunteer</h3>
     <dl class="vol-facts">
       <div><dt>WhatsApp</dt><dd>${uiEsc(c.whatsapp||'—')}</dd></div>
       <div><dt>Email</dt><dd>${uiEsc(c.email||'—')}</dd></div>
@@ -330,7 +330,7 @@ function renderAdd(){
   root.removeAttribute('aria-busy');
   let resultsHtml='';
   if(addState.loading){
-    resultsHtml=loading('Mencari akun relawan…');
+    resultsHtml=loading('Mencari akun Volunteer…');
   }else if(addState.error){
     resultsHtml=stateHtml('Pencarian gagal',addState.error,true);
   }else if(addState.accounts){
@@ -348,9 +348,9 @@ function renderAdd(){
   root.innerHTML=head()
     +`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="back-list">Kembali ke daftar</button></div>`
     +`<section class="vol-section" aria-labelledby="vol-add-heading">
-      <h2 id="vol-add-heading">Tambah relawan</h2>
+      <h2 id="vol-add-heading">Tambah Volunteer</h2>
       <form class="ptn-form vol-panel" data-form="candidates">
-        <div class="ui-field"><label class="ui-field__label" for="vol-cand-q">Cari akun relawan</label>
+        <div class="ui-field"><label class="ui-field__label" for="vol-cand-q">Cari akun Volunteer</label>
           <input class="ui-input" id="vol-cand-q" name="q" type="search" minlength="2" required value="${uiEsc(addState.query)}" aria-describedby="vol-cand-hint">
           <p class="ui-field__hint" id="vol-cand-hint">Isi minimal 2 karakter nama atau username.</p></div>
         <div class="ptn-actions"><button type="submit" class="ui-btn ui-btn--primary"${addState.loading?' disabled':''}>Cari akun</button></div>
@@ -384,7 +384,7 @@ async function loadList(){
     if(error.denied)return denied();
     root.removeAttribute('aria-busy');
     const out=root.querySelector('#vol-results');
-    const errHtml=stateHtml('Direktori relawan gagal dimuat',failText(error),true)
+    const errHtml=stateHtml('Direktori Volunteer gagal dimuat',failText(error),true)
       +`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="retry-list">Coba lagi</button></div>`;
     if(out){out.removeAttribute('aria-busy');out.innerHTML=errHtml;}
     else root.innerHTML=head()+errHtml;
@@ -403,7 +403,7 @@ async function openDetail(uid,{keepFeedback=false,focusId=''}={}){
     requestIds={profile:crypto.randomUUID(),contact:crypto.randomUUID()};
   }
   root.setAttribute('aria-busy','true');
-  root.innerHTML=head()+loading('Memuat detail relawan…');
+  root.innerHTML=head()+loading('Memuat detail Volunteer…');
   try{
     const next=await api('/'+encodeURIComponent(uid));
     if(mine!==seq)return;
@@ -416,7 +416,7 @@ async function openDetail(uid,{keepFeedback=false,focusId=''}={}){
     root.removeAttribute('aria-busy');
     root.innerHTML=head()
       +`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="back-list">Kembali ke daftar</button></div>`
-      +stateHtml('Detail relawan gagal dimuat',failText(error),true)
+      +stateHtml('Detail Volunteer gagal dimuat',failText(error),true)
       +`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="reload-detail">Coba lagi</button></div>`;
   }
 }
@@ -494,7 +494,7 @@ async function submitProfile(form){
       body:JSON.stringify(payload)
     });
     requestIds.profile=crypto.randomUUID();
-    saveFeedback={type:'success',message:'Data relawan berhasil disimpan.'};
+    saveFeedback={type:'success',message:'Data Volunteer berhasil disimpan.'};
     addState={query:'',accounts:null,loading:false,error:'',selected:null};
     await openDetail(uid,{keepFeedback:true,focusId:'vol-profile-feedback'});
   }catch(error){
@@ -555,7 +555,7 @@ async function submitContact(form){
     });
     requestIds.contact=crypto.randomUUID();
     contactState={status:'loaded',data:{uid,whatsapp,email,revision:res.revision},error:''};
-    contactFeedback={type:'success',message:'Kontak relawan berhasil disimpan.'};
+    contactFeedback={type:'success',message:'Kontak Volunteer berhasil disimpan.'};
     renderDetail('vol-contact-feedback');
   }catch(error){
     contactFeedback={type:error.status===409?'conflict':'error',message:failText(error)};
@@ -671,7 +671,7 @@ async function initialize(){
   }catch(error){
     if(error.denied)return denied();
     root.removeAttribute('aria-busy');
-    root.innerHTML=head()+stateHtml('Direktori relawan gagal dimuat',failText(error),true)
+    root.innerHTML=head()+stateHtml('Direktori Volunteer gagal dimuat',failText(error),true)
       +(org?`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="retry-list">Coba lagi</button></div>`:'');
   }
 }

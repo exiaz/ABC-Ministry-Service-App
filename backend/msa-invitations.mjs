@@ -23,7 +23,7 @@ export function renderMessage(kind,event,name){
 }
 export const expiredStatus=(inv,event,at)=>['pending','tentative'].includes(inv.invitationStatus)&&at>=event.startAt?'expired':inv.invitationStatus;
 const invitationId=(org,eventId,uid)=>hash('invitation:'+org+':'+eventId+':'+uid).slice(0,40);
-const ineligible=()=>fail(409,'Relawan belum setuju dihubungi atau tidak aktif.');
+const ineligible=()=>fail(409,'Volunteer belum setuju dihubungi atau tidak aktif.');
 
 export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=Date.now}){
   const col=n=>root.collection(n),provider=authProvider(auth);
@@ -48,9 +48,9 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
   // Contact leaves the server only here, as a link for the staff member's own device.
   async function link(tx,org,event,uid,inv){
     const p=await volunteer(tx,org,uid),c=(await tx.get(col('msaVolunteerContacts').doc(uid))).data(),message=renderMessage(inv.messageKind,event,p.displayName);
-    if(inv.channel==='email'){if(!c?.email)fail(409,'Kontak relawan untuk kanal ini belum ada.');return 'mailto:'+c.email+'?subject='+encodeURIComponent(message.subject)+'&body='+encodeURIComponent(message.text);}
-    if(!c?.whatsapp)fail(409,'Kontak relawan untuk kanal ini belum ada.');
-    const digits=c.whatsapp.replace(/^\+/,'').replace(/^0/,'62');if(!/^[1-9][0-9]{6,19}$/.test(digits))fail(409,'Nomor WhatsApp relawan tidak valid.');
+    if(inv.channel==='email'){if(!c?.email)fail(409,'Kontak Volunteer untuk kanal ini belum ada.');return 'mailto:'+c.email+'?subject='+encodeURIComponent(message.subject)+'&body='+encodeURIComponent(message.text);}
+    if(!c?.whatsapp)fail(409,'Kontak Volunteer untuk kanal ini belum ada.');
+    const digits=c.whatsapp.replace(/^\+/,'').replace(/^0/,'62');if(!/^[1-9][0-9]{6,19}$/.test(digits))fail(409,'Nomor WhatsApp Volunteer tidak valid.');
     return 'https://wa.me/'+digits+'?text='+encodeURIComponent(message.text);
   }
   async function mutate(actor,org,eventId,uid,value,action,orgPermissions,fn){
@@ -112,7 +112,7 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
       const wrong=()=>fail(409,'Status undangan tidak mengizinkan aksi ini.');
       return mutate(actor,org,eventId,uid,value,action,['create','remind'].includes(action)?['volunteers:read']:[],async(tx,old,event,at)=>{
         if(action==='create'){
-          if(old)fail(409,'Undangan untuk relawan ini sudah ada.');
+          if(old)fail(409,'Undangan untuk Volunteer ini sudah ada.');
           await volunteer(tx,org,uid);if((await rows(tx,col('msaInvitations').where('organizationId','==',org).where('eventId','==',eventId))).length>=200)fail(409,'Batas undangan per pelayanan tercapai.');
           return {fields:{channel:value.channel,messageKind:'invitation',reminderCount:0,messageStatus:'draft',invitationStatus:'pending',rsvp:null}};
         }

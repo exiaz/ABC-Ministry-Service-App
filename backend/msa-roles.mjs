@@ -23,7 +23,7 @@ const hints={
   'assignments:manage':'Menugaskan orang dalam cakupan sendiri','attendance:summary:read':'Melihat rangkuman kehadiran',
   'students:private:read':'Sensitif · tanggal lahir, wali dan alamat anak; hanya untuk akun staf ke atas','legacy:read':'Melihat data dari sistem lama',
   'partners:read':'Melihat direktori mitra','partners:write':'Menambah dan mengubah mitra','partner-contact:read':'Melihat kontak mitra; hanya untuk akun staf ke atas',
-  'volunteers:read':'Melihat direktori relawan','volunteer-contact:read':'Melihat kontak relawan; hanya untuk akun staf ke atas','volunteers:write':'Menambah dan mengubah relawan',
+  'volunteers:read':'Melihat direktori Volunteer','volunteer-contact:read':'Melihat kontak Volunteer; hanya untuk akun staf ke atas','volunteers:write':'Menambah dan mengubah Volunteer',
   'invitations:send':'Mengirim undangan pelayanan; hanya untuk akun staf ke atas','stories:read':'Melihat katalog cerita','stories:write':'Menambah dan mengubah cerita',
   'history:import':'Mengimpor riwayat pelayanan dari berkas','rundown:read':'Melihat susunan acara','rundown:edit':'Mengubah susunan acara','rundown:publish':'Menerbitkan susunan acara',
   'divisions:manage':'Mengelola divisi; perlu akun staf ke atas dengan tag fulltimer','tags:assign':'Memasang tag pada akun',

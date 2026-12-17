@@ -196,7 +196,7 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     const invitationsService=()=>invitations??=import('./msa-invitations.mjs').then(({createMsaInvitations})=>createMsaInvitations({db,root,auth,core:api.core,assertLocal,now}));
     api.invitations=Object.fromEntries(['list','candidates','preview','save','open'].map(name=>[name,async(...args)=>(await invitationsService())[name](...args)]));
     api.invitations.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Undangan uji tidak aktif.');api.core.enabled();};
-    api.volunteers.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Direktori relawan uji tidak aktif.');api.core.enabled();};
+    api.volunteers.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Direktori Volunteer uji tidak aktif.');api.core.enabled();};
     let imports;
     const importsService=()=>imports??=import('./msa-imports.mjs').then(({createMsaImports})=>createMsaImports({db,root,auth,core:api.core,assertLocal,now}));
     api.imports=Object.fromEntries(['preview','commit','list','rollback'].map(name=>[name,async(...args)=>(await importsService())[name](...args)]));

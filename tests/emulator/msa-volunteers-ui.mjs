@@ -54,14 +54,14 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     const m=await open(await login(manager)),page=m.page;
     await page.goto(f.portalBase+'/msa-events.html');
     await page.locator('#modul > summary').click();
-    const link=page.locator('#msa-navigation a[href="/msa-volunteers.html"]',{hasText:'Relawan'});
+    const link=page.locator('#msa-navigation a[href="/msa-volunteers.html"]',{hasText:'Volunteer'});
     await link.first().waitFor({state:'visible'});
     await Promise.all([page.waitForURL('**/msa-volunteers.html'),link.first().click()]);
-    await page.getByRole('heading',{name:'Relawan',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Volunteer',exact:true}).waitFor();
     await page.locator('.vol-summary').waitFor();
 
     // List assertions: count, volunteer name, contact consent, no contact leakage.
-    assert.match(await page.locator('.vol-summary').innerText(),/1\s+relawan aktif/);
+    assert.match(await page.locator('.vol-summary').innerText(),/1\s+Volunteer aktif/);
     const card=page.locator('.vol-card',{hasText:volunteerName});
     await card.waitFor();
     assert.ok((await card.innerText()).includes('Boleh dihubungi: Ya'));
@@ -73,7 +73,7 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     // Filter to inactive -> empty state, then reset to all.
     await page.getByLabel('Status',{exact:true}).selectOption('inactive');
     await page.getByRole('button',{name:'Terapkan filter',exact:true}).click();
-    await page.getByText('Tidak ada relawan yang cocok dengan filter.').waitFor();
+    await page.getByText('Tidak ada Volunteer yang cocok dengan filter.').waitFor();
     await page.getByLabel('Status',{exact:true}).selectOption('');
     await page.getByRole('button',{name:'Terapkan filter',exact:true}).click();
     await card.waitFor();
@@ -99,7 +99,7 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     await form.locator('textarea[name="reason"]').fill('Perbarui minat relawan fiktif');
     await form.locator('input[name="confirmed"]').check();
     await form.getByRole('button',{name:'Simpan profil',exact:true}).click();
-    await page.getByText('Data relawan berhasil disimpan.').waitFor();
+    await page.getByText('Data Volunteer berhasil disimpan.').waitFor();
     const updated=await (await f.request(vPath,undefined,session.token)).json();
     assert.deepEqual(updated.volunteer.interests,['Musik','Doa']);
     assert.ok(updated.volunteer.revision>1);
@@ -112,10 +112,10 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     await v.page.goto(f.portalBase+'/msa-events.html');
     await v.page.locator('#modul > summary').click();
     assert.equal(await v.page.locator('#msa-navigation a[href="/msa-volunteers.html"]').count(),0);
-    assert.equal(await v.page.locator('#msa-navigation a',{hasText:'Relawan'}).count(),0);
+    assert.equal(await v.page.locator('#msa-navigation a',{hasText:'Volunteer'}).count(),0);
     const res=await v.page.goto(f.portalBase+'/msa-volunteers.html');
     if(res&&res.status()<400&&v.page.url().includes('/msa-volunteers.html')){
-      await v.page.getByText('Akun Anda tidak punya izin untuk melihat direktori relawan.').waitFor();
+      await v.page.getByText('Akun Anda tidak punya izin untuk melihat direktori Volunteer.').waitFor();
     }
     const viewerHtml=await v.page.evaluate(()=>document.body.innerHTML);
     assert.equal(viewerHtml.includes(volunteerName),false);

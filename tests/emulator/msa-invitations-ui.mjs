@@ -71,7 +71,7 @@ test('2E Chrome: invite volunteers, open WhatsApp, record sending and RSVP, deny
     const staff=await open(manager),page=staff.page;
     assert.equal(await detail(page),200);
     await Promise.all([page.waitForURL(url),link(page).click()]);
-    await page.getByRole('heading',{name:'Undangan relawan',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Undangan Volunteer',exact:true}).waitFor();
     await page.getByText('Belum ada undangan untuk pelayanan ini.',{exact:true}).waitFor();
     const button=(scope,name)=>scope.getByRole('button',{name,exact:true});
     const dialog=page.getByRole('dialog');
@@ -80,7 +80,7 @@ test('2E Chrome: invite volunteers, open WhatsApp, record sending and RSVP, deny
       await dialog.locator('[name="confirm"]').check();
       await button(dialog,label).click();
     };
-    await button(page,'Undang relawan').click();
+    await button(page,'Undang Volunteer').click();
     const blocked=dialog.locator('label').filter({hasText:people[2].name});
     await blocked.getByText('Belum setuju dihubungi',{exact:true}).waitFor();
     assert.ok(await blocked.locator('input[name="candidate"]').isDisabled());

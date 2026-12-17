@@ -5,7 +5,7 @@ const params=new URLSearchParams(location.search);
 const org=params.get('org')?.trim(),eventId=params.get('event')?.trim();
 const base='/api/stage9a/organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId)+'/invitations';
 const denied='Akun Anda tidak punya izin mengelola undangan pelayanan ini.';
-const contactDenied='Akun Anda tidak punya izin membuka kontak relawan.';
+const contactDenied='Akun Anda tidak punya izin membuka kontak Volunteer.';
 const genericError='Permintaan gagal. Silakan coba lagi.';
 const messages={draft:'Draf','opened-by-staff':'Dibuka staf','marked-sent':'Ditandai terkirim',failed:'Gagal'};
 const statuses={pending:'Menunggu',accepted:'Bersedia',declined:'Tidak bisa',tentative:'Mungkin',expired:'Kedaluwarsa'};
@@ -25,7 +25,7 @@ const reload=label=>button(label,'data-reload');
 let invitations=[];
 
 root.innerHTML=`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">${uiIcon('arrow-left')}</a>
-  <div class="ptn-title"><h1>Undangan relawan</h1></div></header>
+  <div class="ptn-title"><h1>Undangan Volunteer</h1></div></header>
   <div class="inv-feedback" tabindex="-1" aria-live="polite"></div><div id="inv-content"></div>`;
 const content=root.querySelector('#inv-content'),feedback=root.querySelector('.inv-feedback');
 
@@ -81,10 +81,10 @@ function renderList(counts){
   });
   const summary=`<dl class="ui-card inv-summary" aria-label="Ringkasan undangan">${Object.entries(statuses)
     .map(([key,label])=>`<div><dt>${label}</dt><dd>${esc(counts[key]??0)}</dd></div>`).join('')}</dl>`;
-  content.innerHTML=summary+button('Undang relawan','data-invite')+
+  content.innerHTML=summary+button('Undang Volunteer','data-invite')+
     (rows.length?`<ul class="inv-list" aria-label="Daftar undangan">${cards.join('')}</ul>
       <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabel undangan"><table class="inv-table"><thead><tr>
-        ${['Relawan','Kanal',...labels,'Tindakan'].map(label=>`<th scope="col">${label}</th>`).join('')}
+        ${['Volunteer','Kanal',...labels,'Tindakan'].map(label=>`<th scope="col">${label}</th>`).join('')}
       </tr></thead><tbody>${rows.join('')}</tbody></table></div>`:state('Belum ada undangan untuk pelayanan ini.'));
 }
 
@@ -111,7 +111,10 @@ async function loadList(){
     renderList(data.counts);
   }catch(error){
     if(permissionError(error))showDenied();
-    else content.innerHTML=state(errorText(error),true)+reload(error.status===409?'Muat ulang':'Coba lagi');
+    else if(error.status===503&&error.message==='Undangan uji tidak aktif.'){
+      content.innerHTML=state('Undangan Volunteer belum aktif di pilot lokal.')+
+        `<a class="ui-btn ui-btn--primary" href="/msa-events.html#organization=${encodeURIComponent(org)}&amp;event=${encodeURIComponent(eventId)}">Kembali ke pelayanan</a>`;
+    }else content.innerHTML=state(errorText(error),true)+reload(error.status===409?'Muat ulang':'Coba lagi');
   }finally{
     content.removeAttribute('aria-busy');
     root.removeAttribute('aria-busy');
@@ -179,7 +182,7 @@ function openExternal(url){
 
 function act(row,action,label){
   const {dialog,fields,submit,onSubmit}=dialogFor(label+' untuk '+row.displayName);
-  fields.innerHTML=(action==='rsvp'?`<fieldset><legend>Jawaban relawan</legend>${['accepted','declined','tentative']
+  fields.innerHTML=(action==='rsvp'?`<fieldset><legend>Jawaban Volunteer</legend>${['accepted','declined','tentative']
     .map(answer=>`<label class="inv-choice"><input type="radio" name="answer" value="${answer}" required> ${statuses[answer]}</label>`).join('')}</fieldset>
     <label class="ui-field"><span class="ui-field__label">Catatan (opsional)</span>
     <textarea class="ui-input" name="note" maxlength="300" rows="2"></textarea></label>`:
@@ -209,9 +212,9 @@ const candidateLabel=candidate=>[candidate.invited?'Sudah diundang':'',
   candidate.reason==='inactive'?'Tidak aktif':candidate.reason==='consent'?'Belum setuju dihubungi':''].filter(Boolean).join(' · ');
 
 async function invite(){
-  const {dialog,fields,submit,onSubmit,setBusy,localFeedback}=dialogFor('Undang relawan');
+  const {dialog,fields,submit,onSubmit,setBusy,localFeedback}=dialogFor('Undang Volunteer');
   const loadCandidates=async()=>{
-    fields.innerHTML=loading('Memuat calon relawan…');
+    fields.innerHTML=loading('Memuat calon Volunteer…');
     localFeedback.textContent='';
     setBusy(true);
     let candidates;
@@ -233,10 +236,10 @@ async function invite(){
         <span>${name}${status?` <span class="inv-status">${icon('info')}${status}</span>`:''}</span></label>
         ${available?`<label class="ui-field"><span class="ui-field__label">Kanal untuk ${name}</span><select class="ui-select" name="channel-${i}">
           <option value="whatsapp">WhatsApp</option><option value="email"${candidate.preferredChannel==='email'?' selected':''}>Email</option></select></label>`:''}</div>`;
-    }).join(''):state('Tidak ada calon relawan.');
+    }).join(''):state('Tidak ada calon Volunteer.');
     onSubmit(async values=>{
       const selected=values.getAll('candidate').map(i=>({...candidates[Number(i)],channel:values.get('channel-'+i)}));
-      if(!selected.length)throw new Error('Pilih minimal satu relawan.');
+      if(!selected.length)throw new Error('Pilih minimal satu Volunteer.');
       const previews=[];
       for(const person of selected){
         try{previews.push(await request(pathFor(person.uid)+'/preview?channel='+person.channel));}

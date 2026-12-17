@@ -58,9 +58,25 @@ function extPayload(){
 }
 async function extDetail(e){
   const [s,c]=await Promise.all([e.storyIds.length?soft(base()+'/stories'):null,e.partnerId&&e.partnerContactId?soft(base()+'/partners/'+encodeURIComponent(e.partnerId)+'/contacts'):null]);
-  const titles=Array.isArray(s?.stories)?e.storyIds.map(id=>storyLabel(s.stories.find(x=>x.id===id))):null,contact=Array.isArray(c?.contacts)?c.contacts.find(x=>x.id===e.partnerContactId):null,num=v=>v==null?'—':String(v),text=v=>v?esc(v):'—';
-  const url=/^https?:\/\//.test(e.documentationUrl??'')?`<a href="${esc(e.documentationUrl)}" target="_blank" rel="noopener noreferrer">${esc(e.documentationUrl)}</a>`:'—';
-  return `<h3>Informasi tambahan</h3><dl class="ext-dl"><dt>Mitra</dt><dd>${text(e.partnerSnapshot?.name)}</dd>${contact?`<dt>Kontak mitra</dt><dd>${esc(contact.name+(contact.role?' · '+contact.role:''))}</dd>`:''}<dt>Tema</dt><dd>${text(e.theme)}</dd><dt>Cerita panggung boneka</dt><dd>${!e.storyIds.length?'—':titles?titles.map(esc).join(', '):e.storyIds.length+' cerita'}</dd><dt>Jenis kegiatan</dt><dd>${text(e.activityType)}</dd><dt>Target anak</dt><dd>${num(e.targetChildren)}</dd><dt>Target dewasa</dt><dd>${num(e.targetAdults)}</dd>${e.teamSize===undefined?'':`<dt>Tim</dt><dd>${e.teamSize===null?'Belum ada tim ditugaskan':'Tim: '+e.teamSize+' orang dari penugasan'}</dd>`}<dt>Peserta anak (aktual)</dt><dd>${num(e.childrenServed)}</dd><dt>Peserta dewasa (aktual)</dt><dd>${num(e.adultsServed)}</dd><dt>Evaluasi</dt><dd>${text(e.evaluation)}</dd><dt>Tindak lanjut</dt><dd>${text(e.followUp)}</dd><dt>Catatan</dt><dd>${text(e.notes)}</dd><dt>Keterangan jam</dt><dd>${text(e.timeNotes)}</dd><dt>Dokumentasi</dt><dd>${url}</dd></dl>`;
+  const titles=Array.isArray(s?.stories)?e.storyIds.map(id=>storyLabel(s.stories.find(x=>x.id===id))):null,contact=Array.isArray(c?.contacts)?c.contacts.find(x=>x.id===e.partnerContactId):null;
+  const fields=[
+    ['Mitra',e.partnerSnapshot?.name],
+    ...(contact?[['Kontak mitra',contact.name+(contact.role?' · '+contact.role:'')]]:[]),
+    ['Tema',e.theme],['Cerita panggung boneka',e.storyIds.length?(titles?titles.join(', '):e.storyIds.length+' cerita'):null],
+    ['Jenis kegiatan',e.activityType],['Target anak',e.targetChildren],['Target dewasa',e.targetAdults],
+    ...(e.teamSize===undefined?[]:[['Tim',e.teamSize===null?'Belum ada tim ditugaskan':'Tim: '+e.teamSize+' orang dari penugasan']]),
+    ['Peserta anak (aktual)',e.childrenServed],['Peserta dewasa (aktual)',e.adultsServed],['Evaluasi',e.evaluation],
+    ['Tindak lanjut',e.followUp],['Catatan',e.notes],['Keterangan jam',e.timeNotes],
+    ['Dokumentasi',/^https?:\/\//.test(e.documentationUrl??'')?e.documentationUrl:null]
+  ];
+  const empty=[],rows=[];
+  for(const [name,value] of fields){
+    if(value==null||value===''){empty.push('<dt>'+name+'</dt><dd>—</dd>');continue;}
+    const text=esc(String(value));
+    rows.push('<dt>'+name+'</dt><dd>'+(name==='Dokumentasi'?'<a href="'+text+'" target="_blank" rel="noopener noreferrer">'+text+'</a>':text)+'</dd>');
+  }
+  return '<h3>Informasi tambahan</h3>'+(rows.length?'<dl class="ext-dl">'+rows.join('')+'</dl>':'')+
+    (empty.length?'<details><summary>'+empty.length+' kolom belum diisi</summary><dl class="ext-dl">'+empty.join('')+'</dl></details>':'');
 }
 // P4: optional Kelompok checkboxes, built only when the server returned options.groups (flag on). Checkbox rows keep a 48 px touch height.
 const groupsBox=()=>$('draft-groups');
@@ -79,14 +95,14 @@ async function request(path,body){const r=await msaFetch(path,{method:body===und
 async function action(fn){if(busy)return;busy=true;const controls=[...document.querySelectorAll('input,button,select,textarea')].map(n=>[n,n.disabled]);controls.forEach(([n])=>n.disabled=true);$('event-workspace').setAttribute('aria-busy','true');try{await fn();}catch(e){note(e.name==='TimeoutError'||e instanceof TypeError?'Koneksi terputus. Isian tetap tersedia. Coba simpan lagi untuk melanjutkan pengajuan yang sama.':e.message);if(e.status===409&&!$('event-form').hidden){$('event-conflict').hidden=false;$('event-reload').hidden=!editing;}($('recurrence-confirm').open?$('recurrence-feedback'):$('calendar-confirm').open?$('calendar-operation-feedback'):$('feedback')).focus();}finally{busy=false;controls.forEach(([n,disabled])=>n.disabled=disabled);$('event-workspace').setAttribute('aria-busy','false');if(calendarPending?.sent)$('calendar-dismiss').disabled=true;if(seriesPending)$('recurrence-back').disabled=!!seriesPending.sent;if(focusAfter){$(focusAfter).focus();focusAfter=undefined;}}}
 function fillOptions(){
   const programs=options.programs.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');$('draft-program').innerHTML='<option value="">Tanpa program</option>'+programs;$('filter-program').innerHTML='<option value="*">Semua program</option><option value="">Tanpa program</option>'+programs;
-  $('draft-pic').innerHTML='<option value="">Pilih Penanggung Jawab Pelayanan</option>'+options.pics.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
+  $('draft-pic').innerHTML='<option value="">Pilih anggota</option>'+options.pics.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
 }
 const programName=id=>id===null?'Tanpa program':options.programs.find(p=>p.id===id)?.name??'Program sebelumnya (tidak aktif)';
 const picName=id=>options.pics.find(p=>p.id===id)?.label??'Penanggung jawab sebelumnya · perlu peninjauan';
 const emptyState=(icon,text)=>`<div class="ui-state"><span class="ui-state__icon">${uiIcon(icon)}</span><p class="ui-state__text">${esc(text)}</p></div>`;
 const picText=label=>!label?'':/^Anggota [0-9a-f]{8}$/.test(label)?'':/^Anggota [0-9a-f]{8} \(Anda\)$/.test(label)?'PIC Anda':'PIC '+label;
 // Server hanya mengirim "Anggota <8 hex>" (backend/msa-calendar.mjs:26); nama PIC menunggu Codex. Jangan tampilkan potongan ID mentah.
-const picDetail=label=>!label||/^Anggota [0-9a-f]{8}$/.test(label)?'PIC belum bernama':/^Anggota [0-9a-f]{8} \(Anda\)$/.test(label)?'Anda':label;
+const picDetail=label=>!label||/^Anggota [0-9a-f]{8}$/.test(label)?'Nama PIC tidak tersedia':/^Anggota [0-9a-f]{8} \(Anda\)$/.test(label)?'Anda':label;
 const eventCard=(e,settings)=>serviceCardHtml({...e,venue:[e.venue,picText(e.picLabel)].filter(Boolean).join(' · ')},settings);
 const when=r=>r.startDate+' · '+r.startTime+' · '+r.timezone;
 async function list(){
@@ -123,7 +139,7 @@ function form(row=null){
 async function detail(id,edit=false){
   $('event-detail').hidden=true;$('event-detail').replaceChildren();note('Memuat detail pelayanan…');const r=await request(base()+'/events/'+id),e=r.event;
   if(edit){form(e);note('Versi terbaru dimuat. Silakan sunting kembali.');return;}
-  closeForm();const extra='partnerId' in e?await extDetail(e):'',canEdit=!(e.seriesId&&e.startAt<=Date.now())&&org().permissions.includes('events:edit')&&e.status!=='cancelled'&&(e.status==='draft'||calendarAvailable&&org().permissions.includes('events:publish'));$('event-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(org().name)}</dd><dt>Program</dt><dd>${esc(programName(e.programId))}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd>${esc(picName(e.picMembershipId))}</dd></dl>${extra}<section id="event-rundown" data-id="${esc(e.id)}" aria-label="Susunan acara"></section><section id="event-invitations" data-id="${esc(e.id)}" aria-label="Undangan relawan"></section><p>ID pelayanan: ${esc(e.id)}</p>${canEdit?'<button class="ui-btn ui-btn--secondary" id="event-edit">'+(e.status==='draft'?'Sunting draf':'Sunting pelayanan')+'</button>':''}${calendarAvailable?'<button class="ui-btn ui-btn--tertiary" id="event-calendar-open">Lihat di kalender</button>':''}<details><summary>Riwayat perubahan (${r.history.length})</summary>${r.history.map(h=>`<p>Revisi ${h.revision} · ${esc(new Date(h.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · Akun ${esc(h.actorReference)} · ${esc(statuses[h.next.status])}<br>${esc(when(h.next))}</p>`).join('')}</details>`;
+  closeForm();const extra='partnerId' in e?await extDetail(e):'',canEdit=!(e.seriesId&&e.startAt<=Date.now())&&org().permissions.includes('events:edit')&&e.status!=='cancelled'&&(e.status==='draft'||calendarAvailable&&org().permissions.includes('events:publish'));$('event-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(org().name)}</dd><dt>Program</dt><dd>${esc(programName(e.programId))}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd>${esc(picDetail(picName(e.picMembershipId)))}</dd></dl>${canEdit?'<button class="ui-btn ui-btn--secondary" id="event-edit">'+(e.status==='draft'?'Sunting draf':'Sunting pelayanan')+'</button>':''}${calendarAvailable?'<button class="ui-btn ui-btn--tertiary" id="event-calendar-open">Lihat di kalender</button>':''}${extra}<section id="event-rundown" data-id="${esc(e.id)}" aria-label="Susunan acara"></section><section id="event-invitations" data-id="${esc(e.id)}" aria-label="Undangan Volunteer"></section><p>ID pelayanan: ${esc(e.id)}</p><details><summary>Riwayat perubahan (${r.history.length})</summary>${r.history.map(h=>`<p>Revisi ${h.revision} · ${esc(new Date(h.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · Akun ${esc(h.actorReference)} · ${esc(statuses[h.next.status])}<br>${esc(when(h.next))}</p>`).join('')}</details>`;
   $('event-detail').hidden=false;$('event-detail').focus();if($('event-edit'))$('event-edit').onclick=()=>void action(()=>detail(id,true));note('');
   if($('event-calendar-open'))$('event-calendar-open').onclick=()=>void action(async()=>{await showCalendar();await calendarDetail(e.organizationId,e.id);});
   void rundownCard(e);
@@ -135,7 +151,7 @@ async function invitationsCard(e){
   const box=$('event-invitations');if(!box||box.dataset.id!==e.id||!r.ok)return;
   const d=await r.json().catch(()=>null);if(!d)return;
   const q=`?org=${encodeURIComponent(e.organizationId)}&event=${encodeURIComponent(e.id)}`;
-  box.innerHTML='<h3>Undangan relawan</h3><p>'+(d.invitations.length?d.invitations.length+' undangan':'Belum ada undangan')+'</p><a class="ui-btn ui-btn--secondary" href="/msa-invitations.html'+q+'">Kelola undangan</a>';
+  box.innerHTML='<h3>Undangan Volunteer</h3><p>'+(d.invitations.length?d.invitations.length+' undangan':'Belum ada undangan')+'</p><a class="ui-btn ui-btn--secondary" href="/msa-invitations.html'+q+'">Kelola undangan</a>';
 }
 // Kartu susunan acara (2F-3): 200 = editor dengan draf, 404 = editor tanpa draf, selain itu kartu tidak ditampilkan (server yang memutuskan akses).
 async function rundownCard(e){
@@ -190,7 +206,14 @@ async function showCalendar(){setView('calendar-show');clearDashboard();closeFor
 async function calendarDetail(organizationId,eventId){
   setView('calendar-show');
   $('calendar-detail').hidden=true;$('calendar-detail').replaceChildren();calendarCurrent=undefined;note('Memuat detail pelayanan…');const r=await request(calendarPath(organizationId,eventId)),e=r.event;calendarCurrent=r;
-  $('calendar-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(e.organizationName)}</dd><dt>Program</dt><dd>${esc(e.programName??'Tanpa program')}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd>${esc(picDetail(e.picLabel))}</dd></dl>${e.status==='cancelled'?'<p>Alasan pembatalan: '+esc(e.cancellationReason)+'</p>':''}<p>ID pelayanan: ${esc(e.id)}</p>${r.capabilities.publish?'<button class="ui-btn ui-btn--primary ui-btn--lg" id="calendar-publish">Terbitkan pelayanan</button>':''}${r.capabilities.edit?'<button id="calendar-edit" class="ui-btn ui-btn--secondary">Sunting pelayanan</button>':''}${r.capabilities.cancel?'<button id="calendar-cancel" class="ui-btn ui-btn--secondary">Batalkan pelayanan</button>':''}`;
+  $('calendar-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(e.organizationName)}</dd><dt>Program</dt><dd>${esc(e.programName??'Tanpa program')}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd id="calendar-pic">${esc(picDetail(e.picLabel))}</dd></dl>${e.status==='cancelled'?'<p>Alasan pembatalan: '+esc(e.cancellationReason)+'</p>':''}<p>ID pelayanan: ${esc(e.id)}</p>${r.capabilities.publish?'<button class="ui-btn ui-btn--primary ui-btn--lg" id="calendar-publish">Terbitkan pelayanan</button>':''}${r.capabilities.edit?'<button id="calendar-edit" class="ui-btn ui-btn--secondary">Sunting pelayanan</button>':''}${r.capabilities.cancel?'<button id="calendar-cancel" class="ui-btn ui-btn--secondary">Batalkan pelayanan</button>':''}`;
+  if(organizations.some(o=>o.id===organizationId)&&e.picMembershipId){
+    const target=$('calendar-pic');
+    void soft('/api/stage9a/organizations/'+encodeURIComponent(organizationId)+'/options').then(data=>{
+      const pic=data?.pics?.find(p=>p.id===e.picMembershipId);
+      if(pic&&calendarCurrent===r)target.textContent=picDetail(pic.label);
+    });
+  }
   $('calendar-detail').insertAdjacentHTML('afterbegin','<button type="button" class="ui-btn ui-btn--text calendar-back" id="calendar-back">'+uiIcon('arrow-left')+'Kembali ke agenda</button>');
   $('calendar-back').onclick=()=>void action(async()=>{await showCalendar();focusAfter='calendar-show';});
   $('calendar-detail').hidden=false;$('calendar-detail').focus();note('');

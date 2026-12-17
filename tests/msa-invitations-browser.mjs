@@ -118,7 +118,7 @@ try{
   assert.match(requestId,uuid);
   assert.deepEqual(sentFields,{action:'mark-sent',expectedRevision:7,reason,confirmed:true});
 
-  await button(page,'Undang relawan').click();
+  await button(page,'Undang Volunteer').click();
   const blocked=dialog.getByRole('checkbox',{name:/Rina Uji/});
   await blocked.waitFor();
   assert.ok(await blocked.isDisabled());
@@ -153,6 +153,13 @@ try{
   assert.equal(posts[4].body.action,'rsvp');
   assert.equal(posts[4].body.answer,'declined');
 
+  for(const [error,inactive] of [['Undangan uji tidak aktif.',true],['Server sibuk.',false]]){
+    await page.route('**/events/test-ev/invitations',route=>route.fulfill({status:503,json:{error}}),{times:1});
+    await page.goto(pageUrl+'&event=test-ev');
+    await page.getByText(inactive?'Undangan Volunteer belum aktif di pilot lokal.':error,{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-reload]').count(),inactive?0:1);
+    if(inactive)assert.equal(await page.locator('a[href="/msa-events.html#organization=test-org&event=test-ev"]').count(),1);
+  }
   denied=true;
   await page.goto(pageUrl+'&event=test-ev');
   await page.getByText('Akun Anda tidak punya izin mengelola undangan pelayanan ini.',{exact:true}).waitFor();

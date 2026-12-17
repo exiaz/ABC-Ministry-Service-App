@@ -285,7 +285,7 @@ function assignDialog({type,resourceType,resources,resourceId,title,divisions=[]
   const currentResource=()=>resources?$('asg-res').value:resourceId;
   openDialog({title,submit:'Tugaskan',ready:false,
     fields:(resources?selectField('asg-res','Program',resources.map(r=>[r.id,r.name]),resources[0]?.id):'')
-      +field('asg-q','Cari relawan','<span class="ui-search">'+uiIcon('search')+'<input id="asg-q" class="ui-input" type="search" autocomplete="off" minlength="2" maxlength="120" aria-describedby="asg-q-hint"></span>','Minimal 2 huruf dari nama atau username. Hanya akun aktif terverifikasi.')
+      +field('asg-q','Cari Volunteer','<span class="ui-search">'+uiIcon('search')+'<input id="asg-q" class="ui-input" type="search" autocomplete="off" minlength="2" maxlength="120" aria-describedby="asg-q-hint"></span>','Minimal 2 huruf dari nama atau username. Hanya akun aktif terverifikasi.')
       +'<div id="asg-cands" aria-live="polite"></div>'
       +(hasDivision?selectField('asg-div','Divisi (opsional)',[['','Tanpa divisi'],...divisions.map(d=>[d.id,d.label])],'', 'Tanpa divisi berarti anggota tim biasa.'):'')
       +field('asg-from','Mulai','<input id="asg-from" class="ui-input" readonly value="Otomatis saat disimpan" aria-describedby="asg-from-hint">','Mulai ditetapkan otomatis dan tidak dapat diubah.')

@@ -23,8 +23,8 @@ function sections(r,label=''){
     out.push(card('services','Pelayanan',rows([['Jumlah pelayanan',num(s.count)],['Dari impor riwayat',s.imported?num(s.imported):null],['Anak terlayani',served(s.children)],['Dewasa terlayani',served(s.adults)]])
       +(s.byProgram.length?'<h3 class="rp-sub">Per program</h3>'+rows(s.byProgram.map(p=>[p.name??'Tanpa program',num(p.count)])):'')));}
   if(r.volunteers){const v=r.volunteers;
-    out.push(card('volunteers','Relawan',rows([['Relawan yang melayani',num(v.distinct)],['Tugas tim terisi',num(v.slots)],['Pelayanan dengan tim',num(v.events)]])
-      +'<p class="ptn-text">Hanya jumlah; nama relawan ada di halaman Relawan.</p>'));}
+    out.push(card('volunteers','Volunteer',rows([['Volunteer yang melayani',num(v.distinct)],['Tugas tim terisi',num(v.slots)],['Pelayanan dengan tim',num(v.events)]])
+      +'<p class="ptn-text">Hanya jumlah; nama Volunteer ada di halaman Volunteer.</p>'));}
   if(r.office){const o=r.office,trio=x=>num(x.review)+' ditinjau · '+num(x.accepted)+' diterima · '+num(x.rejected)+' ditolak';
     out.push(card('office','Absensi kantor',rows([['Hari dengan check-in',num(o.daysWithCheckIn)],['Check-in',num(o.checkIns)],['Hadir tanpa catatan',num(o.present)],
       ['Perlu ditinjau',trio(o.review)],['Koreksi',trio(o.corrections)],['Izin, sakit, cuti',trio(o.leave)]])
@@ -77,7 +77,7 @@ function render(){
   else if(!report)body='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat laporan…</p></div>';
   else if(!report.any)body=stateHtml('Tidak ada bagian yang dapat ditampilkan','Modul sumber laporan belum aktif atau akun Anda tidak punya izin membaca bagian mana pun.');
   else body='<p class="ptn-text rp-period">'+uiEsc(monthText(month)+(scope===ALL?' · gabungan '+orgs.length+' organisasi':''))+'</p>'
-    +(scope===ALL?'<p class="ptn-text">Pelayanan dan inventaris dijumlahkan. Keuangan, relawan dan absensi kantor ditampilkan per organisasi.'
+    +(scope===ALL?'<p class="ptn-text">Pelayanan dan inventaris dijumlahkan. Keuangan, Volunteer dan absensi kantor ditampilkan per organisasi.'
       +(skipped.length?' Tidak termasuk: '+uiEsc(skipped.join(', '))+' (tanpa izin laporan).':'')+'</p>':'')
     +'<div class="rp-grid">'+report.cards.join('')+'</div>';
   root.innerHTML=head()+tools+'<div id="rp-body" aria-live="polite">'+body+'</div>';
