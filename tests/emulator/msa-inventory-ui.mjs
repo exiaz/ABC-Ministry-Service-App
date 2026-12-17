@@ -187,7 +187,7 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
 });
 
 test('K49 Chrome: custodian sees only its locations, records stock and cannot approve',{timeout:240000},async t=>{
-  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_COUNTS','ABC_MSA_INVENTORY_LOANS','ABC_MSA_INVENTORY_CUSTODIAN']){
+  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_COUNTS','ABC_MSA_INVENTORY_LOANS','ABC_MSA_INVENTORY_CUSTODIAN','ABC_MSA_INVENTORY_DONORS']){
     const prior=process.env[key];process.env[key]='1';
     t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
   }
@@ -229,8 +229,11 @@ test('K49 Chrome: custodian sees only its locations, records stock and cannot ap
     await page.locator('#pick-loc').selectOption(store.id);await page.locator('#pick-item').selectOption(cable.id);
     await page.waitForFunction(()=>/Saldo[\s\S]*5 buah/.test(document.querySelector('#inv-panel').innerText),null,{timeout:30000});
     await page.locator('[data-act=stock-in]').click();await page.locator('dialog #st-qty').fill('2');
+    // P5: with the donors flag on, a donated receipt can carry a donor category (never a name); it shows in the history.
+    await page.locator('dialog #st-src').selectOption('donated');await page.locator('dialog #st-donor').selectOption('church');
     await page.locator('dialog #inv-reason').fill('Terima kabel di gudang jaga');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached',timeout:30000});
     await page.waitForFunction(()=>/Saldo[\s\S]*7 buah/.test(document.querySelector('#inv-panel').innerText),null,{timeout:30000});
+    await page.waitForFunction(()=>/Donasi \(Gereja\)/.test(document.querySelector('#inv-panel').innerText),null,{timeout:30000});
     // Opname: the custodian starts and records a count but sees no approve button after submitting.
     await page.locator('#inv-tab-opname').click();await page.waitForSelector('[data-flow=count-add]',{timeout:30000});
     await page.locator('[data-flow=count-add]').click();await page.locator('dialog #ct-loc').selectOption(store.id);

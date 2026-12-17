@@ -298,3 +298,9 @@ Keputusan pengguna 17 Des: "saya ikuti saran anda" (P7 a, P5 a, P4 field opsiona
 - Kontrak yang berubah: field opsional `groupIds` pada event; `options.groups`; `teamStatus` di daftar Pelayanan (hanya bila flag hidup). Flag mati: permintaan dengan `groupIds` ditolak 400.
 - Verifikasi: `npm.cmd run check` 354 berkas; `npm.cmd test` 469/469; emulator `msa-event-groups` + `msa-stage9a` + Chrome `msa-stage9a-ui` 11/11 (di bawah 5 menit). Belum dites di Chrome dengan flag hidup: fieldset Kelompok dan chip di kartu.
 - Semua keputusan P1–P8 sudah dijawab. Yang tersisa untuk pengguna: uji manual (daftar cek P3), langkah produksi P1, merge/deploy, hapus branch `claude/login-logistik-ux`.
+
+## Item 23 — tes Chrome P5 dan P4 (17 Desember 2026)
+
+- `tests/emulator/msa-inventory-ui.mjs` (K49): dengan `ABC_MSA_INVENTORY_DONORS`, kustodian mencatat barang masuk sumber Donasi dengan kategori Gereja; riwayat menampilkan "Donasi (Gereja)". Lulus 1/1.
+- Baru `tests/emulator/msa-event-groups-ui.mjs`: dengan `ABC_MSA_EVENT_GROUPS`, formulir Pelayanan menampilkan "Kelompok yang melayani" (baris ≥48 px), dua Kelompok dicentang dan tersimpan, kartu menampilkan "1 Kelompok tanpa Mentor" tanpa id/nama Mentor, tanpa overflow pada 360 px. Lulus 1/1.
+- `npm.cmd run check` lulus. Celah tes Chrome P4/P5 tertutup.
