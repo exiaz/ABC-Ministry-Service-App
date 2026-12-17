@@ -77,15 +77,21 @@ try{
   const archived=posts.find(b=>b.status==='archived');assert.deepEqual([archived.title,archived.audience,archived.theme,archived.durationMinutes,archived.format,archived.expectedRevision],['Domba Hilang','children','Kasih',20,'Boneka tangan',1],'arsip mengirim semua field (full replace)');
   // Direct creation must not wait for reports or the event list.
   const calls=[];
-  let release;
+  const entry={...event,organizationName:'Organisasi Uji',status:'published'};
+  let release,releaseCatalog;
+  const catalogHeld=new Promise(resolve=>{releaseCatalog=resolve;});
   const held=new Promise(resolve=>{release=resolve;});
   await page.route('**/api/portal/dispatch/api/**',async route=>{
     const p=new URL(route.request().url()).pathname;
     calls.push(p.split('/').at(-1));
     if(p.endsWith('/organizations'))return json(route,200,{publishAvailable:true,schedulingAvailable:true,organizations:[{id:ORG,name:'Organisasi Uji',permissions:['events:read','events:create']}]});
     if(p.endsWith('/events'))await held;
-    if(p.endsWith('/catalog'))return json(route,200,{organizations:[{id:ORG,name:'Organisasi Uji',permissions:['events:read'],programs:[]}]});
-    if(p.endsWith('/calendar'))return json(route,200,{events:[]});
+    if(p.endsWith('/catalog')){
+      await catalogHeld;
+      return json(route,200,{organizations:[{id:ORG,name:'Organisasi Uji',permissions:['events:read'],programs:[]}]});
+    }
+    if(p.endsWith('/calendar'))return json(route,200,{events:[entry]});
+    if(p.endsWith('/events/event-1'))return json(route,200,{event:entry,capabilities:{}});
     return route.fallback();
   });
   await page.goto(origin+'/msa-events.html#baru');
@@ -94,9 +100,22 @@ try{
   await page.click('#event-cancel');
   await page.waitForFunction(()=>document.querySelector('#event-workspace').getAttribute('aria-busy')==='true');
   await page.evaluate(()=>new Promise(resolve=>{window.addEventListener('hashchange',()=>resolve(),{once:true});location.hash='#kalender';}));
+  const agenda=page.waitForRequest(req=>new URL(req.url()).pathname.endsWith('/calendar'),{timeout:5000});
   release();
-  await page.waitForSelector('[data-calendar-reset]');
+  try{await agenda;}finally{releaseCatalog();}
+  const card=page.locator('[data-calendar-event="event-1"]');
+  await card.click();
+  await page.click('#calendar-back');
+  assert.equal(await card.evaluate(el=>el===document.activeElement),true);
   assert.equal(calls.filter(key=>key==='calendar').length,1);
+  assert.equal(calls.filter(key=>key==='catalog').length,1);
+  // A newer detail revision invalidates the rendered agenda.
+  entry.revision++;
+  await card.click();
+  await page.click('#calendar-back');
+  await page.waitForSelector('#calendar-workspace [data-calendar-event]');
+  assert.equal(calls.filter(key=>key==='calendar').length,2);
+  assert.equal(calls.filter(key=>key==='catalog').length,1);
   assert.deepEqual(errors,[]);
   console.log('UI 2B smoke: OK');
 }finally{await browser?.close();server.close();}

@@ -25,6 +25,12 @@ Codex · development @ 20537de · 17 Desember 2026 · IMPLEMENTED · Production 
 - npm.cmd run check lulus 355 file. npm.cmd test lulus 469/469. Smoke browser 2B, 2D dan 2E lulus. Pemeriksaan terpisah untuk respons sesi 401/503, fallback gambar, preview dan lebar tab 360–768 px lulus.
 - Angka dari dua lingkungan berbeda, bukan benchmark produksi. Pilot sementara sudah ditutup. Ponsel kembali di Beranda. Pada reload terakhir di ponsel blok statistik diukur 120 CSS px saat memuat dan sesudah data tampil. Tidak ada error console pada reload ini.
 
+## Lanjutan kalender
+
+- Kalender meminta katalog filter dan jadwal secara paralel. Kembali ke agenda memulihkan fokus ke kartu asal jika kartu masih tersedia dan revisi detail sama dengan daftar. Jika revisi berbeda atau detail dibuka langsung, aplikasi mengambil ulang daftar.
+- Chrome Android pada pilot 4277, backend lama. Request katalog dan jadwal dimulai dengan selisih 1 ms. Setelah membuka detail dan kembali, fokus berada di kartu asal dan jumlah request jadwal tetap satu. Ponsel kembali ke Beranda dengan sesi aktif.
+- UI 2B smoke lulus dengan respons katalog ditahan dan dengan simulasi perubahan revisi. Pilot terpisah 4377 lulus untuk Superadmin dan PIC. Pada navigasi kalender, pemeriksaan sesi masing-masing memakan 976 ms dan 637 ms di Chrome headless. Waktu ini belum diverifikasi di ponsel dengan backend baru.
+
 ## Kontrak yang berubah
 
 Tidak ada perubahan endpoint, skema data, cookie, izin atau hash. Teks pemeriksaan sesi tetap tersedia untuk teknologi bantu.
