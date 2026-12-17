@@ -98,8 +98,8 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
   }
   async function snapshot(tx,actor,organizationId,at){
     const options={root,actor,organizationId,subject:core.authority.subject,now:()=>at,providerCheck:provider};
-    const base=await loadSnapshot(tx,options);
-    const event=events?await loadSnapshot(tx,{...options,eventGrants:true,calendar}):null;
+    // Independent reads in one transaction: run them together instead of one after another.
+    const [base,event]=await Promise.all([loadSnapshot(tx,options),events?loadSnapshot(tx,{...options,eventGrants:true,calendar}):null]);
     return {base,event};
   }
   function permissions({base,event},organizationName){
@@ -114,10 +114,10 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
     return baseRows.map((row,i)=>row.code.startsWith('events:')?member?eventRows[i]:{...eventRows[i],decision:'denied',reasons:[{kind:'none',text:'Keanggotaan organisasi aktif diperlukan untuk membaca pelayanan.'}]}:row);
   }
   async function organizations(tx,actor,at,isSuper,managesRoles=false){
-    const result=[];
-    for(const organization of await rows(tx,'msaCoreOrganizations')){
+    // Organizations are evaluated independently and in parallel; the result keeps the stored order.
+    return (await Promise.all((await rows(tx,'msaCoreOrganizations')).map(async organization=>{
       const {id:organizationId,name,status}=organization;
-      if(!id(organizationId)||!['active','inactive'].includes(status))continue;
+      if(!id(organizationId)||!['active','inactive'].includes(status))return null;
       const snap=await snapshot(tx,actor,organizationId,at),allowed=permissions(snap,name).filter(p=>p.decision==='allowed').map(p=>p.code);
       let managesAssignments=allowed.includes('assignments:manage');
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&!managesAssignments){
@@ -143,7 +143,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
         custodian=input.assignments.some(a=>a.type==='inventory-custodian'&&a.resource?.organizationId===organizationId&&id(a.resource.id)&&evaluate({...input,
           resource:{type:'location',id:a.resource.id,organizationId,organization:input.resource.organization,location:{id:a.resource.id,organizationId,status:'active',ancestorIds:[]}},permission:'inventory:stock:read'}).allowed);
       }
-      if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian)continue;
+      if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian)return null;
       const modules=[];
       if(events&&(allowed.includes('events:read')||programPic))modules.push(eventModule);
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
@@ -174,9 +174,8 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
           if(decision.allowed&&decision.reasons.includes('Penugasan: '+a.id))assignments.push({label:'PIC Pelayanan '+event.name,until:new Date(a.validUntil).toISOString()});
         }
       }
-      result.push({id:organizationId,name,status,modules,assignments});
-    }
-    return result;
+      return {id:organizationId,name,status,modules,assignments};
+    }))).filter(Boolean);
   }
   return {
     enabled,
