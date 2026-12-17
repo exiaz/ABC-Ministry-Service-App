@@ -68,6 +68,7 @@ function openSheet({title,text='',fields='',label,send}){
       const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
       const body=await send(values,{requestId,confirmed:true,reason:values.reason});
       if(body.error){err.textContent=body.error;err.hidden=false;return;}
+      button.textContent='Menyimpan…';
       const {response,data}=await post(body.path,body.value);
       if(response.ok){body.afterOk?.(data);saving=false;d.close();toast(body.done?.(data)??label+' berhasil.');await refresh();}
       else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
@@ -88,25 +89,35 @@ function infoDialog(title,text){
 // Lokasi diambil sekali, atas tindakan staf; tidak ada watchPosition atau pelacakan latar belakang.
 function locate(){
   return new Promise(resolve=>{
-    if(!navigator.geolocation)return resolve(null);
-    navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyM:p.coords.accuracy}),()=>resolve(null),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    if(!navigator.geolocation)return resolve({error:'Browser ini tidak mendukung lokasi.'});
+    navigator.geolocation.getCurrentPosition(
+      p=>resolve({point:{latitude:p.coords.latitude,longitude:p.coords.longitude,accuracyM:p.coords.accuracy}}),
+      e=>resolve({error:e.code===1?'Izinkan lokasi di setelan situs, lalu coba lagi.':e.code===3?'Lokasi belum ditemukan. Coba lagi.':'Aktifkan lokasi perangkat, lalu coba lagi.'}),
+      {enableHighAccuracy:true,timeout:15000,maximumAge:0}
+    );
   });
 }
 const resultText=data=>data?.status==='review'?'Tercatat, perlu ditinjau supervisor ('+data.flags.map(f=>FLAG[f]??f).join(', ')+').':'Tercatat. Status: Hadir.';
 function stepSheet(record){
   const out=!!record,accepted=noticeAccepted();
-  openSheet({title:out?'Check-out':'Check-in',label:out?'Check-out sekarang':'Check-in sekarang',
-    text:out||accepted?'Lokasi diambil sekali saat konfirmasi. Waktu mengikuti server.':'Waktu mengikuti server.',
-    fields:(out||accepted?'':'<div class="ui-banner" role="note">'+uiIcon('map-pin')+'<p class="ui-banner__text" id="of-notice">'+uiEsc(policy?.notice??'')+'</p></div>'
-      +'<div class="ui-field"><label class="ptn-check"><input type="checkbox" name="notice" required aria-describedby="of-notice"> Saya sudah membaca informasi lokasi.</label></div>')
+  const dialog=openSheet({title:out?'Check-out':'Check-in',label:out?'Check-out':'Check-in',
+    text:out||accepted?'Lokasi diperiksa sekali saat absen.':'',
+    fields:(out||accepted?'':'<p class="ptn-text" id="of-notice">Lokasi diperiksa sekali untuk mengukur jarak ke kantor. Koordinat dihapus setelah '+uiEsc(policy?.rawRetentionDays)+' hari.</p>'
+      +'<details class="of-privacy"><summary>Detail privasi</summary><p class="ptn-text">'+uiEsc(policy?.notice??'')+'</p></details>'
+      +'<div class="ui-field"><label class="ptn-check"><input type="checkbox" name="notice" required aria-describedby="of-notice"> Saya setuju menggunakan lokasi.</label></div>')
       // Shown only after a failed location read; replaces the blocking window.confirm.
-      +'<div class="ui-field of-noloc" hidden><label class="ptn-check"><input type="checkbox" name="noLocation" value="1"> Tetap catat tanpa lokasi. Absensi akan ditinjau supervisor.</label></div>',
+      +'<div class="ui-field of-noloc" hidden><label class="ptn-check"><input type="checkbox" name="noLocation" value="1"> Absen tanpa lokasi untuk ditinjau supervisor.</label></div>',
     send:async(v,meta)=>{
       if(!out&&!policy?.noticeVersion)return {error:'Pemberitahuan privasi belum dimuat. Muat ulang halaman lalu coba lagi.'};
-      const point=v.noLocation==='1'?null:await locate();
-      if(!point&&v.noLocation!=='1'){
-        document.querySelector('dialog .of-noloc')?.removeAttribute('hidden');
-        return {error:'Lokasi tidak dapat diambil. Izinkan lokasi atau pilih opsi di atas.'};
+      let point;
+      if(v.noLocation!=='1'){
+        dialog.querySelector('[type=submit]').textContent='Mencari lokasi…';
+        const result=await locate();
+        if(result.error){
+          dialog.querySelector('.of-noloc').hidden=false;
+          return {error:result.error};
+        }
+        point=result.point;
       }
       const reason=out?'Check-out kantor':'Check-in kantor';
       return out?{path:base('attendance')+'/'+encodeURIComponent(record.id),value:{...meta,reason,expectedRevision:record.revision,action:'check-out',...(point??{})},done:resultText}
@@ -231,9 +242,9 @@ function siteMap(dialog){
   };
   byId('st-gps').onclick=async e=>{
     const button=e.currentTarget,previous=[lat.value,lng.value];button.disabled=true;msg.textContent='Mencari lokasi…';
-    const point=await locate();button.disabled=false;
+    const {point,error}=await locate();button.disabled=false;
     if(!dialog.open||previous[0]!==lat.value||previous[1]!==lng.value){msg.textContent='';return;}
-    if(!point){msg.textContent='Lokasi tidak tersedia. Pilih di peta.';return;}
+    if(!point){msg.textContent=error;return;}
     lat.value=point.latitude.toFixed(6);lng.value=point.longitude.toFixed(6);zoom=17;
     msg.textContent='Akurasi ±'+Math.round(point.accuracyM)+' m';
     if(!panel.hidden)center();

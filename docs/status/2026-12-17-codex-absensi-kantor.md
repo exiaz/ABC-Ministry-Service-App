@@ -18,3 +18,9 @@ Beranda dan Kelola membuka Absensi kantor. Tab Saya meminta catatan UID aktif. T
 - Uji API lintas organisasi lulus untuk akses ditolak tanpa grant, satu check-in, penolakan duplikat, check-out dari organisasi kedua dan konflik pengajuan izin. Lima uji emulator lain lulus termasuk pemilih peta dengan tile simulasi dan satu bagian absensi di laporan gabungan.
 - Sebelum restart global, kedua organisasi memiliki nol catatan absensi dan nol titik. Pilot memakai namespace baru. Tidak ada migrasi data lama atau deploy.
 - Chrome Android 376 px pada port 4277 setelah restart global. Pemilih organisasi tidak tampil di halaman absen. Tile OSM asli dimuat, zoom dan perubahan koordinat diperiksa. Formulir dibatalkan tanpa GPS atau penyimpanan. Endpoint pengecualian mengembalikan 403 sesuai izin pilot. Setelah perapian akhir peta, node --check msa-office.js dan uji browser 4D-2 lulus lagi.
+
+## Izin lokasi saat absen
+
+Dialog check-in menampilkan ringkasan singkat dan Detail privasi. Permintaan posisi presisi tinggi dijalankan setelah konfirmasi, sekali tanpa cache. Browser mengatur prompt. Izin ditolak, timeout dan lokasi tidak tersedia memiliki pesan berbeda. Tidak ada perubahan kontrak API. Web Geolocation tidak memberi penanda Mock GPS Android. Pemeriksaan radius dan akurasi tetap untuk tinjauan.
+
+Uji Chrome emulator dan kebijakan jarak lulus 2/2, termasuk nol pembacaan sebelum persetujuan, satu pembacaan setelah izin, dan simulasi penolakan tanpa pengambilan ulang. Chrome ponsel menunjukkan status prompt dan dialog ringkas tanpa scroll. Popup native tidak dipicu di ponsel. Tidak ada lokasi atau absensi nyata yang dikirim.

@@ -70,12 +70,26 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await Promise.all([s.page.waitForURL('**/msa-office.html'),link.first().click()]);
     await s.page.waitForSelector('[data-act=step]',{timeout:30000});
     assert.equal(await s.page.locator('[role=tablist]').count(),0,'staff sees no review or site tabs');
+    await s.page.context().clearPermissions();
+    await s.page.evaluate(()=>{
+      const gps=navigator.geolocation,read=gps.getCurrentPosition.bind(gps);
+      window.gpsOptions=[];
+      gps.getCurrentPosition=(ok,fail,options)=>{window.gpsOptions.push(options);read(ok,fail,options);};
+    });
     await s.page.locator('[data-act=step]').click();
     assert.match(await s.page.locator('dialog #of-notice').innerText(),/30 hari/);
+    assert.equal(await s.page.locator('dialog .ui-banner').count(),0);
+    assert.equal(await s.page.locator('dialog details p').isVisible(),false);
+    await s.page.click('dialog summary');
+    assert.match(await s.page.locator('dialog details p').innerText(),/Tidak ada pelacakan/);
+    await s.page.click('dialog summary');
     await s.page.locator('dialog [type=submit]').click();
     assert.equal(await s.page.locator('dialog').count(),1,'notice must be acknowledged');
+    assert.equal(await s.page.evaluate(()=>window.gpsOptions.length),0);
     await s.page.locator('dialog input[name=notice]').check();
+    await s.page.context().grantPermissions(['geolocation'],{origin:f.portalBase});
     await submit(s.page);
+    assert.deepEqual(await s.page.evaluate(()=>window.gpsOptions),[{enableHighAccuracy:true,timeout:15000,maximumAge:0}]);
     await waitText(s.page,/Perlu ditinjau[\s\S]*di luar radius kantor/);
     await noOverflow(s.page,'staff');
 
@@ -98,7 +112,7 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await s.page.locator('[data-act=step]').click();
     await s.page.locator('dialog [type=submit]').click();
     await s.page.locator('dialog .of-noloc:not([hidden])').waitFor({timeout:30000});
-    assert.match(await s.page.locator('dialog .ptn-err').innerText(),/Lokasi tidak dapat diambil/);
+    assert.match(await s.page.locator('dialog .ptn-err').innerText(),/Izinkan lokasi di setelan situs/);
     await s.page.locator('dialog input[name=noLocation]').check();
     await submit(s.page);
     await waitText(s.page,/tanpa lokasi/);
