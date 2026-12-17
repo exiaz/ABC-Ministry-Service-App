@@ -49,8 +49,15 @@ function reading(value){
 
 export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},now=Date.now}){
   const providerCheck=authProvider(auth);
-  // The two pilot organizations share one office. Always authorize the requested organization first.
-  const officeId=org=>org==='fictional-yayasan-abc'?'fictional-abc-movement':org;
+  // User decision 17 Dec 2026: organizations may share one office store, set in ABC_MSA_SHARED_OFFICES as
+  // "member:host,..." (unset = every organization is separate). Always authorize the requested organization first.
+  const sharedOffices=()=>(process.env.ABC_MSA_SHARED_OFFICES??'').split(',').filter(Boolean).map(pair=>{
+    const ids=pair.split(':');
+    if(ids.length!==2||!ids.every(validId)||ids[0]===ids[1])fail(503,'Konfigurasi absensi kantor bersama tidak valid.');
+    return ids;
+  });
+  const officeId=org=>sharedOffices().find(([member])=>member===org)?.[1]??org;
+  const isShared=org=>sharedOffices().some(ids=>ids.includes(org));
   const orgRef=org=>root.collection('msaCoreOrganizations').doc(officeId(org));
   const sites=org=>orgRef(org).collection('officeSites');
   const records=org=>orgRef(org).collection('officeAttendance');
@@ -309,7 +316,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       const again=await snapshot(tx,actor,org,at);
       if(!again('office:attendance:review')&&!again('reports:organization:read'))denied();
       const visits=rows.filter(r=>r.kind!=='leave'),leave=rows.filter(r=>r.kind==='leave');
-      return {month,sharedOffice:officeId(org)==='fictional-abc-movement',daysWithCheckIn:new Set(visits.filter(r=>r.checkIn).map(r=>r.date)).size,checkIns:visits.filter(r=>r.checkIn).length,
+      return {month,sharedOffice:isShared(org),daysWithCheckIn:new Set(visits.filter(r=>r.checkIn).map(r=>r.date)).size,checkIns:visits.filter(r=>r.checkIn).length,
         present:visits.filter(r=>r.status==='present').length,review:by(visits.filter(r=>!r.correction)),corrections:by(visits.filter(r=>r.correction)),leave:by(leave)};
     });
   }

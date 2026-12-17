@@ -15,8 +15,11 @@ const outside={latitude:-6.21,longitude:106.8166,accuracyM:250};   // ~1.1 km, p
 
 test('4D-1: server-time check-in/out, review flags, separation of duties, exceptions, retention and isolation',async t=>{
   const prior=process.env[flag];
-  t.after(()=>{if(prior===undefined)delete process.env[flag];else process.env[flag]=prior;});
+  const priorShared=process.env.ABC_MSA_SHARED_OFFICES;
+  t.after(()=>{if(prior===undefined)delete process.env[flag];else process.env[flag]=prior;
+    if(priorShared===undefined)delete process.env.ABC_MSA_SHARED_OFFICES;else process.env.ABC_MSA_SHARED_OFFICES=priorShared;});
   delete process.env[flag];
+  process.env.ABC_MSA_SHARED_OFFICES=coreOrgB+':'+coreOrgA;
   const f=await authzFixture(t);
   const people={};
   for(const [name,role,scope] of [['manager','org-manager'],['staffA','staff'],['staffB','staff'],['staffC','staff'],['supervisor','supervisor'],['root','platform-superadmin',{type:'platform'}]]){
@@ -129,4 +132,11 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   await call({org:coreOrgB,value:{...meta(0,'Izin fiktif'),action:'leave',date:day,leaveType:'izin'},status:409});
   await call({who:'staffB',org:coreOrgB,status:403});
   await call({who:'staffB',org:coreOrgB,value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...inside},status:403});
+
+  // Organization isolation: without the shared-office setting, coreOrgB has its own empty store.
+  process.env.ABC_MSA_SHARED_OFFICES=coreOrgB+':'+coreOrgB;
+  await call({who:'staffA',org:coreOrgB,status:503});
+  delete process.env.ABC_MSA_SHARED_OFFICES;
+  assert.deepEqual((await call({who:'staffA',org:coreOrgB})).records,[]);
+  assert.equal((await call({who:'staffA',org:coreOrgB,value:{...meta(0,'Izin fiktif'),action:'leave',date:day,leaveType:'izin'}})).status,'review');
 });

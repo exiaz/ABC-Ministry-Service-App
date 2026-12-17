@@ -43,6 +43,7 @@ export function pilotEnvironment(base=process.env,{ports=PILOT_PORTS,id=randomUU
   if(unified){
     env.ABC_MSA_VISUAL_V1A='1';env.ABC_MSA_SESSION_1A='1';
     env.ABC_MSA_AUTHZ='1';env.ABC_MSA_AUTHZ_M3='1';env.ABC_MSA_OFFICE_ATTENDANCE='1';
+    env.ABC_MSA_SHARED_OFFICES='fictional-yayasan-abc:fictional-abc-movement';
   }else delete env.ABC_MSA_SESSION_1A;
   delete env.ABC_EMULATOR_IMPORT_DIR;return env;
 }

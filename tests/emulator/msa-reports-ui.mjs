@@ -15,6 +15,8 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     const prior=process.env[key];process.env[key]='1';
     t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
   }
+  const priorShared=process.env.ABC_MSA_SHARED_OFFICES;process.env.ABC_MSA_SHARED_OFFICES=coreOrgB+':'+coreOrgA;
+  t.after(()=>{if(priorShared===undefined)delete process.env.ABC_MSA_SHARED_OFFICES;else process.env.ABC_MSA_SHARED_OFFICES=priorShared;});
   const f=await authzFixture(t),manager=await f.account();
   await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
   await f.putGrant('rp-manager',manager.uid,'org-manager',f.orgScope(coreOrgA));
