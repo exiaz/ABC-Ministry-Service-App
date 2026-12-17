@@ -58,5 +58,23 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     // The module appears in the Kelola menu while the flag is on.
     assert.equal(await page.locator('a[href="/msa-reports.html"]').count()>0,true);
     assert.deepEqual(errors,[]);
+    // D4: a leader opens the same page through reports:organization:read and sees counts, never item, place or fund names.
+    const leader=await f.account();
+    await f.putGrant('rp-leader',leader.uid,'leader',f.orgScope(coreOrgA));
+    const leaderLogin=await f.portalLogin(leader);assert.equal(leaderLogin.response.status,200);
+    const leaderContext=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});
+    const lc=leaderLogin.cookie;
+    await leaderContext.addCookies([{name:lc.split('=')[0],value:lc.slice(lc.indexOf('=')+1),url:f.portalBase}]);
+    const leaderPage=await leaderContext.newPage();leaderPage.on('pageerror',e=>errors.push(e.message));
+    await leaderPage.goto(f.portalBase+'/msa-reports.html');
+    await leaderPage.locator('[data-section]').first().waitFor({timeout:30000});
+    const shown=await leaderPage.locator('[data-section]').evaluateAll(n=>n.map(x=>x.dataset.section));
+    assert.ok(shown.includes('cash')&&shown.includes('inventory'),JSON.stringify(shown));
+    const leaderText=await leaderPage.locator('#rp-body').innerText();
+    assert.match(leaderText,/Uang masuk\s*Rp\s?150\.000/);
+    assert.doesNotMatch(leaderText,/Gudang Fiktif|Beras Fiktif|Kas Kecil Fiktif/);
+    assert.equal(await leaderPage.locator('a[href="/msa-reports.html"]').count()>0,true,'the leader menu lists Laporan');
+    assert.equal(await leaderPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'leader report: horizontal overflow at 360 px');
+    assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });

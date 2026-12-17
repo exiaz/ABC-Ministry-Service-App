@@ -265,3 +265,9 @@ Enam commit dibandingkan dengan `development`. Branch tidak di-merge dan tidak d
 - Kontrak yang berubah: izin baru `reports:organization:read` (label "Baca laporan bulanan organisasi (jumlah saja)"); peran Pemimpin melihat menu Laporan; `buildOrgReport` tidak lagi menerima `monthStart/monthEnd` dan membaca hanya `aggregate()`.
 - Verifikasi: `npm.cmd run check` 352 berkas; `npm.cmd test` 467/467; emulator laporan (termasuk akun Pemimpin) + Chrome laporan, keuangan nota/kas, rekap, absensi kantor, relawan, Beranda, katalog modul, stok inventaris: semua lulus (8/8, 8/8, 20/20). Setiap run di bawah 5 menit.
 - Kebutuhan integrasi: produksi belum; rules/index Firestore tidak berubah (query `purchaseDate` dan `date` satu field).
+
+## Item 19 — tes Chrome Laporan untuk Pemimpin (17 Desember 2026)
+
+- `tests/emulator/msa-reports-ui.mjs`: akun Pemimpin masuk lewat portal, melihat menu Laporan, kartu kas dan inventaris dengan angka yang sama, tanpa nama barang, gudang atau dana, tanpa overflow pada 360 px. Lulus 1/1 (di bawah 5 menit).
+- Grand plan baris 18 diperbarui: tersisa P8 D1 dan D5.
+- Titik lanjut: semua item antrean yang tersisa menunggu keputusan pengguna (P1, P3, P4, P5, P7 QR, P8 D1/D5) atau uji manual. Tidak ada item tidak terblokir yang tersisa di grand plan §6.
