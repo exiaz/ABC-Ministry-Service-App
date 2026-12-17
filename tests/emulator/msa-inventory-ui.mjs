@@ -282,10 +282,14 @@ test('3J-1 Chrome: register a unit at a location, move it, and hide the section 
     await submit('Proyektor donasi fiktif');
     await page.waitForFunction(()=>/PRJ-001 · Proyektor Fiktif/.test(document.querySelector('#partners-root').innerText),null,{timeout:30000});
     assert.match(await text(),/Serial SN-FIKTIF-9/);
-    // P7 (c): the label sheet holds the tag, item, serial and place, and only the label sheet is shown on paper.
+    // P7: the label sheet holds the tag, item, serial and place, and only the label sheet is shown on paper.
     await page.evaluate(()=>{window.print=()=>{window.__printed=true;};});
     await page.locator('[data-act=unit-labels]').click();
-    assert.equal(await page.evaluate(()=>window.__printed),true);
+    // P7 (a): printing waits for the QR encoder; the label's QR is the tag alone (same SVG as the encoder makes for 'PRJ-001').
+    await page.waitForFunction(()=>window.__printed===true,null,{timeout:10000});
+    const {qrcode}=await import('qrcode-generator');const q=qrcode(0,'M');q.addData('PRJ-001');q.make();
+    const expected=/<path d="([^"]+)"/.exec(q.createSvgTag({cellSize:2,margin:8,scalable:true}))[1];
+    assert.equal(await page.locator('#inv-print .inv-label__qr path').first().getAttribute('d'),expected);
     assert.match(await page.locator('#inv-print').innerText(),/PRJ-001[\s\S]*Proyektor Fiktif[\s\S]*SN SN-FIKTIF-9[\s\S]*Aula Fiktif/);
     await page.emulateMedia({media:'print'});
     assert.deepEqual(await page.evaluate(()=>[getComputedStyle(document.querySelector('#inv-print')).display,document.querySelector('#partners-root').getClientRects().length]),['grid',0],'only the label sheet renders on paper');

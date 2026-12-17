@@ -8,6 +8,8 @@ const LEVELS=['building','floor','room','rack'];
 const LEVEL={building:'Gedung',floor:'Lantai',room:'Ruang/Gudang',rack:'Rak'};
 const TYPE={durable:'Tahan lama',consumable:'Habis pakai'};
 const SOURCE={purchased:'Dibeli',donated:'Donasi',transferred:'Pindahan',other:'Lainnya'};
+// P5 (a): donor category only, never a donor name (shown when the server reports donorCategories).
+const DONOR={individual:'Perorangan',church:'Gereja',institution:'Lembaga atau yayasan',business:'Usaha',unrecorded:'Tidak dicatat'};
 const PURPOSE={distribute:'Dibagikan',dispose:'Dimusnahkan'};
 // R5: 'stok' is the location browser (label Lokasi); 'lokasi' manages the tree (Atur lokasi). Hash keys stay the same.
 const TABS=[['stok','Lokasi'],['barang','Barang'],['transfer','Transfer'],['opname','Opname'],['pinjam','Pinjam'],['lokasi','Atur lokasi']];
@@ -195,18 +197,21 @@ function unitSection(){
       +'<span class="ptn-card__meta">'+uiEsc('Dari '+pathText(u.locationPath))+'</span><div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="unit-receive" data-id="'+uiEsc(u.id)+'">Terima<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button></div></li>').join('')+'</ul></section>':'');
 }
 // P7 option (c): printable text labels with the tag only (no QR encoder in the repo yet). Only the label sheet prints.
-function printLabels(){
+// P7: each label carries a QR code of the tag only (no URL, no personal data); without the encoder the text label still prints.
+async function printLabels(){
+  let qr=null;try{({qrcode:qr}=await import('/vendor/qrcode.mjs'));}catch{/* Text labels only. */}
+  const code=tag=>{if(!qr)return '';const q=qr(0,'M');q.addData(tag);q.make();return '<span class="inv-label__qr" aria-hidden="true">'+q.createSvgTag({cellSize:2,margin:8,scalable:true})+'</span>';};
   const rows=(here?.units??[]).filter(u=>u.status==='active'),loc=locations.find(l=>l.id===pick.locationId);
   document.getElementById('inv-print')?.remove();
   const sheet=document.createElement('div');sheet.id='inv-print';sheet.className='inv-print';
-  sheet.innerHTML=rows.map(u=>'<div class="inv-label"><span class="inv-label__tag">'+uiEsc(u.tag)+'</span><span>'+uiEsc(u.itemSnapshot?.name??nameOf(u.itemId))+'</span>'
+  sheet.innerHTML=rows.map(u=>'<div class="inv-label">'+code(u.tag)+'<span class="inv-label__tag">'+uiEsc(u.tag)+'</span><span>'+uiEsc(u.itemSnapshot?.name??nameOf(u.itemId))+'</span>'
     +(u.serial?'<span>'+uiEsc('SN '+u.serial)+'</span>':'')+'<span>'+uiEsc(loc?pathOf(loc):'')+'</span></div>').join('');
   document.body.append(sheet);
   window.addEventListener('afterprint',()=>sheet.remove(),{once:true});
   window.print();
 }
 function unitAction(kind,id){
-  if(kind==='unit-labels')return printLabels();
+  if(kind==='unit-labels')return void printLabels();
   const u=[...(here?.units??[]),...(here?.incoming??[])].find(x=>x.id===id),step=(action,extra)=>v=>post(base('units')+'/'+encodeURIComponent(u.id),{...v.meta,expectedRevision:u.revision,action,...extra(v)});
   const conditionField=field('Kondisi','un-cond',select('un-cond','condition',Object.entries(CONDITION)));
   if(kind==='unit-add')return openSheet({title:'Daftarkan unit aset',label:'Daftarkan',
@@ -230,8 +235,9 @@ function inSheet(){
   openSheet({title:'Catat barang masuk',text:i.name+' di '+pathOf(locations.find(l=>l.id===pick.locationId)),label:'Catat masuk',
     fields:field('Jumlah ('+i.unit+')','st-qty','<input id="st-qty" name="quantity" class="ui-input" type="number" inputmode="numeric" min="1" step="1" required>')
       +field('Sumber','st-src',select('st-src','acquisitionSource',Object.entries(SOURCE),i.acquisitionSource))
+      +(ledger.donorCategories?field('Kategori donor (bila sumber Donasi)','st-donor',select('st-donor','donorCategory',[['','Pilih bila donasi…'],...Object.entries(DONOR)]).replace(' required',''),'Tanpa nama donor. Diabaikan bila sumber bukan Donasi.'):'')
       +(exp?field('Kode batch/lot','st-lot','<input id="st-lot" name="code" class="ui-input" required maxlength="60" autocomplete="off">','Tertulis pada kemasan. Jika tidak ada, pakai tanggal terima.')+field('Tanggal kedaluwarsa','st-exp','<input id="st-exp" name="expiresOn" class="ui-input" type="date" required>'):''),
-    send:v=>post(base('stock'),{...v.meta,expectedRevision:ledger.revision,itemId:pick.itemId,locationId:pick.locationId,direction:'in',quantity:Number(v.quantity),acquisitionSource:v.acquisitionSource,...(exp?{batch:{code:v.code,expiresOn:v.expiresOn}}:{})})});
+    send:v=>post(base('stock'),{...v.meta,expectedRevision:ledger.revision,itemId:pick.itemId,locationId:pick.locationId,direction:'in',quantity:Number(v.quantity),acquisitionSource:v.acquisitionSource,...(v.acquisitionSource==='donated'&&v.donorCategory?{donorCategory:v.donorCategory}:{}),...(exp?{batch:{code:v.code,expiresOn:v.expiresOn}}:{})})});
 }
 function outSheet(){
   const i=item(),exp=i.expiryTracked,batches=ledger.batches??[],recommended=batches.find(b=>b.recommended);
@@ -281,7 +287,7 @@ function batchBadge(b){
 }
 function movementText(m){
   const kind=m.countId?'Penyesuaian opname':m.transferId?(m.direction==='in'?'Terima transfer':'Kirim transfer'):m.loanId?(m.direction==='in'?'Kembali dari pinjaman':'Dipinjam'):m.direction==='in'?'Masuk':'Keluar';
-  const extra=[m.acquisitionSource?SOURCE[m.acquisitionSource]:'',m.purpose?PURPOSE[m.purpose]:'',m.batchCode?'batch '+m.batchCode:'',m.fefoException?'pengecualian FEFO':''].filter(Boolean).join(' · ');
+  const extra=[m.acquisitionSource?SOURCE[m.acquisitionSource]+(m.donorCategory?' ('+DONOR[m.donorCategory]+')':''):'',m.purpose?PURPOSE[m.purpose]:'',m.batchCode?'batch '+m.batchCode:'',m.fefoException?'pengecualian FEFO':''].filter(Boolean).join(' · ');
   return '<li class="ptn-history__item"><div><strong>'+(m.direction==='in'?'+':'−')+m.quantity+' · '+uiEsc(kind)+'</strong><span>'+uiEsc(m.reason)+'</span></div><div class="ptn-history__side"><span>'+uiEsc(dateText(m.at)+(extra?' · '+extra:''))+'</span><span class="ui-badge ui-badge--published">Saldo '+m.balance+'</span></div></li>';
 }
 function stockPanel(){

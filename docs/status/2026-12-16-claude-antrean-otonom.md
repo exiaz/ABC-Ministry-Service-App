@@ -279,3 +279,12 @@ Enam commit dibandingkan dengan `development`. Branch tidak di-merge dan tidak d
 - Kontrak yang berubah: elemen baru `#rp-scope` dan `[data-act=xlsx]`; `msaFetch` menerima `options.organization`.
 - Verifikasi: Chrome laporan 1/1 (Pemimpin di dua organisasi: kg 25 + 5 = 30, kas Rp 150.000 dan Rp 50.000 terpisah, tidak pernah Rp 200.000; XLSX berisi baris layar tanpa nama barang/gudang/dana); `npm.cmd run check` 352 berkas; `npm.cmd test` 467/467; `stage3 --a2-3` PASS. Setiap run di bawah 5 menit.
 - P8 selesai. Keputusan yang masih menunggu: P1, P3, P4, P5, P7 (QR).
+
+## Item 21 — P7 label QR dan P5 kategori donor (17 Desember 2026)
+
+Keputusan pengguna 17 Des: "saya ikuti saran anda" (P7 a, P5 a, P4 field opsional, P1 langkah tertulis, P3 daftar cek). Untuk P7 pengguna menyetujui paket `qrcode-generator` 2.0.4 secara eksplisit (MIT, tanpa dependensi).
+
+- **P7 (K79):** label cetak unit memuat QR berisi tag saja (tanpa URL atau data pribadi), level koreksi M, quiet zone 4 modul. `admin-server.mjs` menyajikan `/vendor/qrcode.mjs` dari paket terpasang dan memberi MIME JavaScript untuk `.mjs`. Bila encoder gagal dimuat, label teks tetap tercetak. Tes Chrome 3J-1 membandingkan path SVG di halaman dengan keluaran encoder untuk `PRJ-001`.
+- **P5 (K80):** barang masuk dari donasi boleh membawa `donorCategory` (`individual`, `church`, `institution`, `business`, `unrecorded`), tanpa nama atau kontak donor, di balik flag `ABC_MSA_INVENTORY_DONORS`. Ditolak 400 bila flag mati, sumber bukan donasi, atau nilai di luar daftar. Respons buku besar memberi `donorCategories` (status flag); laporan organisasi memberi `byUnit[].donors` per kategori (donasi lama dihitung `unrecorded`); halaman Laporan menampilkan "Donasi dari …" dan menjumlahkannya di tampilan gabungan.
+- Kontrak yang berubah: respons GET buku besar stok menambah `donorCategories` (tes lama: old `{balance,revision,movements,nextCursor}` → new dengan `donorCategories:false`); field opsional `donorCategory` pada POST stok dan baris buku besar; `package.json` menambah `qrcode-generator`.
+- Verifikasi: Chrome 3J-1 1/1; emulator stok + laporan 7/7 lalu 5/5; `npm.cmd run check` 352 berkas; `npm.cmd test` 467/467. Run Chrome inventaris penuh melewati 5 menit, jadi tes dijalankan per nama. Belum dites di Chrome: pilihan kategori donor pada lembar "Catat barang masuk".

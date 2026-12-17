@@ -37,7 +37,8 @@
     "test:emulator:recovery": "node tests/emulator/run.mjs recovery"
   },
   "dependencies": {
-    "firebase-admin": "14.5.0"
+    "firebase-admin": "14.5.0",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "firebase-tools": "15.34.0"

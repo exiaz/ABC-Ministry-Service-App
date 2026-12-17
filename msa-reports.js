@@ -38,6 +38,7 @@ function sections(r,label=''){
     const units=v.byUnit.map(u=>'<h3 class="rp-sub">'+uiEsc('Satuan '+u.unit)+'</h3>'+rows([
       ['Masuk: dibeli',num(u.received.purchased)],['Masuk: donasi',num(u.received.donated)],['Masuk: transfer',num(u.received.transferred)],['Masuk: lainnya',u.received.other?num(u.received.other):null],
       ['Keluar: dibagikan',num(u.issued.distribute)],['Keluar: dimusnahkan',num(u.issued.dispose)],['Keluar: transfer',num(u.issued.transfer)],['Keluar: dipinjam',num(u.issued.loan)],['Keluar: lainnya',u.issued.other?num(u.issued.other):null],
+      ...Object.entries(u.donors??{}).map(([k,n])=>['Donasi dari '+(DONOR[k]??k),num(n)]),
       ['Kembali dari pinjaman',num(u.loanReturns)],['Penyesuaian opname (+/−)',num(u.adjustments.in)+' / '+num(u.adjustments.out)]])).join('');
     out.push(card('inventory','Inventaris',rows([['Pergerakan',num(v.movements)]])+(units||'<p class="ptn-text">Tidak ada pergerakan barang bulan ini.</p>')
       +'<p class="ptn-text">Jumlah dijumlahkan per satuan; satuan yang berbeda tidak digabung.</p>'));}
@@ -45,7 +46,8 @@ function sections(r,label=''){
 }
 // D1 combined view: services and inventory add up across organizations; finance stays per organization (separate legal
 // entities, user decision 17 Dec), and so do volunteers and office attendance (one person can serve in both, so distinct counts do not add).
-const plus=(a,b)=>typeof a==='number'?a+(b??0):Object.fromEntries(Object.keys(a).map(k=>[k,plus(a[k],b?.[k])]));
+const plus=(a,b)=>typeof (a??b)==='number'?(a??0)+(b??0):Object.fromEntries([...new Set([...Object.keys(a??{}),...Object.keys(b??{})])].map(k=>[k,plus(a?.[k],b?.[k])]));
+const DONOR={individual:'perorangan',church:'gereja',institution:'lembaga atau yayasan',business:'usaha',unrecorded:'tidak dicatat'};
 function combined(parts){
   const merged={sections:[]},services=parts.map(p=>p.report.services).filter(Boolean),stock=parts.map(p=>p.report.inventory).filter(Boolean);
   if(services.length){

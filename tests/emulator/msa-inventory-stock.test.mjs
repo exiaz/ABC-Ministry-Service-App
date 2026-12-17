@@ -52,7 +52,7 @@ test('inventory stock HTTP: receipts, safe balance, history snapshots and archiv
   const secondary=await f.location({name:'Gedung Cadangan Fiktif'});
   const pair={itemId:item.id,locationId:floor.id},secondPair={...pair,locationId:secondary.id};
   const path=query(pair);
-  assert.deepEqual(await f.request({path}),{balance:0,revision:0,movements:[],nextCursor:null});
+  assert.deepEqual(await f.request({path}),{balance:0,revision:0,donorCategories:false,movements:[],nextCursor:null}); // P5: old → new adds donorCategories (flag off).
   await f.request({value:outbound(pair,1,0),status:409});
   const receipt=inbound(pair,5),first=await f.request({value:receipt});
   assert.deepEqual(first,{updated:true,id:'0000000000000001',revision:1,balance:5});

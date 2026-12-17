@@ -118,6 +118,18 @@ test('5A-1b: inventory section totals movements per unit for the month, org-leve
   const asLeader=async(path,status)=>{const response=await f.request(path,undefined,leaderToken);assert.equal(response.status,status,path);return response.json();};
   assert.deepEqual((await asLeader(base(coreOrgA,'reports')+'?month='+month,200)).report.inventory,report.inventory);
   await asLeader(inv('stock')+'?month='+month,403);
+  // P5 (a): a donated receipt may carry a donor category (never a name), only behind ABC_MSA_INVENTORY_DONORS.
+  await request(inv('stock'),{...meta(2),itemId:milk,locationId:hall,direction:'in',quantity:3,acquisitionSource:'donated',donorCategory:'church'},400);
+  const priorDonors=process.env.ABC_MSA_INVENTORY_DONORS;process.env.ABC_MSA_INVENTORY_DONORS='1';
+  t.after(()=>{if(priorDonors===undefined)delete process.env.ABC_MSA_INVENTORY_DONORS;else process.env.ABC_MSA_INVENTORY_DONORS=priorDonors;});
+  for(const bad of [{acquisitionSource:'purchased',donorCategory:'church'},{acquisitionSource:'donated',donorCategory:'Bapak Fiktif'}])
+    await request(inv('stock'),{...meta(2),itemId:milk,locationId:hall,direction:'in',quantity:1,...bad},400);
+  await move(milk,2,{direction:'in',quantity:3,acquisitionSource:'donated',donorCategory:'church'});
+  const ledgerView=await request(inv('stock')+'?itemId='+milk+'&locationId='+hall);
+  assert.equal(ledgerView.donorCategories,true);
+  assert.equal(ledgerView.movements.find(m=>m.revision===3).donorCategory,'church');
+  const dus=(await request(base(coreOrgA,'reports')+'?month='+month)).report.inventory.byUnit.find(u=>u.unit==='dus');
+  assert.deepEqual([dus.received.donated,dus.donors],[13,{unrecorded:10,church:3}]);
   process.env.ABC_MSA_INVENTORY_REPORTS='0';
   assert.deepEqual(others((await request(base(coreOrgA,'reports')+'?month='+month)).report.sections),[],'the inventory report flag off leaves the section out');
 });
