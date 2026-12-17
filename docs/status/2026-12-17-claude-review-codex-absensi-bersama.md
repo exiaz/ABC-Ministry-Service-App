@@ -80,3 +80,14 @@ Pengguna mengonfirmasi bahwa ABC Movement dan Yayasan berbagi satu penyimpanan a
   - Check lulus untuk 355 file, dan unit 469/469 lulus.
   - Lima tes emulator akses lulus 18/18 saat dijalankan per file. Run gabungan paralel sempat menggantung lebih dari 5 menit lalu dihentikan; penyebabnya belum diketahui.
 - **Tes portal-browser:** dalam 285 s, tes kini mencapai akhir loop SESSION NAV Superadmin. Sebelumnya hanya sampai `/msa-devices.html` di audit navigasi. Tes ini masih belum selesai dalam 5 menit karena isinya terlalu panjang dan perlu dipecah. Belum di-push.
+
+## Lanjutan: tes portal dipecah
+
+- `tests/msa-portal-browser.mjs` kini bisa dijalankan per bagian lewat `ABC_PORTAL_PART`. Tanpa env, semua bagian berjalan seperti sebelumnya.
+  - `auth`: welcome, login, Perangkat, Akun Admin, dasbor dan sheet Kelola.
+  - `owner`: halaman dan navigasi Superadmin.
+  - `pic`: rotasi kata sandi, PIC dan Mentor.
+- Setiap bagian memulai pilot baru. Bagian `pic` memakai ID perangkat fiktif untuk memastikan revoke oleh PIC tetap ditolak 403.
+- Rute admin lama untuk sesi pribadi kini dinilai ditolak bila statusnya 401, atau 403 `organization-revoked`. Kodenya berbeda tergantung pemeriksaan mana yang menjawab lebih dulu.
+- **Hasil:** `auth` lulus dalam 98 s, `owner` 203 s, `pic` 149 s. Masing-masing 1/1, dan semuanya di bawah 5 menit.
+- **Cara menjalankan (PowerShell):** `$env:ABC_PORTAL_PART='auth'; node --test tests/msa-portal-browser.mjs`. Ulangi dengan `owner` dan `pic`.
