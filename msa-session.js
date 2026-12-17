@@ -15,6 +15,7 @@ export function setMsaOrganizations(profile){
   try{if(activeOrg)sessionStorage.setItem(orgKey(profile.uid),activeOrg);}catch{/* Hanya petunjuk tampilan. */}
 }
 export const msaActiveOrganization=()=>orgs.find(o=>o.id===activeOrg);
+export const msaOrganizations=()=>orgs.slice();
 // Daftar halaman yang diizinkan server: modul global ditambah modul per organisasi.
 // Sub-pages without their own module tile open under their parent module; the server still checks each request.
 const subPages={'/msa-rundown.html':'/msa-events.html','/msa-rundown-field.html':'/msa-events.html','/msa-invitations.html':'/msa-events.html'};
@@ -41,9 +42,11 @@ export async function msaFetch(path,options={}){
   headers.set('X-MSA-Portal','1');
   const dispatched=String(path).startsWith('/api/portal/dispatch/');
   // Konteks organisasi hanya petunjuk; server memeriksa ulang terhadap daftar terkini.
-  if(dispatched&&activeOrg)headers.set('X-MSA-Organization',activeOrg);
+  // options.organization: one request for another listed organization (5A D1 combined report); the server checks it the same way.
+  const org=options.organization??activeOrg;
+  if(dispatched&&org)headers.set('X-MSA-Organization',org);
   const response=await fetch(path,{...options,headers,credentials:'same-origin',cache:'no-store',redirect:'error'});
-  if(dispatched&&activeOrg&&response.status===403)response.clone().json().then(v=>{if(v?.code==='organization-revoked')void orgRevoked();}).catch(()=>{});
+  if(dispatched&&activeOrg&&org===activeOrg&&response.status===403)response.clone().json().then(v=>{if(v?.code==='organization-revoked')void orgRevoked();}).catch(()=>{});
   if(url.pathname==='/api/a1/login'&&response.ok){const profile=await response.json();return new Response(JSON.stringify({...profile,token:portalMarker}),{status:200,headers:{'Content-Type':'application/json'}});}
   return response;
 }

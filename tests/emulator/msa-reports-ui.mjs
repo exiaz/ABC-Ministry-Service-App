@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {authzFixture,coreOrgA} from './msa-authz-fixture.mjs';
+import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
 const require=createRequire(import.meta.url);let chromium;
 try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
 
@@ -25,6 +25,15 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
   const rice=await post(base('inventory-items'),body({name:'Beras Fiktif',category:'Konsumsi',type:'consumable',unit:'kg',tracking:'quantity',acquisitionSource:'donated',status:'active'}));
   await post(base('inventory-stock'),body({itemId:rice.id,locationId:hall.id,direction:'in',quantity:25,acquisitionSource:'donated'}));
   await post(base('finance-cash'),body({name:'Kas Kecil Fiktif',openingBalance:150000}));
+  // D1: a second organization with its own stock and cash, written by its own manager.
+  const managerB=await f.account();
+  await f.putGrant('rp-manager-b',managerB.uid,'org-manager',f.orgScope(coreOrgB));
+  const tokenB=(await f.signIn(managerB)).token;
+  const postB=async(path,value)=>{const r=await f.request('/api/stage9a/organizations/'+coreOrgB+'/'+path,value,tokenB);assert.equal(r.status,200,path+' '+await r.clone().text());return r.json();};
+  const hallB=await postB('inventory-locations',body({name:'Gudang Kedua Fiktif',type:'building',parentId:null,status:'active'}));
+  const riceB=await postB('inventory-items',body({name:'Beras Kedua Fiktif',category:'Konsumsi',type:'consumable',unit:'kg',tracking:'quantity',acquisitionSource:'donated',status:'active'}));
+  await postB('inventory-stock',body({itemId:riceB.id,locationId:hallB.id,direction:'in',quantity:5,acquisitionSource:'donated'}));
+  await postB('finance-cash',body({name:'Kas Kedua Fiktif',openingBalance:50000}));
   const login=await f.portalLogin(manager);assert.equal(login.response.status,200);
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
   try{
@@ -61,6 +70,7 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     // D4: a leader opens the same page through reports:organization:read and sees counts, never item, place or fund names.
     const leader=await f.account();
     await f.putGrant('rp-leader',leader.uid,'leader',f.orgScope(coreOrgA));
+    await f.putGrant('rp-leader-b',leader.uid,'leader',f.orgScope(coreOrgB));
     const leaderLogin=await f.portalLogin(leader);assert.equal(leaderLogin.response.status,200);
     const leaderContext=await browser.newContext({locale:'id-ID',timezoneId:'Asia/Jakarta',viewport:{width:360,height:800}});
     const lc=leaderLogin.cookie;
@@ -75,6 +85,24 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     assert.doesNotMatch(leaderText,/Gudang Fiktif|Beras Fiktif|Kas Kecil Fiktif/);
     assert.equal(await leaderPage.locator('a[href="/msa-reports.html"]').count()>0,true,'the leader menu lists Laporan');
     assert.equal(await leaderPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'leader report: horizontal overflow at 360 px');
+    // D1: the combined view adds stock per unit (25 + 5 kg) and keeps each organization's cash apart.
+    await leaderPage.locator('#rp-scope').selectOption('__all__');
+    await leaderPage.locator('#rp-form [type=submit]').click();
+    await leaderPage.waitForFunction(()=>/gabungan 2 organisasi/.test(document.querySelector('#rp-body')?.innerText??''),null,{timeout:30000});
+    const all=await leaderPage.locator('#rp-body').innerText();
+    assert.match(all,/Satuan kg[\s\S]*Masuk: donasi\s*30/);
+    assert.match(all,/Rp\s?150\.000/);assert.match(all,/Rp\s?50\.000/);
+    assert.doesNotMatch(all,/Rp\s?200\.000/,'cash of two organizations is never added together');
+    assert.equal(await leaderPage.locator('[data-section=cash]').count(),2);
+    assert.equal(await leaderPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'combined report: horizontal overflow at 360 px');
+    // D5: the XLSX download holds the rows on screen.
+    const [download]=await Promise.all([leaderPage.waitForEvent('download'),leaderPage.locator('[data-act=xlsx]').click()]);
+    assert.match(download.suggestedFilename(),/^laporan-gabungan-\d{4}-\d{2}\.xlsx$/);
+    const bytes=await (await import('node:fs/promises')).readFile(await download.path());
+    assert.equal(bytes.subarray(0,2).toString(),'PK');
+    const sheet=bytes.toString('latin1');
+    assert.ok(sheet.includes('Satuan kg')&&sheet.includes('Gabungan semua organisasi'),'the workbook holds the on-screen rows');
+    assert.ok(!/Beras Fiktif|Gudang Fiktif|Kas Kecil Fiktif/.test(sheet),'no item, place or fund names in the workbook');
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });

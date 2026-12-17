@@ -271,3 +271,11 @@ Enam commit dibandingkan dengan `development`. Branch tidak di-merge dan tidak d
 - `tests/emulator/msa-reports-ui.mjs`: akun Pemimpin masuk lewat portal, melihat menu Laporan, kartu kas dan inventaris dengan angka yang sama, tanpa nama barang, gudang atau dana, tanpa overflow pada 360 px. Lulus 1/1 (di bawah 5 menit).
 - Grand plan baris 18 diperbarui: tersisa P8 D1 dan D5.
 - Titik lanjut: semua item antrean yang tersisa menunggu keputusan pengguna (P1, P3, P4, P5, P7 QR, P8 D1/D5) atau uji manual. Tidak ada item tidak terblokir yang tersisa di grand plan §6.
+
+## Item 20 — P8 D1/D5: laporan gabungan dan unduh XLSX (17 Desember 2026)
+
+- Keputusan pengguna: D1 = gabungkan laporan organisasi yang sudah boleh dibaca akun itu, tanpa izin baru, keuangan tetap per organisasi; D5 = XLSX sekarang. Rincian: SPEC-5A §12.
+- Changes: `msa-reports.js` (pilihan Organisasi + "Gabungan semua organisasi", tombol `[data-act=xlsx]`), `msa-session.js` (`msaOrganizations()`, opsi `organization` di `msaFetch`; penanganan organisasi dicabut hanya untuk organisasi aktif), `admin-server.mjs` (menyajikan `xlsx.js`), tes Chrome laporan.
+- Kontrak yang berubah: elemen baru `#rp-scope` dan `[data-act=xlsx]`; `msaFetch` menerima `options.organization`.
+- Verifikasi: Chrome laporan 1/1 (Pemimpin di dua organisasi: kg 25 + 5 = 30, kas Rp 150.000 dan Rp 50.000 terpisah, tidak pernah Rp 200.000; XLSX berisi baris layar tanpa nama barang/gudang/dana); `npm.cmd run check` 352 berkas; `npm.cmd test` 467/467; `stage3 --a2-3` PASS. Setiap run di bawah 5 menit.
+- P8 selesai. Keputusan yang masih menunggu: P1, P3, P4, P5, P7 (QR).

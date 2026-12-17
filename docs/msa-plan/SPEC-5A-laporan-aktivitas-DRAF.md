@@ -117,3 +117,10 @@ Shortcut for the first version: each section reads at most 2000 source rows for 
 - `msa-org-reports.mjs` no longer reads through `list()`; the old counting code moved into the modules.
 - Review: a read-only Codex collaborator checked the plan and the diff. Plan findings (separate inventory entry, recap scope, menu and admission) and diff findings (re-check after reads in recap and office, stored-row validation in finance, fund limit back to 2000) are handled.
 - Leader view: services (with program names), receipts (approved count and total), cash in/out, inventory totals, volunteers and office counts. No vendor, purchaser, event, person or location rows (emulator test scans the JSON). Leaders still get 403 from receipts, cash, recap, volunteers and stock lists, and from another organization's report.
+
+## 12. D1 and D5 as built (user decision 17 December 2026)
+
+- **D1, decision:** no new permission. The report page offers "Gabungan semua organisasi" when the account lists two or more active organizations that show the Laporan module. The page reads each organization's report with that organization's header (`msaFetch(...,{organization})`; the portal and the report route check it as before), and leaves out, by name, an organization that answers 403.
+  - Added together: services (counts, children/adults, per program by name) and inventory (per unit; different units are never added).
+  - Per organization: receipts and cash (separate legal entities, so money is never added across organizations), volunteers and office attendance (one person can serve in both, so distinct counts do not add).
+- **D5, decision: now.** "Unduh XLSX" builds the workbook in the browser from the rows on screen (`buildWorkbook` from `xlsx.js`, now served as a static file; no new dependency and no new endpoint). Same permission as the report, nothing extra is fetched. Numbers are numeric cells; mixed values stay text.
