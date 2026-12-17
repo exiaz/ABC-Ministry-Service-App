@@ -67,6 +67,19 @@ function orgPlaceholder(failed){
 // options.onDenied: halaman yang menampilkan keadaan "ditolak" sendiri (tanpa permintaan data) alih-alih kembali ke Beranda.
 export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
   if(!isMsaPortal())return;
+  const pending=document.querySelector('main > [aria-busy="true"]');
+  if(pending?.textContent.trim()==='Memeriksa sesi MSA…'){
+    const status=document.createElement('span');status.className='ui-sr-only';status.setAttribute('role','status');status.textContent=pending.textContent;
+    const preview=document.createElement('div');preview.className='msa-page-preview';
+    if(!document.querySelector('main h1')){
+      const back=document.createElement('a'),title=document.createElement('h1');
+      back.className='ui-btn ui-btn--icon';back.href=subPages[location.pathname]??'/';
+      back.setAttribute('aria-label',subPages[location.pathname]?'Kembali ke pelayanan':'Kembali ke Beranda');
+      back.append(icon('arrow-left'));title.textContent=document.title.split('·').at(-1).trim();
+      preview.append(back,title);
+    }
+    pending.replaceChildren(status,preview);
+  }
   const hinted=orgHint();if(hinted)orgPlaceholder(false);
   let reachable=false;
   try{
@@ -78,8 +91,7 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
       if(onDenied){await onDenied(profile);await mountMsaShell(profile);return;}
       if(redirect)location.replace('/');return;
     }
-    await ready(profile,portalMarker);
-    mountMsaShell(profile);
+    await Promise.all([ready(profile,portalMarker),mountMsaShell(profile)]);
     const hideMain=()=>{const m=document.getElementById('admin-root')??document.querySelector('main');if(m)m.hidden=true;};
     if(Number.isFinite(profile.expiresAt))setTimeout(()=>{window.dispatchEvent(new Event('msa-session-ended'));clearMsaShell();hideMain();location.replace('/');},Math.max(0,profile.expiresAt-Date.now()));
     const verify=async()=>{

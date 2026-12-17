@@ -3,7 +3,7 @@ import {msaFetch,mountMsaShell,clearMsaShell,setMsaActions,setMsaOrganizations,m
 import {mountVisuals} from './msa-visual.js';
 const $=id=>document.getElementById(id);
 $('portal-brand').innerHTML=msaBrand();
-void mountVisuals();
+let welcomeVisuals;
 let busy=false,expiry,generation=0,canCreate=false,homeActions=[];
 // Tombol tengah: "Buat pelayanan" dari API pelayanan + aksi dari ringkasan beranda (R2). Keduanya diputuskan server.
 const createAction={href:'/msa-events.html#baru',label:'Buat pelayanan',icon:'plus'};
@@ -23,6 +23,7 @@ const TASKS={
 const note=(text,tone)=>{const el=$('portal-feedback');el.textContent=text;if(text&&tone)el.setAttribute('data-tone',tone);else el.removeAttribute?.('data-tone');};
 function route(){
   if(!$('portal-workspace').hidden)return;
+  welcomeVisuals??=mountVisuals();
   const login=location.hash==='#masuk'||location.hash==='#portal-login';
   $('portal-welcome').hidden=login;$('portal-heading').hidden=!login;$('portal-login').hidden=!login;document.body.dataset.authScreen=login?'login':'welcome';
   document.title='ABC Ministry Service App | '+(login?'Masuk':'Selamat datang');
@@ -86,7 +87,7 @@ async function show(profile){
   $('portal-personal').hidden=hasModules;
   expiry=setTimeout(()=>{clear();note('Sesi berakhir. Masuk kembali.');},Math.max(0,profile.expiresAt-Date.now()));
   if(!modules.some(m=>m.href==='/msa-events.html')){setCreate(false);return;}
-  $('portal-services').hidden=false;$('portal-service-state').textContent='Memuat jadwal pelayanan…';$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();$('portal-new').hidden=true;
+  $('portal-services').hidden=false;$('portal-stats').setAttribute('aria-busy','true');$('portal-service-state').textContent='Memuat jadwal pelayanan…';$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();$('portal-new').hidden=true;
   try{
     const r=await request('dispatch/api/stage9b2/dashboard');if(current!==generation)return;
     const create=r.organizations.some(o=>o.canCreate);$('portal-new').hidden=!create;setCreate(create);
@@ -103,7 +104,7 @@ async function show(profile){
       return section;
     }));
   }catch(e){if(current===generation){setCreate(false);}if(current===generation)$('portal-service-state').textContent='Jadwal belum dapat dimuat. '+e.message+' Gunakan Periksa ulang izin untuk mencoba kembali.';}
-
+  finally{if(current===generation)$('portal-stats').removeAttribute('aria-busy');}
 }
 async function request(path,body){
   const r=await msaFetch('/api/portal/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)});

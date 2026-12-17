@@ -22,7 +22,14 @@ test('Portal cookie preserves trusted admission, origin/CSRF boundary, revocatio
     assert.equal((await request('/api/portal/session')).status,401);
     const login=async()=>{const r=await request('/api/portal/login',{body:{username:'fictional.pic',password:'fictional-password'}});assert.equal(r.status,200);const c=r.headers.get('set-cookie');assert.match(c,/HttpOnly; SameSite=Strict/);const profile=await r.json();assert.equal(profile.token,undefined);assert.equal(profile.role,'pic');assert.ok(!JSON.stringify(profile).includes(token));assert.deepEqual(profile.modules.map(m=>m.href),['/msa-events.html','/msa-core.html','/msa-devices.html']);return c.split(';')[0];};
     const cookie=await login();
-    assert.equal((await request('/api/portal/session',{cookie})).status,200);
+    const {core,events}=authentication.a1,originalCore=core.catalog,originalEvents=events.catalog;
+    let started=false;
+    events.catalog=async()=>{await new Promise(resolve=>setImmediate(resolve));assert.ok(started);return originalEvents();};
+    core.catalog=async()=>{started=true;return originalCore();};
+    const refreshed=await request('/api/portal/session',{cookie});
+    assert.equal(refreshed.status,200);
+    assert.deepEqual((await refreshed.json()).modules.map(m=>m.href),['/msa-events.html','/msa-core.html','/msa-devices.html']);
+    core.catalog=originalCore;events.catalog=originalEvents;
     assert.deepEqual(await (await request('/api/portal/dispatch/api/stage8/organizations',{cookie})).json(),{authorized:true});
     assert.deepEqual(await (await request('/api/portal/dispatch/api/visual/login',{cookie})).json(),{authorized:true});
     assert.equal((await request('/api/portal/dispatch/api/visual/login/draft',{cookie,body:{},headers:{Origin:'http://evil.invalid'}})).status,403);

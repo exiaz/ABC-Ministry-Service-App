@@ -31,16 +31,19 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
     return {...principal,check:async()=>{try{const current=await authentication.a1.authorize('Bearer '+s.token);if(current.uid!==p.uid||current.revision!==p.revision)return false;if(principal.kind==='legacy'){const fresh=await authentication.authorize('Bearer '+s.token);return fresh.kind==='ok'&&fresh.uid===principal.uid&&fresh.revision===principal.revision;}return true;}catch{return false;}}};
   }
   async function describe(s){
-    const a=await actor(s),a1=authentication.a1,modules=[];
-    const probe=async(fn,module)=>{try{const result=await fn();if(result!==false)modules.push(module);}catch(e){if(![401,403].includes(e.status))throw e;}};
-    if(a1.events)await probe(async()=>{const r=await a1.events.catalog(a);return !!r.organizations.length;},{href:'/msa-events.html',label:'Beranda pelayanan & kalender'});
-    if(a1.core)await probe(async()=>{const r=await a1.core.catalog(a);return r.platform||!!r.organizations.length;},{href:'/msa-core.html',label:'Organisasi, program & keanggotaan'});
-    await probe(()=>a1.accounts.list(a,{}),{href:'/msa-users.html',label:'Pengguna & izin akun'});
-    if(a1.registration)await probe(async()=>{const r=await a1.registration.queue(a);return r.superadmin||!!r.accounts.length;},{href:'/identity-review.html',label:'Tinjau identitas & perangkat akun'});
-    if(a1.recovery)await probe(async()=>{const r=await a1.recovery.queue(a);return r.superadmin||!!r.requests.length;},{href:'/account-recovery.html',label:'Tinjau pemulihan akun'});
-    if(a1.migration)await probe(()=>a1.migration.inspect(a),{href:'/migration-readiness.html',label:'Kesiapan migrasi (baca saja)'});
-    if(a1.visual)await probe(()=>a1.visual.authorize(a),{href:'/visual-studio.html',label:'Visual Studio'});
-    if(a1.attendanceSummary?.canRead)await probe(()=>a1.attendanceSummary.canRead(a),{href:'/msa-dashboard.html',label:'Dasbor kehadiran'});
+    const a=await actor(s),a1=authentication.a1;
+    // Independent reads share only this request's actor. Preserve menu order regardless of completion order.
+    const probe=async(fn,module)=>{try{if(await fn()!==false)return module;}catch(e){if(![401,403].includes(e.status))throw e;}};
+    const modules=(await Promise.all([
+      a1.events&&probe(async()=>{const r=await a1.events.catalog(a);return !!r.organizations.length;},{href:'/msa-events.html',label:'Beranda pelayanan & kalender'}),
+      a1.core&&probe(async()=>{const r=await a1.core.catalog(a);return r.platform||!!r.organizations.length;},{href:'/msa-core.html',label:'Organisasi, program & keanggotaan'}),
+      probe(()=>a1.accounts.list(a,{}),{href:'/msa-users.html',label:'Pengguna & izin akun'}),
+      a1.registration&&probe(async()=>{const r=await a1.registration.queue(a);return r.superadmin||!!r.accounts.length;},{href:'/identity-review.html',label:'Tinjau identitas & perangkat akun'}),
+      a1.recovery&&probe(async()=>{const r=await a1.recovery.queue(a);return r.superadmin||!!r.requests.length;},{href:'/account-recovery.html',label:'Tinjau pemulihan akun'}),
+      a1.migration&&probe(()=>a1.migration.inspect(a),{href:'/migration-readiness.html',label:'Kesiapan migrasi (baca saja)'}),
+      a1.visual&&probe(()=>a1.visual.authorize(a),{href:'/visual-studio.html',label:'Visual Studio'}),
+      a1.attendanceSummary?.canRead&&probe(()=>a1.attendanceSummary.canRead(a),{href:'/msa-dashboard.html',label:'Dasbor kehadiran'}),
+    ])).filter(Boolean);
     const legacy=await authentication.authorize('Bearer '+s.token);
     if(legacy.kind==='ok')modules.push({href:'/msa-devices.html',label:'Perangkat & kode'});
     if(legacy.kind==='ok'&&legacy.role==='superadmin')modules.push({href:'/msa-accounts.html',label:'Akun Admin'});

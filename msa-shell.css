@@ -1,4 +1,27 @@
 /* Shared visual tokens, scoped to the opt-in MSA portal. No legacy layout reset. */
+body[data-msa-portal]:has(main>[aria-busy="true"] .msa-page-preview,#event-pending:not([hidden])) main>p:has(>a.btn[href="/"]:only-child),
+body[data-msa-portal]:has(#portal-pending:not([hidden])) #portal-brand,
+body[data-msa-portal]:has(#event-workspace:not([hidden])) #event-pending{display:none}
+body[data-msa-portal].msa-portal:has(#portal-pending:not([hidden])) main.intake{
+  display:block;max-width:1200px;margin:0 auto;padding:24px 16px;min-height:0;box-shadow:none}
+body[data-msa-portal] .msa-page-preview{width:100%;max-width:680px}
+body[data-msa-portal] .msa-page-preview:has(h1){display:grid;grid-template-columns:48px 1fr;align-items:center;column-gap:12px}
+body[data-msa-portal] .msa-page-preview h1{margin:0;font:var(--type-screen)}
+body[data-msa-portal] .msa-page-preview a.ui-btn{background:var(--surface-soft);color:var(--accent-3-text);border:0}
+body[data-msa-portal] .msa-page-preview:has(h1)::after{grid-column:1/-1}
+body[data-msa-portal] .msa-page-preview::after,
+body[data-msa-portal] #portal-pending .msa-page-preview::before{
+  content:"";display:block;border-radius:var(--radius-lg);background:var(--surface-soft);height:104px;margin-top:24px}
+body[data-msa-portal] #portal-pending .msa-page-preview::before{
+  width:54%;height:26px;margin-top:8px;box-shadow:0 40px 0 -6px var(--surface-soft);margin-bottom:72px}
+body[data-msa-portal] #portal-pending .msa-page-preview::after,
+body[data-msa-portal] #portal-stats[aria-busy=true]:empty{
+  display:block;height:120px;margin-top:0;border-radius:var(--radius-lg);
+  background:linear-gradient(to right,var(--surface-soft) 32%,transparent 32% 34%,var(--surface-soft) 34% 66%,transparent 66% 68%,var(--surface-soft) 68%)}
+@media(prefers-reduced-motion:no-preference){
+  body[data-msa-portal] .msa-page-preview::after{animation:msa-breathe 1.25s ease-in-out infinite alternate}
+  @keyframes msa-breathe{from{opacity:.55}to{opacity:1}}
+}
 body[data-msa-portal],body.mentor-account{
   --msa-ink:var(--ink);--msa-muted:var(--ink-muted);--msa-blue:var(--accent-3-text);--msa-line:var(--line);
   --msa-paper:var(--surface-200);--msa-canvas:var(--surface-soft);--msa-radius:12px;

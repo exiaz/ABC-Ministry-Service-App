@@ -51,6 +51,7 @@ body[data-msa-portal].msa-events #event-brand{display:none}
 .msa-events label{display:block;margin:var(--space-4) 0 var(--space-2);padding-left:var(--space-4);font:var(--type-caption);color:var(--ink)}
 .msa-events :is(#event-login,#event-form,#event-filters){padding:var(--space-5);background:var(--surface-100);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);margin:var(--space-4) 0}
 .msa-events #event-login{max-width:480px}
+body:not([data-msa-portal]) #event-pending{display:none}
 .msa-events #event-login h2,.msa-events :is(#event-form,#event-filters) h2{margin:0 0 var(--space-2)}
 .msa-events :is(#event-login,#event-form,#event-filters) .ui-btn{margin-top:var(--space-4)}
 .msa-events #event-form .ui-btn--lg{margin-top:var(--space-5)}

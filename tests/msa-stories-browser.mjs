@@ -75,6 +75,28 @@ try{
   const created=posts.find(b=>b.title==='Cerita Baru Uji');assert.deepEqual([created.expectedRevision,created.audience,created.language,created.durationMinutes,created.status,created.confirmed],[0,'adult','id',null,'active',true]);
   await page.locator('[data-act=archive][data-id=s1]').click();await page.locator('dialog #ptn-reason').fill('Tidak dipakai lagi');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached'});
   const archived=posts.find(b=>b.status==='archived');assert.deepEqual([archived.title,archived.audience,archived.theme,archived.durationMinutes,archived.format,archived.expectedRevision],['Domba Hilang','children','Kasih',20,'Boneka tangan',1],'arsip mengirim semua field (full replace)');
+  // Direct creation must not wait for reports or the event list.
+  const calls=[];
+  let release;
+  const held=new Promise(resolve=>{release=resolve;});
+  await page.route('**/api/portal/dispatch/api/**',async route=>{
+    const p=new URL(route.request().url()).pathname;
+    calls.push(p.split('/').at(-1));
+    if(p.endsWith('/organizations'))return json(route,200,{publishAvailable:true,schedulingAvailable:true,organizations:[{id:ORG,name:'Organisasi Uji',permissions:['events:read','events:create']}]});
+    if(p.endsWith('/events'))await held;
+    if(p.endsWith('/catalog'))return json(route,200,{organizations:[{id:ORG,name:'Organisasi Uji',permissions:['events:read'],programs:[]}]});
+    if(p.endsWith('/calendar'))return json(route,200,{events:[]});
+    return route.fallback();
+  });
+  await page.goto(origin+'/msa-events.html#baru');
+  await page.waitForSelector('#event-form:not([hidden])');
+  assert.ok(!calls.some(key=>['dashboard','catalog','events'].includes(key)));
+  await page.click('#event-cancel');
+  await page.waitForFunction(()=>document.querySelector('#event-workspace').getAttribute('aria-busy')==='true');
+  await page.evaluate(()=>new Promise(resolve=>{window.addEventListener('hashchange',()=>resolve(),{once:true});location.hash='#kalender';}));
+  release();
+  await page.waitForSelector('[data-calendar-reset]');
+  assert.equal(calls.filter(key=>key==='calendar').length,1);
   assert.deepEqual(errors,[]);
   console.log('UI 2B smoke: OK');
 }finally{await browser?.close();server.close();}
