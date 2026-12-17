@@ -32,25 +32,31 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
   }
   async function describe(s){
     const a=await actor(s),a1=authentication.a1;
+    // The read-only menu probes share one session verification per request (each module re-checks in every
+    // transaction). The final a.check() and profile() below still verify afresh, so a session revoked mid-request gets 401.
+    let verified;const probeActor={...a,check:()=>verified??=a.check()};
     // Independent reads share only this request's actor. Preserve menu order regardless of completion order.
     const probe=async(fn,module)=>{try{if(await fn()!==false)return module;}catch(e){if(![401,403].includes(e.status))throw e;}};
-    const modules=(await Promise.all([
-      a1.events&&probe(async()=>{const r=await a1.events.catalog(a);return !!r.organizations.length;},{href:'/msa-events.html',label:'Beranda pelayanan & kalender'}),
-      a1.core&&probe(async()=>{const r=await a1.core.catalog(a);return r.platform||!!r.organizations.length;},{href:'/msa-core.html',label:'Organisasi, program & keanggotaan'}),
-      probe(()=>a1.accounts.list(a,{}),{href:'/msa-users.html',label:'Pengguna & izin akun'}),
-      a1.registration&&probe(async()=>{const r=await a1.registration.queue(a);return r.superadmin||!!r.accounts.length;},{href:'/identity-review.html',label:'Tinjau identitas & perangkat akun'}),
-      a1.recovery&&probe(async()=>{const r=await a1.recovery.queue(a);return r.superadmin||!!r.requests.length;},{href:'/account-recovery.html',label:'Tinjau pemulihan akun'}),
-      a1.migration&&probe(()=>a1.migration.inspect(a),{href:'/migration-readiness.html',label:'Kesiapan migrasi (baca saja)'}),
-      a1.visual&&probe(()=>a1.visual.authorize(a),{href:'/visual-studio.html',label:'Visual Studio'}),
-      a1.attendanceSummary?.canRead&&probe(()=>a1.attendanceSummary.canRead(a),{href:'/msa-dashboard.html',label:'Dasbor kehadiran'}),
-    ])).filter(Boolean);
-    const legacy=await authentication.authorize('Bearer '+s.token);
+    const authz=process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_FIRESTORE_NAMESPACE?.startsWith('test-'),access=authz&&!!a1.access?.enabled();
+    // The organization profile, the legacy role and the menu probes are independent reads: run them together.
+    const [found,legacy,context]=await Promise.all([Promise.all([
+      a1.events&&probe(async()=>{const r=await a1.events.catalog(probeActor);return !!r.organizations.length;},{href:'/msa-events.html',label:'Beranda pelayanan & kalender'}),
+      a1.core&&probe(async()=>{const r=await a1.core.catalog(probeActor);return r.platform||!!r.organizations.length;},{href:'/msa-core.html',label:'Organisasi, program & keanggotaan'}),
+      probe(()=>a1.accounts.list(probeActor,{}),{href:'/msa-users.html',label:'Pengguna & izin akun'}),
+      a1.registration&&probe(async()=>{const r=await a1.registration.queue(probeActor);return r.superadmin||!!r.accounts.length;},{href:'/identity-review.html',label:'Tinjau identitas & perangkat akun'}),
+      a1.recovery&&probe(async()=>{const r=await a1.recovery.queue(probeActor);return r.superadmin||!!r.requests.length;},{href:'/account-recovery.html',label:'Tinjau pemulihan akun'}),
+      a1.migration&&probe(()=>a1.migration.inspect(probeActor),{href:'/migration-readiness.html',label:'Kesiapan migrasi (baca saja)'}),
+      a1.visual&&probe(()=>a1.visual.authorize(probeActor),{href:'/visual-studio.html',label:'Visual Studio'}),
+      a1.attendanceSummary?.canRead&&probe(()=>a1.attendanceSummary.canRead(probeActor),{href:'/msa-dashboard.html',label:'Dasbor kehadiran'}),
+    ]),authentication.authorize('Bearer '+s.token),access?a1.access.profile(a).catch(error=>({error})):null]);
+    const modules=found.filter(Boolean);
     if(legacy.kind==='ok')modules.push({href:'/msa-devices.html',label:'Perangkat & kode'});
     if(legacy.kind==='ok'&&legacy.role==='superadmin')modules.push({href:'/msa-accounts.html',label:'Akun Admin'});
     if(!await a.check())fail(401,'Sesi berakhir. Masuk kembali.');
-    if(process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_FIRESTORE_NAMESPACE?.startsWith('test-')){
-      if(!a1.access?.enabled())fail(503,'Konteks organisasi belum tersedia.');
-      const context=await a1.access.profile(a);
+    if(authz){
+      // A profile error is reported only after the fresh session check above, so a revoked session still gets 401.
+      if(!access)fail(503,'Konteks organisasi belum tersedia.');
+      if(context.error)throw context.error;
       return {uid:a.uid,username:a.username??a.profile?.username??s.username,...context,modules,expiresAt:s.expiresAt};
     }
     return {uid:a.uid,username:a.username??a.profile?.username??s.username,role:legacy.kind==='ok'?legacy.role:'volunteer',modules,expiresAt:s.expiresAt};

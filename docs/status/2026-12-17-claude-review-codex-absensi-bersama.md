@@ -63,3 +63,20 @@ Pengguna mengonfirmasi bahwa ABC Movement dan Yayasan berbagi satu penyimpanan a
   - Perbaikan ini menghemat sekitar 14% waktu.
   - Tes dihentikan saat mencapai `/msa-devices.html` di audit navigasi Superadmin.
   - Tes ini perlu dipecah atau sesi perlu dipercepat lebih lanjut. Belum di-push.
+
+## Lanjutan: verifikasi sesi dobel
+
+- **Ukuran:** satu `/api/portal/session` memanggil 55× `a1.authorize` dan 28× legacy `authorize`, karena setiap modul memanggil `actor.check()` di setiap transaksi. Totalnya 1,85 s.
+- **Perubahan di `backend/msa-portal-session.mjs` `describe()`:**
+  - Probe menu yang hanya membaca berbagi satu `check()` per request.
+  - `a.check()` akhir dan `profile()` tetap memverifikasi ulang tanpa cache.
+  - Probe, legacy `authorize` dan `profile()` dijalankan bersamaan.
+  - Error dari `profile()` baru dilaporkan setelah pemeriksaan akhir, jadi sesi yang dicabut tetap mendapat 401.
+- **Hasil:** 20 panggilan autentikasi, 0,67 s per request. Diukur dengan harness sementara di emulator memakai data fiktif.
+- **Review Codex (hanya baca):** dua temuan, keduanya sudah diperbaiki.
+  - Error `profile()` bisa melewati pemeriksaan akhir.
+  - `enabled()` dievaluasi dua kali.
+- **Validasi:**
+  - Check lulus untuk 355 file, dan unit 469/469 lulus.
+  - Lima tes emulator akses lulus 18/18 saat dijalankan per file. Run gabungan paralel sempat menggantung lebih dari 5 menit lalu dihentikan; penyebabnya belum diketahui.
+- **Tes portal-browser:** dalam 285 s, tes kini mencapai akhir loop SESSION NAV Superadmin. Sebelumnya hanya sampai `/msa-devices.html` di audit navigasi. Tes ini masih belum selesai dalam 5 menit karena isinya terlalu panjang dan perlu dipecah. Belum di-push.
