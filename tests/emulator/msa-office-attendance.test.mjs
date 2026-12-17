@@ -72,8 +72,14 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   await call({who:'staffA',path:'?recordId='+b.id,status:404});
   await call({who:'staffA',path:'/'+b.id,value:{...meta(2),action:'request-correction'},status:403});
 
+  // Both contexts use one daily record. The second context still needs its own grant.
+  await call({who:'staffA',org:coreOrgB,status:403});
+  await f.putGrant('staffA-b',people.staffA.uid,'staff',f.orgScope(coreOrgB));
+  assert.deepEqual((await call({org:coreOrgB})).records.map(row=>row.id),[a.id]);
+  await call({org:coreOrgB,value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...inside},status:409});
+  assert.equal((await call({who:'staffA',org:coreOrgB,path:'/'+a.id,value:{...meta(1),action:'check-out',...inside}})).status,'present');
+  assert.equal((await call({path:'?recordId='+a.id})).record.revision,2);
   // A6: correction reopens review; every version stays in history.
-  assert.equal((await call({who:'staffA',path:'/'+a.id,value:{...meta(1),action:'check-out',...inside}})).status,'present');
   await call({who:'staffA',path:'/'+a.id,value:{...meta(2),action:'check-out',...inside},status:409});
   assert.equal((await call({who:'staffA',path:'/'+a.id,value:{...meta(2,'Lupa check-out saat rapat luar'),action:'request-correction'}})).status,'review');
   assert.equal((await call({who:'supervisor',path:'/'+a.id,value:{...meta(3,'Tidak ada bukti rapat luar'),action:'review',outcome:'rejected'}})).status,'rejected');
@@ -120,7 +126,7 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   await call({who:'staffA',path:'/'+leave.id,value:{...meta(1),action:'check-out',...inside},status:409});
   assert.equal((await call({who:'supervisor',path:'/'+leave.id,value:{...meta(1,'Surat dokter menyusul'),action:'review',outcome:'accepted'}})).status,'accepted');
 
-  // Organization isolation.
-  await call({who:'staffA',org:coreOrgB,status:403});
-  await call({who:'staffA',org:coreOrgB,value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...inside},status:403});
+  await call({org:coreOrgB,value:{...meta(0,'Izin fiktif'),action:'leave',date:day,leaveType:'izin'},status:409});
+  await call({who:'staffB',org:coreOrgB,status:403});
+  await call({who:'staffB',org:coreOrgB,value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...inside},status:403});
 });

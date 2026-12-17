@@ -80,7 +80,7 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
     }
     pending.replaceChildren(status,preview);
   }
-  const hinted=orgHint();if(hinted)orgPlaceholder(false);
+  const hinted=location.pathname!=='/msa-office.html'&&orgHint();if(hinted)orgPlaceholder(false);
   let reachable=false;
   try{
     const response=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});
@@ -326,6 +326,8 @@ export async function mountMsaShell(profile,options={}){
   const nav=document.createElement('nav');nav.setAttribute('aria-label','Navigasi utama MSA');
   // Modul organisasi aktif (dikirim server) ditambahkan ke modul global tanpa duplikat.
   const navModules=[...profile.modules,...(msaActiveOrganization()?.modules??[]).filter(m=>!profile.modules.some(g=>g.href===m.href))];
+  const office=profile.organizations?.flatMap(o=>o.status==='active'?o.modules??[]:[]).find(m=>m.href==='/msa-office.html');
+  if(office&&!navModules.some(m=>m.href===office.href))navModules.push(office);
   const events=navModules.some(m=>m.href==='/msa-events.html');
   const primary=document.createElement('div');primary.className='msa-nav-primary';
   primary.append(navItem('/','Beranda',navIcons['/']));if(events)primary.append(navItem('/msa-events.html','Pelayanan',navIcons['/msa-events.html']));nav.append(primary);
@@ -350,7 +352,7 @@ export async function mountMsaShell(profile,options={}){
   const actions=options.accountActions,home=actions?.parentNode,after=actions?.nextSibling,account=accountMenu(profile,options);
   const close=e=>{if(!account.open)return;if(e.type==='keydown'){if(e.key==='Escape'){account.open=false;account.querySelector('summary').focus();}return;}if(!account.contains(e.target))account.open=false;};
   document.addEventListener('click',close);document.addEventListener('keydown',close);
-  const orgPart=Array.isArray(profile.organizations)?orgSwitcher(profile,navigationMedia,main):undefined;orgUi=orgPart?.ui;
+  const orgPart=location.pathname!=='/msa-office.html'&&Array.isArray(profile.organizations)?orgSwitcher(profile,navigationMedia,main):undefined;orgUi=orgPart?.ui;
   shellCleanup=()=>{menuCleanup();createCleanup?.();createCleanup=undefined;orgUi?.cleanup();orgUi=undefined;document.removeEventListener('click',close);document.removeEventListener('keydown',close);document.body.style.overflow='';if(actions&&home)home.insertBefore(actions,after?.parentNode===home?after:null);};
   const banner=pilotBanner();shell.append(logo,nav,account);
   document.body.prepend(...[skip,shell,banner,orgPart?.root].filter(Boolean));document.body.classList.add('msa-shell-active');if(orgPart)document.body.classList.add('msa-org-active');

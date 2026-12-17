@@ -45,7 +45,7 @@ function sections(r,label=''){
   return out;
 }
 // D1 combined view: services and inventory add up across organizations; finance stays per organization (separate legal
-// entities, user decision 17 Dec), and so do volunteers and office attendance (one person can serve in both, so distinct counts do not add).
+// entities), as do volunteer counts. Show the shared office only once.
 const plus=(a,b)=>typeof (a??b)==='number'?(a??0)+(b??0):Object.fromEntries([...new Set([...Object.keys(a??{}),...Object.keys(b??{})])].map(k=>[k,plus(a?.[k],b?.[k])]));
 const DONOR={individual:'perorangan',church:'gereja',institution:'lembaga atau yayasan',business:'usaha',unrecorded:'tidak dicatat'};
 function combined(parts){
@@ -62,7 +62,8 @@ function combined(parts){
     for(const v of stock)for(const {unit,...u} of v.byUnit)units.set(unit,units.has(unit)?plus(units.get(unit),u):u);
     merged.inventory={pairs:stock.reduce((n,v)=>n+v.pairs,0),movements:stock.reduce((n,v)=>n+v.movements,0),byUnit:[...units].map(([unit,u])=>({unit,...u}))};
   }
-  const perOrg=parts.flatMap(({name,report:r})=>sections(Object.fromEntries(['volunteers','office','receipts','cash'].filter(k=>r[k]).map(k=>[k,r[k]])),name));
+  merged.office=parts.find(p=>p.report.office?.sharedOffice)?.report.office;
+  const perOrg=parts.flatMap(({name,report:r})=>sections(Object.fromEntries(['volunteers','office','receipts','cash'].filter(k=>r[k]&&!(k==='office'&&r.office.sharedOffice)).map(k=>[k,r[k]])),name));
   return {cards:[...sections(merged),...perOrg],any:parts.some(p=>p.report.sections.length)};
 }
 function render(){

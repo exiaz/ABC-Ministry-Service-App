@@ -58,12 +58,14 @@ async function renderHome(current){
   let r;
   try{const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(org.id)+'/home',{signal:AbortSignal.timeout(15000)});if(!response.ok)return;r=await response.json();}catch{return;}
   if(current!==generation||!r||r.organizationId!==org.id)return;
-  homeActions=(Array.isArray(r.actions)?r.actions:[]).filter(a=>typeof a?.href==='string'&&typeof a.label==='string').map(({href,label,icon})=>({href,label,icon}));applyActions();
+  homeActions=(Array.isArray(r.actions)?r.actions:[]).filter(a=>typeof a?.href==='string'&&typeof a.label==='string').map(({href,label,icon})=>({href,label,icon}));
   const checkin=homeActions.find(a=>a.href==='/msa-office.html#saya');
   if(checkin){
-    $('portal-today').innerHTML='<h2 id="portal-today-title" class="ui-sr-only">Hari ini</h2><div class="ui-action-card portal-today__card"><span class="ui-disc ui-disc--yellow">'+uiIcon('map-pin')+'</span><div class="ui-action-card__body"><p class="ui-action-card__title">Absensi kantor</p><p class="ui-action-card__meta">Catat kedatangan Anda di titik kantor.</p></div><a class="ui-btn ui-btn--dark" href="'+uiEsc(checkin.href)+'">Check-in</a></div>';
+    checkin.label='Absensi kantor';
+    $('portal-today').innerHTML='<h2 id="portal-today-title" class="ui-sr-only">Hari ini</h2><a class="ui-tile" href="'+uiEsc(checkin.href)+'"><span class="ui-disc ui-disc--yellow">'+uiIcon('map-pin')+'</span><span class="ui-action-card__body">Absensi kantor</span>'+uiIcon('chevron-right')+'</a>';
     $('portal-today').hidden=false;
   }
+  applyActions();
   const tasks=(Array.isArray(r.tasks)?r.tasks:[]).filter(t=>TASKS[t?.kind]&&Number.isSafeInteger(t.count)&&t.count>0&&typeof t.href==='string'&&t.href.startsWith('/msa-'));
   if(!tasks.length){
     // R9: say so plainly instead of hiding the section; link to the schedule only when the events module is active.

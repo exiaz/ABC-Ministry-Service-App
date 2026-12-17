@@ -39,6 +39,23 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await goto(m.page,'kantor');
     await m.page.locator('#of-tab-kantor').click();
     await m.page.locator('[data-act=site-add]').click();
+    assert.equal(await m.page.locator('#msa-org').count(),0);
+    const tiles=[];
+    await m.page.route('https://tile.openstreetmap.org/**',route=>{
+      tiles.push(route.request().url());
+      return route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>'});
+    });
+    await m.page.click('#st-open');
+    await m.page.waitForFunction(()=>document.querySelector('#st-map img')?.naturalWidth>0);
+    assert.ok(tiles.length);
+    await m.page.click('#st-plus');
+    await m.page.locator('#st-map').click();
+    assert.ok(Math.abs(Number(await m.page.inputValue('#st-lat'))+6.2)<0.001);
+    const before=Number(await m.page.inputValue('#st-lng'));
+    await m.page.locator('#st-map').press('ArrowRight');
+    assert.ok(Number(await m.page.inputValue('#st-lng'))>before);
+    await noOverflow(m.page,'map');
+    await m.page.click('#st-open');
     await m.page.locator('dialog #st-name').fill('Kantor Fiktif');await m.page.locator('dialog #st-lat').fill('-6.2');await m.page.locator('dialog #st-lng').fill('106.8166');
     assert.equal(await m.page.locator('dialog #st-radius').inputValue(),'150');
     await submit(m.page,'Titik kantor pusat fiktif');
@@ -67,12 +84,16 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await goto(v.page,'tinjau');
     await v.page.locator('#of-tab-tinjau').click();
     await waitText(v.page,/Fiktif of-s/);
+    await v.page.locator('#of-tab-saya').click();
+    await waitText(v.page,/Belum check-in/);
+    assert.equal(await v.page.locator('[data-act=step]').innerText(),'Check-in');
+    await v.page.locator('#of-tab-tinjau').click();
     await v.page.locator('[data-act=accept]').first().click();await submit(v.page,'Rapat di gedung sebelah');
     await waitText(v.page,/Tidak ada yang perlu ditinjau/);
     await noOverflow(v.page,'review');
     await s.page.reload();await waitText(s.page,/Diterima[\s\S]*Rapat di gedung sebelah/);
     // A failed location read keeps the sheet open and offers an explicit no-location choice (no window.confirm).
-    await s.page.evaluate(()=>{navigator.geolocation.getCurrentPosition=(ok,fail)=>fail({code:1,message:'denied'});});
+    await s.page.evaluate(()=>{window.locationReads=0;navigator.geolocation.getCurrentPosition=(ok,fail)=>{window.locationReads++;fail({code:1,message:'denied'});};});
     s.page.on('dialog',d=>{throw new Error('unexpected native dialog: '+d.message());});
     await s.page.locator('[data-act=step]').click();
     await s.page.locator('dialog [type=submit]').click();
@@ -81,6 +102,7 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await s.page.locator('dialog input[name=noLocation]').check();
     await submit(s.page);
     await waitText(s.page,/tanpa lokasi/);
+    assert.equal(await s.page.evaluate(()=>window.locationReads),1,'no-location confirmation must not read GPS again');
     assert.deepEqual([m.errors,s.errors,v.errors],[[],[],[]]);
 
     // A5: Superadmin grants and revokes an exception from the Pengecualian tab.

@@ -40,7 +40,10 @@ export function pilotEnvironment(base=process.env,{ports=PILOT_PORTS,id=randomUU
   for(const key of ['FIRESTORE_EMULATOR_HOST','FIREBASE_AUTH_EMULATOR_HOST'])if(base[key]&&!/^127\.0\.0\.1:[1-9]\d{0,4}$/.test(base[key]))throw safe('Alamat emulator dari lingkungan tidak aman.');
   const [firestore,auth,,,,api,admin,mentor]=ports;
   const env={...base,ABC_ROSTER_ADAPTER:'firestore-emulator',ABC_ADMIN_AUTH_MODE:'firebase-auth-emulator',ABC_FIREBASE_PROJECT_ID:'demo-abc-attendance',GCLOUD_PROJECT:'demo-abc-attendance',GOOGLE_CLOUD_PROJECT:'demo-abc-attendance',FIRESTORE_EMULATOR_HOST:'127.0.0.1:'+firestore,FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:'+auth,ABC_FIRESTORE_NAMESPACE:'test-auth-pilot-'+id,ABC_ADMIN_UIDS:JSON.stringify(['pilot-reviewer-'+id]),ABC_ROSTER_PORT:String(api),ABC_ADMIN_PORT:String(admin),ABC_MENTOR_PORT:String(mentor),ABC_API_ORIGIN:'http://127.0.0.1:'+api,ABC_MENTOR_ORIGIN:'http://127.0.0.1:'+mentor,ABC_MSA_A1:'1',ABC_MSA_USERNAME_PILOT:'1',ABC_MSA_A2_2:'1',ABC_MSA_A2_3:'1',ABC_MSA_A2_4A:'1',ABC_MSA_A2_4B:'1',ABC_MSA_A2_4C:'1',ABC_MSA_STAGE8:'1',ABC_MSA_STAGE9A:'1',ABC_MSA_STAGE9B1:'1',ABC_MSA_STAGE9B2:'1',ABC_JAVA_TCP_FALLBACK:'1'};
-  if(unified){env.ABC_MSA_VISUAL_V1A='1';env.ABC_MSA_SESSION_1A='1';}else delete env.ABC_MSA_SESSION_1A;
+  if(unified){
+    env.ABC_MSA_VISUAL_V1A='1';env.ABC_MSA_SESSION_1A='1';
+    env.ABC_MSA_AUTHZ='1';env.ABC_MSA_AUTHZ_M3='1';env.ABC_MSA_OFFICE_ATTENDANCE='1';
+  }else delete env.ABC_MSA_SESSION_1A;
   delete env.ABC_EMULATOR_IMPORT_DIR;return env;
 }
 
@@ -98,6 +101,19 @@ export async function preparePilot(context,{auth,adminAuthentication,password,pi
       await a1.events.save(ownerActor,'fictional-abc-movement',id,{...control(),name:'Pelayanan PIC Fiktif',startDate,startTime:'09:00',timezone:'Asia/Jakarta',venue:'Aula Fiktif',programId:null,picMembershipId:coreMembershipId('fictional-abc-movement',created.uid)});
       await a1.calendar.transition(ownerActor,'fictional-abc-movement',id,'publish',{...control(),expectedRevision:1});
     }finally{adminAuthentication.revoke(ownerToken);}
+  }
+  if(picPassword&&process.env.ABC_MSA_OFFICE_ATTENDANCE==='1'){
+    // Grant office actions only to the fictional owner, never to the limited PIC.
+    const subject=await context.db.runTransaction(tx=>adminAuthentication.a1.core.authority.subject(tx,uid));
+    const roleId='pilot-office',office=context.db.batch();
+    office.create(context.root.collection('msaRoles').doc(roleId),{id:roleId,label:'Absensi kantor',kind:'custom',status:'active',revision:1,
+      permissions:['office:attendance:record','office:attendance:review','office:sites:manage'],allowedScopes:['organization']});
+    for(const organizationId of ['fictional-abc-movement','fictional-yayasan-abc']){
+      const id=roleId+'-'+organizationId;
+      office.create(context.root.collection('msaRoleGrants').doc(id),{id,uid,roleId,scope:{type:'organization',organizationId},status:'active',
+        accountRevision:subject.accountRevision,identityRevision:subject.identityRevision,revision:1,validFrom:0});
+    }
+    await office.commit();
   }
   check();
   return accounts;

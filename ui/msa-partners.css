@@ -83,6 +83,20 @@ body[data-msa-portal]:is(.msa-partners,.msa-partner-kinds) .ui-search .ui-input{
 .of-today__title{margin:0;font:var(--type-subtitle)}
 .of-today__meta{margin:0;font:var(--type-caption);opacity:.85;overflow-wrap:anywhere}
 .of-today .ptn-actions{margin-top:var(--space-3)}
+.of-today .ptn-actions .ui-btn{flex:1 1 auto;padding-inline:var(--space-2)}
+.msa-office .ui-tabs{flex-wrap:wrap;border-radius:var(--radius-lg)}
+.msa-office .ui-tabs .ui-tab{flex:1 0 auto;padding-inline:var(--space-2)}
+.msa-office .ptn-check{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control)}
+.msa-office .ptn-check input[type=checkbox]{flex:none;width:24px;height:24px}
+.of-coords{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+.of-map-tools{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:var(--space-1);font:var(--type-caption)}
+.of-map-tools a{grid-column:1/-1;text-align:center;overflow-wrap:anywhere}
+.msa-office .of-map-tools .ui-btn{width:100%}
+#st-msg:empty{display:none}
+#st-map{height:220px;position:relative;overflow:hidden;touch-action:none;cursor:crosshair;background:var(--surface-soft);border-radius:var(--space-3)}
+#st-map img{position:absolute;max-width:none;width:256px;height:256px;pointer-events:none;transform:translate(var(--dx,0),var(--dy,0))}
+#st-map.is-empty::after{content:"Ketuk untuk memilih";position:absolute;bottom:8px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:var(--on-primary);font:var(--type-caption);border-radius:var(--radius-pill);padding:6px 12px;pointer-events:none}
+#st-map:not(.is-empty)::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:14px;height:14px;background:#cd1719;border:3px solid white;border-radius:50%;box-shadow:0 0 0 2px var(--ink);pointer-events:none}
 .of-day{align-items:flex-start;padding:var(--space-3) 0}
 .of-day .ui-item-row__body{display:grid;gap:var(--space-1);justify-items:start}
 .of-day>.ui-btn{flex:none}

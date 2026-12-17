@@ -11,7 +11,7 @@ const body=(patch={})=>({requestId:randomUUID(),expectedRevision:0,reason:'Data 
 const month=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()).slice(0,7);
 
 test('5A-3 Chrome: report page shows only the sections the API returns, changes month, prints and has no overflow',{timeout:240000},async t=>{
-  for(const key of ['ABC_MSA_ORG_REPORTS','ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_REPORTS','ABC_MSA_FINANCE_CASH']){
+  for(const key of ['ABC_MSA_ORG_REPORTS','ABC_MSA_OFFICE_ATTENDANCE','ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_REPORTS','ABC_MSA_FINANCE_CASH']){
     const prior=process.env[key];process.env[key]='1';
     t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
   }
@@ -45,7 +45,7 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     await page.locator('[data-section]').first().waitFor({timeout:30000});
     // org-manager has no events:read and receipts are off: only cash and inventory come back.
     // D2: org-manager also holds volunteers:read (old: ['cash','inventory'] → new: with 'volunteers').
-    assert.deepEqual(await page.locator('[data-section]').evaluateAll(n=>n.map(x=>x.dataset.section)),['volunteers','cash','inventory']);
+    assert.deepEqual(await page.locator('[data-section]').evaluateAll(n=>n.map(x=>x.dataset.section)),['volunteers','office','cash','inventory']);
     const text=await page.locator('#rp-body').innerText();
     assert.match(text,/Uang masuk\s*Rp\s?150\.000/);
     assert.match(text,/Satuan kg[\s\S]*Masuk: donasi\s*25/);
@@ -94,6 +94,7 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     assert.match(all,/Rp\s?150\.000/);assert.match(all,/Rp\s?50\.000/);
     assert.doesNotMatch(all,/Rp\s?200\.000/,'cash of two organizations is never added together');
     assert.equal(await leaderPage.locator('[data-section=cash]').count(),2);
+    assert.equal(await leaderPage.locator('[data-section=office]').count(),1);
     assert.equal(await leaderPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'combined report: horizontal overflow at 360 px');
     // D5: the XLSX download holds the rows on screen.
     const [download]=await Promise.all([leaderPage.waitForEvent('download'),leaderPage.locator('[data-act=xlsx]').click()]);

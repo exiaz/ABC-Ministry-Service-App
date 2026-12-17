@@ -16,7 +16,7 @@ const clock=at=>at?new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-dig
 const dateText=value=>new Intl.DateTimeFormat('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(new Date(value+'T00:00:00+07:00'));
 
 async function api(path,options={}){
-  const response=await msaFetch(path,{...options,signal:AbortSignal.timeout(15000)});
+  const response=await msaFetch(path,{...options,organization:org,signal:AbortSignal.timeout(15000)});
   let data=null;try{data=await response.json();}catch{/* Badan bukan JSON. */}
   return {response,data};
 }
@@ -37,7 +37,7 @@ function failText(response,data){
 }
 const spinner='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat…</p></div>';
 const stateHtml=(title,text,{alert=false,retry=false}={})=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--gray" data-act="retry">'+uiIcon('refresh-cw')+'Coba lagi</button>':'')+'</div>';
-const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Absensi kantor</h1><p>Check-in dan check-out staf</p></div></header>';
+const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Absensi kantor</h1></div></header>';
 const badge=s=>{const [label,icon,tone]=STATUS[s]??[s,'info','draft'];return '<span class="ui-badge ui-badge--'+tone+'">'+uiIcon(icon)+uiEsc(label)+'</span>';};
 function denied(){
   root.removeAttribute('aria-busy');
@@ -96,17 +96,17 @@ const resultText=data=>data?.status==='review'?'Tercatat, perlu ditinjau supervi
 function stepSheet(record){
   const out=!!record,accepted=noticeAccepted();
   openSheet({title:out?'Check-out':'Check-in',label:out?'Check-out sekarang':'Check-in sekarang',
-    text:'Lokasi perangkat diambil satu kali saat Anda menekan tombol. Jam yang dicatat adalah jam server.',
+    text:out||accepted?'Lokasi diambil sekali saat konfirmasi. Waktu mengikuti server.':'Waktu mengikuti server.',
     fields:(out||accepted?'':'<div class="ui-banner" role="note">'+uiIcon('map-pin')+'<p class="ui-banner__text" id="of-notice">'+uiEsc(policy?.notice??'')+'</p></div>'
-      +'<div class="ui-field"><label class="ptn-check"><input type="checkbox" name="notice" required aria-describedby="of-notice"> Saya sudah membaca pemberitahuan privasi lokasi.</label></div>')
+      +'<div class="ui-field"><label class="ptn-check"><input type="checkbox" name="notice" required aria-describedby="of-notice"> Saya sudah membaca informasi lokasi.</label></div>')
       // Shown only after a failed location read; replaces the blocking window.confirm.
       +'<div class="ui-field of-noloc" hidden><label class="ptn-check"><input type="checkbox" name="noLocation" value="1"> Tetap catat tanpa lokasi. Absensi akan ditinjau supervisor.</label></div>',
     send:async(v,meta)=>{
       if(!out&&!policy?.noticeVersion)return {error:'Pemberitahuan privasi belum dimuat. Muat ulang halaman lalu coba lagi.'};
-      const point=await locate();
+      const point=v.noLocation==='1'?null:await locate();
       if(!point&&v.noLocation!=='1'){
         document.querySelector('dialog .of-noloc')?.removeAttribute('hidden');
-        return {error:'Lokasi tidak dapat diambil. Izinkan akses lokasi di browser lalu coba lagi, atau centang "Tetap catat tanpa lokasi".'};
+        return {error:'Lokasi tidak dapat diambil. Izinkan lokasi atau pilih opsi di atas.'};
       }
       const reason=out?'Check-out kantor':'Check-in kantor';
       return out?{path:base('attendance')+'/'+encodeURIComponent(record.id),value:{...meta,reason,expectedRevision:record.revision,action:'check-out',...(point??{})},done:resultText}
@@ -145,19 +145,18 @@ function minePanel(){
   const rows=[...mine.rows].sort((a,b)=>b.date.localeCompare(a.date));
   return '<section class="ptn-section of-today" aria-labelledby="of-h-today"><h2 id="of-h-today" tabindex="-1" class="ui-sr-only">Hari ini, '+uiEsc(dateText(today()))+'</h2>'
     +'<div class="of-today__card"><p class="of-today__date">'+uiEsc(dateText(today()))+'</p><p class="of-today__title">'+uiEsc(title)+'</p>'
-    +(now?badge(now.status)+(flagsOf(now).length?'<p class="of-today__meta">'+uiEsc(flagsOf(now).join(' · '))+'</p>':''):'<p class="of-today__meta">Lokasi diambil satu kali saat Anda menekan tombol. Jam yang dicatat adalah jam server.</p>')
+    +(now?badge(now.status)+(flagsOf(now).length?'<p class="of-today__meta">'+uiEsc(flagsOf(now).join(' · '))+'</p>':''):'')
     +main+'</div>'
-    +'<div class="ptn-actions">'+act('leave','','Ajukan izin, sakit atau cuti')+'<button type="button" class="ui-btn ui-btn--gray" data-act="notice">'+uiIcon('info')+'Pemberitahuan privasi</button></div></section>'
+    +'<div class="ptn-actions">'+act('leave','','Izin, sakit, cuti')+'<button type="button" class="ui-btn ui-btn--gray" data-act="notice">'+uiIcon('info')+'Privasi lokasi</button></div></section>'
     +'<section class="ptn-section" aria-labelledby="of-h-hist"><h2 id="of-h-hist">Riwayat saya</h2>'
-    +(rows.length?'<ul class="ui-item-list">'+rows.map(dayRow).join('')+'</ul>':stateHtml('Belum ada riwayat','Riwayat muncul setelah check-in pertama.'))+'</section>';
+    +(rows.length?'<ul class="ui-item-list">'+rows.map(dayRow).join('')+'</ul>':'<p class="ptn-text">Belum ada absensi.</p>')+'</section>';
 }
 function queuePanel(){
   if(!queue)return spinner;
   if(queue.error)return stateHtml('Antrean tidak dapat ditampilkan',queue.error,{alert:true,retry:true});
-  const rows=[...queue.rows].sort((a,b)=>b.date.localeCompare(a.date));
-  return '<p class="ptn-text">Absensi di luar radius, dengan akurasi rendah, tanpa lokasi, atau dengan pengajuan koreksi. Anda tidak dapat meninjau absensi Anda sendiri.</p>'
-    +(rows.length?'<ul class="ptn-list">'+rows.map(r=>recordCard(r,act('accept',r.id,'Terima',true)+act('reject',r.id,'Tolak'),queue.people?.[r.uid]??'Staf')).join('')+'</ul>'
-      :stateHtml('Tidak ada yang perlu ditinjau','Semua absensi sudah diputuskan.'));
+  const rows=queue.rows.filter(row=>row.uid!==uid).sort((a,b)=>b.date.localeCompare(a.date));
+  return (rows.length?'<ul class="ptn-list">'+rows.map(r=>recordCard(r,act('accept',r.id,'Terima',true)+act('reject',r.id,'Tolak'),queue.people?.[r.uid]??'Staf')).join('')+'</ul>'
+      :stateHtml('Tidak ada yang perlu ditinjau',''));
 }
 function sitesPanel(){
   if(!sites)return spinner;
@@ -166,18 +165,103 @@ function sitesPanel(){
     +(sites.rows.length?'<ul class="ptn-list">'+sites.rows.map(s=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(s.name)+'</strong>'
       +(s.status==='active'?'<span class="ui-badge ui-badge--published">'+uiIcon('check')+'Aktif</span>':'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+'Diarsipkan</span>')+'</span>'
       +'<span class="ptn-card__meta">Radius '+s.radiusM+' m</span><div class="ptn-actions">'+act('site-edit',s.id,'Ubah',false,s.name)+'</div></li>').join('')+'</ul>'
-      :stateHtml('Belum ada titik kantor','Tambah titik kantor agar jarak check-in dapat diperiksa.'));
+      :stateHtml('Belum ada titik kantor',''));
 }
 function siteSheet(s){
   const num=(id,name,label,value,min,max,step)=>field(label,id,'<input id="'+id+'" name="'+name+'" class="ui-input" type="number" inputmode="decimal" required min="'+min+'" max="'+max+'" step="'+step+'" value="'+uiEsc(value??'')+'">');
-  openSheet({title:s?'Ubah titik kantor':'Tambah titik kantor',label:'Simpan',text:'Radius bawaan 150 m. Koordinat dapat disalin dari peta (lintang, bujur).',
+  const dialog=openSheet({title:s?'Ubah titik kantor':'Tambah titik kantor',label:'Simpan',
     fields:field('Nama','st-name','<input id="st-name" name="name" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(s?.name??'')+'">')
-      +num('st-lat','latitude','Lintang (latitude)',s?.lat,-90,90,'any')+num('st-lng','longitude','Bujur (longitude)',s?.lng,-180,180,'any')
+      +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--dark" id="st-open" aria-controls="st-panel" aria-expanded="false">Pilih di peta</button><button type="button" class="ui-btn ui-btn--gray" id="st-gps">Lokasi saya</button></div>'
+      +'<div id="st-panel" hidden><div id="st-map" role="group" tabindex="0" aria-label="Pilih titik dengan mengetuk peta atau tombol panah"></div>'
+      +'<div class="of-map-tools"><button class="ui-btn ui-btn--icon" type="button" aria-label="Perkecil" id="st-minus">−</button><button class="ui-btn ui-btn--icon" type="button" aria-label="Perbesar" id="st-plus">+</button><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div></div>'
+      +'<span id="st-msg" role="status"></span><div class="of-coords">'+num('st-lat','latitude','Lintang',s?.lat,-90,90,'any')+num('st-lng','longitude','Bujur',s?.lng,-180,180,'any')+'</div>'
       +num('st-radius','radiusM','Radius (meter)',s?.radiusM??policy?.radiusM??150,50,1000,'1')
       +field('Status','st-status','<select id="st-status" name="status" class="ui-select"><option value="active"'+(s?.status!=='archived'?' selected':'')+'>Aktif</option><option value="archived"'+(s?.status==='archived'?' selected':'')+'>Diarsipkan</option></select>')
       +reasonField('Minimal 5 huruf. Dicatat di riwayat.'),
     send:(v,meta)=>{const value={...meta,name:v.name,latitude:Number(v.latitude),longitude:Number(v.longitude),radiusM:Number(v.radiusM),status:v.status};
       return s?{path:base('sites')+'/'+encodeURIComponent(s.id),value:{...value,expectedRevision:s.revision}}:{path:base('sites'),value:{...value,expectedRevision:0}};}});
+  siteMap(dialog);
+}
+
+// Web Mercator, 256 px raster tiles. Only the office editor loads the map, on request.
+function siteMap(dialog){
+  const byId=id=>dialog.querySelector('#'+id);
+  const lat=byId('st-lat'),lng=byId('st-lng'),panel=byId('st-panel'),map=byId('st-map'),msg=byId('st-msg');
+  let zoom=16,x,y,drag;
+  const size=()=>256*2**zoom;
+  const clamp=(v,max)=>Math.max(0,Math.min(max,v));
+  function center(){
+    const valid=lat.value&&lng.value&&lat.validity.valid&&lng.validity.valid;
+    const a=valid?Number(lat.value):-6.2,b=valid?Number(lng.value):106.8166;
+    map.classList.toggle('is-empty',!valid);
+    if(!valid)zoom=11;
+    x=(b+180)/360*size();
+    y=(1-Math.asinh(Math.tan(a*Math.PI/180))/Math.PI)*size()/2;
+    draw();
+  }
+  function draw(){
+    const n=size(),w=map.clientWidth,h=map.clientHeight;
+    if(!w||!h)return;
+    x=clamp(x,n);y=clamp(y,n);
+    const left=x-w/2,top=y-h/2;
+    const tiles=[];
+    for(let i=Math.max(0,Math.floor(left/256));i*256<Math.min(n,left+w);i++){
+      for(let j=Math.max(0,Math.floor(top/256));j*256<Math.min(n,top+h);j++){
+        const img=new Image(256,256);
+        img.alt='';img.draggable=false;img.referrerPolicy='origin';
+        img.style.left=Math.round(i*256-left)+'px';img.style.top=Math.round(j*256-top)+'px';
+        img.onerror=()=>{if(img.isConnected)msg.textContent='Peta gagal dimuat. Isi koordinat manual.';};
+        img.src='https://tile.openstreetmap.org/'+zoom+'/'+i+'/'+j+'.png';
+        tiles.push(img);
+      }
+    }
+    map.replaceChildren(...tiles);
+    byId('st-plus').disabled=zoom===19;byId('st-minus').disabled=zoom===2;
+  }
+  function select(dx,dy){
+    map.classList.remove('is-empty');
+    msg.textContent='';x+=dx;y+=dy;draw();
+    lat.value=(Math.atan(Math.sinh(Math.PI*(1-2*y/size())))*180/Math.PI).toFixed(6);
+    lng.value=(x/size()*360-180).toFixed(6);
+  }
+  byId('st-open').onclick=e=>{
+    panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));
+    e.currentTarget.textContent=panel.hidden?'Pilih di peta':'Tutup peta';
+    if(!panel.hidden){center();panel.scrollIntoView({block:'nearest'});}
+  };
+  byId('st-gps').onclick=async e=>{
+    const button=e.currentTarget,previous=[lat.value,lng.value];button.disabled=true;msg.textContent='Mencari lokasi…';
+    const point=await locate();button.disabled=false;
+    if(!dialog.open||previous[0]!==lat.value||previous[1]!==lng.value){msg.textContent='';return;}
+    if(!point){msg.textContent='Lokasi tidak tersedia. Pilih di peta.';return;}
+    lat.value=point.latitude.toFixed(6);lng.value=point.longitude.toFixed(6);zoom=17;
+    msg.textContent='Akurasi ±'+Math.round(point.accuracyM)+' m';
+    if(!panel.hidden)center();
+  };
+  for(const input of [lat,lng])input.onchange=()=>{if(!panel.hidden)center();};
+  for(const [id,step] of [['st-plus',1],['st-minus',-1]])byId(id).onclick=()=>{
+    zoom+=step;x*=2**step;y*=2**step;draw();
+  };
+  map.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    map.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];
+  };
+  map.onpointermove=e=>{
+    if(!drag||!e.isPrimary)return;
+    map.style.setProperty('--dx',e.clientX-drag[0]+'px');map.style.setProperty('--dy',e.clientY-drag[1]+'px');
+  };
+  map.onpointerup=e=>{
+    if(!drag||!e.isPrimary)return;
+    const dx=drag[0]-e.clientX,dy=drag[1]-e.clientY,r=map.getBoundingClientRect();
+    map.style.cssText='';drag=null;
+    if(Math.hypot(dx,dy)>5)select(dx,dy);
+    else select(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+  };
+  map.onpointercancel=()=>{drag=null;map.style.cssText='';};
+  map.onkeydown=e=>{
+    const move={ArrowLeft:[-32,0],ArrowRight:[32,0],ArrowUp:[0,-32],ArrowDown:[0,32],Enter:[0,0]}[e.key];
+    if(move){e.preventDefault();select(...move);}
+  };
 }
 
 // ---------- Pengecualian (A5, hanya Superadmin) ----------
@@ -224,7 +308,7 @@ function exceptionSheet(){
 }
 
 function availableTabs(){
-  return [...(mine?.status===403?[]:[['saya','Absensi saya']]),...(reviewer?[['tinjau','Tinjauan']]:[]),...(sites&&!sites.error?[['kantor','Titik kantor']]:[]),...(exceptions&&!exceptions.error?[['kecuali','Pengecualian']]:[])];
+  return [...(mine?.status===403?[]:[['saya','Saya']]),...(reviewer?[['tinjau','Tinjau']]:[]),...(sites&&!sites.error?[['kantor','Titik kantor']]:[]),...(exceptions&&!exceptions.error?[['kecuali','Pengecualian']]:[])];
 }
 function render(){
   root.removeAttribute('aria-busy');
@@ -236,12 +320,17 @@ function render(){
 }
 const reason=error=>error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Absensi kantor belum aktif di server ini.':'Server tidak menjawab. Tidak ada yang berubah.';
 async function loadAll(){
-  try{const extra={};const rows=await all(base('attendance'),'records',extra);policy=extra.policy;reviewer=extra.reviewer===true;mine={rows};}catch(error){mine={error:reason(error),status:error.status};}
-  if(reviewer){try{const extra={};queue={rows:await all(base('attendance')+'?status=review','records',extra)};queue.people=extra.people;}catch(error){queue={error:reason(error)};}}
-  // Only an account that may manage office points sees that tab; a 403 here is not an error for staff.
-  try{sites={rows:await all(base('sites'),'sites')};}catch(error){sites=error.status===403?null:{error:reason(error)};}
-  // Exceptions are Superadmin-only; a 403 simply hides the tab.
-  try{const extra={};exceptions={rows:await all(base('exceptions'),'exceptions',extra),people:extra.people};}catch(error){exceptions=error.status===403?null:{error:reason(error)};}
+  async function read(path,key){
+    const extra={};
+    try{const rows=await all(path,key,extra);return {rows,people:extra.people,policy:extra.policy,reviewer:extra.reviewer};}
+    catch(error){return {error:reason(error),status:error.status};}
+  }
+  [mine,sites,exceptions]=await Promise.all([
+    read(base('attendance')+'?uid='+encodeURIComponent(uid),'records'),
+    read(base('sites'),'sites'),read(base('exceptions'),'exceptions')
+  ]);
+  policy=mine.policy;reviewer=mine.reviewer===true;
+  queue=reviewer?await read(base('attendance')+'?status=review','records'):null;
 }
 async function refresh(){const n=++seq;await loadAll();if(n===seq)render();}
 root.addEventListener('click',async e=>{
@@ -274,8 +363,11 @@ addEventListener('hashchange',()=>{
   tab=next;render();
 });
 void resumeMsaSession(async profile=>{
-  uid=profile?.uid??'';org=msaActiveOrganization()?.id??'';
-  if(!org){root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Organisasi belum dipilih','Pilih organisasi di bagian atas halaman, lalu muat ulang.',{alert:true});return;}
+  uid=profile?.uid??'';
+  const allowed=o=>o?.status==='active'&&o.modules?.some(m=>m.href==='/msa-office.html');
+  const active=msaActiveOrganization();
+  org=(allowed(active)?active:profile.organizations?.find(allowed))?.id;
+  if(!org)return denied();
   await loadAll();
   if(mine?.status===403&&!reviewer&&(!sites||sites.error)&&(!exceptions||exceptions.error))return denied();
   render();
