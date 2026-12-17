@@ -288,3 +288,13 @@ Keputusan pengguna 17 Des: "saya ikuti saran anda" (P7 a, P5 a, P4 field opsiona
 - **P5 (K80):** barang masuk dari donasi boleh membawa `donorCategory` (`individual`, `church`, `institution`, `business`, `unrecorded`), tanpa nama atau kontak donor, di balik flag `ABC_MSA_INVENTORY_DONORS`. Ditolak 400 bila flag mati, sumber bukan donasi, atau nilai di luar daftar. Respons buku besar memberi `donorCategories` (status flag); laporan organisasi memberi `byUnit[].donors` per kategori (donasi lama dihitung `unrecorded`); halaman Laporan menampilkan "Donasi dari …" dan menjumlahkannya di tampilan gabungan.
 - Kontrak yang berubah: respons GET buku besar stok menambah `donorCategories` (tes lama: old `{balance,revision,movements,nextCursor}` → new dengan `donorCategories:false`); field opsional `donorCategory` pada POST stok dan baris buku besar; `package.json` menambah `qrcode-generator`.
 - Verifikasi: Chrome 3J-1 1/1; emulator stok + laporan 7/7 lalu 5/5; `npm.cmd run check` 352 berkas; `npm.cmd test` 467/467. Run Chrome inventaris penuh melewati 5 menit, jadi tes dijalankan per nama. Belum dites di Chrome: pilihan kategori donor pada lembar "Catat barang masuk".
+
+## Item 22 — P4: Kelompok opsional di Pelayanan dan chip tim (17 Desember 2026)
+
+- Keputusan pengguna 17 Des: tautan sebagai field baru yang opsional; data Absensi tidak diubah (K81).
+- Dikerjakan worker Sonnet (standing delegation) dari brief orkestrator; diff dibaca dan dites ulang oleh orkestrator.
+- Flag `ABC_MSA_EVENT_GROUPS` (mati bawaan). `backend/msa-events.mjs`: field opsional `groupIds` (maks. 20, pola `storyIds`); Kelompok baru harus ada di scope sumber legacy aktif organisasi itu (400 bila tidak); `options` memberi `groups:[{id,name}]`; `list` memberi `teamStatus:{groups,withoutMentor}` dari Mentor tetap pada tanggal Pelayanan (`defaultMentorAt`; pengganti per sesi di luar lingkup; maks. 200 Kelompok per permintaan). Tanpa nama Mentor.
+- UI: fieldset "Kelompok yang melayani" di formulir Pelayanan; chip "Tim lengkap" / "N Kelompok tanpa Mentor" (ikon + teks) di kartu Pelayanan (`serviceCardHtml`).
+- Kontrak yang berubah: field opsional `groupIds` pada event; `options.groups`; `teamStatus` di daftar Pelayanan (hanya bila flag hidup). Flag mati: permintaan dengan `groupIds` ditolak 400.
+- Verifikasi: `npm.cmd run check` 354 berkas; `npm.cmd test` 469/469; emulator `msa-event-groups` + `msa-stage9a` + Chrome `msa-stage9a-ui` 11/11 (di bawah 5 menit). Belum dites di Chrome dengan flag hidup: fieldset Kelompok dan chip di kartu.
+- Semua keputusan P1–P8 sudah dijawab. Yang tersisa untuk pengguna: uji manual (daftar cek P3), langkah produksi P1, merge/deploy, hapus branch `claude/login-logistik-ux`.
