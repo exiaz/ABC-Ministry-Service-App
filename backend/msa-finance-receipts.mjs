@@ -3,6 +3,7 @@ import {fail,hash} from './msa-accounts.mjs';
 import {evaluate} from './msa-authz.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {authProvider,coreMutationInput} from './msa-core.mjs';
+import {checkEntity,entitiesEnabled,entityKey,entityOf,storedEntityValid} from './msa-finance-entities.mjs';
 
 // 4A purchase receipts (nota): status workflow and follow-up counts. Amounts are whole rupiah; the server computes the total.
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
@@ -12,7 +13,7 @@ const isoDate=value=>typeof value==='string'&&/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[1
 const jakartaDate=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(at);
 const intIn=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=max;
 const fields=['vendor','purchaseDate','category','lines','eventId','notes','proof'];
-const actionFields={edit:['action',...fields],'request-info':['action'],forward:['action'],approve:['action'],reject:['action'],reconcile:['action','reconcileRef']};
+const actionFields={edit:['action',...fields,'legalEntity'],'request-info':['action'],forward:['action'],approve:['action'],reject:['action'],reconcile:['action','reconcileRef']};
 const transitions={edit:[['submitted','missing_info'],'submitted'],'request-info':[['submitted'],'missing_info'],forward:[['submitted'],'pending_verification'],
   approve:[['pending_verification'],'approved'],reject:[['pending_verification'],'rejected'],reconcile:[['approved'],'reconciled']};
 const permissionFor={create:'finance:receipts:submit',edit:'finance:receipts:submit','request-info':'finance:receipts:review',forward:'finance:receipts:review',
@@ -38,7 +39,7 @@ function receiptFields(value,today){
 
 function stored(row,org,key){
   if(row&&(row.id!==key||row.organizationId!==org||!statuses.includes(row.status)||!Number.isSafeInteger(row.revision)||row.revision<1||
-    !validId(row.purchaserUid)||!Array.isArray(row.lines)||!Number.isSafeInteger(row.total)||
+    !validId(row.purchaserUid)||!storedEntityValid(row)||!Array.isArray(row.lines)||!Number.isSafeInteger(row.total)||
     row.total!==row.lines.reduce((sum,line)=>sum+line.quantity*line.unitPrice,0)))fail(409,'Data nota tidak konsisten.');
   return row;
 }
@@ -62,10 +63,10 @@ export function createMsaFinanceReceipts({db,root,auth,core,assertLocal=()=>{},n
     if(!validId(org)||(key!==undefined&&!validId(key)))fail(400,'ID nota tidak valid.');
     const action=key===undefined?'create':value?.action;
     if(key!==undefined&&(typeof action!=='string'||!Object.hasOwn(actionFields,action)))fail(400,'Tindakan nota tidak valid.');
-    coreMutationInput(value,key===undefined?fields:actionFields[action]);
+    coreMutationInput(value,key===undefined?[...fields,'legalEntity']:actionFields[action]);
     if(action==='create'&&value.expectedRevision!==0)fail(400,'Nota baru memakai revisi 0.');
     if(action==='reconcile'&&!text(value.reconcileRef,1,120))fail(400,'Isi referensi pembayaran (1–120 karakter).');
-    const fingerprint=hash(JSON.stringify([org,key??null,action,fields.map(field=>value[field]),value.reconcileRef,value.expectedRevision,value.reason]));
+    const fingerprint=hash(JSON.stringify([org,key??null,action,fields.map(field=>value[field]),value.reconcileRef,value.expectedRevision,value.reason,...entityKey(value)]));
     return db.runTransaction(async tx=>{
       const at=now(),authorize=()=>access(tx,actor,org,at,'finance:receipts:read',permissionFor[action]);
       await authorize();
@@ -77,6 +78,8 @@ export function createMsaFinanceReceipts({db,root,auth,core,assertLocal=()=>{},n
         await authorize();
         return prior.result;
       }
+      // After the replay check, so a retry still replays when the flag changed in between.
+      if(action==='create'||action==='edit')checkEntity(value,true);
       const id=key??'receipt-'+requestKey.slice(0,24);
       const ref=receipts(org).doc(id);
       const old=stored((await tx.get(ref)).data(),org,id);
@@ -94,7 +97,9 @@ export function createMsaFinanceReceipts({db,root,auth,core,assertLocal=()=>{},n
         const clean=receiptFields(value,jakartaDate(at));
         if(!clean)fail(400,'Data nota tidak valid. Periksa penjual, tanggal (tidak di masa depan), kategori, baris barang dan bukti.');
         before=old??null;
-        next={id,organizationId:org,...clean,status:'submitted',purchaserUid:old?.purchaserUid??actor.uid,createdAt:old?.createdAt??at};
+        // An edit with the flag off keeps the legal entity already recorded.
+        const legalEntity=value.legalEntity??old?.legalEntity;
+        next={id,organizationId:org,...clean,...(legalEntity?{legalEntity}:{}),status:'submitted',purchaserUid:old?.purchaserUid??actor.uid,createdAt:old?.createdAt??at};
       }else{
         next={...old,status:transitions[action][1]};
         if(action==='approve'||action==='reject')next.deciderUid=actor.uid;
@@ -149,7 +154,7 @@ export function createMsaFinanceReceipts({db,root,auth,core,assertLocal=()=>{},n
       await access(tx,actor,org,at,'finance:receipts:read');
       const nextCursor=page.size>size?docs.at(-1).id:null;
       if(row)return {receipt:row,history:docs.map(doc=>doc.data()),nextCursor};
-      return {receipts:docs.map(doc=>stored(doc.data(),org,doc.id)),followUp,nextCursor};
+      return {receipts:docs.map(doc=>stored(doc.data(),org,doc.id)),followUp,legalEntities:entitiesEnabled(),nextCursor};
     });
   }
   // 5A: month counts for the organization report (no rows, vendors or purchasers). Own read permission or reports:organization:read (D4).
@@ -163,10 +168,14 @@ export function createMsaFinanceReceipts({db,root,auth,core,assertLocal=()=>{},n
       // shortcut: at most 2000 receipts per month; add a monthly projection past that.
       const page=await tx.get(receipts(org).where('purchaseDate','>=',month+'-01').where('purchaseDate','<=',month+'-31').limit(2001));
       if(page.size>2000)fail(409,'Data terlalu banyak untuk laporan satu bulan.');
-      const rows=page.docs.map(doc=>stored(doc.data(),org,doc.id)),approved=rows.filter(r=>r.status==='approved'||r.status==='reconciled');
+      const rows=page.docs.map(doc=>stored(doc.data(),org,doc.id));
       await check();
-      return {approved:approved.length,approvedTotal:approved.reduce((sum,r)=>sum+r.total,0),
-        waiting:rows.filter(r=>['submitted','missing_info','pending_verification'].includes(r.status)).length,rejected:rows.filter(r=>r.status==='rejected').length};
+      const totals=list=>{const approved=list.filter(r=>r.status==='approved'||r.status==='reconciled');return {approved:approved.length,approvedTotal:approved.reduce((sum,r)=>sum+r.total,0),
+        waiting:list.filter(r=>['submitted','missing_info','pending_verification'].includes(r.status)).length,rejected:list.filter(r=>r.status==='rejected').length};};
+      // Paket 2: the same totals per legal entity; the UI never adds entities together.
+      if(!entitiesEnabled())return totals(rows);
+      const byEntity={};for(const r of rows)(byEntity[entityOf(r)]??=[]).push(r);
+      return {...totals(rows),byEntity:Object.fromEntries(Object.entries(byEntity).map(([k,list])=>[k,totals(list)]))};
     });
   }
   return {enabled,list,aggregate,create:(actor,org,value)=>mutate(actor,org,undefined,value),save:mutate};

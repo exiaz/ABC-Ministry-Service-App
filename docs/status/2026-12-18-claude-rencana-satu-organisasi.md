@@ -101,3 +101,32 @@ Setiap paket butuh persetujuan sendiri. Paket 2–4 mengubah model data, jadi ti
   - Filter daftar unit menurut sumber dana.
   - Rincian laporan per program hibah.
   - Menyalakan flag di pilot.
+
+## Sudah dikerjakan: Paket 2, keuangan per badan hukum (18 Des 2026)
+
+- **Flag:** `ABC_MSA_FINANCE_ENTITIES`, mati secara default dan tidak dinyalakan di pilot.
+- **Bentuk data:** `legalEntity` = `abc-movement` | `yayasan-abc`. Validasi ada di `backend/msa-finance-entities.mjs`.
+  - Saat flag mati, field ini ditolak.
+  - Saat flag menyala, field ini wajib pada nota (buat dan ubah) dan pada dana kas baru.
+  - Badan hukum dana kas tidak bisa diubah setelah dana dibuat.
+- **Aturan bayar:** nota hanya bisa dibayar dari dana kas dengan badan hukum yang sama. Aturan ini berlaku walau flag mati; data lama tanpa badan hukum tetap saling cocok.
+- **Laporan:** saat flag menyala, laporan organisasi bulanan memberi `byEntity` untuk nota dan kas. Data lama masuk ke "Badan hukum belum dicatat".
+  - UI laporan lalu hanya menampilkan blok per badan hukum, tanpa angka gabungan.
+  - XLSX ikut berisi blok per badan hukum, karena ekspornya membaca DOM.
+- **UI (`msa-finance.js`):**
+  - Pilihan "Badan hukum" tampil di form nota dan form dana kas hanya bila server melaporkan `legalEntities:true`.
+  - Kartu nota dan kartu dana menampilkan nama badan hukumnya.
+  - Daftar nota yang bisa dibayar dari sebuah dana kas hanya berisi nota dari badan hukum yang sama.
+- **Review Codex (read-only):** menemukan 2 defect, keduanya sudah diperbaiki.
+  - Request yang dikirim ulang setelah flag berubah kini tetap di-replay, karena validasi badan hukum dijalankan setelah pemeriksaan replay.
+  - Daftar nota untuk pembayaran kini memuat semua halaman sebelum disaring.
+- **Kontrak yang berubah:**
+  - Response daftar nota dan daftar dana kas mendapat `legalEntities` (boolean).
+  - Nota dan dana kas mendapat `legalEntity` bila diisi.
+  - Laporan nota dan kas mendapat `byEntity` bila flag menyala.
+  - Tes `msa-finance-ui` kini berjalan dengan flag menyala (old → new: flag ditambahkan, badan hukum dipilih di form).
+- **Validasi:**
+  - Check lulus untuk 357 file, dan unit 469/469 lulus.
+  - Tes emulator `msa-finance-cash` 3/3, `msa-finance-receipts` 2/2 dan `msa-org-reports` 3/3 lulus.
+  - Tes browser `msa-finance-ui` 1/1 dan `msa-reports-ui` 1/1 lulus.
+- **Belum dikerjakan:** filter daftar nota per badan hukum.

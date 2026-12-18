@@ -7,7 +7,8 @@ try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.AB
 
 // 4C Chrome evidence against the real portal admin server, 360 px and 768 px, fictional data only.
 test('4C Chrome: receipt workflow, petty cash payout and count variance across two accounts, denied state',{timeout:300000},async t=>{
-  for(const key of ['ABC_MSA_FINANCE_RECEIPTS','ABC_MSA_FINANCE_CASH']){
+  // Paket 2: the legal entity flag is on, so the forms ask for ABC Movement or Yayasan ABC (old → new: flag added).
+  for(const key of ['ABC_MSA_FINANCE_RECEIPTS','ABC_MSA_FINANCE_CASH','ABC_MSA_FINANCE_ENTITIES']){
     const prior=process.env[key];process.env[key]='1';
     t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
   }
@@ -42,6 +43,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await Promise.all([a.page.waitForURL('**/msa-finance.html'),link.first().click()]);
     await a.page.waitForSelector('[data-act=rc-add]',{timeout:30000});
     await a.page.locator('[data-act=rc-add]').click();
+    await a.page.locator('dialog #rc-entity').selectOption('abc-movement');
     await a.page.locator('dialog #rc-vendor').fill('Toko Fiktif UI');await a.page.locator('dialog #rc-cat').fill('Konsumsi');
     await a.page.locator('dialog #rc-d0').fill('Air mineral fiktif');await a.page.locator('dialog #rc-q0').fill('10');await a.page.locator('dialog #rc-p0').fill('3000');
     await a.page.locator('dialog #rc-d1').fill('Baris tanpa harga');
@@ -51,6 +53,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await a.page.locator('dialog #rc-d1').fill('');
     await a.page.locator('dialog [type=submit]').click();await a.page.locator('dialog').waitFor({state:'detached',timeout:30000});
     await waitText(a.page,/Rp\s?30\.000/);
+    assert.match(await a.page.locator('#fin-panel').innerText(),/ABC Movement/);
     assert.match(await a.page.locator('#fin-panel').innerText(),/1\s*Menunggu diperiksa/);
     await noOverflow(a.page,'receipts');
     // Checker forwards and approves.
@@ -59,7 +62,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await b.page.locator('[data-act=rc-approve]').first().click();await submit(b.page,'Sesuai kebutuhan pelayanan');await waitText(b.page,/Disetujui/);
     // Checker creates a fund and pays the receipt from it.
     await goto(b.page,'kas');
-    await b.page.locator('[data-act=fund-add]').click();await b.page.locator('dialog #fd-name').fill('Kas Kantor Fiktif');await b.page.locator('dialog #fd-open').fill('100000');await submit(b.page,'Dana awal kas kantor');
+    await b.page.locator('[data-act=fund-add]').click();await b.page.locator('dialog #fd-entity').selectOption('abc-movement');await b.page.locator('dialog #fd-name').fill('Kas Kantor Fiktif');await b.page.locator('dialog #fd-open').fill('100000');await submit(b.page,'Dana awal kas kantor');
     await waitText(b.page,/Kas Kantor Fiktif/);
     await b.page.locator('[data-act=fund-open]').first().click();await b.page.waitForSelector('#fin-h-buku');
     await b.page.locator('[data-act=cash-pay]').click();await b.page.locator('dialog #cash-rc').waitFor();await submit(b.page,'Bayar nota air mineral');

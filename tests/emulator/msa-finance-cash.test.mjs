@@ -28,13 +28,16 @@ async function fixture(t){
     return result;
   }
   // An approved receipt bought by the keeper and approved by the checker.
-  async function approvedReceipt(price){
-    const r=await request({resource:'receipts',value:{...nota(price),...meta(0)}}),path='/'+r.id;
+  async function approvedReceipt(price,extra={}){
+    const r=await request({resource:'receipts',value:{...nota(price),...extra,...meta(0)}}),path='/'+r.id;
     await request({resource:'receipts',path,value:{...meta(1),action:'forward'},as:'checker'});
     await request({resource:'receipts',path,value:{...meta(2),action:'approve'},as:'checker'});
     return r.id;
   }
-  return {raw,request,approvedReceipt};
+  // Monthly organization report (5A) as the keeper sees it.
+  const report=async query=>{const response=await f.request('/api/stage9a/organizations/'+coreOrgA+'/reports'+query,undefined,tokens.keeper),body=await response.json();
+    assert.equal(response.status,200,JSON.stringify(body));return body.report;};
+  return {raw,request,approvedReceipt,report};
 }
 
 test('4B: opening balance, replenish, receipt payout reconciles once, count variance needs a second person',async t=>{
@@ -94,4 +97,41 @@ test('4B: insufficient balance, rejected variance, isolation, races and flag gat
   process.env.ABC_MSA_FINANCE_CASH='0';
   await request({status:503});
   process.env.ABC_MSA_FINANCE_CASH='1';
+});
+
+test('Paket 2: receipts and funds carry a legal entity behind ABC_MSA_FINANCE_ENTITIES; payouts never cross entities',async t=>{
+  const {request,approvedReceipt,report}=await fixture(t);
+  const abc={legalEntity:'abc-movement'},yayasan={legalEntity:'yayasan-abc'};
+  // Flag off: the field is refused and the lists report it off.
+  await request({resource:'receipts',value:{...nota(1000),...abc,...meta(0)},status:400});
+  await request({value:{...meta(0),name:'Kas Fiktif',openingBalance:0,...abc},status:400});
+  assert.equal((await request({resource:'receipts'})).legalEntities,false);
+  const legacyValue={...meta(0),name:'Kas Lama Fiktif',openingBalance:100000},legacyFund=await request({value:legacyValue});
+  for(const key of ['ABC_MSA_FINANCE_ENTITIES','ABC_MSA_ORG_REPORTS']){
+    const prior=process.env[key];process.env[key]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
+  }
+  // A retry sent before the flag changed still replays instead of failing the new validation.
+  assert.deepEqual(await request({value:legacyValue}),legacyFund);
+  // Flag on: required on new receipts and funds, and only the two entities.
+  await request({resource:'receipts',value:{...nota(1000),...meta(0)},status:400});
+  await request({resource:'receipts',value:{...nota(1000),legalEntity:'abc',...meta(0)},status:400});
+  await request({value:{...meta(0),name:'Kas Fiktif',openingBalance:0},status:400});
+  const created={...meta(0),name:'Kas ABC Fiktif',openingBalance:200000,...abc},abcFund=await request({value:created});
+  assert.deepEqual(await request({value:created}),abcFund,'same requestId replays');
+  const yayasanFund=await request({value:{...meta(0),name:'Kas Yayasan Fiktif',openingBalance:200000,...yayasan}});
+  const funds=await request({});
+  assert.equal(funds.legalEntities,true);
+  assert.equal(funds.funds.find(x=>x.id===abcFund.id).legalEntity,'abc-movement');
+  // A receipt is paid only from a fund of the same entity; legacy funds without an entity pay no entity receipt.
+  const abcReceipt=await approvedReceipt(3000,abc);
+  await request({path:'/'+yayasanFund.id,value:{...meta(1),action:'payout',receiptId:abcReceipt},status:409});
+  await request({path:'/'+legacyFund.id,value:{...meta(1),action:'payout',receiptId:abcReceipt},status:409});
+  assert.equal((await request({path:'/'+abcFund.id,value:{...meta(1),action:'payout',receiptId:abcReceipt}})).balance,170000);
+  await approvedReceipt(1000,yayasan);
+  // The monthly report splits receipts and cash per entity.
+  const month=today().slice(0,7);
+  const split=await report('?month='+month);
+  assert.deepEqual(split.receipts.byEntity,{'abc-movement':{approved:1,approvedTotal:30000,waiting:0,rejected:0},'yayasan-abc':{approved:1,approvedTotal:10000,waiting:0,rejected:0}});
+  assert.deepEqual(split.cash.byEntity,{unrecorded:{funds:1,in:100000,out:0},'abc-movement':{funds:1,in:200000,out:30000},'yayasan-abc':{funds:1,in:200000,out:0}});
 });

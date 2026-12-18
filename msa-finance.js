@@ -9,6 +9,9 @@ const STATUS={submitted:['Diajukan','history','draft'],missing_info:['Kurang len
 const FOLLOW=[['submitted','Menunggu diperiksa'],['missingInfo','Kurang lengkap'],['pendingVerification','Menunggu persetujuan'],['approvedUnreconciled','Belum dicocokkan'],['missingProof','Nota fisik hilang']];
 const KIND={opening:'Saldo awal',replenish:'Isi ulang',payout:'Bayar nota',count:'Hitung kas (sesuai)','count-pending':'Hitung kas (ada selisih)',adjust:'Penyesuaian selisih','reject-variance':'Selisih ditolak'};
 const LINES=5;
+// Paket 2: money stays per legal entity (shown only when the server reports legalEntities).
+const ENTITY={'abc-movement':'ABC Movement','yayasan-abc':'Yayasan ABC'};
+const entityField=(id,value='')=>field('Badan hukum',id,select(id,'legalEntity',[['','Pilih badan hukum…'],...Object.entries(ENTITY)],value),'Uang ABC Movement dan Yayasan ABC dicatat terpisah.');
 let org='',tab='nota',status='',receipts=null,funds=null,fund=null,seq=0;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/finance-'+resource;
 const rupiah=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
@@ -83,7 +86,7 @@ function openSheet({title,text='',fields='',label,send}){
 // ---------- Nota ----------
 function receiptForm(r={}){
   const lines=r.lines??[],count=Math.max(LINES,lines.length);
-  return field('Penjual','rc-vendor','<input id="rc-vendor" name="vendor" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(r.vendor??'')+'">')
+  return (receipts?.legalEntities?entityField('rc-entity',r.legalEntity):'')+field('Penjual','rc-vendor','<input id="rc-vendor" name="vendor" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(r.vendor??'')+'">')
     +field('Tanggal beli','rc-date','<input id="rc-date" name="purchaseDate" class="ui-input" type="date" required max="'+today()+'" value="'+uiEsc(r.purchaseDate??today())+'">')
     +field('Kategori biaya','rc-cat','<input id="rc-cat" name="category" class="ui-input" required maxlength="60" autocomplete="off" value="'+uiEsc(r.category??'')+'">','Misalnya Konsumsi, Transportasi, Perlengkapan.')
     +'<fieldset class="fin-lines"><legend>Barang (isi minimal satu baris)</legend>'+Array.from({length:count},(_,i)=>{const l=lines[i]??{};return '<div class="fin-line">'
@@ -101,7 +104,7 @@ function receiptBody(v){
     lines.push({description:v['d'+i],quantity:Number(v['q'+i]),unitPrice:Number(v['p'+i])});
   }
   if(!lines.length)return {error:'Isi minimal satu baris barang.'};
-  return {vendor:v.vendor,purchaseDate:v.purchaseDate,category:v.category,lines,notes:v.notes,proof:v.proof};
+  return {vendor:v.vendor,purchaseDate:v.purchaseDate,category:v.category,lines,notes:v.notes,proof:v.proof,...(v.legalEntity?{legalEntity:v.legalEntity}:{})};
 }
 function receiptSheet(r){
   openSheet({title:r?'Ubah nota':'Catat nota pembelian',label:r?'Simpan perubahan':'Ajukan nota',fields:receiptForm(r??{}),
@@ -126,7 +129,7 @@ function receiptCard(r){
     pending_verification:act('rc-approve',r.id,'Setujui',true)+act('rc-reject',r.id,'Tolak'),approved:act('rc-reconcile',r.id,'Cocokkan')}[r.status]??'';
   // R7: vendor as title, then date · total · category, then status (icon + text).
   return '<li class="ui-card ptn-card fin-receipt'+(r.status==='missing_info'?' fin-receipt--fix':'')+'"><strong class="ptn-card__name">'+uiEsc(r.vendor)+'</strong>'
-    +'<span class="ptn-card__meta">'+uiEsc([dateText(r.purchaseDate),rupiah(r.total),r.category,r.lines.length+' baris',r.proof==='missing'?'nota fisik hilang':'',r.reconcileRef?'ref '+r.reconcileRef:''].filter(Boolean).join(' · '))+'</span>'
+    +'<span class="ptn-card__meta">'+uiEsc([ENTITY[r.legalEntity]??'',dateText(r.purchaseDate),rupiah(r.total),r.category,r.lines.length+' baris',r.proof==='missing'?'nota fisik hilang':'',r.reconcileRef?'ref '+r.reconcileRef:''].filter(Boolean).join(' · '))+'</span>'
     +'<span class="fin-receipt__status">'+statusBadge(r.status)+'</span>'
     +(r.status==='missing_info'?'<span class="ptn-card__meta">Pemeriksa meminta kelengkapan. Ubah nota sesuai alasan pemeriksa, lalu ajukan ulang.</span>':'')
     +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
@@ -149,7 +152,7 @@ function fundsPanel(){
   if(funds.error)return stateHtml('Kas kecil tidak dapat ditampilkan',funds.error,{alert:true,retry:true});
   const list='<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="fund-add">'+uiIcon('plus')+'Buat dana kas</button></div>'
     +(funds.rows.length?'<ul class="ptn-list">'+funds.rows.map(x=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(x.name)+'</strong>'
-      +(x.pendingCount?'<span class="ui-badge ui-badge--draft">'+uiIcon('circle-alert')+'Selisih menunggu</span>':'')+'</span><span class="ptn-card__meta">Saldo '+rupiah(x.balance)+'</span>'
+      +(x.pendingCount?'<span class="ui-badge ui-badge--draft">'+uiIcon('circle-alert')+'Selisih menunggu</span>':'')+'</span><span class="ptn-card__meta">'+uiEsc((ENTITY[x.legalEntity]?ENTITY[x.legalEntity]+' · ':'')+'Saldo ')+rupiah(x.balance)+'</span>'
       +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--gray" data-act="fund-open" data-id="'+uiEsc(x.id)+'" aria-pressed="'+(fund?.fund?.id===x.id)+'">Buka buku kas<span class="ui-sr-only"> '+uiEsc(x.name)+'</span></button></div></li>').join('')+'</ul>'
       :stateHtml('Belum ada dana kas','Buat dana kas dengan saldo awal; setiap perubahan saldo tercatat sebagai entri buku.'));
   if(!fund)return list;
@@ -170,10 +173,11 @@ async function openFund(id,mine=seq){
   fund=response.ok?data:{fund:{id},error:failText(response,data)};
 }
 async function payoutSheet(x){
-  const {response,data}=await api(base('receipts')+'?status=approved&limit=100');
-  if(!response.ok)return toast(failText(response,data));
-  const ready=data.receipts??[];
-  if(!ready.length)return toast('Belum ada nota yang disetujui dan belum dicocokkan.');
+  let approved;
+  try{approved=await all(base('receipts')+'?status=approved','receipts');}catch(error){return toast(reason(error));}
+  // Paket 2: only receipts of the fund's own legal entity (the server refuses the others); every page is read first.
+  const ready=approved.filter(r=>(r.legalEntity??null)===(x.legalEntity??null));
+  if(!ready.length)return toast(x.legalEntity?'Belum ada nota '+ENTITY[x.legalEntity]+' yang disetujui dan belum dicocokkan.':'Belum ada nota yang disetujui dan belum dicocokkan.');
   openSheet({title:'Bayar nota dari '+x.name,label:'Bayar',text:'Saldo '+rupiah(x.balance)+'. Nota yang dibayar otomatis tercatat sudah dicocokkan, sehingga tidak dapat dibayar dua kali.',
     fields:field('Nota','cash-rc',select('cash-rc','receiptId',ready.map(r=>[r.id,r.vendor+' · '+rupiah(r.total)+' · '+dateText(r.purchaseDate)]))),
     send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'payout',receiptId:v.receiptId}})});
@@ -187,8 +191,8 @@ function render(){
 }
 const reason=error=>error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':'Server tidak menjawab. Tidak ada yang berubah.';
 async function loadTab(mine=seq){
-  if(tab==='nota'){try{const extra={};const rows=await all(base('receipts'),'receipts',extra);if(mine===seq)receipts={rows,followUp:extra.followUp};}catch(error){if(mine===seq)receipts={error:reason(error),status:error.status};}}
-  else{try{const rows=await all(base('cash'),'funds');if(mine===seq)funds={rows};if(mine===seq&&fund?.fund?.id)await openFund(fund.fund.id,mine);}catch(error){if(mine===seq)funds={error:reason(error),status:error.status};}}
+  if(tab==='nota'){try{const extra={};const rows=await all(base('receipts'),'receipts',extra);if(mine===seq)receipts={rows,followUp:extra.followUp,legalEntities:extra.legalEntities===true};}catch(error){if(mine===seq)receipts={error:reason(error),status:error.status};}}
+  else{try{const extra={};const rows=await all(base('cash'),'funds',extra);if(mine===seq)funds={rows,legalEntities:extra.legalEntities===true};if(mine===seq&&fund?.fund?.id)await openFund(fund.fund.id,mine);}catch(error){if(mine===seq)funds={error:reason(error),status:error.status};}}
 }
 async function refresh(){const mine=++seq;await loadTab(mine);if(mine===seq)render();}
 async function load(){
@@ -213,8 +217,8 @@ root.addEventListener('click',async e=>{
   if(a==='rc-add')return receiptSheet(null);
   if(a==='rc-edit'){if(r)return receiptSheet(r);return;}
   if(a?.startsWith('rc-')){if(r)return receiptAction(r,a.slice(3));return;}
-  if(a==='fund-add')return openSheet({title:'Buat dana kas',label:'Buat dana',fields:field('Nama dana','fd-name','<input id="fd-name" name="name" class="ui-input" required maxlength="120" autocomplete="off">','Misalnya Kas Kantor.')+money('fd-open','openingBalance','Saldo awal',0),
-    send:(v,meta)=>({path:base('cash'),value:{...meta,expectedRevision:0,name:v.name,openingBalance:Number(v.openingBalance)}})});
+  if(a==='fund-add')return openSheet({title:'Buat dana kas',label:'Buat dana',fields:(funds?.legalEntities?entityField('fd-entity'):'')+field('Nama dana','fd-name','<input id="fd-name" name="name" class="ui-input" required maxlength="120" autocomplete="off">','Misalnya Kas Kantor.')+money('fd-open','openingBalance','Saldo awal',0),
+    send:(v,meta)=>({path:base('cash'),value:{...meta,expectedRevision:0,name:v.name,openingBalance:Number(v.openingBalance),...(v.legalEntity?{legalEntity:v.legalEntity}:{})}})});
   if(a==='fund-open'){const mine=++seq;fund={fund:{id:t.dataset.id},loading:true};render();await openFund(t.dataset.id,mine);if(mine!==seq)return;render();document.getElementById('fin-h-buku')?.focus();return;}
   if(a==='cash-replenish'){if(!x)return;return openSheet({title:'Isi ulang '+x.name,label:'Isi ulang',fields:money('cs-amt','amount','Jumlah'),send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'replenish',amount:Number(v.amount)}})});}
   if(a==='cash-count'){if(!x)return;return openSheet({title:'Hitung kas '+x.name,label:'Simpan hitungan',text:'Hitung uang fisik. Bila berbeda dari buku ('+rupiah(x.balance)+'), dana terkunci sampai orang lain memutuskan selisihnya.',fields:money('cs-n','counted','Uang terhitung',0),

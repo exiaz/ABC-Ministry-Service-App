@@ -3,6 +3,7 @@ import {fail,hash} from './msa-accounts.mjs';
 import {evaluate} from './msa-authz.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {authProvider,coreMutationInput} from './msa-core.mjs';
+import {checkEntity,entitiesEnabled,entityKey,entityOf,storedEntityValid} from './msa-finance-entities.mjs';
 
 // 4B petty cash: one append-only ledger per fund. Balance = previous balance ± amount; entries are never edited.
 // Paying an approved receipt reconciles that receipt in the same transaction, so one purchase is never counted twice.
@@ -17,7 +18,7 @@ const permissionFor={create:['finance:cash:manage'],replenish:['finance:cash:man
 const denied=()=>fail(403,'Akses kas kecil ditolak.');
 
 function storedFund(row,org,key){
-  if(row&&(row.id!==key||row.organizationId!==org||!text(row.name,1,120)||!Number.isSafeInteger(row.revision)||row.revision<1||
+  if(row&&(row.id!==key||row.organizationId!==org||!text(row.name,1,120)||!storedEntityValid(row)||!Number.isSafeInteger(row.revision)||row.revision<1||
     !countValid(row.balance)||(row.pendingCount!==null&&typeof row.pendingCount!=='object')))fail(409,'Data kas kecil tidak konsisten.');
   return row;
 }
@@ -42,12 +43,12 @@ export function createMsaFinanceCash({db,root,auth,core,assertLocal=()=>{},now=D
     if(!validId(org)||(key!==undefined&&!validId(key)))fail(400,'ID kas kecil tidak valid.');
     const action=key===undefined?'create':value?.action;
     if(key!==undefined&&(typeof action!=='string'||!Object.hasOwn(actionFields,action)))fail(400,'Tindakan kas kecil tidak valid.');
-    coreMutationInput(value,key===undefined?['name','openingBalance']:actionFields[action]);
+    coreMutationInput(value,key===undefined?['name','openingBalance','legalEntity']:actionFields[action]);
     if(action==='create'&&(value.expectedRevision!==0||!text(value.name,1,120)||!countValid(value.openingBalance)))fail(400,'Isi nama dana dan saldo awal (rupiah bulat, 0 atau lebih).');
     if(action==='replenish'&&!amountValid(value.amount))fail(400,'Jumlah pengisian harus rupiah bulat positif.');
     if(action==='payout'&&!validId(value.receiptId))fail(400,'Pilih nota yang dibayar.');
     if(action==='count'&&!countValid(value.counted))fail(400,'Jumlah uang terhitung harus rupiah bulat, 0 atau lebih.');
-    const fingerprint=hash(JSON.stringify([org,key??null,action,value.name,value.openingBalance,value.amount,value.receiptId,value.counted,value.expectedRevision,value.reason]));
+    const fingerprint=hash(JSON.stringify([org,key??null,action,value.name,value.openingBalance,value.amount,value.receiptId,value.counted,value.expectedRevision,value.reason,...entityKey(value)]));
     return db.runTransaction(async tx=>{
       const at=now(),authorize=()=>access(tx,actor,org,at,'finance:cash:read',...permissionFor[action]);
       await authorize();
@@ -59,6 +60,8 @@ export function createMsaFinanceCash({db,root,auth,core,assertLocal=()=>{},now=D
         await authorize();
         return prior.result;
       }
+      // After the replay check, so a retry still replays when the flag changed in between.
+      if(action==='create')checkEntity(value,true);
       const id=key??'fund-'+requestKey.slice(0,24);
       const ref=funds(org).doc(id);
       const old=storedFund((await tx.get(ref)).data(),org,id);
@@ -66,7 +69,7 @@ export function createMsaFinanceCash({db,root,auth,core,assertLocal=()=>{},now=D
       let next,entry=null,receiptWrite=null;
       if(action==='create'){
         if(old)fail(409,'Dana sudah ada.');
-        next={id,organizationId:org,name:value.name.trim(),balance:value.openingBalance,pendingCount:null,createdAt:at};
+        next={id,organizationId:org,name:value.name.trim(),...(value.legalEntity?{legalEntity:value.legalEntity}:{}),balance:value.openingBalance,pendingCount:null,createdAt:at};
         entry={kind:'opening',direction:'in',amount:value.openingBalance};
       }else{
         if(!old)fail(404,'Dana tidak ditemukan.');
@@ -81,6 +84,8 @@ export function createMsaFinanceCash({db,root,auth,core,assertLocal=()=>{},now=D
           if(!nota||nota.organizationId!==org||nota.id!==value.receiptId)fail(404,'Nota tidak ditemukan.');
           if(nota.status!=='approved')fail(409,'Hanya nota yang sudah disetujui dan belum dicocokkan yang dapat dibayar.');
           if(!amountValid(nota.total))fail(409,'Nota bernilai nol tidak dibayar dari kas.');
+          // Paket 2: money of one legal entity never pays a receipt of the other (checked even with the flag off).
+          if((nota.legalEntity??null)!==(old.legalEntity??null))fail(409,'Nota dan dana kas harus dari badan hukum yang sama.');
           if(nota.total>old.balance)fail(409,'Saldo kas kecil tidak mencukupi.');
           entry={kind:'payout',direction:'out',amount:nota.total,receiptId:nota.id};
           const ref=entryId(old.revision+1);
@@ -152,7 +157,7 @@ export function createMsaFinanceCash({db,root,auth,core,assertLocal=()=>{},now=D
       await access(tx,actor,org,at,'finance:cash:read');
       const nextCursor=page.size>size?docs.at(-1).id:null;
       if(fund)return {fund,entries:docs.map(doc=>doc.data()),nextCursor};
-      return {funds:docs.map(doc=>storedFund(doc.data(),org,doc.id)),nextCursor};
+      return {funds:docs.map(doc=>storedFund(doc.data(),org,doc.id)),legalEntities:entitiesEnabled(),nextCursor};
     });
   }
   // 5A: month totals for the organization report (no ledger rows or actors). Own read permission or reports:organization:read (D4).
@@ -166,15 +171,15 @@ export function createMsaFinanceCash({db,root,auth,core,assertLocal=()=>{},now=D
       // shortcut: at most 2000 funds and 2000 entries per month; add a monthly projection past that.
       const list=await tx.get(funds(org).limit(2001));
       if(list.size>2000)fail(409,'Data terlalu banyak untuk laporan satu bulan.');
-      let cashIn=0,cashOut=0,read=0;
+      let cashIn=0,cashOut=0,read=0;const byEntity={};
       for(const fund of list.docs){
-        storedFund(fund.data(),org,fund.id);
+        const row=storedFund(fund.data(),org,fund.id),bucket=byEntity[entityOf(row)]??={funds:0,in:0,out:0};bucket.funds++;
         const page=await tx.get(fund.ref.collection('entries').where('at','>=',start).where('at','<',end).limit(2001));
         read+=page.size;if(read>2000)fail(409,'Data terlalu banyak untuk laporan satu bulan.');
-        for(const doc of page.docs){const e=doc.data();if(e.amount>0){if(e.direction==='in')cashIn+=e.amount;else cashOut+=e.amount;}}
+        for(const doc of page.docs){const e=doc.data();if(e.amount>0){if(e.direction==='in'){cashIn+=e.amount;bucket.in+=e.amount;}else{cashOut+=e.amount;bucket.out+=e.amount;}}}
       }
       await check();
-      return {funds:list.size,in:cashIn,out:cashOut};
+      return {funds:list.size,in:cashIn,out:cashOut,...(entitiesEnabled()?{byEntity}:{})};
     });
   }
   return {enabled,list,aggregate,create:(actor,org,value)=>mutate(actor,org,undefined,value),save:mutate};

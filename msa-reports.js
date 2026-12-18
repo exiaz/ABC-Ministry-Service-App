@@ -16,6 +16,11 @@ const rows=list=>'<dl class="rp-list">'+list.filter(([,v])=>v!==null).map(([k,v]
 const cardHtml=(id,title,body)=>'<section class="ptn-section rp-card" aria-labelledby="rp-h-'+id+'" data-section="'+id+'"><h2 id="rp-h-'+id+'">'+uiEsc(title)+'</h2>'+body+'</section>';
 // Blank is not zero (2H-c): show how many services have no count yet.
 const served=c=>num(c.total)+(c.blank?' ('+num(c.blank)+' pelayanan belum diisi)':'');
+// Paket 2: finance per legal entity, each under its own heading; entities are never added together.
+const ENTITY={'abc-movement':'ABC Movement','yayasan-abc':'Yayasan ABC',unrecorded:'Badan hukum belum dicatat'};
+const perEntity=(byEntity,list)=>Object.entries(byEntity??{}).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>'<h3 class="rp-sub">'+uiEsc(ENTITY[k]??k)+'</h3>'+rows(list(v))).join('');
+const receiptRows=n=>[['Disetujui',num(n.approved)],['Total disetujui',rupiah(n.approvedTotal)],['Masih diproses',num(n.waiting)],['Ditolak',num(n.rejected)]];
+const cashRows=c=>[['Jumlah dana',num(c.funds)],['Uang masuk',rupiah(c.in)],['Uang keluar',rupiah(c.out)]];
 
 function sections(r,label=''){
   const out=[],card=(id,title,body)=>cardHtml(id,label?title+' · '+label:title,body);
@@ -30,10 +35,10 @@ function sections(r,label=''){
       ['Perlu ditinjau',trio(o.review)],['Koreksi',trio(o.corrections)],['Izin, sakit, cuti',trio(o.leave)]])
       +'<p class="ptn-text">Hanya jumlah; tanpa nama staf dan tanpa lokasi.</p>'));}
   if(r.receipts){const n=r.receipts;
-    out.push(card('receipts','Nota pembelian',rows([['Disetujui',num(n.approved)],['Total disetujui',rupiah(n.approvedTotal)],['Masih diproses',num(n.waiting)],['Ditolak',num(n.rejected)]])
+    out.push(card('receipts','Nota pembelian',(n.byEntity?perEntity(n.byEntity,receiptRows):rows(receiptRows(n)))
       +'<p class="ptn-text">Hanya nota yang disetujui yang dihitung sebagai pengeluaran.</p>'));}
   if(r.cash){const c=r.cash;
-    out.push(card('cash','Kas kecil',rows([['Jumlah dana',num(c.funds)],['Uang masuk',rupiah(c.in)],['Uang keluar',rupiah(c.out)]])));}
+    out.push(card('cash','Kas kecil',c.byEntity?perEntity(c.byEntity,cashRows):rows(cashRows(c))));}
   if(r.inventory){const v=r.inventory;
     const units=v.byUnit.map(u=>'<h3 class="rp-sub">'+uiEsc('Satuan '+u.unit)+'</h3>'+rows([
       ['Masuk: dibeli',num(u.received.purchased)],['Masuk: donasi',num(u.received.donated)],['Masuk: transfer',num(u.received.transferred)],['Masuk: lainnya',u.received.other?num(u.received.other):null],
