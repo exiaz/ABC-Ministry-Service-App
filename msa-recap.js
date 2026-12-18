@@ -4,8 +4,8 @@ const root=document.getElementById('partners-root');
 const NETWORK_ERROR='Server tidak menjawab. Silakan coba lagi.';
 const DENIED='Akun Anda tidak punya izin untuk melihat rekap riwayat.';
 const ALL='',NONE='__none';
-const FIELDS=[['year','Tahun','year'],['programId','Program','program'],['period','Periode','period'],['partner','Mitra','partner'],['organization','Organisasi','organization']];
-let org,data,filters={year:ALL,programId:ALL,period:ALL,partner:ALL,organization:ALL},seq=0,exporting=false;
+const FIELDS=[['year','Tahun','year'],['programId','Program','program'],['period','Periode','period'],['partner','Mitra','partner'],['organization','Organisasi','organization'],['contentType','Jenis materi','content-type']];
+let org,data,filters={year:ALL,programId:ALL,period:ALL,partner:ALL,organization:ALL,contentType:ALL},seq=0,exporting=false;
 const base=()=>'/api/stage9a/organizations/'+encodeURIComponent(org)+'/recap';
 const badge=(label,icon,style)=>`<span class="ui-badge ui-badge--${style}">${uiIcon(icon)}${label}</span>`;
 const stateHtml=(title,text='',error=false)=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}"><span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><h2 class="ui-state__title">${title}</h2>${text?`<p class="ui-state__text">${uiEsc(text)}</p>`:''}</div>`;
@@ -13,13 +13,13 @@ const loading=()=>'<div class="ui-state" role="status"><span class="ui-spinner" 
 const head=()=>`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a><div class="ptn-title"><h1>Rekap riwayat</h1><p>Riwayat pelayanan dari data MSA dan hasil impor.</p></div></header>`;
 const failText=error=>error instanceof TypeError||error.name==='TimeoutError'?NETWORK_ERROR:error.message;
 
-// Only active filters are sent; programId '' (NONE) means "tanpa program".
+// Only active filters are sent; NONE is sent as '' ("tanpa program" / jenis materi "belum dipilih").
 function query(){
   const params=new URLSearchParams();
   for(const [key] of FIELDS){
     const value=filters[key];
     if(value===ALL)continue;
-    params.set(key,key==='programId'&&value===NONE?'':value);
+    params.set(key,value===NONE?'':value);
   }
   return params.toString();
 }
@@ -48,7 +48,7 @@ function totalLine(label,total){
 }
 
 function card(row){
-  const details=[['Tema',text(row.theme)],['Cerita boneka',text(row.puppetStory)],['Jenis kegiatan',text(row.activityType)],
+  const details=[['Tema',text(row.theme)],['Cerita boneka',text(row.puppetStory)],['Jenis kegiatan',text(row.activityType)],['Jenis materi',text({kristen:'Kristen',umum:'Umum'}[row.contentType])],
     ['Tim',row.team?`${uiEsc(row.team)}${row.teamCount?` (${uiEsc(row.teamCount)})`:''}`:''],['Dokumentasi',row.documentationUrl?link(row.documentationUrl):''],
     ['Catatan',text(row.notes)],['Kontak mitra',row.partnerContact?uiEsc(row.partnerContact.name):'']].filter(([,value])=>value);
   return `<li class="recap-card"><div class="ptn-card__top"><strong>${uiEsc(row.name||'Tanpa nama')}</strong><span class="recap-badges">${badges(row)}</span></div>
@@ -85,13 +85,14 @@ function results(){
 
 function select(key,label,id,options){
   const value=filters[key];
-  const extra=key==='programId'?[[NONE,'Tanpa program']]:[];
+  const extra=key==='programId'?[[NONE,'Tanpa program']]:key==='contentType'?[[NONE,'Belum dipilih']]:[];
   return `<div class="ui-field"><label class="ui-field__label" for="recap-${id}">${label}</label><select class="ui-select" id="recap-${id}" name="${key}"><option value="">Semua</option>${[...extra,...options].map(([v,l])=>`<option value="${uiEsc(v)}"${String(v)===value?' selected':''}>${uiEsc(l)}</option>`).join('')}</select></div>`;
 }
 
 function formHtml(f){
-  const opts={year:f.years.map(v=>[String(v),v]),programId:f.programs.map(p=>[p.id,p.name]),period:f.periods.map(v=>[v,v]),partner:f.partners.map(v=>[v,v]),organization:f.organizations.map(v=>[v,v])};
-  return `<form class="recap-filters" aria-label="Filter rekap">${FIELDS.map(([key,label,id])=>select(key,label,id,opts[key])).join('')}</form>`;
+  const opts={year:f.years.map(v=>[String(v),v]),programId:f.programs.map(p=>[p.id,p.name]),period:f.periods.map(v=>[v,v]),partner:f.partners.map(v=>[v,v]),organization:f.organizations.map(v=>[v,v]),contentType:(f.contentTypes??[]).map(v=>[v,{kristen:'Kristen',umum:'Umum'}[v]??v])};
+  // Paket 4: the content type filter only exists when the server offers it (flag on).
+  return `<form class="recap-filters" aria-label="Filter rekap">${FIELDS.filter(([key])=>key!=='contentType'||f.contentTypes).map(([key,label,id])=>select(key,label,id,opts[key])).join('')}</form>`;
 }
 
 function exportBar(){

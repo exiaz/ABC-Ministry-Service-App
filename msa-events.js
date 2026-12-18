@@ -197,6 +197,8 @@ async function calendarData(path){
   // Commit the catalog only after both authorized reads succeed.
   const [catalog,data]=await Promise.all([request('/api/stage9b1/catalog'),request(path)]);
   calendarOrganizations=catalog.organizations;
+  // Paket 4: content type filter only when the server offers it (flag on).
+  $('calendar-content-wrap').hidden=!Array.isArray(catalog.contentTypes);if(!Array.isArray(catalog.contentTypes))$('calendar-content').value='*';
   fillCalendarFilters();
   return data;
 }
@@ -216,7 +218,7 @@ function renderWeek(){
 }
 function renderChips(){
   const text=id=>$(id).selectedOptions[0]?.textContent??'';
-  $('calendar-chips').innerHTML=[['calendar-org','Organisasi',''],['calendar-program','Program','*'],['calendar-status','Status','all']].map(([id,label,neutral])=>`<button type="button" class="ui-chip${$(id).selectedIndex>0?' is-selected':''}" data-chip-field="${id}" aria-expanded="${$('calendar-filter-details').open}" aria-controls="calendar-filters" aria-label="${label}: ${esc(text(id))}. Buka filter.">${$(id).selectedIndex>0?uiIcon('check'):''}${label}${$(id).selectedIndex>0?' · 1':''}${uiIcon('chevron-down')}</button>`).join('');
+  $('calendar-chips').innerHTML=[['calendar-org','Organisasi',''],['calendar-program','Program','*'],['calendar-status','Status','all'],...($('calendar-content-wrap').hidden?[]:[['calendar-content','Jenis materi','*']])].map(([id,label,neutral])=>`<button type="button" class="ui-chip${$(id).selectedIndex>0?' is-selected':''}" data-chip-field="${id}" aria-expanded="${$('calendar-filter-details').open}" aria-controls="calendar-filters" aria-label="${label}: ${esc(text(id))}. Buka filter.">${$(id).selectedIndex>0?uiIcon('check'):''}${label}${$(id).selectedIndex>0?' · 1':''}${uiIcon('chevron-down')}</button>`).join('');
 }
 function renderCalendar(){
   const groups=new Map();for(const e of calendarEvents){if(!groups.has(e.startDate))groups.set(e.startDate,[]);groups.get(e.startDate).push(e);}
@@ -227,7 +229,7 @@ function renderCalendar(){
 async function calendarList(){
   $('calendar-range').textContent=displayDate($('calendar-from').value)+' – '+displayDate($('calendar-to').value);
   calendarEvents=[];$('calendar-list').replaceChildren();renderWeek();renderChips();$('calendar-result').textContent='Memuat jadwal pelayanan…';$('calendar-detail').replaceChildren();$('calendar-detail').hidden=true;calendarCurrent=undefined;
-  const filter=new URLSearchParams({from:$('calendar-from').value,to:$('calendar-to').value,status:$('calendar-status').value});if($('calendar-org').value)filter.set('organizationId',$('calendar-org').value);if($('calendar-program').value!=='*')filter.set('programId',$('calendar-program').value);
+  const filter=new URLSearchParams({from:$('calendar-from').value,to:$('calendar-to').value,status:$('calendar-status').value});if($('calendar-org').value)filter.set('organizationId',$('calendar-org').value);if($('calendar-program').value!=='*')filter.set('programId',$('calendar-program').value);if(!$('calendar-content-wrap').hidden&&$('calendar-content').value!=='*')filter.set('contentType',$('calendar-content').value);
   try{const r=await calendarData('/api/stage9b1/calendar?'+filter);calendarEvents=r.events;renderCalendar();$('calendar-result').textContent=r.events.length?r.events.length+' pelayanan sesuai izin Anda.':'Belum ada pelayanan yang sesuai dengan tanggal, filter, dan izin Anda.';if(!r.events.length)$('calendar-list').innerHTML='<div class="ui-state"><span class="ui-state__icon">'+uiIcon('calendar')+'</span><h3 class="ui-state__title">Belum ada pelayanan</h3><p class="ui-state__text">Coba pekan lain atau ubah filter.</p>'+ (schedulingAvailable&&organizations.some(o=>o.permissions.includes('events:create'))?'<a class="ui-btn ui-btn--primary" href="#baru">'+uiIcon('plus')+'Buat pelayanan</a>':'')+'<a class="ui-btn ui-btn--text" href="#kalender" data-calendar-reset>Atur ulang filter</a></div>';note('');}catch(e){$('calendar-result').textContent='Jadwal belum dapat dimuat. Periksa filter atau coba lagi.';$('calendar-list').innerHTML='<div class="ui-state ui-state--error"><span class="ui-state__icon">'+uiIcon('circle-alert')+'</span><h3 class="ui-state__title">Jadwal belum dapat dimuat</h3><p class="ui-state__text">Periksa koneksi atau filter, lalu coba lagi.</p><button type="button" id="calendar-retry" class="ui-btn ui-btn--secondary">Coba lagi</button></div>';throw e;}
 }
 async function showCalendar(){setView('calendar-show');clearDashboard();closeForm();$('event-organization').hidden=true;$('calendar-workspace').hidden=false;await calendarList();}

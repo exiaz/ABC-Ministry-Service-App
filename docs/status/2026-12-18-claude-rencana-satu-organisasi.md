@@ -176,3 +176,27 @@ Setiap paket butuh persetujuan sendiri. Paket 2–4 mengubah model data, jadi ti
 | O2 | Menyalakan `ABC_MSA_FINANCE_ENTITIES`, `ABC_MSA_INVENTORY_FUNDING` dan `ABC_MSA_EVENT_CONTENT_TYPE` di pilot | Nyalakan ketiganya bersamaan di pilot, lalu uji manual satu bulan contoh | Menyalakan flag di pilot menunggu Ofler |
 | O3 | Filter daftar nota per badan hukum | Filter badan hukum saja, tanpa digabung dengan filter status. Kalau keduanya digabung, Firestore butuh composite index baru di produksi. | Index produksi menunggu Ofler |
 | O4 | Data lama tanpa badan hukum, sumber dana atau jenis materi | Biarkan "belum dicatat" dan isi lewat edit, tanpa migrasi otomatis | Migrasi data menunggu Ofler |
+
+### Paket 4c — filter jenis materi di kalender dan rekap (18 Des 2026, malam)
+
+- **Celah yang ditutup:** rencana Paket 4 meminta filter jenis materi di kalender, rekap dan laporan. Sebelumnya yang sudah ada baru filter di daftar Kelola dan rincian di laporan.
+- **Rekap riwayat:** `GET …/recap?contentType=kristen|umum|` (kosong = belum dipilih, termasuk baris impor). `filters.contentTypes` hanya ada bila flag menyala. Filter ini juga berlaku untuk ekspor XLSX. Format kolom workbook standar (2H) tidak diubah.
+  - UI `msa-recap.js`: pilihan "Jenis materi" di form filter dan baris "Jenis materi" di detail kartu.
+- **Kalender (9B1):** `GET /api/stage9b1/calendar?contentType=…`. Catalog memberi `contentTypes` bila flag menyala.
+  - Filter dijalankan di memori pada baris yang sudah dibaca, bukan sebagai `where` Firestore. Query `where` pada field ini butuh composite index produksi baru, dan index produksi menunggu Ofler.
+  - Batas 200 pelayanan tetap dihitung sebelum filter.
+  - UI: pilihan "Jenis materi" di sheet filter kalender, ditambah chip filternya.
+- **Saat flag mati:** semua filter `contentType` ditolak (400), dan catalog serta rekap tidak memuat `contentTypes`.
+- **Tes baru:**
+  - `msa-event-content-type` naik menjadi 4 tes (ditambah tes kalender).
+  - `msa-recap.test` mendapat assert filter dengan flag menyala dan mati.
+  - Unit `tests/msa-calendar.test.mjs` mendapat tes `calendarFilter`.
+- **Validasi:**
+  - Check lulus untuk 358 file. Unit 469/469 lulus, dan `msa-calendar` 4/4 setelah tes baru.
+  - Tes emulator `msa-event-content-type` 4/4, `msa-recap` 1/1 dan `msa-stage9b1` 11/11 lulus.
+  - Tes browser `msa-stage9b1-ui` 2/2, `msa-stage9b2-ui` 1/1, `msa-event-groups-ui` 1/1 dan `msa-recap-ui` 1/1 lulus.
+- **Review:** tanpa Codex, karena perubahan ini hanya filter baca tanpa jalur tulis, dan kuota dua review untuk Paket 4 sudah terpakai. Diff dibaca sendiri oleh orkestrator.
+
+### Spesifikasi laporan aktivitas organisasi (SPEC-5A)
+
+- `docs/msa-plan/SPEC-5A-laporan-aktivitas-DRAF.md`: status diperbarui menjadi "BUILT behind flags, test scope only", ditambah §13 (satu organisasi, `byEntity`, `byContentType`, `funding`, mode Gabungan, privasi). Commit `ea39516`.

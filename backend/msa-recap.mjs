@@ -20,11 +20,13 @@ const text=(v,max)=>typeof v==='string'&&v.length<=max&&!/[\p{Cc}\p{Cf}\p{Cs}]/u
 const safe=v=>v===null||v===undefined?'':typeof v==='number'?v:/^\s*[=+\-@]/u.test(String(v))?"'"+v:String(v);
 const bad=()=>fail(400,'Filter rekap tidak valid.');
 function parseFilter(filter){
-  if(!filter||typeof filter!=='object'||Array.isArray(filter)||Object.keys(filter).some(k=>!['year','programId','period','partner','organization'].includes(k)||typeof filter[k]!=='string'))bad();
-  const {year,programId,period,partner,organization}=filter;
+  if(!filter||typeof filter!=='object'||Array.isArray(filter)||Object.keys(filter).some(k=>!['year','programId','period','partner','organization','contentType'].includes(k)||typeof filter[k]!=='string'))bad();
+  const {year,programId,period,partner,organization,contentType}=filter;
+  // Paket 4: '' means no content type recorded; only while ABC_MSA_EVENT_CONTENT_TYPE is on.
+  if(contentType!==undefined&&(!contentTypesOn()||!['',...CONTENT_TYPES].includes(contentType)))bad();
   if(year!==undefined&&!/^\d{4}$/.test(year)||programId!==undefined&&programId!==''&&!id(programId))bad();
   if(period!==undefined&&!text(period,100)||partner!==undefined&&!text(partner,120)||organization!==undefined&&!text(organization,120))bad();
-  return {year:year===undefined?undefined:Number(year),programId,period:period===undefined?undefined:norm(period),partner:partner===undefined?undefined:norm(partner),organization:organization===undefined?undefined:norm(organization)};
+  return {year:year===undefined?undefined:Number(year),programId,period:period===undefined?undefined:norm(period),partner:partner===undefined?undefined:norm(partner),organization:organization===undefined?undefined:norm(organization),contentType};
 }
 const distinct=values=>[...new Set(values.filter(v=>typeof v==='string'&&v))].sort((a,b)=>a.localeCompare(b,'id'));
 function total(rows,key){
@@ -86,7 +88,7 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
   }
   function apply(rows,f){
     return rows.filter(r=>(f.year===undefined||r.year===f.year)&&(f.programId===undefined||r.programId===(f.programId||null))
-      &&(f.period===undefined||norm(r.period)===f.period)&&(f.partner===undefined||norm(r.partner)===f.partner)&&(f.organization===undefined||norm(r.organization)===f.organization));
+      &&(f.period===undefined||norm(r.period)===f.period)&&(f.partner===undefined||norm(r.partner)===f.partner)&&(f.organization===undefined||norm(r.organization)===f.organization)&&(f.contentType===undefined||(r.contentType??'')===f.contentType));
   }
   // Internal columns (programId, workbookUrl, timeNotes, sessionId) feed filters and the XLSX only.
   const publicRow=({programId,workbookUrl,timeNotes,sessionId,...r})=>r;
@@ -98,7 +100,7 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
       return {rows:shown,contacts,filters:{
         years:[...new Set(rows.map(r=>r.year).filter(Number.isInteger))].sort((a,b)=>a-b),
         programs:[...new Set(rows.map(r=>r.programId).filter(Boolean))].map(pid=>({id:pid,name:programs.get(pid)??rows.find(r=>r.programId===pid)?.program??pid})).sort((a,b)=>a.name.localeCompare(b.name,'id')),
-        periods:distinct(rows.map(r=>r.period)),partners:distinct(rows.map(r=>r.partner)),organizations:distinct(rows.map(r=>r.organization))}};
+        periods:distinct(rows.map(r=>r.period)),partners:distinct(rows.map(r=>r.partner)),organizations:distinct(rows.map(r=>r.organization)),...(contentTypesOn()?{contentTypes:[...CONTENT_TYPES]}:{})}};
     });
   }
   // 5A: month counts for the organization report; never rows, names or contacts. Readers see their event read scope;

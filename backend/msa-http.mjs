@@ -116,7 +116,7 @@ export async function msaRoute({req,url,authorization,local,adminAuthentication,
     const c=a1.calendar;
     if(path==='/api/stage9b1/catalog'&&req.method==='GET'&&!url.search){send(200,await c.catalog(actor));return true;}
     if(path==='/api/stage9b1/calendar'&&req.method==='GET'){
-      if([...url.searchParams.keys()].some(k=>!['organizationId','programId','from','to','status'].includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Filter tidak valid.');send(200,await c.agenda(actor,Object.fromEntries(url.searchParams)));return true;
+      if([...url.searchParams.keys()].some(k=>!['organizationId','programId','from','to','status','contentType'].includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Filter tidak valid.');send(200,await c.agenda(actor,Object.fromEntries(url.searchParams)));return true;
     }
     if(url.search)fail(400,'Parameter tidak diizinkan.');
     const match=/^\/api\/stage9b1\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/events\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})(?:\/(publish|cancel|export))?$/.exec(path);

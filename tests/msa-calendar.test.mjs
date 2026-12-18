@@ -16,3 +16,14 @@ test('Stage 9B.1 calendar rejects unbounded/invalid ranges, status/scope injecti
 test('Stage 9B.1 checkpoint already covers lifecycle metadata, immutable history and revoked publish grants without restore',()=>{
   const checkpoint=t=>migrationCheckpoint(t,[],hash('fictional-history')),before=checkpoint({msaServiceEvents:[{id:'e',status:'draft',revision:1}],msaEventGrants:[{id:'g',permissions:['events:publish'],status:'active'}]}),after=checkpoint({msaServiceEvents:[{id:'e',status:'published',publishedAt:123,revision:2}],msaEventGrants:[{id:'g',permissions:['events:publish'],status:'revoked'}]});assert.notEqual(before.securityDigest,after.securityDigest);assert.equal(compareMigrationCheckpoints(after,before,{snapshotSealed:true,expectedMappingVerified:true}).verdict,'NO-GO');
 });
+
+test('Paket 4: calendarFilter accepts contentType only while ABC_MSA_EVENT_CONTENT_TYPE is on',()=>{
+  const prior=process.env.ABC_MSA_EVENT_CONTENT_TYPE,v={from:'2026-11-01',to:'2026-11-30'};
+  try{
+    delete process.env.ABC_MSA_EVENT_CONTENT_TYPE;
+    assert.throws(()=>calendarFilter({...v,contentType:'kristen'}),{status:400});
+    process.env.ABC_MSA_EVENT_CONTENT_TYPE='1';
+    for(const contentType of ['kristen','umum',''])assert.equal(calendarFilter({...v,contentType}).contentType,contentType);
+    for(const contentType of ['Kristen','lainnya',null,1])assert.throws(()=>calendarFilter({...v,contentType}),{status:400});
+  }finally{if(prior===undefined)delete process.env.ABC_MSA_EVENT_CONTENT_TYPE;else process.env.ABC_MSA_EVENT_CONTENT_TYPE=prior;}
+});

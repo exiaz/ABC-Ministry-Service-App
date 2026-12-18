@@ -49,3 +49,19 @@ test('Paket 4 series: content type is copied to every occurrence when on, refuse
   assert.equal((await f.preview(f.schedule({contentType:'umum'}))).status,400);
   assert.equal((await f.preview(f.schedule())).status,200);
 });
+
+test('Paket 4 calendar: content type filter in memory, catalog flag, refused when off',async t=>{
+  const {calendarFixture}=await import('./msa-stage9b1-fixture.mjs');
+  flag(t,true);
+  const f=await calendarFixture(t);
+  assert.deepEqual((await json(await f.request('/api/stage9b1/catalog'))).contentTypes,['kristen','umum']);
+  for(const [id,patch] of [['test-cal-k',{contentType:'kristen'}],['test-cal-u',{contentType:'umum',startDate:'2026-11-04'}],['test-cal-n',{startDate:'2026-11-05'}]])assert.equal((await f.save(id,patch)).status,200);
+  const ids=async patch=>(await json(await f.agenda({status:'all',...patch}))).events.map(e=>e.id);
+  assert.deepEqual(await ids({}),['test-cal-k','test-cal-u','test-cal-n']);
+  assert.deepEqual(await ids({contentType:'umum'}),['test-cal-u']);
+  assert.deepEqual(await ids({contentType:''}),['test-cal-n']);
+  assert.equal((await f.agenda({contentType:'x'})).status,400);
+  delete process.env.ABC_MSA_EVENT_CONTENT_TYPE;
+  assert.equal((await f.agenda({contentType:'kristen'})).status,400);
+  assert.equal((await json(await f.request('/api/stage9b1/catalog'))).contentTypes,undefined);
+});

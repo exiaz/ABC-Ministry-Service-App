@@ -64,6 +64,17 @@ test('2H-c HTTP: recap list, filters, XLSX export without contacts, scopes, port
   assert.equal((await get('/recap?year=abc',tok.reader)).status,400);
   assert.equal((await get('/recap?bogus=1',tok.reader)).status,400);
   assert.equal((await f.request(base(coreOrgA)+'/recap',{},tok.reader)).status,405);
+  // Paket 4: contentType filter only with ABC_MSA_EVENT_CONTENT_TYPE; '' = not recorded (imported rows too).
+  assert.equal((await get('/recap?contentType=kristen',tok.reader)).status,400);
+  await f.root.collection('msaServiceEvents').doc('live-a').update({contentType:'kristen'});
+  process.env.ABC_MSA_EVENT_CONTENT_TYPE='1';
+  try{
+    const k=await (await get('/recap?contentType=kristen',tok.reader)).json();
+    assert.deepEqual(k.rows.map(r=>[r.name,r.contentType]),[['Live Satu','kristen']]);assert.deepEqual(k.filters.contentTypes,['kristen','umum']);
+    assert.equal((await (await get('/recap?contentType=',tok.reader)).json()).rows.length,3);
+    assert.equal((await get('/recap?contentType=lainnya',tok.reader)).status,400);
+  }finally{delete process.env.ABC_MSA_EVENT_CONTENT_TYPE;}
+  assert.equal((await (await get('/recap',tok.reader)).json()).filters.contentTypes,undefined);
 
   // Export: xlsx, filename, header, column H blank, contact absent.
   const ex=await get('/recap/export',tok.reader);assert.equal(ex.status,200);

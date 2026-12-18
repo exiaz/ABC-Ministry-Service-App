@@ -1,14 +1,16 @@
 import {randomUUID} from 'node:crypto';
 import {hash,fail} from './msa-accounts.mjs';
 import {coreMutationInput} from './msa-core.mjs';
-import {eventDate,eventInput,picName} from './msa-events.mjs';
+import {CONTENT_TYPES,contentTypesOn,eventDate,eventInput,picName} from './msa-events.mjs';
 import {manualCalendarExport} from './msa-calendar-export.mjs';
 
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
 const denied=()=>fail(403,'Pelayanan atau izin kalender belum diizinkan.');
 const readActions=['events:read','events:calendar:read'];
 export function calendarFilter(value){
-  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['organizationId','programId','from','to','status'].includes(k))||value.organizationId!==undefined&&!id(value.organizationId)||value.programId!==undefined&&value.programId!==''&&!id(value.programId)||value.status!==undefined&&!['all','draft','published','cancelled'].includes(value.status))fail(400,'Filter kalender tidak valid.');
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['organizationId','programId','from','to','status','contentType'].includes(k))||value.organizationId!==undefined&&!id(value.organizationId)||value.programId!==undefined&&value.programId!==''&&!id(value.programId)||value.status!==undefined&&!['all','draft','published','cancelled'].includes(value.status)
+    // Paket 4: '' = no content type recorded; only while ABC_MSA_EVENT_CONTENT_TYPE is on.
+    ||value.contentType!==undefined&&(!contentTypesOn()||!['',...CONTENT_TYPES].includes(value.contentType)))fail(400,'Filter kalender tidak valid.');
   eventDate(value.from);eventDate(value.to);const days=(Date.parse(value.to)-Date.parse(value.from))/86400000;if(days<0||days>92)fail(400,'Pilih rentang kalender maksimal 93 hari.');return {...value,status:value.status??'published'};
 }
 export function publicationTransition(status,operation){
@@ -27,7 +29,7 @@ export function createMsaCalendar({db,root,core,events,now=Date.now}){
   return {
     enabled,
     authority:{candidates,catalogRows},
-    async catalog(actor){const source=await candidates(actor);return db.runTransaction(async tx=>{enabled();const organizations=await catalogRows(tx,actor,source);if(!await actor.check())denied();enabled();return {organizations,policy:'provisional-fictional',limit:200,maxDays:93};});},
+    async catalog(actor){const source=await candidates(actor);return db.runTransaction(async tx=>{enabled();const organizations=await catalogRows(tx,actor,source);if(!await actor.check())denied();enabled();return {organizations,policy:'provisional-fictional',limit:200,maxDays:93,...(contentTypesOn()?{contentTypes:[...CONTENT_TYPES]}:{})};});},
     async agenda(actor,value){
       enabled();const filter=calendarFilter(value),source=await candidates(actor);return db.runTransaction(async tx=>{
         const organizations=await catalogRows(tx,actor,source);let selected=organizations;if(filter.organizationId){selected=organizations.filter(o=>o.id===filter.organizationId);if(!selected.length)denied();}
@@ -39,6 +41,8 @@ export function createMsaCalendar({db,root,core,events,now=Date.now}){
           let query=col('msaServiceEvents').where('organizationId','==',org.id).where('status','in',statuses).where('startDate','>=',filter.from).where('startDate','<=',filter.to);
           if(filter.programId!==undefined)query=query.where('programId','==',filter.programId||null);
           let rows;try{rows=await bounded(tx,query);}catch(e){if(e.status===409)fail(409,'Kalender melebihi 200 pelayanan. Sempitkan rentang tanggal atau pilih satu organisasi.');throw e;}
+          // Filtered in memory, not in the query: a Firestore where on contentType would need a new composite index.
+          if(filter.contentType!==undefined)rows=rows.filter(r=>(r.contentType??'')===filter.contentType);
           for(const row of rows)if(!names.has(row.picMembershipId))names.set(row.picMembershipId,await picName(tx,root,row.picMembershipId));
           for(const row of rows)result.push({...view(row),organizationName:org.name,programName:row.programId===null?null:org.programs.find(p=>p.id===row.programId)?.name??'Program perlu ditinjau',picLabel:names.get(row.picMembershipId)});
           if(result.length>200)fail(409,'Kalender melebihi 200 pelayanan. Sempitkan rentang tanggal atau pilih satu organisasi.');
