@@ -1,6 +1,6 @@
 # Specification 5A: organization activity report (DRAFT)
 
-Date: 16 December 2026 · Status: **DRAFT / NOT IMPLEMENTED**. Implementation waits for the user's answers to the decisions in §7 (P8).
+Date: 16 December 2026 · Status (updated 18 December 2026): **BUILT behind flags, test scope only** (`test-*` namespace, `ABC_MSA_ORG_REPORTS` off by default). §1–§7 are the original draft; §8–§13 describe what was built. The file name keeps `DRAF` so existing links stay valid.
 
 Sources: `docs/msa-plan/BRIEF.md` §7 (Supervisor/Manager "Organizational activity reports"; Leader/Advisor "Service statistics", "Volunteer participation", "Operational summary", "Approved financial reporting"), §2 ("Consolidated reporting for authorized leadership"), office attendance "Monthly reports", inventory "Monthly donation and usage reports".
 
@@ -124,3 +124,16 @@ Shortcut for the first version: each section reads at most 2000 source rows for 
   - Added together: services (counts, children/adults, per program by name) and inventory (per unit; different units are never added).
   - Per organization: receipts and cash (separate legal entities, so money is never added across organizations), volunteers and office attendance (one person can serve in both, so distinct counts do not add).
 - **D5, decision: now.** "Unduh XLSX" builds the workbook in the browser from the rows on screen (`buildWorkbook` from `xlsx.js`, now served as a static file; no new dependency and no new endpoint). Same permission as the report, nothing extra is fetched. Numbers are numeric cells; mixed values stay text.
+
+## 13. Single organization and new breakdowns (user decision 18 December 2026)
+
+Source: [rencana satu organisasi](../status/2026-12-18-claude-rencana-satu-organisasi.md). The office works as one organization: services, inventory and staff are shared. Money stays separate per legal entity (ABC Movement, Yayasan ABC).
+
+- **One organization in the pilot.** The D1 combined view (§12) appears only when an account lists two or more organizations. With one organization it is not shown. D1 stays in the code for data that still has two organizations; mapping two organizations into one is a data migration and waits for the user (decision O4).
+- **Finance per legal entity** (Paket 2, flag `ABC_MSA_FINANCE_ENTITIES`, off). When the flag is on, `receipts` and `cash` carry `byEntity:{'abc-movement'|'yayasan-abc'|'unrecorded':{...}}` with the same counts as the section totals. The page then shows one block per legal entity and no sum across entities. Rows from before the flag count as `unrecorded` ("Badan hukum belum dicatat").
+- **Services per content type** (Paket 4, flag `ABC_MSA_EVENT_CONTENT_TYPE`, off). When the flag is on, `services` carries `byContentType:{kristen,umum,unrecorded}` (service counts; keys with 0 are left out). Imported rows and services without a content type count as `unrecorded` ("Belum dipilih").
+- **Purchases per funding source** (Paket 3, flag `ABC_MSA_INVENTORY_FUNDING`, off). When the flag is on, `inventory.byUnit[].funding:{hibah,operasional,donasi,unrecorded}` gives the purchased quantity per funding source.
+- **Combined view and XLSX.** `plus()` in `msa-reports.js` adds nested objects key by key, so `byContentType` and `funding` add up across organizations like the other counts. `byEntity` belongs to the finance sections, which are never added across organizations. The XLSX export reads the rows on screen, so the new blocks are in the file too.
+- **Privacy.** The new fields are fixed enum keys with counts or quantities. They hold no names, vendors, grant documents or people.
+- **Turning on in the pilot** waits for the user (decision O2). Recommendation: turn on the three flags together, then check one sample month by hand.
+- **Tests:** `msa-finance-cash` (`byEntity` for receipts and cash), `msa-org-reports` (`byContentType` with the flag on, absent with the flag off), `msa-inventory-stock` (`funding` per unit).
