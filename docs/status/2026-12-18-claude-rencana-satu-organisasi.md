@@ -246,4 +246,4 @@ Lingkup audit: authorization dan data integrity Paket 2, 3 dan 4. Pemeriksaannya
 - Pekerjaan berikutnya yang tidak terblokir:
   - Chip jenis materi di kartu, setelah dicek dengan desain kartu.
   - Rincian laporan inventaris per program hibah (alternatif O6 tanpa index).
-  - Tes replay nota lintas flag, yang disebut Codex belum dites secara eksplisit.
+- Sudah ditambahkan setelah titik ini: tes replay nota lintas flag. Nota yang dikirim saat flag mati tetap di-replay setelah flag menyala, lalu muncul di laporan sebagai `unrecorded` dengan status menunggu. `msa-finance-cash` lulus 3/3.

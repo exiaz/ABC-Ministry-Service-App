@@ -107,12 +107,14 @@ test('Paket 2: receipts and funds carry a legal entity behind ABC_MSA_FINANCE_EN
   await request({value:{...meta(0),name:'Kas Fiktif',openingBalance:0,...abc},status:400});
   assert.equal((await request({resource:'receipts'})).legalEntities,false);
   const legacyValue={...meta(0),name:'Kas Lama Fiktif',openingBalance:100000},legacyFund=await request({value:legacyValue});
+  const legacyNota={...nota(700),...meta(0)},legacyReceipt=await request({resource:'receipts',value:legacyNota});
   for(const key of ['ABC_MSA_FINANCE_ENTITIES','ABC_MSA_ORG_REPORTS']){
     const prior=process.env[key];process.env[key]='1';
     t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
   }
   // A retry sent before the flag changed still replays instead of failing the new validation.
   assert.deepEqual(await request({value:legacyValue}),legacyFund);
+  assert.deepEqual(await request({resource:'receipts',value:legacyNota}),legacyReceipt,'receipt retry replays across the flag');
   // Flag on: required on new receipts and funds, and only the two entities.
   await request({resource:'receipts',value:{...nota(1000),...meta(0)},status:400});
   await request({resource:'receipts',value:{...nota(1000),legalEntity:'abc',...meta(0)},status:400});
@@ -132,7 +134,8 @@ test('Paket 2: receipts and funds carry a legal entity behind ABC_MSA_FINANCE_EN
   // The monthly report splits receipts and cash per entity.
   const month=today().slice(0,7);
   const split=await report('?month='+month);
-  assert.deepEqual(split.receipts.byEntity,{'abc-movement':{approved:1,approvedTotal:30000,waiting:0,rejected:0},'yayasan-abc':{approved:1,approvedTotal:10000,waiting:0,rejected:0}});
+  // The receipt from before the flag is still waiting and counts as unrecorded.
+  assert.deepEqual(split.receipts.byEntity,{unrecorded:{approved:0,approvedTotal:0,waiting:1,rejected:0},'abc-movement':{approved:1,approvedTotal:30000,waiting:0,rejected:0},'yayasan-abc':{approved:1,approvedTotal:10000,waiting:0,rejected:0}});
   assert.deepEqual(split.cash.byEntity,{unrecorded:{funds:1,in:100000,out:0},'abc-movement':{funds:1,in:200000,out:30000},'yayasan-abc':{funds:1,in:200000,out:0}});
   // A receipt submitted before the flag cannot be approved without an entity (it could never be paid);
   // the purchaser adds the entity after a request for information, then approval and payout work.
