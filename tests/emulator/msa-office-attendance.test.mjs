@@ -148,6 +148,11 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   await call({who:'staffA',path:'/'+leave.id,value:{...meta(1),action:'check-out',...inside},status:409});
   assert.equal((await call({who:'supervisor',path:'/'+leave.id,value:{...meta(1,'Surat dokter menyusul'),action:'review',outcome:'accepted'}})).status,'accepted');
 
+  // Overlapping sites: a small site is nearer but its radius misses the point; the main site's radius holds it.
+  await call({resource:'sites',who:'supervisor',value:{...meta(0),name:'Kantor Fiktif Kecil',latitude:-6.2018,longitude:106.8166,radiusM:50,status:'active'}});
+  const overlap=await checkIn('manager',{latitude:-6.2010,longitude:106.8166,accuracyM:15});
+  assert.equal((await call({who:'manager',path:'?recordId='+overlap.id})).record.checkIn.siteId,site.id);
+
   await call({org:coreOrgB,value:{...meta(0,'Izin fiktif'),action:'leave',date:day,leaveType:'izin'},status:409});
   await call({who:'staffB',org:coreOrgB,status:403});
   await call({who:'staffB',org:coreOrgB,value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...inside},status:403});

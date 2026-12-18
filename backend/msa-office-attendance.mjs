@@ -132,7 +132,9 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
     if(!point)fail(422,'Lokasi perangkat diperlukan untuk absen. Izinkan lokasi, lalu coba lagi.');
     // shortcut: reads at most 20 active sites per check-in; page or index by region if an organization has more offices.
     const active=(await tx.get(sites(org).where('status','==','active').limit(20))).docs.map(doc=>doc.data());
-    const nearest=active.map(site=>({site,distance:distanceM(point,site)})).sort((a,b)=>a.distance-b.distance)[0];
+    const ranked=active.map(site=>({site,distance:distanceM(point,site)})).sort((a,b)=>a.distance-b.distance);
+    // Sites may overlap with different radii: take the nearest site whose radius holds the point, else the nearest for the message.
+    const nearest=ranked.find(row=>row.distance<=row.site.radiusM)??ranked[0];
     if(!nearest)fail(422,'Titik kantor belum diatur. Hubungi supervisor.');
     if(point.accuracyM>OFFICE_POLICY.maxAccuracyM)
       fail(422,'Akurasi lokasi terlalu rendah (± '+Math.round(point.accuracyM)+' m). Nyalakan GPS atau pindah ke dekat jendela, lalu coba lagi.');
@@ -146,9 +148,9 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
   // Known false positive: desktop Wi-Fi geolocation can repeat the same coordinates; reviewers decide.
   async function mockReasons(tx,org,point,from){
     const reasons=[];
-    // shortcut: two equality reads of at most 5 rows each; enough to detect a repeat, not to count them.
-    const repeats=await Promise.all(['checkIn','checkOut'].map(step=>tx.get(raws(org).where(step+'.lat','==',point.lat).limit(5))
-      .then(page=>page.docs.some(doc=>doc.data()[step]?.lng===point.lng))));
+    // shortcut: rows past retention but not yet removed by TTL still count; acceptable, the TTL lag is at most about a day.
+    const repeats=await Promise.all(['checkIn','checkOut'].map(step=>tx.get(raws(org).where(step+'.lat','==',point.lat).where(step+'.lng','==',point.lng).limit(1))
+      .then(page=>!page.empty)));
     if(repeats.some(Boolean))reasons.push('repeated-coordinates');
     if(point.accuracyM<=OFFICE_POLICY.mockAccuracyM)reasons.push('perfect-accuracy');
     if(from?.lat!==undefined&&distanceM(point,from)/Math.max(1,(now()-from.at)/1000)>OFFICE_POLICY.maxSpeedMps)reasons.push('impossible-travel');
