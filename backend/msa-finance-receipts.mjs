@@ -92,6 +92,10 @@ export function createMsaFinanceReceipts({db,root,auth,core,assertLocal=()=>{},n
         if(!transitions[action][0].includes(old.status))fail(409,'Tindakan tidak sesuai dengan status nota.');
         if(action==='edit'&&old.purchaserUid!==actor.uid)fail(403,'Hanya pembeli yang dapat mengubah nota.');
         if((action==='approve'||action==='reject')&&old.purchaserUid===actor.uid)fail(403,'Penyetuju harus berbeda dari pembeli.');
+        // An approved receipt cannot be edited, and new funds carry a legal entity: approving one without it would leave it unpayable.
+        // Forward stops first (the reviewer can still request information); approve is the backstop for receipts forwarded before the flag.
+        if(action==='forward'&&entitiesEnabled()&&!old.legalEntity)fail(409,'Nota belum punya badan hukum. Minta kelengkapan data agar pembeli memilih badan hukum.');
+        if(action==='approve'&&entitiesEnabled()&&!old.legalEntity)fail(409,'Nota belum punya badan hukum. Tolak nota ini agar pembeli mengajukan ulang dengan badan hukum.');
       }
       if(action==='create'||action==='edit'){
         const clean=receiptFields(value,jakartaDate(at));

@@ -134,4 +134,23 @@ test('Paket 2: receipts and funds carry a legal entity behind ABC_MSA_FINANCE_EN
   const split=await report('?month='+month);
   assert.deepEqual(split.receipts.byEntity,{'abc-movement':{approved:1,approvedTotal:30000,waiting:0,rejected:0},'yayasan-abc':{approved:1,approvedTotal:10000,waiting:0,rejected:0}});
   assert.deepEqual(split.cash.byEntity,{unrecorded:{funds:1,in:100000,out:0},'abc-movement':{funds:1,in:200000,out:30000},'yayasan-abc':{funds:1,in:200000,out:0}});
+  // A receipt submitted before the flag cannot be approved without an entity (it could never be paid);
+  // the purchaser adds the entity after a request for information, then approval and payout work.
+  delete process.env.ABC_MSA_FINANCE_ENTITIES;
+  const old=await request({resource:'receipts',value:{...nota(500),...meta(0)}}),path='/'+old.id;
+  process.env.ABC_MSA_FINANCE_ENTITIES='1';
+  await request({resource:'receipts',path,value:{...meta(1),action:'forward'},as:'checker',status:409});
+  await request({resource:'receipts',path,value:{...meta(1),action:'request-info'},as:'checker'});
+  await request({resource:'receipts',path,value:{...meta(2),action:'edit',...nota(500)},status:400});
+  await request({resource:'receipts',path,value:{...meta(2),action:'edit',...nota(500),...abc}});
+  await request({resource:'receipts',path,value:{...meta(3),action:'forward'},as:'checker'});
+  await request({resource:'receipts',path,value:{...meta(4),action:'approve'},as:'checker'});
+  assert.equal((await request({path:'/'+abcFund.id,value:{...meta(2),action:'payout',receiptId:old.id}})).balance,165000);
+  // Backstop: a receipt forwarded before the flag cannot be approved without an entity.
+  delete process.env.ABC_MSA_FINANCE_ENTITIES;
+  const late=await request({resource:'receipts',value:{...nota(200),...meta(0)}});
+  await request({resource:'receipts',path:'/'+late.id,value:{...meta(1),action:'forward'},as:'checker'});
+  process.env.ABC_MSA_FINANCE_ENTITIES='1';
+  await request({resource:'receipts',path:'/'+late.id,value:{...meta(2),action:'approve'},as:'checker',status:409});
+  assert.equal((await request({resource:'receipts',path:'/'+late.id,value:{...meta(2),action:'reject'},as:'checker'})).status,'rejected');
 });

@@ -200,3 +200,30 @@ Setiap paket butuh persetujuan sendiri. Paket 2–4 mengubah model data, jadi ti
 ### Spesifikasi laporan aktivitas organisasi (SPEC-5A)
 
 - `docs/msa-plan/SPEC-5A-laporan-aktivitas-DRAF.md`: status diperbarui menjadi "BUILT behind flags, test scope only", ditambah §13 (satu organisasi, `byEntity`, `byContentType`, `funding`, mode Gabungan, privasi). Commit `ea39516`.
+
+## Audit hardening paket baru (18 Des 2026, malam)
+
+Lingkup audit: authorization dan data integrity Paket 2, 3 dan 4. Pemeriksaannya meliputi transisi status, pengecekan flag, replay idempotency, proyeksi field ke peran baca, dan kebutuhan index.
+
+- **Temuan 1 (diperbaiki): nota lama bisa terjebak tidak terbayar.**
+  - Masalah: saat `ABC_MSA_FINANCE_ENTITIES` menyala, nota tanpa badan hukum masih bisa diteruskan dan disetujui. Nota yang sudah disetujui tidak bisa diedit, dan dana kas baru wajib punya badan hukum. Akibatnya nota itu hanya bisa dibayar dari dana lama tanpa badan hukum.
+  - Perbaikan: saat flag menyala, `forward` dan `approve` menolak nota tanpa badan hukum (409). Peninjau meminta kelengkapan data, lalu pembeli mengedit nota dan memilih badan hukum. Nota yang sudah `pending_verification` sebelum flag menyala masih bisa ditolak.
+  - Tes: `msa-finance-cash` Paket 2 sekarang mencakup jalur pemulihan (request-info → edit dengan badan hukum → forward → approve → payout) dan pengaman di approve plus reject.
+  - Review Codex: tidak ada bug.
+- **Temuan 2 (diperiksa, aman):**
+  - Badan hukum nota tidak bisa diubah setelah disetujui, karena edit hanya berlaku di `submitted`/`missing_info`.
+  - Badan hukum dana kas hanya diterima saat dana dibuat.
+  - Field enum baru (`contentType`, `funding`, `legalEntity`) tidak memuat data pribadi.
+  - Laporan untuk Pemimpin tetap berupa hitungan saja.
+- **Temuan 3 (dicatat, butuh keputusan): filter unit menurut sumber dana.** Daftar unit dipaginasi lewat query Firestore. Filter `funding.source` di query butuh composite index produksi, sedangkan filter di memori menghasilkan halaman yang tidak penuh. Ini masuk keputusan O6.
+- **Validasi:**
+  - Check lulus untuk 358 file, dan unit 470/470 lulus.
+  - Tes emulator `msa-finance-cash` 3/3 dan `msa-finance-receipts` 2/2 lulus.
+  - Tes browser `msa-finance-ui` 1/1 lulus.
+
+### Keputusan tambahan yang menunggu Ofler
+
+| ID | Hal | Rekomendasi | Alasan menunggu |
+| --- | --- | --- | --- |
+| O5 | Nota tanpa badan hukum yang sudah disetujui sebelum flag menyala hanya bisa dibayar dari dana lama tanpa badan hukum | Sebelum flag menyala, bayar dulu semua nota yang sudah disetujui. Pilihan lain: koreksi badan hukum oleh Admin dengan jejak perubahan. | Koreksi data keuangan lama sama dengan migrasi data |
+| O6 | Filter daftar unit aset menurut sumber dana (misalnya semua peralatan dari hibah) | Tambahkan composite index `inventoryUnits(funding.source, itemId, __name__)` saat deploy, atau sajikan sebagai rincian di laporan inventaris tanpa index | Index produksi menunggu Ofler |
