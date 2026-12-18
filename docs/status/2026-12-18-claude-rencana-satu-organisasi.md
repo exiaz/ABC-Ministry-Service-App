@@ -227,3 +227,23 @@ Lingkup audit: authorization dan data integrity Paket 2, 3 dan 4. Pemeriksaannya
 | --- | --- | --- | --- |
 | O5 | Nota tanpa badan hukum yang sudah disetujui sebelum flag menyala hanya bisa dibayar dari dana lama tanpa badan hukum | Sebelum flag menyala, bayar dulu semua nota yang sudah disetujui. Pilihan lain: koreksi badan hukum oleh Admin dengan jejak perubahan. | Koreksi data keuangan lama sama dengan migrasi data |
 | O6 | Filter daftar unit aset menurut sumber dana (misalnya semua peralatan dari hibah) | Tambahkan composite index `inventoryUnits(funding.source, itemId, __name__)` saat deploy, atau sajikan sebagai rincian di laporan inventaris tanpa index | Index produksi menunggu Ofler |
+
+### Audit UI/UX jenis materi dan tes Chrome baru
+
+- Tes baru `tests/emulator/msa-event-content-type-ui.mjs` berjalan pada lebar 360 px dengan flag menyala. Cakupannya:
+  - Pilihan "Jenis materi" tampil di form Pelayanan baru, kosong secara default, dan tingginya ≥44 px.
+  - Pilihan Kristen tersimpan, dan detail menampilkan "Jenis materi Kristen".
+  - Filter "Umum" menyembunyikan Pelayanan Kristen.
+  - Tidak ada overflow horizontal di form dan daftar, dan tidak ada error halaman.
+  - Hasil: lulus 1/1, sekitar 15 detik.
+- Status tanpa warna: jenis materi ditulis sebagai teks ("Kristen", "Umum", "Belum dipilih"), bukan hanya warna.
+- Belum dikerjakan (bukan temuan, hanya usulan): chip jenis materi di kartu daftar Pelayanan. Saat ini jenis materi hanya tampil di detail. Usulan ini perlu dicek dulu dengan desain kartu (`serviceCardHtml`) supaya kartu tidak terlalu padat di 360 px.
+
+## Titik lanjut (18 Des 2026, malam)
+
+- Commit terakhir ada di `origin/development`. Working tree bersih, kecuali `.claude/launch.json` dan `screenshots/msa-stage9a-*.png` milik pihak lain atau hasil tes.
+- Semua paket di rencana ini sudah selesai di balik flag. Keputusan yang menunggu: O1–O6.
+- Pekerjaan berikutnya yang tidak terblokir:
+  - Chip jenis materi di kartu, setelah dicek dengan desain kartu.
+  - Rincian laporan inventaris per program hibah (alternatif O6 tanpa index).
+  - Tes replay nota lintas flag, yang disebut Codex belum dites secara eksplisit.
