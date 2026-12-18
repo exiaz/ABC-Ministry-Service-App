@@ -36,3 +36,16 @@ test('Paket 4 flag off: contentType refused, no option and no field in views',as
   assert.equal((await f.request(f.eventBase(coreOrgA)+'?contentType=kristen')).status,400);
   assert.ok(!('contentType' in (await json(await f.request(f.eventBase(coreOrgA)))).events[0]));
 });
+
+test('Paket 4 series: content type is copied to every occurrence when on, refused when off',async t=>{
+  const {schedulingFixture}=await import('./msa-stage9b2-fixture.mjs');
+  flag(t,true);
+  const f=await schedulingFixture(t);
+  const created=await json(await f.create('test-series-kristen',await f.prepare({contentType:'kristen'})));
+  assert.ok(created.events.length>1);
+  for(const e of created.events)assert.equal((await f.root.collection('msaServiceEvents').doc(e.id).get()).data().contentType,'kristen');
+  assert.equal((await f.preview(f.schedule({contentType:'lainnya'}))).status,400);
+  delete process.env.ABC_MSA_EVENT_CONTENT_TYPE;
+  assert.equal((await f.preview(f.schedule({contentType:'umum'}))).status,400);
+  assert.equal((await f.preview(f.schedule())).status,200);
+});

@@ -156,3 +156,23 @@ Setiap paket butuh persetujuan sendiri. Paket 2–4 mengubah model data, jadi ti
   - Tes emulator `msa-event-content-type` 2/2 (baru), `msa-org-reports` 3/3, `msa-event-groups` 2/2 dan `msa-recap` 1/1 lulus.
   - Tes browser `msa-event-groups-ui` 1/1 dan `msa-stage9a-ui` 1/1 lulus, keduanya dengan `STAGE9B1`/`9B2` mati sesuai desain tes. `msa-reports-ui` 1/1 dan `msa-recap-ui` 1/1 juga lulus.
 - **Catatan:** `msa-stage9a-ui` menulis ulang `screenshots/msa-stage9a-*.png`. Berkas itu memang hasil tes tersebut, sudah untracked sebelum sesi ini, dan tidak di-commit.
+
+### Paket 4b — jenis materi saat membuat seri (18 Des 2026)
+
+- Menutup temuan Codex di atas. Jadwal seri (`/api/stage9b2/.../preview` dan `/series/...`) kini menerima `contentType` opsional yang disalin ke setiap Pelayanan dalam seri. Field ini divalidasi oleh `eventInput`, jadi tetap ditolak saat flag mati.
+- UI: pilihan "Jenis materi" dipindah dari bagian informasi tambahan ke field utama form, sehingga tampil di jalur draf maupun seri. Nilai hanya dikirim bila dipilih (buat) atau berubah (edit).
+- Review Codex kedua: tidak ada temuan.
+- Validasi:
+  - Check lulus untuk 358 file, dan unit 469/469 lulus.
+  - Tes emulator `msa-event-content-type` 3/3 (ditambah tes seri) dan `msa-stage9b2` 11/11 lulus.
+  - Tes browser `msa-stage9b2-ui`, `msa-stage9a-ui` dan `msa-event-groups-ui` lulus, masing-masing 1/1.
+  - Catatan: tes `msa-stage9a*`, `msa-stage9b2.test` dan `msa-event-groups-ui` mengharapkan `STAGE9B1`/`9B2` mati di environment. Kegagalan saat flag itu menyala berasal dari environment, bukan dari perubahan kode.
+
+## Keputusan yang menunggu Ofler (18 Des 2026, malam)
+
+| ID | Hal | Rekomendasi | Alasan menunggu |
+| --- | --- | --- | --- |
+| O1 | Nama tampilan organisasi tunggal (sekarang "ABC Movement") | Pakai nama yang dipakai staf sehari-hari. Badan hukum tetap terlihat di modul keuangan. | Keputusan nama hanya bisa diambil Ofler |
+| O2 | Menyalakan `ABC_MSA_FINANCE_ENTITIES`, `ABC_MSA_INVENTORY_FUNDING` dan `ABC_MSA_EVENT_CONTENT_TYPE` di pilot | Nyalakan ketiganya bersamaan di pilot, lalu uji manual satu bulan contoh | Menyalakan flag di pilot menunggu Ofler |
+| O3 | Filter daftar nota per badan hukum | Filter badan hukum saja, tanpa digabung dengan filter status. Kalau keduanya digabung, Firestore butuh composite index baru di produksi. | Index produksi menunggu Ofler |
+| O4 | Data lama tanpa badan hukum, sumber dana atau jenis materi | Biarkan "belum dicatat" dan isi lewat edit, tanpa migrasi otomatis | Migrasi data menunggu Ofler |

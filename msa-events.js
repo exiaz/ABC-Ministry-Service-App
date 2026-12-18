@@ -36,7 +36,7 @@ async function setupExt(row){
   const box=$('draft-ext'),mine=++ext.seq;
   box.hidden=!(row?'partnerId' in row:!schedulingAvailable&&org().permissions.includes('events:edit'));if(box.hidden)return;
   const r=row??{},set=(id,v)=>{$(id).value=v??'';};
-  for(const [id,key] of [['theme','theme'],['activity','activityType'],['target-children','targetChildren'],['target-adults','targetAdults'],['children-served','childrenServed'],['adults-served','adultsServed'],['evaluation','evaluation'],['followup','followUp'],['notes','notes'],['timenotes','timeNotes'],['docurl','documentationUrl'],['content','contentType']])set('draft-'+id,r[key]);
+  for(const [id,key] of [['theme','theme'],['activity','activityType'],['target-children','targetChildren'],['target-adults','targetAdults'],['children-served','childrenServed'],['adults-served','adultsServed'],['evaluation','evaluation'],['followup','followUp'],['notes','notes'],['timenotes','timeNotes'],['docurl','documentationUrl']])set('draft-'+id,r[key]);
   $('draft-team').hidden=!row||row.teamSize===undefined;$('draft-team').textContent=row?.teamSize==null?'Belum ada tim ditugaskan':'Tim: '+row.teamSize+' orang dari penugasan';
   const open=r.partnerId?[new Option(r.partnerSnapshot?.name??'Mitra sebelumnya',r.partnerId)]:[];
   $('draft-partner').replaceChildren(new Option('Tanpa mitra',''),...open);$('draft-partner').value=r.partnerId??'';$('draft-partner').hidden=false;$('draft-partner-note').hidden=true;$('draft-contact-wrap').hidden=true;
@@ -54,8 +54,12 @@ function extPayload(){
   const n=id=>{const v=$(id).value.trim();return v===''?null:Number(v);},s=id=>$(id).value.trim()||null,next={theme:s('draft-theme'),activityType:s('draft-activity'),targetChildren:n('draft-target-children'),targetAdults:n('draft-target-adults'),childrenServed:n('draft-children-served'),adultsServed:n('draft-adults-served'),evaluation:s('draft-evaluation'),followUp:s('draft-followup'),notes:s('draft-notes'),timeNotes:s('draft-timenotes'),documentationUrl:s('draft-docurl')};
   if(!$('draft-partner').hidden){next.partnerId=$('draft-partner').value||null;if(!$('draft-contact-wrap').hidden)next.partnerContactId=$('draft-contact').value||null;}
   if(ext.storiesOk)next.storyIds=ext.ids;
-  if(!$('draft-content-wrap').hidden)next.contentType=s('draft-content');
   return Object.fromEntries(Object.entries(next).filter(([k,v])=>editing?JSON.stringify(v)!==JSON.stringify(editing[k]??(k==='storyIds'?[]:null)):v!==null&&!(Array.isArray(v)&&!v.length)));
+}
+// Paket 4: the content type sits with the main fields, so drafts and series both send it; only a change (edit) or a choice (create) is sent.
+function contentPayload(){
+  if($('draft-content-wrap').hidden)return {};const v=$('draft-content').value||null;
+  return v===(editing?editing.contentType??null:null)?{}:{contentType:v};
 }
 async function extDetail(e){
   const [s,c]=await Promise.all([e.storyIds.length?soft(base()+'/stories'):null,e.partnerId&&e.partnerContactId?soft(base()+'/partners/'+encodeURIComponent(e.partnerId)+'/contacts'):null]);
@@ -150,7 +154,7 @@ function form(row=null){
   if(row){for(const [key,value] of Object.entries({name:row.name,date:row.startDate,time:row.startTime,timezone:row.timezone,venue:row.venue,pic:row.picMembershipId,program:row.programId??''})){
     const n=$('draft-'+key);if(n.tagName==='SELECT'&&value&&![...n.options].some(o=>o.value===value)){const option=new Option(key==='pic'?'Pilih ulang penanggung jawab yang berizin':'Pilih ulang program / Tanpa program',value);option.dataset.stale='true';option.disabled=true;n.add(option);}n.value=value;
   }$('draft-optional').open=row.programId!==null;}
-  renderGroups(row);$('recurrence-controls').hidden=!schedulingAvailable||!!row;$('recurrence-weekly').hidden=true;$('recurrence-weekday').required=false;$('recurrence-end').required=false;if(schedulingAvailable&&!row)$('event-save').textContent='Tinjau tanggal';$('event-new').hidden=true;$('event-form').hidden=false;if(busy)focusAfter='draft-name';else $('draft-name').focus();void setupExt(row);
+  $('draft-content').value=row?.contentType??'';renderGroups(row);$('recurrence-controls').hidden=!schedulingAvailable||!!row;$('recurrence-weekly').hidden=true;$('recurrence-weekday').required=false;$('recurrence-end').required=false;if(schedulingAvailable&&!row)$('event-save').textContent='Tinjau tanggal';$('event-new').hidden=true;$('event-form').hidden=false;if(busy)focusAfter='draft-name';else $('draft-name').focus();void setupExt(row);
 }
 async function detail(id,edit=false){
   $('event-detail').hidden=true;$('event-detail').replaceChildren();note('Memuat detail pelayanan…');const r=await request(base()+'/events/'+id),e=r.event;
@@ -332,7 +336,7 @@ $('event-filters').onsubmit=e=>{e.preventDefault();void action(list);};$('event-
 $('event-reload').onclick=()=>{if(editing)void action(()=>detail(editing.id,true));};
 $('event-form').onsubmit=e=>{e.preventDefault();if(!validateEventForm())return;void action(async()=>{
   if(schedulingAvailable&&!editing){await previewSeries();return;}
-  const value={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,expectedRevision:editing?.revision??0,reason:editing?.status==='published'?'Perubahan rincian pelayanan terbit oleh pengguna berwenang':editing?'Penyuntingan draf pelayanan oleh pengguna berwenang':'Pembuatan draf pelayanan oleh pengguna berwenang',confirmed:true,...extPayload(),...(groupsBox()?{groupIds:[...groupsBox().querySelectorAll('input:checked')].map(i=>i.value)}:{})},key=JSON.stringify([$('event-org').value,editing?.id,value]);
+  const value={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,expectedRevision:editing?.revision??0,reason:editing?.status==='published'?'Perubahan rincian pelayanan terbit oleh pengguna berwenang':editing?'Penyuntingan draf pelayanan oleh pengguna berwenang':'Pembuatan draf pelayanan oleh pengguna berwenang',confirmed:true,...extPayload(),...contentPayload(),...(groupsBox()?{groupIds:[...groupsBox().querySelectorAll('input:checked')].map(i=>i.value)}:{})},key=JSON.stringify([$('event-org').value,editing?.id,value]);
   if(pending?.key!==key)pending={key,id:editing?.id??'event-'+crypto.randomUUID(),value:{...value,requestId:crypto.randomUUID()}};const p=pending,published=editing?.status==='published';await request(base()+'/events/'+p.id,p.value);closeForm();await list();await detail(p.id);note(published?'Perubahan pelayanan terbit tersimpan.':'Draf pelayanan tersimpan. Anda dapat menyuntingnya kembali.');
 });};
 
@@ -340,7 +344,7 @@ function clearRecurrence(){seriesPending=undefined;$('recurrence-confirm').close
 $('recurrence-frequency').onchange=()=>{const weekly=$('recurrence-frequency').value==='weekly';$('recurrence-weekly').hidden=!weekly;$('recurrence-weekday').required=weekly;$('recurrence-end').required=weekly;};
 const schedulingPath=()=>'/api/stage9b2/organizations/'+$('event-org').value;
 async function previewSeries(){
-  const weekly=$('recurrence-frequency').value==='weekly',schedule={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,frequency:weekly?'weekly':'once',weekday:weekly?Number($('recurrence-weekday').value):new Date($('draft-date').value+'T00:00:00Z').getUTCDay(),endDate:weekly?$('recurrence-end').value:$('draft-date').value};
+  const weekly=$('recurrence-frequency').value==='weekly',schedule={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,...contentPayload(),frequency:weekly?'weekly':'once',weekday:weekly?Number($('recurrence-weekday').value):new Date($('draft-date').value+'T00:00:00Z').getUTCDay(),endDate:weekly?$('recurrence-end').value:$('draft-date').value};
   const r=await request(schedulingPath()+'/preview',schedule);seriesPending={path:schedulingPath()+'/series/series-'+crypto.randomUUID(),value:{requestId:crypto.randomUUID(),expectedRevision:0,reason:'Pembuatan seri draf setelah pratinjau dan konfirmasi pengguna',confirmed:true,schedule,previewToken:r.previewToken}};
   $('recurrence-copy').textContent=schedule.name+' · '+org().name+' · '+schedule.startTime+' · '+r.timezone+' · '+schedule.venue;
   $('recurrence-dates').innerHTML=r.dates.map(date=>'<li>'+esc(new Date(date+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</li>').join('');$('recurrence-feedback').textContent=r.dates.length+' tanggal. Periksa semuanya sebelum mengonfirmasi.';$('recurrence-back').disabled=false;$('recurrence-confirm').showModal();focusAfter='recurrence-back';

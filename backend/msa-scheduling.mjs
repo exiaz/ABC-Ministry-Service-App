@@ -3,13 +3,15 @@ import {coreMembershipId,coreMutationInput} from './msa-core.mjs';
 import {eventDate,eventInput} from './msa-events.mjs';
 
 const fieldKeys=['name','startDate','startTime','timezone','venue','picMembershipId','programId'];
+// Paket 4: optional content type copied to every occurrence; eventInput refuses it while ABC_MSA_EVENT_CONTENT_TYPE is off.
+const optionalKeys=['contentType'];
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const digest=v=>hash(JSON.stringify(stable(v)));
 const denied=()=>fail(403,'Izin penjadwalan organisasi belum diizinkan.');
 export function recurrencePlan(value){
-  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>![...fieldKeys,'frequency','weekday','endDate'].includes(k))||!['once','weekly'].includes(value.frequency)||typeof value.timezone!=='string'||!Number.isInteger(value.weekday)||value.weekday<0||value.weekday>6)fail(400,'Pilih jadwal, hari dan zona waktu yang eksplisit.');
-  const fields=eventInput({...Object.fromEntries(fieldKeys.map(k=>[k,value[k]])),requestId:'00000000-0000-4000-8000-000000000000',expectedRevision:0,confirmed:true,reason:'Pratinjau jadwal pelayanan'});
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>![...fieldKeys,...optionalKeys,'frequency','weekday','endDate'].includes(k))||!['once','weekly'].includes(value.frequency)||typeof value.timezone!=='string'||!Number.isInteger(value.weekday)||value.weekday<0||value.weekday>6)fail(400,'Pilih jadwal, hari dan zona waktu yang eksplisit.');
+  const fields=eventInput({...Object.fromEntries(fieldKeys.map(k=>[k,value[k]])),...Object.fromEntries(optionalKeys.filter(k=>value[k]!==undefined).map(k=>[k,value[k]])),requestId:'00000000-0000-4000-8000-000000000000',expectedRevision:0,confirmed:true,reason:'Pratinjau jadwal pelayanan'});
   eventDate(value.endDate);const start=Date.parse(fields.startDate),end=Date.parse(value.endDate);
   if(end<start||(end-start)/86400000>89||new Date(start).getUTCDay()!==value.weekday||value.frequency==='once'&&end!==start)fail(400,'Tanggal mulai harus sesuai hari pilihan. Rentang maksimal 90 hari; jadwal sekali memiliki tanggal akhir yang sama.');
   const dates=[];for(let at=start;at<=end;at+=7*86400000){dates.push(new Date(at).toISOString().slice(0,10));if(value.frequency==='once')break;}
