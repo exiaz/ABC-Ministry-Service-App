@@ -42,6 +42,20 @@ test('3J-1: register, unique tags, move, condition, retire, archive guard, custo
   await register({tag:'PRJ-003',itemId:plainId},409);
   await register({tag:'PRJ-003',locationId:'test-missing-location'},404);
   await f.request(base('stock'),{...meta(0),itemId,locationId:hall,direction:'in',quantity:1,acquisitionSource:'donated'},admin).then(r=>assert.equal(r.status,409,'quantity ledger rejects individual items'));
+  // Paket 3: a unit may name the fund that bought it, only behind ABC_MSA_INVENTORY_FUNDING.
+  // Its own item and room keep the per-item and per-location listings below unchanged.
+  const grant={source:'hibah',grantName:'Hibah Peralatan Fiktif',grantYear:2025};
+  const grantItem=(await request({resource:'items',value:{...projector,name:'Laptop Fiktif',acquisitionSource:'purchased',...meta(0)}})).id;
+  const grantRoom=(await request({resource:'locations',value:{...place('Ruang Hibah Fiktif'),...meta(0)}})).id;
+  const fund=(funding,status)=>register({tag:'LAP-001',itemId:grantItem,locationId:grantRoom,funding},status);
+  await fund(grant,400);
+  const priorFunding=process.env.ABC_MSA_INVENTORY_FUNDING;process.env.ABC_MSA_INVENTORY_FUNDING='1';
+  t.after(()=>{if(priorFunding===undefined)delete process.env.ABC_MSA_INVENTORY_FUNDING;else process.env.ABC_MSA_INVENTORY_FUNDING=priorFunding;});
+  for(const funding of [{source:'hibah',grantName:'Hibah Fiktif'},{...grant,grantName:' Hibah Fiktif'},{source:'donasi',grantYear:2025},null])await fund(funding,400);
+  const funded=await fund(grant);
+  assert.deepEqual((await request({path:'?unitId='+funded.id})).unit.funding,grant);
+  assert.deepEqual((await request({path:'?locationId='+grantRoom})).units[0].funding,grant);
+  process.env.ABC_MSA_INVENTORY_FUNDING='0';
 
   const path='/'+first.id;
   const moved=await request({path,value:{...meta(1),action:'move',locationId:store}});

@@ -39,6 +39,7 @@ function sections(r,label=''){
       ['Masuk: dibeli',num(u.received.purchased)],['Masuk: donasi',num(u.received.donated)],['Masuk: transfer',num(u.received.transferred)],['Masuk: lainnya',u.received.other?num(u.received.other):null],
       ['Keluar: dibagikan',num(u.issued.distribute)],['Keluar: dimusnahkan',num(u.issued.dispose)],['Keluar: transfer',num(u.issued.transfer)],['Keluar: dipinjam',num(u.issued.loan)],['Keluar: lainnya',u.issued.other?num(u.issued.other):null],
       ...Object.entries(u.donors??{}).map(([k,n])=>['Donasi dari '+(DONOR[k]??k),num(n)]),
+      ...Object.entries(u.funding??{}).map(([k,n])=>['Dibeli dengan '+(FUNDING[k]??k),num(n)]),
       ['Kembali dari pinjaman',num(u.loanReturns)],['Penyesuaian opname (+/−)',num(u.adjustments.in)+' / '+num(u.adjustments.out)]])).join('');
     out.push(card('inventory','Inventaris',rows([['Pergerakan',num(v.movements)]])+(units||'<p class="ptn-text">Tidak ada pergerakan barang bulan ini.</p>')
       +'<p class="ptn-text">Jumlah dijumlahkan per satuan; satuan yang berbeda tidak digabung.</p>'));}
@@ -48,6 +49,8 @@ function sections(r,label=''){
 // entities), as do volunteer counts. Show the shared office only once.
 const plus=(a,b)=>typeof (a??b)==='number'?(a??0)+(b??0):Object.fromEntries([...new Set([...Object.keys(a??{}),...Object.keys(b??{})])].map(k=>[k,plus(a?.[k],b?.[k])]));
 const DONOR={individual:'perorangan',church:'gereja',institution:'lembaga atau yayasan',business:'usaha',unrecorded:'tidak dicatat'};
+// Paket 3: purchased quantity per funding source.
+const FUNDING={hibah:'dana hibah',operasional:'dana operasional',donasi:'dana donasi',unrecorded:'dana tidak dicatat'};
 function combined(parts){
   const merged={sections:[]},services=parts.map(p=>p.report.services).filter(Boolean),stock=parts.map(p=>p.report.inventory).filter(Boolean);
   if(services.length){

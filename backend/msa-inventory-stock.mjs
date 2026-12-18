@@ -6,9 +6,10 @@ import {createInventoryTransfers} from './msa-inventory-transfers.mjs';
 import {createInventoryCounts} from './msa-inventory-counts.mjs';
 import {createInventoryLoans} from './msa-inventory-loans.mjs';
 import {createInventoryUnits} from './msa-inventory-units.mjs';
+import {checkFunding,fundingEnabled,fundingKey,validFunding} from './msa-inventory-funding.mjs';
 
 const levels=['building','floor','room','rack'];
-const fields=['itemId','locationId','direction','quantity','acquisitionSource','batch','batchId','purpose','fefoException','donorCategory'];
+const fields=['itemId','locationId','direction','quantity','acquisitionSource','batch','batchId','purpose','fefoException','donorCategory','funding'];
 // P5 (a), user decision 17 Dec 2026: a donated receipt may carry a donor category only; never a donor name or contact.
 export const DONOR_CATEGORIES=['individual','church','institution','business','unrecorded'];
 const donorsEnabled=()=>process.env.ABC_MSA_INVENTORY_DONORS==='1';
@@ -51,8 +52,8 @@ function storedMovement(doc,org,itemId,locationId){
 }
 
 const batchFields=['batchId','batchCode','expiresOn','purpose','fefoException','recommendedBatchId'];
-const view=({id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at,transferId,countId,loanId,donorCategory,...rest})=>({
-  ...(transferId?{transferId}:{}),...(donorCategory?{donorCategory}:{}),...(countId?{countId}:{}),...(loanId?{loanId}:{}),
+const view=({id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at,transferId,countId,loanId,donorCategory,funding,...rest})=>({
+  ...(transferId?{transferId}:{}),...(donorCategory?{donorCategory}:{}),...(funding?{funding}:{}),...(countId?{countId}:{}),...(loanId?{loanId}:{}),
   ...Object.fromEntries(batchFields.filter(key=>rest[key]!==undefined).map(key=>[key,rest[key]])),
   id,organizationId,itemId,locationId,direction,quantity,acquisitionSource,balance,revision,itemSnapshot,locationPath,reason,at
 });
@@ -158,7 +159,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       tx.create(ref,{
         id:movementId,organizationId:org,itemId,locationId,direction,quantity,
         acquisitionSource:acquisitionSource??null,balance,revision,itemSnapshot:snapshot.itemSnapshot,locationPath:snapshot.locationPath,
-        ...(transferId?{transferId}:{}),...(countId?{countId}:{}),...(loanId?{loanId}:{}),...(batch??{}),...(value.donorCategory?{donorCategory:value.donorCategory}:{}),actorUid:actor.uid,at,reason:value.reason.trim()
+        ...(transferId?{transferId}:{}),...(countId?{countId}:{}),...(loanId?{loanId}:{}),...(batch??{}),...(value.donorCategory?{donorCategory:value.donorCategory}:{}),...(value.funding?{funding:value.funding}:{}),actorUid:actor.uid,at,reason:value.reason.trim()
       });
       if(balance>0)tx.set(presence,{itemId,locationId});
       else tx.delete(presence);
@@ -241,6 +242,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
     }
     if(Object.hasOwn(value,'donorCategory')&&(!donorsEnabled()||direction!=='in'||acquisitionSource!=='donated'||!DONOR_CATEGORIES.includes(value.donorCategory)))
       fail(400,'Kategori donor hanya untuk barang masuk dari donasi dan harus salah satu pilihan.');
+    checkFunding(value,direction==='in'&&acquisitionSource==='purchased');
     const batched=batch!==undefined||batchId!==undefined||purpose!==undefined||fefoException!==undefined;
     if(batched&&(direction==='in'
       ?batchId!==undefined||purpose!==undefined||fefoException!==undefined||!batch||typeof batch!=='object'||Array.isArray(batch)||
@@ -248,7 +250,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       :batch!==undefined||!id(batchId)||!['distribute','dispose'].includes(purpose)||![undefined,true].includes(fefoException))){
       fail(400,'Data batch atau kedaluwarsa tidak valid.');
     }
-    const fingerprint=hash(JSON.stringify([org,fields.map(field=>value[field]),value.expectedRevision,value.reason]));
+    const fingerprint=hash(JSON.stringify([org,fields.filter(field=>field!=='funding').map(field=>value[field]),value.expectedRevision,value.reason,...fundingKey(value)]));
     return db.runTransaction(async tx=>{
       const at=now(),authorize=()=>accessAt(tx,actor,org,at,locationId,'inventory:stock:read','inventory:stock:record');
       await authorize();
@@ -327,7 +329,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       // shortcut: one ledger read per item present, run in parallel; add a balance projection when locations hold hundreds.
       const rows=(await Promise.all(pairs.map(async itemId=>({itemId,balance:(await readLedger(tx,org,itemId,locationId)).balance})))).filter(r=>r.balance>0);
       await authorize();
-      return {locationId,items:rows.sort((a,b)=>a.itemId.localeCompare(b.itemId))};
+      return {locationId,items:rows.sort((a,b)=>a.itemId.localeCompare(b.itemId)),fundingSources:fundingEnabled()};
     });
   }
   // Monthly donation and usage report for one item at one location (brief §8). Month boundaries follow Asia/Jakarta (UTC+7, no DST).
@@ -358,6 +360,8 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
           if(group==='loanReturns')b.loanReturns+=row.quantity;else b[group][key]+=row.quantity;
           // P5: donated quantity per donor category (no names); receipts recorded before the field count as unrecorded.
           if(donorsEnabled()&&group==='received'&&key==='donated'){const c=DONOR_CATEGORIES.includes(row.donorCategory)?row.donorCategory:'unrecorded';b.donors??={};b.donors[c]=(b.donors[c]??0)+row.quantity;}
+          // Paket 3: purchased quantity per funding source; purchases recorded before the field count as unrecorded.
+          if(fundingEnabled()&&group==='received'&&key==='purchased'){const s=validFunding(row.funding,row.at)?row.funding.source:'unrecorded';b.funding??={};b.funding[s]=(b.funding[s]??0)+row.quantity;}
         }
       }
       await check();
@@ -471,7 +475,7 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       const docs=page.docs.slice(0,pageSize);
       await authorize();
       return {
-        balance:movement?.balance??0,revision:movement?.revision??0,...(batches?{batches}:{}),donorCategories:donorsEnabled(),
+        balance:movement?.balance??0,revision:movement?.revision??0,...(batches?{batches}:{}),donorCategories:donorsEnabled(),fundingSources:fundingEnabled(),
         movements:docs.map(doc=>view(storedMovement(doc,org,itemId,locationId))),
         nextCursor:page.size>pageSize?cursorPrefix+docs.at(-1).id:null
       };

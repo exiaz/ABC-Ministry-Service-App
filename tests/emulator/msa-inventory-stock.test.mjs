@@ -52,7 +52,7 @@ test('inventory stock HTTP: receipts, safe balance, history snapshots and archiv
   const secondary=await f.location({name:'Gedung Cadangan Fiktif'});
   const pair={itemId:item.id,locationId:floor.id},secondPair={...pair,locationId:secondary.id};
   const path=query(pair);
-  assert.deepEqual(await f.request({path}),{balance:0,revision:0,donorCategories:false,movements:[],nextCursor:null}); // P5: old → new adds donorCategories (flag off).
+  assert.deepEqual(await f.request({path}),{balance:0,revision:0,donorCategories:false,fundingSources:false,movements:[],nextCursor:null}); // P5: old → new adds donorCategories (flag off); Paket 3 adds fundingSources.
   await f.request({value:outbound(pair,1,0),status:409});
   const receipt=inbound(pair,5),first=await f.request({value:receipt});
   assert.deepEqual(first,{updated:true,id:'0000000000000001',revision:1,balance:5});
@@ -215,7 +215,7 @@ test('inventory stock HTTP: location view lists positive balances only, read-onl
   const a=await f.item({name:'Proyektor Fiktif',type:'durable'}),b=await f.item({name:'Kabel Fiktif'}),c=await f.item({name:'Spidol Fiktif'});
   const room=await f.location(),other=await f.location({name:'Gedung Lain Fiktif'});
   const at={locationId:room.id},path='?'+new URLSearchParams(at);
-  assert.deepEqual(await f.request({path}),{locationId:room.id,items:[]});
+  assert.deepEqual(await f.request({path}),{locationId:room.id,items:[],fundingSources:false}); // Paket 3: old → new adds fundingSources (flag off).
   await f.request({value:inbound({itemId:a.id,...at},2)});
   await f.request({value:inbound({itemId:b.id,...at},10)});
   await f.request({value:inbound({itemId:c.id,...at},3)});
@@ -224,7 +224,7 @@ test('inventory stock HTTP: location view lists positive balances only, read-onl
   // A non-pair presence marker (as a count or loan writes) at the same location is ignored.
   await orgDoc(f).collection('inventoryStockPresence').doc('count-fictional').set({locationId:room.id,countId:'fictional'});
   const view=await f.request({path,token:f.readerToken});
-  assert.deepEqual(view,{locationId:room.id,items:[{itemId:a.id,balance:2},{itemId:b.id,balance:10}].sort((x,y)=>x.itemId.localeCompare(y.itemId))});
+  assert.deepEqual(view,{locationId:room.id,items:[{itemId:a.id,balance:2},{itemId:b.id,balance:10}].sort((x,y)=>x.itemId.localeCompare(y.itemId)),fundingSources:false});
   await f.request({path,org:coreOrgB,token:f.readerToken,status:403});
   await f.request({path:'?'+new URLSearchParams({locationId:'missing-location'}),status:409});
   await f.request({path:'?'+new URLSearchParams({locationId:'bad id!'}),status:400});
@@ -235,7 +235,33 @@ test('inventory stock HTTP: location view lists positive balances only, read-onl
   for(let n=0;n<3;n++)write.set(presence.doc('count-fictional-'+n),{locationId:crowded.id,countId:'fictional-'+n});
   await write.commit();
   const crowdedPath='?'+new URLSearchParams({locationId:crowded.id});
-  assert.deepEqual(await f.request({path:crowdedPath}),{locationId:crowded.id,items:[]});
+  assert.deepEqual(await f.request({path:crowdedPath}),{locationId:crowded.id,items:[],fundingSources:false});
   await presence.doc(pairKey('test-item-300',crowded.id)).set({itemId:'test-item-300',locationId:crowded.id});
   await f.request({path:crowdedPath,status:409});
+});
+
+test('Paket 3: purchases record their funding source, only behind ABC_MSA_INVENTORY_FUNDING, and the org report sums it',async t=>{
+  const f=await fixture(t),item=await f.item(),location=await f.location(),pair={itemId:item.id,locationId:location.id};
+  const grant={source:'hibah',grantName:'Hibah Peralatan Fiktif',grantYear:2025};
+  const bought=(revision,funding)=>({...meta(revision),...pair,direction:'in',quantity:4,acquisitionSource:'purchased',...(funding?{funding}:{})});
+  await f.request({value:bought(0,grant),status:400});
+  await f.request({value:bought(0)});
+  for(const flag of ['ABC_MSA_INVENTORY_FUNDING','ABC_MSA_INVENTORY_REPORTS']){
+    const prior=process.env[flag];process.env[flag]='1';
+    t.after(()=>{if(prior===undefined)delete process.env[flag];else process.env[flag]=prior;});
+  }
+  for(const value of [{...bought(1),acquisitionSource:'donated',funding:{source:'operasional'}},bought(1,{source:'hibah'}),bought(1,{...grant,grantYear:2999}),
+    bought(1,{source:'operasional',grantName:'Hibah Fiktif',grantYear:2025}),bought(1,{source:'kas'}),{...outbound(pair,1,1),funding:{source:'operasional'}}])
+    await f.request({value,status:400});
+  const granted=bought(1,grant),first=await f.request({value:granted});
+  // A retry with the same funding in another key order is the same request, not a conflict.
+  assert.deepEqual(await f.request({value:{...granted,funding:{grantYear:2025,grantName:grant.grantName,source:'hibah'}}}),first);
+  await f.request({value:bought(2,{source:'operasional'})});
+  const view=await f.request({path:query(pair)});
+  assert.equal(view.fundingSources,true);
+  assert.deepEqual(view.movements.find(m=>m.revision===2).funding,grant);
+  const month=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()).slice(0,7);
+  const {organizationReport}=await f.request({path:'?month='+month});
+  const dus=organizationReport.byUnit.find(u=>u.unit==='dus');
+  assert.deepEqual([dus.received.purchased,dus.funding],[12,{unrecorded:4,hibah:4,operasional:4}]);
 });

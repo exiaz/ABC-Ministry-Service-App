@@ -254,7 +254,7 @@ test('K49 Chrome: custodian sees only its locations, records stock and cannot ap
 });
 
 test('3J-1 Chrome: register a unit at a location, move it, and hide the section when the registry is off',{timeout:240000},async t=>{
-  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_UNITS']){
+  for(const key of ['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_UNITS','ABC_MSA_INVENTORY_FUNDING']){
     const prior=process.env[key];process.env[key]='1';
     t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});
   }
@@ -282,9 +282,19 @@ test('3J-1 Chrome: register a unit at a location, move it, and hide the section 
     assert.match(await text(),/Belum ada unit aset di lokasi ini/);
     await page.locator('[data-act=unit-add]').click();
     await page.locator('dialog #un-item').selectOption(projector.id);await page.locator('dialog #un-tag').fill('PRJ-001');await page.locator('dialog #un-serial').fill('SN-FIKTIF-9');
+    // Paket 3: grant name and year appear only for Hibah and are then required.
+    assert.equal(await page.locator('dialog #un-fund-name').isVisible(),false);
+    await page.locator('dialog #un-fund').selectOption('hibah');
+    assert.equal(await page.locator('dialog #un-fund-name').isVisible(),true);
+    // A stale grant value is disabled when the source changes, so it is neither validated nor sent.
+    await page.locator('dialog #un-fund-year').fill('1999');await page.locator('dialog #un-fund').selectOption('operasional');
+    assert.equal(await page.locator('dialog #un-fund-year').isDisabled(),true);
+    await page.locator('dialog #un-fund').selectOption('hibah');
+    await page.locator('dialog #un-fund-name').fill('Program Peralatan Fiktif');await page.locator('dialog #un-fund-year').fill('2025');
     await submit('Proyektor donasi fiktif');
     await page.waitForFunction(()=>/PRJ-001 · Proyektor Fiktif/.test(document.querySelector('#partners-root').innerText),null,{timeout:30000});
     assert.match(await text(),/Serial SN-FIKTIF-9/);
+    assert.match(await text(),/Dana: Hibah Program Peralatan Fiktif 2025/);
     // P7: the label sheet holds the tag, item, serial and place, and only the label sheet is shown on paper.
     await page.evaluate(()=>{window.print=()=>{window.__printed=true;};});
     await page.locator('[data-act=unit-labels]').click();

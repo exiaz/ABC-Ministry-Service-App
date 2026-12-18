@@ -72,3 +72,32 @@ Setiap paket butuh persetujuan sendiri. Paket 2–4 mengubah model data, jadi ti
   - Check lulus untuk 355 file, dan unit 469/469 lulus.
   - Tes portal: `owner` 186 s, `pic` 155 s, `auth` 103 s. Masing-masing 1/1.
 - **Masih terbuka:** nama tampilan organisasi masih "ABC Movement" dan menunggu keputusan pengguna.
+
+## Sudah dikerjakan: Paket 3, sumber dana pengadaan barang (18 Des 2026)
+
+- **Flag:** `ABC_MSA_INVENTORY_FUNDING`, mati secara default dan belum dinyalakan di pilot.
+- **Bentuk data:** `funding` = `{source}`, dengan `source` salah satu dari `hibah`, `operasional` atau `donasi`. Untuk `hibah`, wajib ada juga `grantName` (1–80 karakter) dan `grantYear` (2000 sampai tahun berjalan, zona Jakarta). Validasinya ada di `backend/msa-inventory-funding.mjs`.
+- **Tempat dicatat:**
+  - Barang masuk yang dibeli, yaitu stok `direction:'in'` dengan `acquisitionSource:'purchased'`.
+  - Pendaftaran unit aset (peralatan per unit, misalnya proyektor atau laptop), karena unit tidak lewat pergerakan stok.
+  - Barang yang disumbangkan langsung tetap memakai `donated` dengan kategori donor P5. Arti `donasi` di sini adalah barang yang dibeli dengan uang donasi, jadi keduanya tidak dobel.
+- **Laporan:** laporan inventaris organisasi menghitung jumlah barang yang dibeli per sumber dana. Pembelian lama tanpa field ini dihitung sebagai "tidak dicatat".
+- **UI (`msa-inventory.js`):**
+  - Pilihan sumber dana tampil hanya bila server melaporkan `fundingSources`.
+  - Field nama program dan tahun hanya aktif untuk Hibah. Pada form barang masuk, field itu juga hanya aktif bila sumbernya Dibeli.
+  - Unit dan riwayat stok menampilkan "Dana: …".
+- **Review Codex (read-only):** menemukan 4 defect, semuanya sudah diperbaiki.
+  - Request lama yang dikirim ulang dengan `requestId` sama kini tidak mendapat 409 lagi, karena fingerprint hanya memuat `funding` bila field itu dikirim.
+  - Urutan properti `funding` tidak lagi memengaruhi fingerprint.
+  - Input hibah yang tersembunyi atau berisi nilai lama kini di-`disabled`, jadi tidak lagi memblokir submit.
+- **Kontrak yang berubah:**
+  - Response ledger stok dan response stok per lokasi mendapat `fundingSources` (boolean). Tes diubah dengan catatan old → new.
+  - Movement dan unit mendapat `funding` bila diisi.
+- **Validasi:**
+  - Check lulus untuk 356 file, dan unit 469/469 lulus.
+  - Tes emulator `msa-inventory-stock` 5/5, `msa-inventory-units` 3/3 dan `msa-org-reports` 3/3 lulus.
+  - Tes browser `msa-inventory-ui` untuk 3J-1 dan K49 lulus 2/2.
+- **Belum dikerjakan:**
+  - Filter daftar unit menurut sumber dana.
+  - Rincian laporan per program hibah.
+  - Menyalakan flag di pilot.

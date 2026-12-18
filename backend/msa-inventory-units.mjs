@@ -1,6 +1,7 @@
 import {FieldPath} from 'firebase-admin/firestore';
 import {fail,hash} from './msa-accounts.mjs';
 import {coreMutationInput} from './msa-core.mjs';
+import {checkFunding,fundingKey,validFunding} from './msa-inventory-funding.mjs';
 
 // 3J-1 per-unit asset registry (SPEC-3J, K60-K64). Behind ABC_MSA_INVENTORY_UNITS.
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
@@ -8,7 +9,7 @@ const positive=value=>Number.isSafeInteger(value)&&value>0;
 const validTag=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(value);
 const validSerial=value=>value===null||(typeof value==='string'&&value.trim().length>0&&value.length<=80&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value));
 const conditions=['good','damaged','maintenance'];
-const registerFields=['itemId','locationId','tag','serial','condition'];
+const registerFields=['itemId','locationId','tag','serial','condition','funding'];
 const actionFields={move:['action','locationId'],condition:['action','condition'],retire:['action'],dispatch:['action','locationId'],receive:['action']};
 
 function validateInput(key,value){
@@ -17,6 +18,7 @@ function validateInput(key,value){
     const {itemId,locationId,tag,serial=null,condition}=value;
     if(!validId(itemId)||!validId(locationId)||!validTag(tag)||!validSerial(serial)||!conditions.includes(condition)||
       value.expectedRevision!==0)fail(400,'Pendaftaran unit tidak valid.');
+    checkFunding(value,true);
     return 'register';
   }
   const action=value?.action;
@@ -28,14 +30,14 @@ function validateInput(key,value){
 
 function validateStored(row,org,key){
   if(row&&(row.id!==key||row.organizationId!==org||!validId(row.itemId)||!validId(row.locationId)||!validTag(row.tag)||
-    !validSerial(row.serial)||!conditions.includes(row.condition)||!['active','retired','lost'].includes(row.status)||!positive(row.revision)||
+    !validSerial(row.serial)||!conditions.includes(row.condition)||(row.funding!==undefined&&!validFunding(row.funding,row.createdAt))||!['active','retired','lost'].includes(row.status)||!positive(row.revision)||
     (row.loanId!==undefined&&(!validId(row.loanId)||row.status!=='active'))||
     (row.transit!==undefined&&(!validId(row.transit?.locationId)||!validId(row.transit.senderUid)||row.status!=='active'||row.loanId!==undefined))))fail(409,'Data unit tidak konsisten.');
   return row;
 }
 
-const view=({id,organizationId,itemId,locationId,tag,serial,condition,status,loanId,transit,revision,itemSnapshot,locationPath,createdAt,updatedAt})=>
-  ({id,organizationId,itemId,locationId,tag,serial,condition,status,...(loanId?{loanId}:{}),...(transit?{transit}:{}),revision,itemSnapshot,locationPath,createdAt,updatedAt});
+const view=({id,organizationId,itemId,locationId,tag,serial,condition,status,loanId,transit,funding,revision,itemSnapshot,locationPath,createdAt,updatedAt})=>
+  ({id,organizationId,itemId,locationId,tag,serial,condition,status,...(loanId?{loanId}:{}),...(transit?{transit}:{}),...(funding?{funding}:{}),revision,itemSnapshot,locationPath,createdAt,updatedAt});
 
 export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,access,validateLocation,activePath}){
   function enabled(){
@@ -54,7 +56,7 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
     enabled();
     if(!validId(org))fail(400,'ID organisasi tidak valid.');
     const action=validateInput(key,value);
-    const fingerprint=hash(JSON.stringify([org,key??null,action,value.itemId,value.locationId,value.tag,value.serial,value.condition,value.expectedRevision,value.reason]));
+    const fingerprint=hash(JSON.stringify([org,key??null,action,value.itemId,value.locationId,value.tag,value.serial,value.condition,value.expectedRevision,value.reason,...fundingKey(value)]));
     return db.runTransaction(async tx=>{
       const at=now();
       // Read the unit's current location first so a custodian of that location can act (K63).
@@ -90,7 +92,7 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
         if((await tx.get(tagRef)).exists)fail(409,'Tag unit sudah dipakai di organisasi ini.');
         const locationPath=await activeLocation(tx,org,value.locationId);
         next={id,organizationId:org,itemId:value.itemId,locationId:value.locationId,tag:value.tag,serial:value.serial?.trim()??null,
-          condition:value.condition,status:'active',itemSnapshot:{name:item.name,unit:item.unit},locationPath,createdAt:at};
+          condition:value.condition,...(value.funding?{funding:value.funding}:{}),status:'active',itemSnapshot:{name:item.name,unit:item.unit},locationPath,createdAt:at};
         Object.assign(event,{locationId:next.locationId,condition:next.condition,tag:next.tag});
       }else{
         if(!old)fail(404,'Unit tidak ditemukan.');

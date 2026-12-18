@@ -59,6 +59,19 @@ function toast(text){
 // ---------- Lembar (dialog) ----------
 const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-field__label" for="'+id+'">'+label+'</label>'+control+(hint?'<p class="ui-field__hint" id="'+id+'-hint">'+hint+'</p>':'')+'</div>';
 const select=(id,name,options,value='',extra='')=>'<select id="'+id+'" name="'+name+'" class="ui-select" required'+extra+'>'+options.map(([k,l])=>'<option value="'+uiEsc(k)+'"'+(k===value?' selected':'')+'>'+uiEsc(l)+'</option>').join('')+'</select>';
+// Paket 3: funding source of a purchase (shown when the server reports fundingSources); grant fields only for Hibah.
+const FUNDING={hibah:'Hibah',operasional:'Operasional',donasi:'Dana donasi'};
+const fundingFields=(id,label,hint)=>field(label,id,select(id,'fundingSource',[['','Tidak dicatat'],...Object.entries(FUNDING)]).replace(' required',''),hint)
+  +'<div data-grant hidden>'+field('Nama program hibah',id+'-name','<input id="'+id+'-name" name="grantName" class="ui-input" maxlength="80" autocomplete="off">')
+  +field('Tahun hibah',id+'-year','<input id="'+id+'-year" name="grantYear" class="ui-input" type="number" inputmode="numeric" min="2000" step="1">')+'</div>';
+const fundingSetup=form=>{
+  const source=form.elements.fundingSource,grant=form.querySelector('[data-grant]'),acquired=form.elements.acquisitionSource;if(!source)return;
+  // Disabled grant inputs are neither validated nor sent, so a hidden or stale value never blocks the form.
+  const sync=()=>{const on=source.value==='hibah'&&(!acquired||acquired.value==='purchased');grant.hidden=!on;grant.querySelectorAll('input').forEach(input=>{input.required=on;input.disabled=!on;});};
+  form.addEventListener('change',sync);sync();
+};
+const fundingValue=v=>!v.fundingSource?{}:{funding:v.fundingSource==='hibah'?{source:'hibah',grantName:v.grantName,grantYear:Number(v.grantYear)}:{source:v.fundingSource}};
+const fundingText=f=>f?FUNDING[f.source]+(f.source==='hibah'?' '+f.grantName+' '+f.grantYear:''):'';
 // requestId tetap selama satu lembar terbuka, sehingga kirim ulang setelah koneksi putus memakai pengajuan yang sama.
 function openSheet({title,text='',fields='',label,send,setup}){
   const requestId=crypto.randomUUID(),opener=document.activeElement;
@@ -169,7 +182,7 @@ async function loadHere(mine=seq){
   if(!locationId||pick.itemId){here=null;return;}
   const [{response,data},unitRows,incoming]=await Promise.all([api(base('stock')+'?locationId='+encodeURIComponent(locationId)),loadUnits(locationId),loadUnits(locationId,'toLocationId')]);
   if(mine!==seq||pick.locationId!==locationId)return;
-  here=response.ok&&Array.isArray(data?.items)?{locationId,items:data.items,units:unitRows,incoming:incoming??[]}:{locationId,error:failText(response,data)};
+  here=response.ok&&Array.isArray(data?.items)?{locationId,items:data.items,units:unitRows,incoming:incoming??[],funding:data.fundingSources===true}:{locationId,error:failText(response,data)};
 }
 // 3J-1: units at a location; null hides the section (registry switched off or not permitted), so the UI implies nothing the API refuses.
 async function loadUnits(locationId,filter='locationId'){
@@ -186,6 +199,7 @@ function unitSection(){
   return '<section class="ptn-section" aria-labelledby="inv-h-unit"><h2 id="inv-h-unit">Unit aset di sini</h2>'+add+labels
     +(rows.length?'<ul class="ptn-list">'+rows.map(u=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(u.tag+' · '+(u.itemSnapshot?.name??nameOf(u.itemId)))+'</strong>'
       +badge(u.condition==='good','Baik',CONDITION[u.condition]??u.condition)+'</span>'+(u.serial?'<span class="ptn-card__meta">'+uiEsc('Serial '+u.serial)+'</span>':'')
+      +(u.funding?'<span class="ptn-card__meta">'+uiEsc('Dana: '+fundingText(u.funding))+'</span>':'')
       +(u.loanId?'<span class="ptn-card__meta">Sedang dipinjam</span>':'')
       +(u.transit?'<span class="ptn-card__meta">'+uiEsc('Dalam perjalanan ke '+pathText(u.transit.locationPath))+'</span>':u.loanId?'':'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--gray" data-act="unit-send" data-id="'+uiEsc(u.id)+'">Kirim<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button>'
       +'<button type="button" class="ui-btn ui-btn--gray" data-act="unit-move" data-id="'+uiEsc(u.id)+'">Pindahkan<span class="ui-sr-only"> '+uiEsc(u.tag)+'</span></button>'
@@ -214,11 +228,12 @@ function unitAction(kind,id){
   if(kind==='unit-labels')return void printLabels();
   const u=[...(here?.units??[]),...(here?.incoming??[])].find(x=>x.id===id),step=(action,extra)=>v=>post(base('units')+'/'+encodeURIComponent(u.id),{...v.meta,expectedRevision:u.revision,action,...extra(v)});
   const conditionField=field('Kondisi','un-cond',select('un-cond','condition',Object.entries(CONDITION)));
-  if(kind==='unit-add')return openSheet({title:'Daftarkan unit aset',label:'Daftarkan',
-    send:v=>post(base('units'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:pick.locationId,tag:v.tag,...(v.serial?{serial:v.serial}:{}),condition:v.condition}),
+  if(kind==='unit-add')return openSheet({title:'Daftarkan unit aset',label:'Daftarkan',setup:fundingSetup,
+    send:v=>post(base('units'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:pick.locationId,tag:v.tag,...(v.serial?{serial:v.serial}:{}),condition:v.condition,...fundingValue(v)}),
     fields:field('Barang','un-item',select('un-item','itemId',[['','Pilih barang…'],...unitItems().map(i=>[i.id,i.name])]))
       +field('Tag aset','un-tag','<input id="un-tag" name="tag" class="ui-input" required maxlength="40" autocomplete="off" aria-describedby="un-tag-hint">','Kode unik yang ditempel pada barang, misalnya PRJ-001. Huruf, angka, titik, garis bawah atau tanda hubung.')
-      +field('Nomor seri (opsional)','un-serial','<input id="un-serial" name="serial" class="ui-input" maxlength="80" autocomplete="off">')+conditionField});
+      +field('Nomor seri (opsional)','un-serial','<input id="un-serial" name="serial" class="ui-input" maxlength="80" autocomplete="off">')+conditionField
+      +(here?.funding?fundingFields('un-fund','Sumber dana pembelian','Pilih bila unit ini dibeli.'):'')});
   if(!u)return;
   if(kind==='unit-move')return openSheet({title:'Pindahkan '+u.tag,label:'Pindahkan',send:step('move',v=>({locationId:v.locationId})),
     fields:field('Lokasi tujuan','un-loc',select('un-loc','locationId',locationOptions().filter(([k])=>k!==u.locationId)))});
@@ -232,12 +247,13 @@ function unitAction(kind,id){
 const loadStock=mine=>Promise.all([loadLedger(false,mine),loadHere(mine)]);
 function inSheet(){
   const i=item(),exp=i.expiryTracked;
-  openSheet({title:'Catat barang masuk',text:i.name+' di '+pathOf(locations.find(l=>l.id===pick.locationId)),label:'Catat masuk',
+  openSheet({title:'Catat barang masuk',text:i.name+' di '+pathOf(locations.find(l=>l.id===pick.locationId)),label:'Catat masuk',setup:fundingSetup,
     fields:field('Jumlah ('+i.unit+')','st-qty','<input id="st-qty" name="quantity" class="ui-input" type="number" inputmode="numeric" min="1" step="1" required>')
       +field('Sumber','st-src',select('st-src','acquisitionSource',Object.entries(SOURCE),i.acquisitionSource))
       +(ledger.donorCategories?field('Kategori donor (bila sumber Donasi)','st-donor',select('st-donor','donorCategory',[['','Pilih bila donasi…'],...Object.entries(DONOR)]).replace(' required',''),'Tanpa nama donor. Diabaikan bila sumber bukan Donasi.'):'')
+      +(ledger.fundingSources?fundingFields('st-fund','Sumber dana (bila Dibeli)','Diabaikan bila sumber bukan Dibeli.'):'')
       +(exp?field('Kode batch/lot','st-lot','<input id="st-lot" name="code" class="ui-input" required maxlength="60" autocomplete="off">','Tertulis pada kemasan. Jika tidak ada, pakai tanggal terima.')+field('Tanggal kedaluwarsa','st-exp','<input id="st-exp" name="expiresOn" class="ui-input" type="date" required>'):''),
-    send:v=>post(base('stock'),{...v.meta,expectedRevision:ledger.revision,itemId:pick.itemId,locationId:pick.locationId,direction:'in',quantity:Number(v.quantity),acquisitionSource:v.acquisitionSource,...(v.acquisitionSource==='donated'&&v.donorCategory?{donorCategory:v.donorCategory}:{}),...(exp?{batch:{code:v.code,expiresOn:v.expiresOn}}:{})})});
+    send:v=>post(base('stock'),{...v.meta,expectedRevision:ledger.revision,itemId:pick.itemId,locationId:pick.locationId,direction:'in',quantity:Number(v.quantity),acquisitionSource:v.acquisitionSource,...(v.acquisitionSource==='donated'&&v.donorCategory?{donorCategory:v.donorCategory}:{}),...(v.acquisitionSource==='purchased'?fundingValue(v):{}),...(exp?{batch:{code:v.code,expiresOn:v.expiresOn}}:{})})});
 }
 function outSheet(){
   const i=item(),exp=i.expiryTracked,batches=ledger.batches??[],recommended=batches.find(b=>b.recommended);
@@ -287,7 +303,7 @@ function batchBadge(b){
 }
 function movementText(m){
   const kind=m.countId?'Penyesuaian opname':m.transferId?(m.direction==='in'?'Terima transfer':'Kirim transfer'):m.loanId?(m.direction==='in'?'Kembali dari pinjaman':'Dipinjam'):m.direction==='in'?'Masuk':'Keluar';
-  const extra=[m.acquisitionSource?SOURCE[m.acquisitionSource]+(m.donorCategory?' ('+DONOR[m.donorCategory]+')':''):'',m.purpose?PURPOSE[m.purpose]:'',m.batchCode?'batch '+m.batchCode:'',m.fefoException?'pengecualian FEFO':''].filter(Boolean).join(' · ');
+  const extra=[m.acquisitionSource?SOURCE[m.acquisitionSource]+(m.donorCategory?' ('+DONOR[m.donorCategory]+')':''):'',m.funding?'dana '+fundingText(m.funding):'',m.purpose?PURPOSE[m.purpose]:'',m.batchCode?'batch '+m.batchCode:'',m.fefoException?'pengecualian FEFO':''].filter(Boolean).join(' · ');
   return '<li class="ptn-history__item"><div><strong>'+(m.direction==='in'?'+':'−')+m.quantity+' · '+uiEsc(kind)+'</strong><span>'+uiEsc(m.reason)+'</span></div><div class="ptn-history__side"><span>'+uiEsc(dateText(m.at)+(extra?' · '+extra:''))+'</span><span class="ui-badge ui-badge--published">Saldo '+m.balance+'</span></div></li>';
 }
 function stockPanel(){
