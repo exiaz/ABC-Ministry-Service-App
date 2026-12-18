@@ -130,7 +130,7 @@ export async function msaRoute({req,url,authorization,local,adminAuthentication,
     if(!org&&req.method==='GET'){send(200,await e.catalog(actor));return true;}
     if(section==='options'&&!eventId&&req.method==='GET'){send(200,await e.options(actor,org));return true;}
     if(section==='events'&&!eventId&&req.method==='GET'){
-      if([...url.searchParams.keys()].some(k=>!['programId','from','to'].includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Filter tidak valid.');send(200,await e.list(actor,org,Object.fromEntries(url.searchParams)));return true;
+      if([...url.searchParams.keys()].some(k=>!['programId','from','to','contentType'].includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Filter tidak valid.');send(200,await e.list(actor,org,Object.fromEntries(url.searchParams)));return true;
     }
     if(section==='events'&&eventId&&req.method==='GET'){send(200,await e.detail(actor,org,eventId));return true;}
     if(section==='events'&&eventId&&req.method==='POST'){send(200,await e.save(actor,org,eventId,await json(req)));return true;}

@@ -130,3 +130,29 @@ Setiap paket butuh persetujuan sendiri. Paket 2–4 mengubah model data, jadi ti
   - Tes emulator `msa-finance-cash` 3/3, `msa-finance-receipts` 2/2 dan `msa-org-reports` 3/3 lulus.
   - Tes browser `msa-finance-ui` 1/1 dan `msa-reports-ui` 1/1 lulus.
 - **Belum dikerjakan:** filter daftar nota per badan hukum.
+
+## Paket 4 — jenis materi Pelayanan (Kristen/umum)
+
+- **Status:** selesai di balik flag `ABC_MSA_EVENT_CONTENT_TYPE` (mati). Menyalakannya di pilot menunggu Ofler.
+- **Bentuk data:** `contentType` = `kristen` | `umum` | `null` pada `msaServiceEvents`, field opsional seperti tema.
+  - Saat flag mati, field dan filter `contentType` ditolak (400), dan response tidak memuatnya.
+  - `''` atau `null` mengosongkan nilai. Pelayanan lama tanpa field ini tetap valid.
+- **API:** `/options` memberi `contentTypes` bila flag menyala. Daftar Pelayanan menerima filter `?contentType=kristen|umum|` (kosong = belum dipilih).
+- **Rekap dan laporan:**
+  - Baris rekap riwayat mendapat `contentType`.
+  - Laporan organisasi bulanan mendapat `services.byContentType`. Pelayanan tanpa jenis materi dan data impor masuk ke "Belum dipilih".
+- **UI:**
+  - `msa-events`: pilihan "Jenis materi" di form tambahan, filter "Jenis materi" di daftar, dan baris di detail. Semuanya tampil hanya bila server memberi `contentTypes`.
+  - `msa-reports`: blok "Per jenis materi" di kartu Pelayanan.
+- **Review Codex (read-only):** 1 temuan Medium, dicatat sebagai batasan.
+  - Saat penjadwalan seri (9B2) aktif, form Pelayanan baru langsung masuk ke pratinjau seri tanpa field tambahan. Jenis materi baru bisa diisi lewat edit setelah Pelayanan dibuat, sama seperti tema dan mitra.
+  - Menambahkannya ke pembuatan seri butuh perubahan backend seri, jadi dicatat sebagai paket lanjutan.
+- **Kontrak yang berubah:**
+  - Kontrak tambahan: `contentType` pada Pelayanan, filter daftar, `contentTypes` pada options, dan `byContentType` pada laporan.
+  - Tes `msa-event-groups-ui` kini juga menyalakan `ABC_MSA_EVENT_CONTENT_TYPE` dan memeriksa filter (old → new: flag ditambahkan).
+  - Tes `msa-org-reports` memberi satu Pelayanan `contentType:'kristen'`.
+- **Validasi:**
+  - Check lulus untuk 358 file, dan unit 469/469 lulus.
+  - Tes emulator `msa-event-content-type` 2/2 (baru), `msa-org-reports` 3/3, `msa-event-groups` 2/2 dan `msa-recap` 1/1 lulus.
+  - Tes browser `msa-event-groups-ui` 1/1 dan `msa-stage9a-ui` 1/1 lulus, keduanya dengan `STAGE9B1`/`9B2` mati sesuai desain tes. `msa-reports-ui` 1/1 dan `msa-recap-ui` 1/1 juga lulus.
+- **Catatan:** `msa-stage9a-ui` menulis ulang `screenshots/msa-stage9a-*.png`. Berkas itu memang hasil tes tersebut, sudah untracked sebelum sesi ini, dan tidak di-commit.

@@ -16,9 +16,12 @@ export function eventDate(value){
   if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<'2000-01-01'||value>'2100-12-31'||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)fail(400,'Tanggal pelayanan tidak valid (2000–2100).');return value;
 }
 // 2B optional fields: only keys present in the request are returned, so a save without them leaves the stored values untouched.
-const extraKeys=['partnerId','partnerContactId','theme','storyIds','activityType','targetChildren','targetAdults','childrenServed','adultsServed','notes','evaluation','followUp','documentationUrl','timeNotes','groupIds'];
+const extraKeys=['partnerId','partnerContactId','theme','storyIds','activityType','targetChildren','targetAdults','childrenServed','adultsServed','notes','evaluation','followUp','documentationUrl','timeNotes','groupIds','contentType'];
 // Optional Kelompok link (P4); off by default, so a request with groupIds is rejected until the flag is on.
 const groupsOn=()=>process.env.ABC_MSA_EVENT_GROUPS==='1';
+// Paket 4, user decision 18 Dec 2026: services are not split ABC/Yayasan; they differ by content type (Kristen or umum).
+export const CONTENT_TYPES=Object.freeze(['kristen','umum']);
+export const contentTypesOn=()=>process.env.ABC_MSA_EVENT_CONTENT_TYPE==='1';
 const note=(v,max)=>typeof v==='string'&&v.length<=max&&!/[^\P{Cc}\n\r\t]|[\p{Cf}\p{Cs}]/u.test(v);
 function extraInput(value){
   const out={},bad=()=>fail(400,'Data tambahan pelayanan tidak valid.'),blank=v=>v===null||v==='';
@@ -27,6 +30,7 @@ function extraInput(value){
   for(const k of ['targetChildren','targetAdults','childrenServed','adultsServed']){const v=value[k];if(v===undefined)continue;if(blank(v)){out[k]=null;continue;}if(!Number.isSafeInteger(v)||v<0||v>100000)bad();out[k]=v;}
   if(value.documentationUrl!==undefined){const v=value.documentationUrl;if(blank(v))out.documentationUrl=null;else{let u;try{u=new URL(v);}catch{bad();}if(typeof v!=='string'||v.length>500||/[\s\p{Cc}]/u.test(v)||!['https:','http:'].includes(u.protocol)||u.username||u.password)bad();out.documentationUrl=v;}}
   if(value.storyIds!==undefined){if(!Array.isArray(value.storyIds)||value.storyIds.length>20||!value.storyIds.every(id))bad();out.storyIds=[...new Set(value.storyIds)];}
+  if(value.contentType!==undefined){if(!contentTypesOn()||!(blank(value.contentType)||CONTENT_TYPES.includes(value.contentType)))bad();out.contentType=blank(value.contentType)?null:value.contentType;}
   if(value.groupIds!==undefined){if(!groupsOn()||!Array.isArray(value.groupIds)||value.groupIds.length>20||!value.groupIds.every(id))bad();out.groupIds=[...new Set(value.groupIds)];}
   return out;
 }
@@ -38,9 +42,9 @@ export function eventInput(value){
 }
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const denied=()=>fail(403,'Izin pelayanan atau PIC organisasi belum diizinkan.');
-const view=r=>({id:r.id,organizationId:r.organizationId,name:r.name,startDate:r.startDate,startTime:r.startTime,timezone:r.timezone,startAt:r.startAt,venue:r.venue,picMembershipId:r.picMembershipId,programId:r.programId,status:r.status,revision:r.revision,createdAt:r.createdAt,updatedAt:r.updatedAt,...(r.seriesId?{seriesId:r.seriesId,occurrenceIndex:r.occurrenceIndex}:{}),...(r.publishedAt===undefined?{}:{publishedAt:r.publishedAt}),...(r.cancelledAt===undefined?{}:{cancelledAt:r.cancelledAt,cancellationReason:r.cancellationReason})});
+const view=r=>({id:r.id,organizationId:r.organizationId,name:r.name,startDate:r.startDate,startTime:r.startTime,timezone:r.timezone,startAt:r.startAt,venue:r.venue,picMembershipId:r.picMembershipId,programId:r.programId,status:r.status,revision:r.revision,createdAt:r.createdAt,updatedAt:r.updatedAt,...(r.seriesId?{seriesId:r.seriesId,occurrenceIndex:r.occurrenceIndex}:{}),...(contentTypesOn()&&r.contentType?{contentType:r.contentType}:{}),...(r.publishedAt===undefined?{}:{publishedAt:r.publishedAt}),...(r.cancelledAt===undefined?{}:{cancelledAt:r.cancelledAt,cancellationReason:r.cancellationReason})});
 // Editor projection (events:edit only): the calendar projection plus 2B fields. teamSize is computed by the caller, never stored.
-const editorView=(r,teamSize)=>({...view(r),...Object.fromEntries(extraKeys.filter(k=>k!=='storyIds'&&k!=='groupIds').map(k=>[k,r[k]??null])),storyIds:r.storyIds??[],...(groupsOn()?{groupIds:r.groupIds??[]}:{}),partnerSnapshot:r.partnerSnapshot??null,...(teamSize===undefined?{}:{teamSize})});
+const editorView=(r,teamSize)=>({...view(r),...Object.fromEntries(extraKeys.filter(k=>k!=='storyIds'&&k!=='groupIds'&&k!=='contentType').map(k=>[k,r[k]??null])),...(contentTypesOn()?{contentType:r.contentType??null}:{}),storyIds:r.storyIds??[],...(groupsOn()?{groupIds:r.groupIds??[]}:{}),partnerSnapshot:r.partnerSnapshot??null,...(teamSize===undefined?{}:{teamSize})});
 
 export function createMsaEvents({db,root,auth,core,now=Date.now}){
   const col=n=>root.collection(n),events=col('msaServiceEvents'),grants=col('msaEventGrants'),{member,bound,bounded,selectedProgram}=core.authority;
@@ -166,10 +170,12 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
       for(const m of members){try{await eligible(tx,org,m.id);pics.push({id:m.id,label:await picName(tx,root,m.id)+(m.uid===actor.uid?' (Anda)':'')});}catch(e){if(e.status!==403)throw e;}}
       await readScope(tx,actor,org);const groups=[];
       if(groupsOn())for(const gid of new Set((await sourceScopes(tx,org)??[]).map(s=>s.groupId))){const g=(await tx.get(col('groups').doc(gid))).data();if(g)groups.push({id:gid,name:String(g.name??gid)});}
-      return {programs:programs.filter(p=>p.status==='active'&&(scope===null||scope.includes(p.id))).map(p=>({id:p.id,name:p.name})),pics,...(groupsOn()?{groups:groups.sort((a,b)=>a.name.localeCompare(b.name,'id'))}:{})};
+      return {programs:programs.filter(p=>p.status==='active'&&(scope===null||scope.includes(p.id))).map(p=>({id:p.id,name:p.name})),pics,...(groupsOn()?{groups:groups.sort((a,b)=>a.name.localeCompare(b.name,'id'))}:{}),...(contentTypesOn()?{contentTypes:[...CONTENT_TYPES]}:{})};
     });},
     async list(actor,org,filter={}){
-      if(!filter||Object.keys(filter).some(k=>!['programId','from','to'].includes(k)))fail(400,'Filter pelayanan tidak valid.');
+      if(!filter||Object.keys(filter).some(k=>!['programId','from','to','contentType'].includes(k)))fail(400,'Filter pelayanan tidak valid.');
+      // Paket 4: contentType '' means not recorded yet.
+      if(filter.contentType!==undefined&&(!contentTypesOn()||!['',...CONTENT_TYPES].includes(filter.contentType)))fail(400,'Filter jenis materi tidak valid.');
       if(filter.from!==undefined)eventDate(filter.from);if(filter.to!==undefined)eventDate(filter.to);if(filter.from&&filter.to&&filter.from>filter.to)fail(400,'Rentang tanggal tidak valid.');
       return db.runTransaction(async tx=>{
         await readScope(tx,actor,org);if(filter.programId!==undefined)await selectedProgram(tx,org,filter.programId===''?null:filter.programId);
@@ -177,7 +183,7 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
         const editable=new Set();
         if(scope!==null){const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[];for(const r of rows){if(!scope.includes(r.programId))continue;const resource=await eventResource(tx,snap,org,{row:r},programs);if(viaProgramPic(snap,resource,'events:read')){visible.push(r);if(viaProgramPic(snap,resource,'events:edit'))editable.add(r.id);}}rows=visible;}
         else if(await canEdit(tx,actor,org))rows.forEach(r=>editable.add(r.id));
-        const sizes=editable.size?await teamSizes(tx,org):null,shown=rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)).sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)),teams=groupsOn()?await teamStatuses(tx,shown):new Map();
+        const sizes=editable.size?await teamSizes(tx,org):null,shown=rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)&&(filter.contentType===undefined||(r.contentType??'')===filter.contentType)).sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)),teams=groupsOn()?await teamStatuses(tx,shown):new Map();
         return {events:shown.map(r=>({...(editable.has(r.id)?editorView(r,teamOf(sizes,r.id)):view(r)),...(teams.has(r.id)?{teamStatus:teams.get(r.id)}:{})}))};
       });
     },

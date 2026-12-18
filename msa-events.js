@@ -36,7 +36,7 @@ async function setupExt(row){
   const box=$('draft-ext'),mine=++ext.seq;
   box.hidden=!(row?'partnerId' in row:!schedulingAvailable&&org().permissions.includes('events:edit'));if(box.hidden)return;
   const r=row??{},set=(id,v)=>{$(id).value=v??'';};
-  for(const [id,key] of [['theme','theme'],['activity','activityType'],['target-children','targetChildren'],['target-adults','targetAdults'],['children-served','childrenServed'],['adults-served','adultsServed'],['evaluation','evaluation'],['followup','followUp'],['notes','notes'],['timenotes','timeNotes'],['docurl','documentationUrl']])set('draft-'+id,r[key]);
+  for(const [id,key] of [['theme','theme'],['activity','activityType'],['target-children','targetChildren'],['target-adults','targetAdults'],['children-served','childrenServed'],['adults-served','adultsServed'],['evaluation','evaluation'],['followup','followUp'],['notes','notes'],['timenotes','timeNotes'],['docurl','documentationUrl'],['content','contentType']])set('draft-'+id,r[key]);
   $('draft-team').hidden=!row||row.teamSize===undefined;$('draft-team').textContent=row?.teamSize==null?'Belum ada tim ditugaskan':'Tim: '+row.teamSize+' orang dari penugasan';
   const open=r.partnerId?[new Option(r.partnerSnapshot?.name??'Mitra sebelumnya',r.partnerId)]:[];
   $('draft-partner').replaceChildren(new Option('Tanpa mitra',''),...open);$('draft-partner').value=r.partnerId??'';$('draft-partner').hidden=false;$('draft-partner-note').hidden=true;$('draft-contact-wrap').hidden=true;
@@ -54,6 +54,7 @@ function extPayload(){
   const n=id=>{const v=$(id).value.trim();return v===''?null:Number(v);},s=id=>$(id).value.trim()||null,next={theme:s('draft-theme'),activityType:s('draft-activity'),targetChildren:n('draft-target-children'),targetAdults:n('draft-target-adults'),childrenServed:n('draft-children-served'),adultsServed:n('draft-adults-served'),evaluation:s('draft-evaluation'),followUp:s('draft-followup'),notes:s('draft-notes'),timeNotes:s('draft-timenotes'),documentationUrl:s('draft-docurl')};
   if(!$('draft-partner').hidden){next.partnerId=$('draft-partner').value||null;if(!$('draft-contact-wrap').hidden)next.partnerContactId=$('draft-contact').value||null;}
   if(ext.storiesOk)next.storyIds=ext.ids;
+  if(!$('draft-content-wrap').hidden)next.contentType=s('draft-content');
   return Object.fromEntries(Object.entries(next).filter(([k,v])=>editing?JSON.stringify(v)!==JSON.stringify(editing[k]??(k==='storyIds'?[]:null)):v!==null&&!(Array.isArray(v)&&!v.length)));
 }
 async function extDetail(e){
@@ -63,7 +64,7 @@ async function extDetail(e){
     ['Mitra',e.partnerSnapshot?.name],
     ...(contact?[['Kontak mitra',contact.name+(contact.role?' · '+contact.role:'')]]:[]),
     ['Tema',e.theme],['Cerita panggung boneka',e.storyIds.length?(titles?titles.join(', '):e.storyIds.length+' cerita'):null],
-    ['Jenis kegiatan',e.activityType],['Target anak',e.targetChildren],['Target dewasa',e.targetAdults],
+    ['Jenis kegiatan',e.activityType],...(e.contentType===undefined?[]:[['Jenis materi',{kristen:'Kristen',umum:'Umum'}[e.contentType]??null]]),['Target anak',e.targetChildren],['Target dewasa',e.targetAdults],
     ...(e.teamSize===undefined?[]:[['Tim',e.teamSize===null?'Belum ada tim ditugaskan':'Tim: '+e.teamSize+' orang dari penugasan']]),
     ['Peserta anak (aktual)',e.childrenServed],['Peserta dewasa (aktual)',e.adultsServed],['Evaluasi',e.evaluation],
     ['Tindak lanjut',e.followUp],['Catatan',e.notes],['Keterangan jam',e.timeNotes],
@@ -100,6 +101,8 @@ async function action(fn){if(busy)return;busy=true;const controls=[...document.q
 function fillOptions(){
   const programs=options.programs.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');$('draft-program').innerHTML='<option value="">Tanpa program</option>'+programs;$('filter-program').innerHTML='<option value="*">Semua program</option><option value="">Tanpa program</option>'+programs;
   $('draft-pic').innerHTML='<option value="">Pilih anggota</option>'+options.pics.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
+  // Paket 4: content type (Kristen/umum) only when the server offers it (flag on).
+  const types=Array.isArray(options.contentTypes);$('draft-content-wrap').hidden=!types;$('filter-content-wrap').hidden=!types;if(!types)$('filter-content').value='*';
 }
 const programName=id=>id===null?'Tanpa program':options.programs.find(p=>p.id===id)?.name??'Program sebelumnya (tidak aktif)';
 const picName=id=>options.pics.find(p=>p.id===id)?.label??'Penanggung jawab sebelumnya · perlu peninjauan';
@@ -110,7 +113,7 @@ const picDetail=label=>!label||/^Anggota [0-9a-f]{8}$/.test(label)?'Nama PIC tid
 const eventCard=(e,settings)=>serviceCardHtml({...e,venue:[e.venue,picText(e.picLabel)].filter(Boolean).join(' · ')},settings);
 const when=r=>r.startDate+' · '+r.startTime+' · '+r.timezone;
 async function list(){
-  $('event-list').textContent='Memuat draf pelayanan…';const filter=new URLSearchParams();if($('filter-program').value!=='*')filter.set('programId',$('filter-program').value);if($('filter-from').value)filter.set('from',$('filter-from').value);if($('filter-to').value)filter.set('to',$('filter-to').value);
+  $('event-list').textContent='Memuat draf pelayanan…';const filter=new URLSearchParams();if($('filter-program').value!=='*')filter.set('programId',$('filter-program').value);if($('filter-from').value)filter.set('from',$('filter-from').value);if($('filter-to').value)filter.set('to',$('filter-to').value);if(!$('filter-content-wrap').hidden&&$('filter-content').value!=='*')filter.set('contentType',$('filter-content').value);
   let r;try{r=await request(base()+'/events'+(filter.size?'?'+filter:''));}catch(e){$('event-list').textContent='Daftar belum dapat dimuat. Periksa koneksi atau filter, lalu coba lagi.';throw e;}listRows=r.events;renderList();
 }
 // R8: status chips filter the loaded list on the client; the server filter (program, dates) is unchanged.

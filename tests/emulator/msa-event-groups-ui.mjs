@@ -9,6 +9,9 @@ try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.AB
 test('P4 Chrome: pick Kelompok in the service form and see the team chip on the card',{timeout:240000},async t=>{
   const prior=process.env.ABC_MSA_EVENT_GROUPS;process.env.ABC_MSA_EVENT_GROUPS='1';
   t.after(()=>{if(prior===undefined)delete process.env.ABC_MSA_EVENT_GROUPS;else process.env.ABC_MSA_EVENT_GROUPS=prior;});
+  // Paket 4: the content type filter rides along (old → new: ABC_MSA_EVENT_CONTENT_TYPE also on).
+  const priorType=process.env.ABC_MSA_EVENT_CONTENT_TYPE;process.env.ABC_MSA_EVENT_CONTENT_TYPE='1';
+  t.after(()=>{if(priorType===undefined)delete process.env.ABC_MSA_EVENT_CONTENT_TYPE;else process.env.ABC_MSA_EVENT_CONTENT_TYPE=priorType;});
   const f=await eventFixture(t),col=n=>f.root.collection(n);
   const scope=groupId=>({schoolId:'test-sch-ui',groupId,serviceSessionId:'test-ses-ui'});
   await col('msaCoreLegacySources').doc(coreOrgA).set({organizationId:coreOrgA,namespace:f.root.id,status:'active',scopes:[scope('test-grp-a'),scope('test-grp-b')]});
@@ -40,6 +43,12 @@ test('P4 Chrome: pick Kelompok in the service form and see the team chip on the 
     const stored=(await col('msaServiceEvents').where('name','==','Pelayanan Tim Fiktif').get()).docs[0].data();
     assert.deepEqual(stored.groupIds,['test-grp-a','test-grp-b']);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'service list overflows at 360 px');
+    // A new service has no content type yet: the Kristen filter hides it, the 'Belum dipilih' filter shows it.
+    await page.locator('#filter-content-wrap').waitFor({state:'visible'});
+    await page.locator('#filter-content').selectOption('kristen');await page.locator('#event-filters button').click();await idle();
+    assert.doesNotMatch(await page.locator('#event-list').innerText(),/Pelayanan Tim Fiktif/);
+    await page.locator('#filter-content').selectOption('');await page.locator('#event-filters button').click();await idle();
+    await page.waitForFunction(()=>/Pelayanan Tim Fiktif/.test(document.querySelector('#event-list')?.innerText??''),null,{timeout:30000});
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });

@@ -39,7 +39,7 @@ test('5A-1: monthly report sections follow permissions, count approved money onl
   tokens.supervisor=(await f.signIn(accounts.supervisor)).token;
   // Services: two this month (one without a child count), one last year.
   const event=(id,patch)=>f.root.collection('msaServiceEvents').doc(id).set({id,organizationId:coreOrgA,name:'Pelayanan Fiktif '+id,startDate:today,startAt:Date.now(),status:'published',revision:1,...patch});
-  await event('test-ev-1',{childrenServed:12,adultsServed:3});
+  await event('test-ev-1',{childrenServed:12,adultsServed:3,contentType:'kristen'});
   await event('test-ev-2',{childrenServed:null,adultsServed:2});
   await event('test-ev-old',{startDate:'2025-01-05',startAt:Date.parse('2025-01-05T02:00:00Z'),childrenServed:50});
   // Receipts: one approved, one still waiting.
@@ -61,6 +61,11 @@ test('5A-1: monthly report sections follow permissions, count approved money onl
   const services=(await report('?month='+month,{as:'supervisor'})).report;
   assert.deepEqual(others(services.sections),['services']);
   assert.deepEqual([services.services.count,services.services.children,services.services.adults],[2,{total:12,recorded:1,blank:1},{total:5,recorded:2,blank:0}]);
+  // Paket 4: per content type only behind ABC_MSA_EVENT_CONTENT_TYPE; a service without one counts as unrecorded.
+  assert.equal(services.services.byContentType,undefined);
+  process.env.ABC_MSA_EVENT_CONTENT_TYPE='1';
+  try{assert.deepEqual((await report('?month='+month,{as:'supervisor'})).report.services.byContentType,{unrecorded:1,kristen:1});}
+  finally{delete process.env.ABC_MSA_EVENT_CONTENT_TYPE;}
   assert.deepEqual(full.receipts,{approved:1,approvedTotal:50000,waiting:1,rejected:0});
   assert.deepEqual([full.cash.funds,full.cash.in,full.cash.out],[1,200000,0]);
   const narrow=(await report('?month='+month,{as:'cash'})).report;

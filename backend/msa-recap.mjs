@@ -6,7 +6,7 @@ import {fail} from './msa-accounts.mjs';
 import {authProvider} from './msa-core.mjs';
 import {loadSnapshot} from './msa-authz-store.mjs';
 import {evaluate} from './msa-authz.mjs';
-import {picName} from './msa-events.mjs';
+import {CONTENT_TYPES,contentTypesOn,picName} from './msa-events.mjs';
 import {historyHeaders} from './msa-sheet-templates.mjs';
 
 export const recapLimits=Object.freeze({events:5000});
@@ -73,7 +73,8 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
         partner:e.partnerSnapshot?.name??f.partnerName??null,location:f.location??e.venue??null,theme:e.theme??null,puppetStory:f.puppetStory??null,activityType:e.activityType??null,
         pic:f.internalPic??pics.get(e.picMembershipId)??null,team:f.teamNames??null,teamCount:f.teamCount??null,
         children:typeof e.childrenServed==='number'?e.childrenServed:null,adults:typeof e.adultsServed==='number'?e.adultsServed:null,
-        documentationUrl:e.documentationUrl??null,notes:e.notes??null,workbookUrl:f.workbookUrl??null,timeNotes:e.timeNotes??null,sessionId:f.attendanceSessionId??null,imported:Boolean(e.imported),status:e.status??null
+        documentationUrl:e.documentationUrl??null,notes:e.notes??null,workbookUrl:f.workbookUrl??null,timeNotes:e.timeNotes??null,sessionId:f.attendanceSessionId??null,imported:Boolean(e.imported),status:e.status??null,
+        ...(contentTypesOn()?{contentType:e.contentType??null}:{})
       };
       if(contacts&&e.partnerContactId){
         const c=(await tx.get(col('msaPartnerContacts').doc(e.partnerContactId))).data();
@@ -113,7 +114,7 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
         if(snap.size>recapLimits.events)fail(409,'Data pelayanan organisasi melebihi batas rekap.');
         const programs=new Map((await core.authority.bounded(tx,col('msaCorePrograms').where('organizationId','==',org))).map(p=>[p.id,p.name]));
         rows=snap.docs.map(d=>d.data()).map(e=>({date:e.startDate??null,program:programs.get(e.programId)??e.importedFields?.programName??null,
-          children:typeof e.childrenServed==='number'?e.childrenServed:null,adults:typeof e.adultsServed==='number'?e.adultsServed:null,imported:Boolean(e.imported)}));
+          children:typeof e.childrenServed==='number'?e.childrenServed:null,adults:typeof e.adultsServed==='number'?e.adultsServed:null,imported:Boolean(e.imported),contentType:e.contentType??null}));
         if(!await actor.check()||!await orgAllows(tx,actor,org,'reports:organization:read'))fail(403,'Akses rekap riwayat ditolak.');
       }else{rows=(await load(tx,actor,org)).rows;await readableRows(tx,actor,org,[]);}
       const held=rows.filter(r=>typeof r.date==='string'&&r.date.startsWith(month)),byProgram=new Map();
@@ -121,7 +122,9 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
       const counted=key=>{const values=held.map(r=>r[key]),recorded=values.filter(v=>typeof v==='number');return {total:recorded.reduce((a,b)=>a+b,0),recorded:recorded.length,blank:values.length-recorded.length};};
       return {count:held.length,imported:held.filter(r=>r.imported).length,
         byProgram:[...byProgram].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count||String(a.name).localeCompare(String(b.name),'id')),
-        children:counted('children'),adults:counted('adults')};
+        children:counted('children'),adults:counted('adults'),
+        // Paket 4: service count per content type; services recorded before the field (and imports) count as unrecorded.
+        ...(contentTypesOn()?{byContentType:Object.fromEntries(['unrecorded',...CONTENT_TYPES].map(k=>[k,held.filter(r=>(CONTENT_TYPES.includes(r.contentType)?r.contentType:'unrecorded')===k).length]).filter(([,n])=>n))}:{})};
     });
   }
   return {

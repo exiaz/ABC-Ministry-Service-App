@@ -26,7 +26,9 @@ function sections(r,label=''){
   const out=[],card=(id,title,body)=>cardHtml(id,label?title+' · '+label:title,body);
   if(r.services){const s=r.services;
     out.push(card('services','Pelayanan',rows([['Jumlah pelayanan',num(s.count)],['Dari impor riwayat',s.imported?num(s.imported):null],['Anak terlayani',served(s.children)],['Dewasa terlayani',served(s.adults)]])
-      +(s.byProgram.length?'<h3 class="rp-sub">Per program</h3>'+rows(s.byProgram.map(p=>[p.name??'Tanpa program',num(p.count)])):'')));}
+      +(s.byProgram.length?'<h3 class="rp-sub">Per program</h3>'+rows(s.byProgram.map(p=>[p.name??'Tanpa program',num(p.count)])):'')
+      // Paket 4: services per content type (Kristen/umum).
+      +(s.byContentType&&Object.keys(s.byContentType).length?'<h3 class="rp-sub">Per jenis materi</h3>'+rows(Object.entries(s.byContentType).map(([k,n])=>[{kristen:'Kristen',umum:'Umum',unrecorded:'Belum dipilih'}[k]??k,num(n)])):'')));}
   if(r.volunteers){const v=r.volunteers;
     out.push(card('volunteers','Volunteer',rows([['Volunteer yang melayani',num(v.distinct)],['Tugas tim terisi',num(v.slots)],['Pelayanan dengan tim',num(v.events)]])
       +'<p class="ptn-text">Hanya jumlah; nama Volunteer ada di halaman Volunteer.</p>'));}

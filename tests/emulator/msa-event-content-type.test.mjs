@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {eventFixture,coreOrgA} from './msa-stage9a-fixture.mjs';
+
+// Fictional data only. Paket 4: a service records its content type (Kristen or umum) behind ABC_MSA_EVENT_CONTENT_TYPE.
+const save=(f,id,patch)=>f.request(f.eventBase(coreOrgA)+'/'+id,f.draft(patch),f.token);
+const json=async response=>{const body=await response.json();assert.equal(response.status,200,JSON.stringify(body));return body;};
+const flag=(t,on)=>{const prior=process.env.ABC_MSA_EVENT_CONTENT_TYPE;if(on)process.env.ABC_MSA_EVENT_CONTENT_TYPE='1';else delete process.env.ABC_MSA_EVENT_CONTENT_TYPE;
+  t.after(()=>{if(prior===undefined)delete process.env.ABC_MSA_EVENT_CONTENT_TYPE;else process.env.ABC_MSA_EVENT_CONTENT_TYPE=prior;});};
+
+test('Paket 4 flag on: options, validated save, list filter and editor view',async t=>{
+  flag(t,true);
+  const f=await eventFixture(t);
+  assert.deepEqual((await json(await f.request('/api/stage9a/organizations/'+coreOrgA+'/options'))).contentTypes,['kristen','umum']);
+  assert.equal((await save(f,'test-kristen',{contentType:'kristen'})).status,200);
+  assert.equal((await save(f,'test-umum',{contentType:'umum',startDate:'2026-11-04'})).status,200);
+  assert.equal((await save(f,'test-none',{startDate:'2026-11-05'})).status,200);
+  for(const contentType of ['Kristen','lainnya',1])assert.equal((await save(f,'test-bad',{contentType})).status,400);
+  const list=async query=>(await json(await f.request(f.eventBase(coreOrgA)+query))).events.map(e=>e.id);
+  assert.deepEqual(await list('?contentType=kristen'),['test-kristen']);
+  assert.deepEqual(await list('?contentType='),['test-none']);
+  assert.equal((await f.request(f.eventBase(coreOrgA)+'?contentType=x')).status,400);
+  const events=(await json(await f.request(f.eventBase(coreOrgA)))).events,by=id=>events.find(e=>e.id===id);
+  assert.deepEqual([by('test-kristen').contentType,by('test-umum').contentType,by('test-none').contentType],['kristen','umum',null]);
+  // An empty value clears it again.
+  assert.equal((await save(f,'test-umum',{contentType:'',startDate:'2026-11-04',expectedRevision:1})).status,200);
+  assert.equal((await f.root.collection('msaServiceEvents').doc('test-umum').get()).data().contentType,null);
+});
+
+test('Paket 4 flag off: contentType refused, no option and no field in views',async t=>{
+  flag(t,false);
+  const f=await eventFixture(t);
+  assert.equal((await save(f,'test-x',{contentType:'kristen'})).status,400);
+  assert.equal((await save(f,'test-ok')).status,200);
+  assert.equal((await json(await f.request('/api/stage9a/organizations/'+coreOrgA+'/options'))).contentTypes,undefined);
+  assert.equal((await f.request(f.eventBase(coreOrgA)+'?contentType=kristen')).status,400);
+  assert.ok(!('contentType' in (await json(await f.request(f.eventBase(coreOrgA)))).events[0]));
+});
