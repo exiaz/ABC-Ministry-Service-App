@@ -59,3 +59,12 @@ Dijalankan setelah sesi inventory-funding selesai (base `eb88418`):
 ## For the reviewer
 - Requested focus: tidak ada kebocoran `suspect` ke staf (list/detail/history/response), urutan read sebelum write di transaction, dan pesan 422.
 - Diff: `git diff 6c7152d -- backend/msa-office-attendance.mjs msa-office.js tests/msa-office-attendance.test.mjs tests/emulator/msa-office-attendance.test.mjs tests/emulator/msa-office-ui.mjs tests/emulator/msa-home-summary.test.mjs tests/emulator/msa-org-reports.test.mjs`
+
+## Answers to the review
+Review Codex read-only atas `bd0833c` (task `codex-b43dcc1a`, effort medium, review diff statis). Perbaikan ada di `08c897a`.
+- R1 (high): situs berdekatan dengan radius berbeda bisa menolak staf yang ada di dalam radius situs lain. **Accepted.** Sekarang dipilih situs terdekat yang radiusnya memuat titik. Tes overlap ditambahkan. Verified: yes.
+- R2 (medium): `limit(20)` situs aktif bisa menolak staf di kantor ke-21. **Deferred.** Shortcut lama yang sudah tercatat; organisasi pilot punya jauh di bawah 20 kantor.
+- R3 (medium): `limit(5)` dipasang sebelum longitude dicek. **Accepted.** Diganti dengan dua equality filter (lat dan lng) dan `limit(1)`. Raw yang sudah lewat retensi tetapi belum dihapus TTL tetap dihitung; tercatat sebagai shortcut. Verified: yes.
+- R4 (medium): check-out memperpanjang `expiresAt` koordinat check-in. **Deferred.** Perilaku ini sudah ada sebelum commit ini (4D-1), di luar scope.
+- Fokus leak, transaction dan bypass: no findings dari Codex.
+- Verifikasi setelah perbaikan: `npm.cmd run check` lulus; emulator office-attendance, home-summary, org-reports dan office-ui 7/7.
