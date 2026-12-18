@@ -42,7 +42,7 @@ export function pilotEnvironment(base=process.env,{ports=PILOT_PORTS,id=randomUU
   const env={...base,ABC_ROSTER_ADAPTER:'firestore-emulator',ABC_ADMIN_AUTH_MODE:'firebase-auth-emulator',ABC_FIREBASE_PROJECT_ID:'demo-abc-attendance',GCLOUD_PROJECT:'demo-abc-attendance',GOOGLE_CLOUD_PROJECT:'demo-abc-attendance',FIRESTORE_EMULATOR_HOST:'127.0.0.1:'+firestore,FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:'+auth,ABC_FIRESTORE_NAMESPACE:'test-auth-pilot-'+id,ABC_ADMIN_UIDS:JSON.stringify(['pilot-reviewer-'+id]),ABC_ROSTER_PORT:String(api),ABC_ADMIN_PORT:String(admin),ABC_MENTOR_PORT:String(mentor),ABC_API_ORIGIN:'http://127.0.0.1:'+api,ABC_MENTOR_ORIGIN:'http://127.0.0.1:'+mentor,ABC_MSA_A1:'1',ABC_MSA_USERNAME_PILOT:'1',ABC_MSA_A2_2:'1',ABC_MSA_A2_3:'1',ABC_MSA_A2_4A:'1',ABC_MSA_A2_4B:'1',ABC_MSA_A2_4C:'1',ABC_MSA_STAGE8:'1',ABC_MSA_STAGE9A:'1',ABC_MSA_STAGE9B1:'1',ABC_MSA_STAGE9B2:'1',ABC_JAVA_TCP_FALLBACK:'1'};
   if(unified){
     env.ABC_MSA_VISUAL_V1A='1';env.ABC_MSA_SESSION_1A='1';
-    env.ABC_MSA_AUTHZ='1';env.ABC_MSA_AUTHZ_M3='1';env.ABC_MSA_OFFICE_ATTENDANCE='1';
+    env.ABC_MSA_AUTHZ='1';env.ABC_MSA_AUTHZ_M3='1';env.ABC_MSA_OFFICE_ATTENDANCE='1';
   }else delete env.ABC_MSA_SESSION_1A;
   delete env.ABC_EMULATOR_IMPORT_DIR;return env;
 }
