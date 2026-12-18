@@ -1,0 +1,41 @@
+# Rencana: MSA satu organisasi
+
+Claude · 18 Desember 2026 · branch `development` · status **PLANNED / NOT IMPLEMENTED**
+
+## Keputusan pengguna (18 Des 2026)
+
+- **Satu kantor, satu MSA.** ABC Movement dan Yayasan ABC bekerja dalam satu kantor, jadi tidak perlu pemilih organisasi dan tidak perlu modul terpisah.
+- **Bentuk teknis:** satu organisasi "ABC". Data pilot masih fiktif, jadi belum ada migrasi data.
+- **Keuangan tetap dipisah per badan hukum** (ABC Movement dan Yayasan ABC), karena kewajiban hukum dan pajaknya berbeda. Badan hukum menjadi field pada catatan keuangan, bukan organisasi.
+- **Barang dan inventaris dipakai bersama.** Yang dibedakan adalah sumber dana pengadaan: hibah, operasional atau donasi. Untuk hibah dicatat juga nama program hibah dan tahunnya. Contohnya: peralatan yang dibeli dari dana hibah tahun lalu.
+- **Pelayanan tidak dipisah ABC/Yayasan.** Pembedanya adalah jenis materi: Kristen atau umum.
+
+Keputusan ini menggantikan keputusan sebelumnya:
+- D1, laporan gabungan dua organisasi;
+- absensi kantor bersama lewat `ABC_MSA_SHARED_OFFICES`, yang tidak diperlukan lagi bila hanya ada satu organisasi.
+
+## Paket kerja yang diusulkan
+
+Setiap paket butuh persetujuan sendiri. Paket 2–4 mengubah model data, jadi tidak termasuk pekerjaan tampilan.
+
+1. **Pilot satu organisasi**
+   - Pilot hanya membuat organisasi "ABC". Pemilih organisasi hilang otomatis karena hanya ada satu.
+   - Pasangan `ABC_MSA_SHARED_OFFICES` dihapus dari pilot.
+   - Kode multi-organisasi dan tes isolasinya tetap ada, karena berfungsi sebagai pengaman, bukan fitur yang dipakai.
+2. **Keuangan per badan hukum**
+   - Field `legalEntity` (`abc-movement` | `yayasan-abc`) wajib diisi pada kuitansi dan kas.
+   - Laporan keuangan tetap per badan hukum.
+   - Laporan gabungan untuk modul lain tidak perlu lagi.
+3. **Sumber dana pengadaan barang**
+   - Field `fundingSource` (`hibah` | `operasional` | `donasi`).
+   - Untuk hibah: `grantName` dan `grantYear`.
+   - Filter sumber dana di inventaris dan di laporan.
+   - Hubungan dengan kategori donatur (P5) perlu diperiksa agar tidak dobel.
+4. **Jenis materi pelayanan**
+   - Field `contentType` (`kristen` | `umum`) pada Pelayanan.
+   - Filter jenis materi di kalender, rekap dan laporan.
+
+## Hal yang belum diputuskan
+
+- Data produksi lama bila ada: pemetaan dua organisasi menjadi satu adalah migrasi data dan menunggu pengguna.
+- Nama tampilan organisasi tunggal: "ABC" atau nama lain.
