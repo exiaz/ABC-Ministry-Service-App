@@ -39,8 +39,10 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
 
   // A1: office point is organization data managed by an Admin.
   await call({resource:'sites',who:'staffA',value:{...meta(0),name:'Kantor Fiktif',...office,radiusM:150,status:'active'},status:403});
-  const site=await call({resource:'sites',who:'manager',value:{...meta(0),name:'Kantor Fiktif',...office,radiusM:150,status:'active'}});
-  assert.equal((await call({resource:'sites',who:'manager'})).sites[0].radiusM,150);
+  // 18 Dec 2026: only Superadmin and Supervisor set office points (old: org-manager).
+  await call({resource:'sites',who:'manager',value:{...meta(0),name:'Kantor Fiktif',...office,radiusM:150,status:'active'},status:403});
+  const site=await call({resource:'sites',who:'supervisor',value:{...meta(0),name:'Kantor Fiktif',...office,radiusM:150,status:'active'}});
+  assert.equal((await call({resource:'sites',who:'supervisor'})).sites[0].radiusM,150);
 
   // A7 consent and server time: the client cannot skip the notice or send its own clock.
   await call({who:'staffA',value:{...meta(0),...inside},status:400});
@@ -114,7 +116,7 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   // A4: raw coordinates are deleted after retention; the rounded result stays.
   await f.root.collection('msaCoreOrganizations').doc(coreOrgA).collection('officeAttendanceRaw').doc(b.id).update({expiresAt:Timestamp.fromMillis(Date.now()-1)});
   await call({who:'staffA',path:'/retention',value:{...meta(0),action:'purge-raw'},status:403});
-  assert.equal((await call({who:'manager',path:'/retention',value:{...meta(0),action:'purge-raw'}})).deleted,1);
+  assert.equal((await call({who:'supervisor',path:'/retention',value:{...meta(0),action:'purge-raw'}})).deleted,1);
   const purged=await call({who:'supervisor',path:'?recordId='+b.id});
   assert.equal(purged.coordinates,undefined);
   assert.equal(purged.record.checkIn.distanceM,bDetail.record.checkIn.distanceM);

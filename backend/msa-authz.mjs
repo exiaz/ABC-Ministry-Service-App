@@ -56,9 +56,10 @@ export const systemRoles=freeze({
     'inventory:loans:read','inventory:loans:request','inventory:loans:approve','inventory:loans:release',
     'finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve',
     'finance:cash:read','finance:cash:manage','finance:cash:approve',
-    'office:sites:manage','office:attendance:record','office:attendance:review'],['organization']),
+    'office:attendance:record','office:attendance:review'],['organization']),
   'org-viewer':role('org-viewer','Pembaca',coreRoles.viewer.slice(),['organization']),
-  supervisor:role('supervisor','Supervisor',['office:attendance:record','office:attendance:review',...Object.keys(active).filter(p=>p.startsWith('events:')),'programs:read','assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write','rundown:read','rundown:edit','rundown:publish'],['organization','program']),
+  // User decision 18 Dec 2026: only Superadmin and Supervisor set office points (not org-manager).
+  supervisor:role('supervisor','Supervisor',['office:sites:manage','office:attendance:record','office:attendance:review',...Object.keys(active).filter(p=>p.startsWith('events:')),'programs:read','assignments:manage','attendance:summary:read','students:private:read','partners:read','partners:write','partner-contact:read','team:read','divisions:manage','tags:assign','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write','rundown:read','rundown:edit','rundown:publish'],['organization','program']),
   staff:role('staff','Staf',['office:attendance:record','events:read','events:create','events:edit','students:private:read','partners:read','partners:write','partner-contact:read','divisions:manage','volunteers:read','volunteer-contact:read','volunteers:write','invitations:send','stories:read','stories:write','rundown:read','rundown:edit'],['organization','program']),
   leader:role('leader','Pemimpin',['events:calendar:read','attendance:summary:read','students:private:read','reports:organization:read'],['organization']),
   volunteer:role('volunteer','Volunteer',[],['organization']),

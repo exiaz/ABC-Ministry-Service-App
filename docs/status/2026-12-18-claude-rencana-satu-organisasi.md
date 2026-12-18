@@ -39,3 +39,18 @@ Setiap paket butuh persetujuan sendiri. Paket 2–4 mengubah model data, jadi ti
 
 - Data produksi lama bila ada: pemetaan dua organisasi menjadi satu adalah migrasi data dan menunggu pengguna.
 - Nama tampilan organisasi tunggal: "ABC" atau nama lain.
+
+## Sudah dikerjakan: titik kantor hanya Superadmin dan Supervisor (18 Des 2026)
+
+- **Keputusan pengguna:** titik kantor hanya bisa diatur oleh Superadmin dan Supervisor. Staf absen dengan mencocokkan lokasinya ke titik kantor. Pencocokan radius dan akurasi sudah dilakukan di server.
+- **Perubahan di `backend/msa-authz.mjs`:**
+  - `office:sites:manage` dihapus dari role Pengelola organisasi (`org-manager`) dan ditambahkan ke role Supervisor.
+  - Superadmin platform tidak berubah.
+  - Role kustom tetap bisa diberi izin ini oleh Superadmin.
+  - Penghapusan koordinat mentah (retention purge) juga memakai izin ini, jadi sekarang dilakukan oleh Supervisor.
+- **Tes:**
+  - `msa-office-attendance.test.mjs` sekarang memeriksa bahwa `org-manager` ditolak 403 dan Supervisor bisa membuat titik.
+  - Di `msa-office-ui.mjs`, akun yang menambah titik kini berperan Supervisor.
+- **Validasi:**
+  - Check lulus untuk 355 file, dan unit 469/469 lulus.
+  - Tes emulator lulus: office-attendance 1/1, office-ui 1/1, roles 1/1 dan authz-acceptance 6/6.

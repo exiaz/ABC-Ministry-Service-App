@@ -10,7 +10,7 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
   const prior=process.env.ABC_MSA_OFFICE_ATTENDANCE;process.env.ABC_MSA_OFFICE_ATTENDANCE='1';
   t.after(()=>{if(prior===undefined)delete process.env.ABC_MSA_OFFICE_ATTENDANCE;else process.env.ABC_MSA_OFFICE_ATTENDANCE=prior;});
   const f=await authzFixture(t),manager=await f.account(),staff=await f.account(),supervisor=await f.account(),viewer=await f.account();
-  for(const [name,account,role,category] of [['of-m',manager,'org-manager','staff'],['of-s',staff,'staff','staff'],['of-v',supervisor,'supervisor','supervisor'],['of-x',viewer,'org-viewer','volunteer']]){
+  for(const [name,account,role,category] of [['of-m',manager,'supervisor','staff'],['of-s',staff,'staff','staff'],['of-v',supervisor,'supervisor','supervisor'],['of-x',viewer,'org-viewer','volunteer']]){
     await f.root.collection('msaAccounts').doc(account.uid).update({category,fullName:'Fiktif '+name});
     await f.putGrant(name,account.uid,role,f.orgScope(coreOrgA));
   }
@@ -34,7 +34,7 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     const waitText=(page,pattern)=>page.waitForFunction(source=>new RegExp(source).test(document.querySelector('#of-panel')?.innerText??''),pattern.source,{timeout:30000});
     const goto=async(page,hash='')=>{await page.goto(f.portalBase+'/msa-office.html'+(hash?'#'+hash:''));await page.waitForSelector('#of-panel',{timeout:30000});};
 
-    // Manager adds the office point.
+    // A Supervisor adds the office point (18 Dec 2026: org-manager no longer manages points).
     const m=await open(await login(manager));
     await goto(m.page,'kantor');
     await m.page.locator('#of-tab-kantor').click();
