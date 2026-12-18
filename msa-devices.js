@@ -1,4 +1,4 @@
-import {resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {isMsaPortal,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 import {createAdminClient} from './admin-client.js';
 import {createAdminDevices} from './admin-devices.js';
 import {createBackupPanel} from './admin-backup.js';
@@ -73,4 +73,6 @@ root.addEventListener('change',e=>{
 setInterval(()=>devicePanel.expireCode(),1000);
 for(const ev of ['focus','online','offline'])window.addEventListener(ev,()=>void client.verify());
 setInterval(()=>{if(!document.hidden)void client.verify();},45000);
-void resumeMsaSession(()=>client.resumePortal());
+// The admin session read runs alongside the portal session check instead of after it.
+const adminSession=isMsaPortal()?client.prefetchPortal():undefined;
+void resumeMsaSession(()=>client.resumePortal(adminSession));

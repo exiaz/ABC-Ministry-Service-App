@@ -6,8 +6,8 @@ export function createAdminClient(onChange,{request=msaFetch}={}){
   const publish=next=>{state=next;onChange({...state});};
   const call=(path,options={})=>request(path,{...options,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
   const denied=()=>{generation++;token=null;publish({phase:'expired',message:'Sesi berakhir atau izin dicabut. Masuk kembali.'});};
-  const session=async(value,g)=>{
-    const response=await call('/api/admin/session',{headers:{Authorization:'Bearer '+value}});
+  const session=async(value,g,pending)=>{
+    const response=await (pending??call('/api/admin/session',{headers:{Authorization:'Bearer '+value}}));
     if(g!==generation)return null;
     if([401,403].includes(response.status)){denied();return null;}
     if(!response.ok)throw Error();
@@ -50,9 +50,12 @@ export function createAdminClient(onChange,{request=msaFetch}={}){
     readActivationCodes(){return deviceRequest('/api/admin/activation-codes');},
     revokeDevice(id){return deviceRequest('/api/admin/devices/'+deviceId(id)+'/revoke',{});},
     revokePairingCode(id){if(typeof id!=='string'||!/^[a-f0-9]{64}$/.test(id))throw Error('ID kode tidak valid.');return deviceRequest('/api/admin/pairing-codes/'+id+'/revoke',{});},
-    async resumePortal(){
+    // Starts the admin session read while the portal session is still loading; resumePortal(pending) uses the
+    // response, so state is only published after the portal has admitted this page.
+    prefetchPortal(){const pending=call('/api/admin/session',{headers:{Authorization:'Bearer portal-session'}});pending.catch(()=>{});return pending;},
+    async resumePortal(pending){
       const g=++generation;token='portal-session';
-      try{const identity=await session(token,g);if(g===generation&&identity)publish({phase:'active',message:'Identitas dan izin admin diverifikasi server.',...identity});}
+      try{const identity=await session(token,g,pending);if(g===generation&&identity)publish({phase:'active',message:'Identitas dan izin admin diverifikasi server.',...identity});}
       catch{denied();}
     },
     async login(email,password,{username=false}={}){

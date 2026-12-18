@@ -91,3 +91,12 @@ Pengguna mengonfirmasi bahwa ABC Movement dan Yayasan berbagi satu penyimpanan a
 - Rute admin lama untuk sesi pribadi kini dinilai ditolak bila statusnya 401, atau 403 `organization-revoked`. Kodenya berbeda tergantung pemeriksaan mana yang menjawab lebih dulu.
 - **Hasil:** `auth` lulus dalam 98 s, `owner` 203 s, `pic` 149 s. Masing-masing 1/1, dan semuanya di bawah 5 menit.
 - **Cara menjalankan (PowerShell):** `$env:ABC_PORTAL_PART='auth'; node --test tests/msa-portal-browser.mjs`. Ulangi dengan `owner` dan `pic`.
+
+## Lanjutan: admin session paralel (18 Des 2026)
+
+- Halaman Perangkat dan Akun Admin sebelumnya baru meminta `/api/admin/session` setelah `/api/portal/session` selesai.
+- Sekarang `admin-client.js` `prefetchPortal()` memulai request itu saat halaman dimuat. `resumePortal(pending)` memakai respons tersebut, jadi status admin tetap baru dipublikasikan setelah portal mengizinkan halaman.
+- **Validasi:** check lulus untuk 355 file, unit 469/469 lulus, dan bagian `auth` tes portal lulus 1/1 dalam 99 s.
+- **Temuan audit lain yang diperiksa:**
+  - 404 `/visual/published/welcome` disengaja: belum ada gambar yang dipublikasikan, jadi halaman memakai gambar bawaan.
+  - Beranda yang tetap tersorot saat Kelola terbuka sesuai pola M3.

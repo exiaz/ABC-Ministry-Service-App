@@ -1,4 +1,4 @@
-import {resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {isMsaPortal,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 import {createAdminClient} from './admin-client.js';
 import {createAccountPanel} from './admin-accounts.js';
 const root=document.getElementById('accounts-root');
@@ -32,4 +32,6 @@ root.addEventListener('click',e=>{
 root.addEventListener('input',e=>{if(e.target.closest('#account-form'))accountPanel.input(e.target);});
 for(const ev of ['focus','online','offline'])window.addEventListener(ev,()=>void client.verify());
 setInterval(()=>{if(!document.hidden&&client.state.phase==='active')void client.verify();},45000);
-void resumeMsaSession(()=>client.resumePortal());
+// The admin session read runs alongside the portal session check instead of after it.
+const adminSession=isMsaPortal()?client.prefetchPortal():undefined;
+void resumeMsaSession(()=>client.resumePortal(adminSession));
