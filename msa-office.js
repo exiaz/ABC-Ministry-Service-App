@@ -4,7 +4,10 @@ import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './ms
 // menghitung jarak dan menegakkan izin. Tab Tinjauan dan Titik kantor hanya muncul bila API mengizinkan. Gaya: ptn-* (msa-partners.css).
 const root=document.getElementById('partners-root'),API='/api/stage9a/';
 const STATUS={present:['Hadir','circle-check','published'],review:['Perlu ditinjau','circle-alert','draft'],accepted:['Diterima','check','published'],rejected:['Ditolak','circle-x','cancelled']};
-const FLAG={'outside-radius':'di luar radius kantor','low-accuracy':'akurasi lokasi rendah','no-location':'tanpa lokasi','no-site':'titik kantor belum diatur'};
+// Older records may still carry the review flags used before 18 Dec 2026; new readings are rejected instead.
+const FLAG={'outside-radius':'di luar radius kantor','low-accuracy':'akurasi lokasi rendah','no-location':'tanpa lokasi','no-site':'titik kantor belum diatur','suspected-mock':'dugaan lokasi palsu'};
+const SUSPECT={'repeated-coordinates':'koordinat sama persis dengan absen lain','perfect-accuracy':'akurasi tidak wajar','impossible-travel':'perpindahan terlalu cepat'};
+const suspectOf=r=>[...new Set([...(r.checkIn?.suspect??[]),...(r.checkOut?.suspect??[])])];
 const NOTICE_KEY='msa-office-notice';
 let org='',uid='',tab='saya',mine=null,queue=null,sites=null,exceptions=null,policy=null,reviewer=false,seq=0;
 const noticeKey=()=>NOTICE_KEY+(uid?':'+uid:'');
@@ -97,7 +100,7 @@ function locate(){
     );
   });
 }
-const resultText=data=>data?.status==='review'?'Tercatat, perlu ditinjau supervisor ('+data.flags.map(f=>FLAG[f]??f).join(', ')+').':'Tercatat. Status: Hadir.';
+const resultText=data=>data?.status==='review'?'Tercatat, perlu ditinjau supervisor'+(data.flags?.length?' ('+data.flags.map(f=>FLAG[f]??f).join(', ')+')':'')+'.':'Tercatat. Status: Hadir.';
 function stepSheet(record){
   const out=!!record,accepted=noticeAccepted();
   const dialog=openSheet({title:out?'Check-out':'Check-in',label:out?'Check-out':'Check-in',
@@ -106,7 +109,7 @@ function stepSheet(record){
       +'<details class="of-privacy"><summary>Detail privasi</summary><p class="ptn-text">'+uiEsc(policy?.notice??'')+'</p></details>'
       +'<div class="ui-field"><label class="ptn-check"><input type="checkbox" name="notice" required aria-describedby="of-notice"> Saya setuju menggunakan lokasi.</label></div>')
       // Shown only after a failed location read; replaces the blocking window.confirm.
-      +'<div class="ui-field of-noloc" hidden><label class="ptn-check"><input type="checkbox" name="noLocation" value="1"> Absen tanpa lokasi untuk ditinjau supervisor.</label></div>',
+      +'<div class="ui-field of-noloc" hidden><label class="ptn-check"><input type="checkbox" name="noLocation" value="1"> Absen tanpa lokasi (hanya untuk staf dengan pengecualian kerja lapangan).</label></div>',
     send:async(v,meta)=>{
       if(!out&&!policy?.noticeVersion)return {error:'Pemberitahuan privasi belum dimuat. Muat ulang halaman lalu coba lagi.'};
       let point;
@@ -124,7 +127,7 @@ function stepSheet(record){
         :{path:base('attendance'),value:{...meta,reason,expectedRevision:0,privacyNotice:policy.noticeVersion,...(point??{})},afterOk:saveNotice,done:resultText};
     }});
 }
-const stepText=(label,step)=>step?label+' '+clock(step.at)+(step.distanceM!==undefined?' · ± '+step.distanceM+' m':'')+(step.exceptionId?' · pengecualian':'')+(step.flags?.length?' · '+step.flags.map(f=>FLAG[f]??f).join(', '):''):label+' —';
+const stepText=(label,step)=>step?label+' '+clock(step.at)+(step.distanceM!==undefined?' · ± '+step.distanceM+' m':'')+(step.exceptionId?' · pengecualian':'')+(step.flags?.length?' · '+step.flags.map(f=>FLAG[f]??f).join(', '):'')+(step.suspect?.length?' ('+step.suspect.map(x=>SUSPECT[x]??x).join(', ')+')':''):label+' —';
 const LEAVE={izin:'Izin',sakit:'Sakit',cuti:'Cuti'};
 const recordCard=(r,actions='',who='')=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc((who?who+' · ':'')+dateText(r.date))+'</strong>'+badge(r.status)+'</span>'
   +(r.kind==='leave'?'<span class="ptn-card__meta">'+uiEsc((LEAVE[r.leave.type]??r.leave.type)+': '+r.leave.reason)+'</span>'
@@ -165,8 +168,11 @@ function minePanel(){
 function queuePanel(){
   if(!queue)return spinner;
   if(queue.error)return stateHtml('Antrean tidak dapat ditampilkan',queue.error,{alert:true,retry:true});
-  const rows=queue.rows.filter(row=>row.uid!==uid).sort((a,b)=>b.date.localeCompare(a.date));
-  return (rows.length?'<ul class="ptn-list">'+rows.map(r=>recordCard(r,act('accept',r.id,'Terima',true)+act('reject',r.id,'Tolak'),queue.people?.[r.uid]??'Staf')).join('')+'</ul>'
+  // Suspected mock locations go first so Supervisor and Superadmin see them before routine reviews.
+  const rows=queue.rows.filter(row=>row.uid!==uid).sort((a,b)=>(suspectOf(b).length>0)-(suspectOf(a).length>0)||b.date.localeCompare(a.date));
+  const suspects=rows.filter(r=>suspectOf(r).length).length;
+  return (suspects?'<div class="ui-banner" role="status">'+uiIcon('circle-alert')+'<p class="ui-banner__text">'+suspects+' absensi dengan dugaan lokasi palsu. Periksa sebelum menerima.</p></div>':'')
+    +(rows.length?'<ul class="ptn-list">'+rows.map(r=>recordCard(r,act('accept',r.id,'Terima',true)+act('reject',r.id,'Tolak'),queue.people?.[r.uid]??'Staf')).join('')+'</ul>'
       :stateHtml('Tidak ada yang perlu ditinjau',''));
 }
 function sitesPanel(){
@@ -282,7 +288,7 @@ function exceptionsPanel(){
   if(!exceptions)return spinner;
   if(exceptions.error)return stateHtml('Pengecualian tidak dapat ditampilkan',exceptions.error,{alert:true,retry:true});
   const now=Date.now(),live=x=>x.status==='active'&&x.validFrom<=now&&now<x.validUntil;
-  return '<p class="ptn-text">Pengecualian membuat absensi staf tidak ditandai walau di luar radius atau tanpa lokasi, misalnya untuk kerja lapangan. Setiap pengecualian berjangka (paling lama satu tahun), beralasan, dan tercatat.</p>'
+  return '<p class="ptn-text">Pengecualian mengizinkan staf absen di luar radius atau tanpa lokasi, misalnya untuk kerja lapangan. Setiap pengecualian berjangka (paling lama satu tahun), beralasan, dan tercatat.</p>'
     +'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="exc-add">'+uiIcon('plus')+'Beri pengecualian</button></div>'
     +(exceptions.rows.length?'<ul class="ptn-list">'+[...exceptions.rows].sort((a,b)=>b.validUntil-a.validUntil).map(x=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(exceptions.people?.[x.uid]??'Akun')+'</strong>'
       +(live(x)?'<span class="ui-badge ui-badge--published">'+uiIcon('check')+'Berlaku</span>':x.status==='revoked'?'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+'Dicabut</span>':'<span class="ui-badge ui-badge--draft">'+uiIcon('history')+(now<x.validFrom?'Belum mulai':'Berakhir')+'</span>')+'</span>'
@@ -362,7 +368,7 @@ root.addEventListener('click',async e=>{
       +reasonField('Minimal 5 huruf. Terlihat oleh supervisor.'),
     send:(v,meta)=>({path:base('attendance'),value:{...meta,expectedRevision:0,action:'leave',date:v.date,leaveType:v.leaveType}})});
   if(a==='exc-add')return exceptionSheet();
-  if(a==='exc-revoke'){const x=exceptions?.rows?.find(y=>y.id===id);if(!x)return;return openSheet({title:'Cabut pengecualian',label:'Cabut',text:'Absensi berikutnya kembali diperiksa radius dan lokasinya.',fields:reasonField('Minimal 5 huruf.'),
+  if(a==='exc-revoke'){const x=exceptions?.rows?.find(y=>y.id===id);if(!x)return;return openSheet({title:'Cabut pengecualian',label:'Cabut',text:'Absensi berikutnya kembali wajib berada di dalam radius kantor.',fields:reasonField('Minimal 5 huruf.'),
     send:(v,meta)=>({path:base('exceptions')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'revoke'}})});}
   if(a==='site-add')return siteSheet(null);
   if(a==='site-edit'){const s=sites?.rows?.find(y=>y.id===id);if(s)return siteSheet(s);}

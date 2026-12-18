@@ -11,7 +11,10 @@ const meta=(expectedRevision,reason='Uji absensi kantor fiktif')=>({requestId:ra
 const base=(resource,org=coreOrgA)=>'/api/stage9a/organizations/'+org+'/office-'+resource;
 const office={latitude:-6.2,longitude:106.8166};
 const inside={latitude:-6.2005,longitude:106.8166,accuracyM:20};   // ~56 m
-const outside={latitude:-6.21,longitude:106.8166,accuracyM:250};   // ~1.1 km, poor accuracy
+const outside={latitude:-6.21,longitude:106.8166,accuracyM:20};    // ~1.1 km
+const blurry={latitude:-6.2005,longitude:106.8166,accuracyM:250};  // inside, poor accuracy
+const insideOut={latitude:-6.2004,longitude:106.81661,accuracyM:15};
+const far={latitude:-7.25,longitude:112.75};                        // a second fictional office ~700 km away
 
 test('4D-1: server-time check-in/out, review flags, separation of duties, exceptions, retention and isolation',async t=>{
   const prior=process.env[flag];
@@ -56,33 +59,46 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   assert.deepEqual([aDetail.record.checkIn.siteId,aDetail.record.checkIn.distanceM],[site.id,60]);
   assert.equal(aDetail.coordinates,undefined,'staff never receive raw coordinates');
 
-  // A2/A3: outside radius or poor accuracy is recorded for review, never rejected.
-  const b=await checkIn('staffB',outside);
-  assert.deepEqual([b.status,b.flags],['review',['outside-radius','low-accuracy']]);
+  // 18 Dec 2026 (old A2/A3: flag only): outside, inaccurate or missing readings are rejected and write nothing.
+  assert.match((await call({who:'staffB',value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...outside},status:422})).error,/di luar radius kantor/);
+  assert.match((await call({who:'staffB',value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...blurry},status:422})).error,/Akurasi lokasi terlalu rendah/);
+  assert.match((await call({who:'staffB',value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion},status:422})).error,/Lokasi perangkat diperlukan/);
+  // Mock heuristic: staffB repeats staffA's exact coordinates. Staff see only "review"; reviewers see the flag and reason.
+  const b=await checkIn('staffB',inside);
+  assert.deepEqual([b.status,b.flags],['review',[]]);
+  const bOwn=await call({who:'staffB',path:'?recordId='+b.id});
+  assert.deepEqual([bOwn.record.checkIn.flags,bOwn.record.checkIn.suspect],[[],undefined]);
+  assert.equal(JSON.stringify(await call({who:'staffB'})).includes('suspect'),false,'staff never learn the heuristic');
   await call({who:'staffB',path:'/'+b.id,value:{...meta(1),action:'review',outcome:'accepted'},status:403});
   const queue=await call({who:'supervisor',path:'?status=review'});
   assert.deepEqual(queue.records.map(row=>row.id),[b.id]);
   assert.equal(queue.reviewer,true);
   assert.equal(typeof queue.people[people.staffB.uid],'string');
   const bDetail=await call({who:'supervisor',path:'?recordId='+b.id});
-  assert.deepEqual(bDetail.coordinates.checkIn,{lat:outside.latitude,lng:outside.longitude});
+  assert.deepEqual(bDetail.coordinates.checkIn,{lat:inside.latitude,lng:inside.longitude});
+  assert.deepEqual([bDetail.record.checkIn.flags,bDetail.record.checkIn.suspect],[['suspected-mock'],['repeated-coordinates']]);
   assert.equal(bDetail.record.checkIn.distanceM%10,0);
   assert.equal((await call({who:'supervisor',path:'/'+b.id,value:{...meta(1),action:'review',outcome:'accepted'}})).status,'accepted');
   await call({who:'supervisor',path:'/'+a.id,value:{...meta(1),action:'review',outcome:'accepted'},status:409});
+  // Impossible travel: check-out at a second office ~700 km away seconds after check-in reopens review.
+  await call({resource:'sites',who:'supervisor',value:{...meta(0),name:'Kantor Fiktif Jauh',...far,radiusM:150,status:'active'}});
+  const bOut=await call({who:'staffB',path:'/'+b.id,value:{...meta(2),action:'check-out',...far,accuracyM:12}});
+  assert.deepEqual([bOut.status,bOut.flags],['review',[]]);
+  assert.deepEqual((await call({who:'supervisor',path:'?recordId='+b.id})).record.checkOut.suspect,['impossible-travel']);
 
   // Staff see only their own records.
   const own=await call({who:'staffA'});
   assert.deepEqual([own.records.map(row=>row.id),own.reviewer,own.people],[[a.id],false,undefined]);
   assert.deepEqual((await call({who:'staffA',path:'?uid='+people.staffB.uid})).records.map(row=>row.id),[a.id]);
   await call({who:'staffA',path:'?recordId='+b.id,status:404});
-  await call({who:'staffA',path:'/'+b.id,value:{...meta(2),action:'request-correction'},status:403});
+  await call({who:'staffA',path:'/'+b.id,value:{...meta(3),action:'request-correction'},status:403});
 
   // Both contexts use one daily record. The second context still needs its own grant.
   await call({who:'staffA',org:coreOrgB,status:403});
   await f.putGrant('staffA-b',people.staffA.uid,'staff',f.orgScope(coreOrgB));
   assert.deepEqual((await call({org:coreOrgB})).records.map(row=>row.id),[a.id]);
   await call({org:coreOrgB,value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...inside},status:409});
-  assert.equal((await call({who:'staffA',org:coreOrgB,path:'/'+a.id,value:{...meta(1),action:'check-out',...inside}})).status,'present');
+  assert.equal((await call({who:'staffA',org:coreOrgB,path:'/'+a.id,value:{...meta(1),action:'check-out',...insideOut}})).status,'present');
   assert.equal((await call({path:'?recordId='+a.id})).record.revision,2);
   // A6: correction reopens review; every version stays in history.
   await call({who:'staffA',path:'/'+a.id,value:{...meta(2),action:'check-out',...inside},status:409});
@@ -91,7 +107,8 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   assert.deepEqual((await call({who:'supervisor',path:'?recordId='+a.id})).history.map(row=>row.action),['review','request-correction','check-out','check-in']);
 
   // A reviewer never decides their own attendance.
-  const s=await checkIn('supervisor',outside);
+  const s=await checkIn('supervisor',{latitude:-6.2003,longitude:106.8167,accuracyM:0.5});
+  assert.equal(s.status,'review','near-zero accuracy is a suspected mock location');
   await call({who:'supervisor',path:'/'+s.id,value:{...meta(1),action:'review',outcome:'accepted'},status:403});
 
   // A5: only Superadmin grants exceptions; bounded, revocable, and not for oneself.
@@ -111,7 +128,7 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   assert.deepEqual([c.status,c.flags],['present',[]]);
   assert.equal((await call({who:'staffC',path:'?recordId='+c.id})).record.checkIn.exceptionId,exception.id);
   assert.equal((await call({resource:'exceptions',who:'root',path:'/'+exception.id,value:{...meta(1),action:'revoke'}})).status,'revoked');
-  assert.deepEqual((await call({who:'staffC',path:'/'+c.id,value:{...meta(1),action:'check-out'}})).flags,['no-location']);
+  await call({who:'staffC',path:'/'+c.id,value:{...meta(1),action:'check-out'},status:422});
 
   // A4: raw coordinates are deleted after retention; the rounded result stays.
   await f.root.collection('msaCoreOrganizations').doc(coreOrgA).collection('officeAttendanceRaw').doc(b.id).update({expiresAt:Timestamp.fromMillis(Date.now()-1)});

@@ -8,7 +8,7 @@ import {primary} from './msa-stage8-fixture.mjs';
 // R2: the home summary only reports what the account may act on. Fictional data and coordinates only.
 const flag='ABC_MSA_OFFICE_ATTENDANCE';
 const meta=expectedRevision=>({requestId:randomUUID(),expectedRevision,confirmed:true,reason:'Uji ringkasan beranda fiktif'});
-const office={latitude:-6.2,longitude:106.8166},outside={latitude:-6.21,longitude:106.8166,accuracyM:250};
+const office={latitude:-6.2,longitude:106.8166},suspect={latitude:-6.2005,longitude:106.8166,accuracyM:0.5};
 
 test('R2: home summary tasks and actions follow the account permissions per organization',async t=>{
   const prior=process.env[flag];
@@ -27,11 +27,11 @@ test('R2: home summary tasks and actions follow the account permissions per orga
   };
   const home=(who,{org=coreOrgA,status}={})=>call('/api/stage9a/organizations/'+org+'/home',{who,status});
 
-  await call('/api/stage9a/organizations/'+coreOrgA+'/office-sites',{who:'manager',value:{...meta(0),name:'Kantor Fiktif',...office,radiusM:150,status:'active'}});
+  await call('/api/stage9a/organizations/'+coreOrgA+'/office-sites',{who:'supervisor',value:{...meta(0),name:'Kantor Fiktif',...office,radiusM:150,status:'active'}});
   const empty=await home('supervisor');
   assert.deepEqual(empty.tasks,[],'nothing to review yet');
-  // An outside check-in is recorded for review.
-  const record=await call('/api/stage9a/organizations/'+coreOrgA+'/office-attendance',{who:'staffA',value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...outside}});
+  // A check-in with a suspected mock location is recorded for review (18 Dec 2026: outside readings are rejected).
+  const record=await call('/api/stage9a/organizations/'+coreOrgA+'/office-attendance',{who:'staffA',value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...suspect}});
   assert.equal(record.status,'review');
 
   const supervisor=await home('supervisor');

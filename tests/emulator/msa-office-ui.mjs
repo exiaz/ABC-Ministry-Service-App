@@ -62,7 +62,7 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await waitText(m.page,/Kantor Fiktif[\s\S]*Radius 150 m/);
     await noOverflow(m.page,'sites');
 
-    // Staff opens the page from the navigation and checks in from ~1.1 km away.
+    // Staff opens the page from the navigation and first tries to check in from ~1.1 km away.
     const s=await open(await login(staff),{latitude:-6.21,longitude:106.8166,accuracy:30});
     await s.page.goto(f.portalBase+'/msa-events.html');await s.page.waitForSelector('#msa-navigation',{timeout:30000});
     const link=s.page.locator('#msa-navigation a[href="/msa-office.html"]');
@@ -88,16 +88,22 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     assert.equal(await s.page.evaluate(()=>window.gpsOptions.length),0);
     await s.page.locator('dialog input[name=notice]').check();
     await s.page.context().grantPermissions(['geolocation'],{origin:f.portalBase});
-    await submit(s.page);
+    // 18 Dec 2026 (old: recorded for review): outside the radius the server refuses and the sheet stays open.
+    await s.page.locator('dialog [type=submit]').click();
+    await s.page.waitForFunction(()=>/di luar radius kantor/.test(document.querySelector('dialog .ptn-err:not([hidden])')?.innerText??''),null,{timeout:30000});
     assert.deepEqual(await s.page.evaluate(()=>window.gpsOptions),[{enableHighAccuracy:true,timeout:15000,maximumAge:0}]);
-    await waitText(s.page,/Perlu ditinjau[\s\S]*di luar radius kantor/);
+    // Inside the radius with a near-zero accuracy: recorded, but staff never see the mock-location suspicion.
+    await s.page.context().setGeolocation({latitude:-6.2005,longitude:106.8166,accuracy:0.5});
+    await submit(s.page);
+    await waitText(s.page,/Perlu ditinjau/);
+    assert.equal(/palsu/.test(await s.page.locator('#of-panel').innerText()),false,'staff never see the suspicion');
     await noOverflow(s.page,'staff');
 
     // Supervisor reviews in the queue; the staff member sees the decision.
     const v=await open(await login(supervisor));
     await goto(v.page,'tinjau');
     await v.page.locator('#of-tab-tinjau').click();
-    await waitText(v.page,/Fiktif of-s/);
+    await waitText(v.page,/dugaan lokasi palsu[\s\S]*Fiktif of-s[\s\S]*akurasi tidak wajar/);
     await v.page.locator('#of-tab-saya').click();
     await waitText(v.page,/Belum check-in/);
     assert.equal(await v.page.locator('[data-act=step]').innerText(),'Check-in');
@@ -114,8 +120,10 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await s.page.locator('dialog .of-noloc:not([hidden])').waitFor({timeout:30000});
     assert.match(await s.page.locator('dialog .ptn-err').innerText(),/Izinkan lokasi di setelan situs/);
     await s.page.locator('dialog input[name=noLocation]').check();
-    await submit(s.page);
-    await waitText(s.page,/tanpa lokasi/);
+    // Without an exception the server refuses a reading without location (old: recorded as "tanpa lokasi").
+    await s.page.locator('dialog [type=submit]').click();
+    await s.page.waitForFunction(()=>/Lokasi perangkat diperlukan/.test(document.querySelector('dialog .ptn-err:not([hidden])')?.innerText??''),null,{timeout:30000});
+    await s.page.locator('dialog [data-close]').click();
     assert.equal(await s.page.evaluate(()=>window.locationReads),1,'no-location confirmation must not read GPS again');
     assert.deepEqual([m.errors,s.errors,v.errors],[[],[],[]]);
 

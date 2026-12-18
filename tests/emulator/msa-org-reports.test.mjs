@@ -148,9 +148,10 @@ test('5A D2/D3: volunteer and office sections hold counts only, never names, uid
     const response=await f.request(path,value,tokens[as]),body=await response.json();
     assert.equal(response.status,status,path+' '+JSON.stringify(body));return body;
   }
-  // Office: a site, then one check-in outside the radius (review) by the staff account. Fictional coordinates only.
-  await request(base(coreOrgA,'office-sites'),{value:{...meta(0),name:'Kantor Fiktif',latitude:-6.2,longitude:106.8166,radiusM:150,status:'active'}});
-  const secretPoint={latitude:-6.21,longitude:106.8166,accuracyM:250};
+  // Office: a site, then one check-in with a suspected mock location (review) by the staff account. Fictional coordinates only.
+  // 18 Dec 2026: org-manager no longer manages office points, and outside readings are rejected (old: manager API call, outside point).
+  await f.root.collection('msaCoreOrganizations').doc(coreOrgA).collection('officeSites').doc('test-site').set({id:'test-site',organizationId:coreOrgA,name:'Kantor Fiktif',lat:-6.2,lng:106.8166,radiusM:150,status:'active',revision:1});
+  const secretPoint={latitude:-6.2007,longitude:106.81673,accuracyM:0.5};
   await request(base(coreOrgA,'office-attendance'),{value:{...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,...secretPoint},as:'worker'});
   // Volunteers: two team assignments for one event this month, one for an event last year, one revoked.
   const events=f.root.collection('msaServiceEvents');
@@ -166,7 +167,7 @@ test('5A D2/D3: volunteer and office sections hold counts only, never names, uid
   assert.deepEqual(report.volunteers,{distinct:2,slots:2,events:1});
   assert.deepEqual([report.office.daysWithCheckIn,report.office.checkIns,report.office.review.review],[1,1,1]);
   const text=JSON.stringify(report);
-  for(const secret of [worker.uid,'test-vol-a','106.8166','-6.21'])assert.ok(!text.includes(secret),'report leaks '+secret);
+  for(const secret of [worker.uid,'test-vol-a','106.8167','-6.2007'])assert.ok(!text.includes(secret),'report leaks '+secret);
   // Staff without office:attendance:review get no office section.
   const staffView=(await request(base(coreOrgA,'reports')+'?month='+month,{as:'worker'})).report;
   assert.equal(staffView.sections.includes('office'),false);

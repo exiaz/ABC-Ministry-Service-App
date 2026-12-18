@@ -6,12 +6,20 @@ import {authProvider,coreMutationInput} from './msa-core.mjs';
 
 // 4D-1 office attendance (K30, proposals A1-A8 of SPEC-4D approved 14 Dec 2026).
 // Location is read once per check-in/out on the staff member's action; time is server time; the server computes distance.
-// A browser cannot prove a location, so the result is a review flag for a supervisor, never a rejection.
+// User decision 18 Dec 2026 (old: flag only, never reject): without an active exception, a reading that is missing, has no
+// active office point, is less accurate than maxAccuracyM or lies outside the radius is rejected. A browser cannot prove a
+// location, so mock-location heuristics only flag 'suspected-mock' for reviewers; the staff member never sees that flag.
 export const OFFICE_POLICY=Object.freeze({radiusM:150,maxAccuracyM:100,rawRetentionDays:30,distanceStepM:10,maxExceptionDays:366,
-  noticeVersion:'4D-2026-12-14',
+  mockAccuracyM:1,maxSpeedMps:70,
+  noticeVersion:'4D-2026-12-18',
   notice:'Saat Anda check-in atau check-out, aplikasi mengambil lokasi perangkat satu kali untuk memeriksa jarak ke kantor. '+
     'Tidak ada pelacakan di latar belakang. Koordinat mentah dihapus setelah 30 hari; yang disimpan adalah hasilnya '+
-    '(di dalam atau di luar radius, jarak dibulatkan 10 m, dan akurasi). Absensi di luar radius tidak ditolak, tetapi ditinjau supervisor.'});
+    '(jarak dibulatkan 10 m dan akurasi). Absensi hanya dapat dilakukan di dalam radius titik kantor dengan akurasi lokasi paling buruk 100 m. '+
+    'Lokasi yang menunjukkan tanda dipalsukan diteruskan ke peninjau absensi.'});
+const MOCK='suspected-mock';
+// Staff never learn which heuristic fired; reviewers see the flag and its reasons.
+const hideStep=step=>{if(!step)return step;const {suspect,...rest}=step;return {...rest,flags:(rest.flags??[]).filter(f=>f!==MOCK)};};
+const forStaff=row=>({...row,...(row.checkIn?{checkIn:hideStep(row.checkIn)}:{}),...(row.checkOut?{checkOut:hideStep(row.checkOut)}:{})});
 const DAY=86400000;
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
 const text=(value,min,max)=>typeof value==='string'&&value.trim().length>=min&&value.length<=max&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value);
@@ -118,17 +126,33 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
     return page.docs.map(doc=>doc.data()).find(row=>row.status==='active'&&row.validFrom<=at&&at<row.validUntil)??null;
   }
   // Evaluates one reading against active sites; the server, not the client, decides inside/outside.
-  async function evaluateReading(tx,org,point,exception){
+  // `from` is the same record's check-in ({at,lat,lng}) when evaluating a check-out.
+  async function evaluateReading(tx,org,point,exception,from=null){
     if(exception)return {flags:[],exceptionId:exception.id,...(point?{accuracyM:Math.round(point.accuracyM)}:{})};
-    if(!point)return {flags:['no-location']};
+    if(!point)fail(422,'Lokasi perangkat diperlukan untuk absen. Izinkan lokasi, lalu coba lagi.');
     // shortcut: reads at most 20 active sites per check-in; page or index by region if an organization has more offices.
     const active=(await tx.get(sites(org).where('status','==','active').limit(20))).docs.map(doc=>doc.data());
     const nearest=active.map(site=>({site,distance:distanceM(point,site)})).sort((a,b)=>a.distance-b.distance)[0];
-    const flags=[];
-    if(!nearest)flags.push('no-site');
-    else if(nearest.distance>nearest.site.radiusM)flags.push('outside-radius');
-    if(point.accuracyM>OFFICE_POLICY.maxAccuracyM)flags.push('low-accuracy');
-    return {flags,accuracyM:Math.round(point.accuracyM),...(nearest?{siteId:nearest.site.id,distanceM:roundStep(nearest.distance)}:{})};
+    if(!nearest)fail(422,'Titik kantor belum diatur. Hubungi supervisor.');
+    if(point.accuracyM>OFFICE_POLICY.maxAccuracyM)
+      fail(422,'Akurasi lokasi terlalu rendah (± '+Math.round(point.accuracyM)+' m). Nyalakan GPS atau pindah ke dekat jendela, lalu coba lagi.');
+    if(nearest.distance>nearest.site.radiusM)
+      fail(422,'Anda berada di luar radius kantor (± '+roundStep(nearest.distance)+' m dari '+nearest.site.name+'). Absen hanya dapat dilakukan di lokasi kantor.');
+    const suspect=await mockReasons(tx,org,point,from);
+    return {flags:suspect.length?[MOCK]:[],...(suspect.length?{suspect}:{}),accuracyM:Math.round(point.accuracyM),siteId:nearest.site.id,distanceM:roundStep(nearest.distance)};
+  }
+  // Heuristics, not proof: a real receiver jitters, so an exact repeat of stored coordinates (anyone's, within raw retention),
+  // a near-zero accuracy or a jump faster than maxSpeedMps since check-in points to a mock-location app.
+  // Known false positive: desktop Wi-Fi geolocation can repeat the same coordinates; reviewers decide.
+  async function mockReasons(tx,org,point,from){
+    const reasons=[];
+    // shortcut: two equality reads of at most 5 rows each; enough to detect a repeat, not to count them.
+    const repeats=await Promise.all(['checkIn','checkOut'].map(step=>tx.get(raws(org).where(step+'.lat','==',point.lat).limit(5))
+      .then(page=>page.docs.some(doc=>doc.data()[step]?.lng===point.lng))));
+    if(repeats.some(Boolean))reasons.push('repeated-coordinates');
+    if(point.accuracyM<=OFFICE_POLICY.mockAccuracyM)reasons.push('perfect-accuracy');
+    if(from?.lat!==undefined&&distanceM(point,from)/Math.max(1,(now()-from.at)/1000)>OFFICE_POLICY.maxSpeedMps)reasons.push('impossible-travel');
+    return reasons;
   }
   const statusFor=record=>[record.checkIn,record.checkOut].some(step=>step?.flags.length)||record.correction?'review':'present';
 
@@ -159,7 +183,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       tx.set(ref,next);
       tx.create(ref.collection('history').doc('1'),{action:'check-in',revision:1,actorUid:actor.uid,at,status:next.status});
       if(point)tx.set(raws(org).doc(id),{organizationId:officeId(org),recordId:id,uid:actor.uid,checkIn:{lat:point.lat,lng:point.lng},checkOut:null,expiresAt:expiry(at)});
-      const response={id,revision:1,status:next.status,flags:result.flags};
+      const response={id,revision:1,status:next.status,flags:hideStep(result).flags};
       tx.create(receipt,{fingerprint,result:response});
       return response;
     });
@@ -215,11 +239,11 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       if(action==='check-out'){
         if(old.checkOut||!old.checkIn)fail(409,old.checkIn?'Anda sudah check-out.':'Izin tidak memerlukan check-out.');
         const exception=await liveException(tx,org,actor.uid,at);
-        next.checkOut={at,...await evaluateReading(tx,org,point,exception)};
+        const rawRef=raws(org).doc(key),raw=point?(await tx.get(rawRef)).data():null;
+        next.checkOut={at,...await evaluateReading(tx,org,point,exception,raw?.checkIn?{at:old.checkIn.at,...raw.checkIn}:null)};
         // A flagged check-out reopens review even after an earlier decision; the decision stays in history.
         if(next.checkOut.flags.length){next.status='review';next.review=null;}
         if(point){
-          const rawRef=raws(org).doc(key),raw=(await tx.get(rawRef)).data();
           rawPatch=()=>tx.set(rawRef,{organizationId:officeId(org),recordId:key,uid:actor.uid,checkIn:raw?.checkIn??null,checkOut:{lat:point.lat,lng:point.lng},expiresAt:expiry(at)});
         }
       }else if(action==='request-correction'){
@@ -237,7 +261,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       rawPatch?.();
       tx.create(ref.collection('history').doc(String(next.revision)),{action,revision:next.revision,actorUid:actor.uid,at,reason:value.reason.trim(),status:next.status,
         ...(action==='check-out'?{checkOut:next.checkOut}:{}),...(action==='review'?{outcome:value.outcome}:{})});
-      const response={id:key,revision:next.revision,status:next.status,...(action==='check-out'?{flags:next.checkOut.flags}:{})};
+      const response={id:key,revision:next.revision,status:next.status,...(action==='check-out'?{flags:hideStep(next.checkOut).flags}:{})};
       tx.create(receipt,{fingerprint,result:response});
       return response;
     });
@@ -276,6 +300,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
         const history=(await tx.get(ref.collection('history').orderBy('revision','desc').limit(100))).docs.map(doc=>doc.data());
         const raw=reviewer?(await tx.get(raws(org).doc(recordId))).data():null;
         const until=raw?.expiresAt?.toMillis?.();
+        if(!reviewer)return {record:forStaff(record),history:history.map(forStaff)};
         return {record,history,...(until>at?{coordinates:{checkIn:raw.checkIn,checkOut:raw.checkOut,expiresAt:until}}:{})};
       }
       // Without the review permission a person only ever sees their own records.
@@ -295,7 +320,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
         const account=(await tx.get(root.collection('msaAccounts').doc(uid))).data();
         people[uid]=account?.fullName??account?.username??'Staf';
       }
-      return {policy:OFFICE_POLICY,reviewer,records:rows,...(reviewer?{people}:{}),nextCursor:page.size>size?docs.at(-1).id:null};
+      return {policy:OFFICE_POLICY,reviewer,records:reviewer?rows:rows.map(forStaff),...(reviewer?{people}:{}),nextCursor:page.size>size?docs.at(-1).id:null};
     });
   }
 
