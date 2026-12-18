@@ -54,3 +54,21 @@ Setiap paket butuh persetujuan sendiri. Paket 2–4 mengubah model data, jadi ti
 - **Validasi:**
   - Check lulus untuk 355 file, dan unit 469/469 lulus.
   - Tes emulator lulus: office-attendance 1/1, office-ui 1/1, roles 1/1 dan authz-acceptance 6/6.
+
+## Sudah dikerjakan: Paket 1, pilot satu organisasi (18 Des 2026)
+
+- **Fixture:** `seedStage8Fixture` dan `seedCalendarFixture` (`tests/fixtures/`) mendapat opsi `single`.
+  - Pilot memakai `single:true`, sehingga hanya ada satu organisasi "ABC Movement" (`fictional-abc-movement`).
+  - Ketiga program dan kedua Pelayanan contoh masuk ke organisasi itu.
+  - Tes lain tetap memakai dua organisasi untuk memeriksa isolasi.
+- **Pilot (`local-auth-pilot.mjs`):**
+  - Grant event dan role absensi kantor hanya untuk satu organisasi.
+  - `ABC_MSA_SHARED_OFFICES` tidak diisi lagi.
+- **Hasil:** pemilih organisasi tidak tampil, karena hanya ada satu organisasi (`msa-session.js` hanya menampilkannya bila jumlahnya lebih dari satu).
+- **Tes:**
+  - `tests/auth-pilot.test.mjs` memeriksa bahwa pasangan shared office tidak ada.
+  - `tests/msa-portal-browser.mjs`: keadaan "Belum ada program" kini diuji pada organisasi tunggal. Sebelumnya tes berpindah ke Yayasan.
+- **Validasi:**
+  - Check lulus untuk 355 file, dan unit 469/469 lulus.
+  - Tes portal: `owner` 186 s, `pic` 155 s, `auth` 103 s. Masing-masing 1/1.
+- **Masih terbuka:** nama tampilan organisasi masih "ABC Movement" dan menunggu keputusan pengguna.

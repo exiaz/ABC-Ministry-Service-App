@@ -18,7 +18,7 @@ test('Pilot uses fresh test namespace, isolated ports and scoped flags; invalid/
   for(const flag of ['ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3','ABC_MSA_OFFICE_ATTENDANCE']){
     assert.equal(unified[flag],'1');assert.equal(pilotEnvironment({})[flag],undefined);
   }
-  assert.equal(unified.ABC_MSA_SHARED_OFFICES,'fictional-yayasan-abc:fictional-abc-movement');
+  assert.equal(unified.ABC_MSA_SHARED_OFFICES,undefined,'one organization: no shared-office pair');
   assert.equal(pilotEnvironment({}).ABC_MSA_SHARED_OFFICES,undefined);
   const base={ABC_EMULATOR_IMPORT_DIR:'ignored-regular-snapshot'},first=pilotEnvironment(base),second=pilotEnvironment(base);
   assert.match(first.ABC_FIRESTORE_NAMESPACE,/^test-auth-pilot-/);assert.notEqual(first.ABC_FIRESTORE_NAMESPACE,second.ABC_FIRESTORE_NAMESPACE);
