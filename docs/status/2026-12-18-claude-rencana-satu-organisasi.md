@@ -247,3 +247,22 @@ Lingkup audit: authorization dan data integrity Paket 2, 3 dan 4. Pemeriksaannya
   - Chip jenis materi di kartu, setelah dicek dengan desain kartu.
   - Rincian laporan inventaris per program hibah (alternatif O6 tanpa index).
 - Sudah ditambahkan setelah titik ini: tes replay nota lintas flag. Nota yang dikirim saat flag mati tetap di-replay setelah flag menyala, lalu muncul di laporan sebagai `unrecorded` dengan status menunggu. `msa-finance-cash` lulus 3/3.
+
+## Lanjutan 19 Des 2026
+
+- **Rincian laporan inventaris per program hibah** (pengganti O6 tanpa index):
+  - Saat `ABC_MSA_INVENTORY_FUNDING` menyala, `inventory.byUnit[].grants` berisi jumlah barang yang dibeli per program hibah, dengan kunci `'<tahun> · <nama program>'`.
+  - UI laporan menampilkan baris "Hibah 2025 · …" per satuan. Mode Gabungan ikut menjumlahkannya lewat `plus()`, dan XLSX ikut karena membaca DOM.
+  - Nama program hibah adalah nama program, bukan data orang.
+  - Dengan ini O6 bisa ditutup tanpa index. Filter daftar unit tetap butuh index bila nanti diminta.
+- **Jenis materi di kartu Pelayanan** (`serviceCardHtml` di `msa-session.js`):
+  - Kartu menampilkan baris teks "Materi Kristen" atau "Materi umum" dengan ikon buku, bukan badge berwarna, supaya tidak terbaca sebagai status.
+  - Baris ini hanya muncul bila response memuat `contentType`, yaitu saat flag menyala. Kartu yang sama dipakai di Kelola, kalender dan beranda.
+- **Tes:**
+  - `msa-inventory-stock` Paket 3 diperluas dengan dua program hibah.
+  - `msa-event-content-type-ui` mengecek teks "Materi umum" di kartu.
+- **Validasi:**
+  - Check lulus untuk 359 file, dan unit 470/470 lulus.
+  - Tes emulator `msa-inventory-stock` 5/5 lulus.
+  - Tes browser `msa-event-content-type-ui` 1/1, `msa-stage9a-ui` 1/1, `msa-event-groups-ui` 1/1, `msa-stage9b1-ui` 2/2, `msa-stage9b2-ui` 1/1 dan `msa-reports-ui` 1/1 lulus.
+- **Pilot** dinyalakan ulang (tab terminal c5), karena emulator sudah mati sejak semalam. Kata sandi akun pilot perlu ditetapkan lagi lewat "Bantuan akses lokal → Penyiapan akun".

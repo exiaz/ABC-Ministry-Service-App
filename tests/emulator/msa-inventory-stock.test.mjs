@@ -261,7 +261,10 @@ test('Paket 3: purchases record their funding source, only behind ABC_MSA_INVENT
   assert.equal(view.fundingSources,true);
   assert.deepEqual(view.movements.find(m=>m.revision===2).funding,grant);
   const month=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()).slice(0,7);
+  await f.request({value:bought(3,{source:'hibah',grantName:'Hibah Kedua Fiktif',grantYear:2026})});
   const {organizationReport}=await f.request({path:'?month='+month});
   const dus=organizationReport.byUnit.find(u=>u.unit==='dus');
-  assert.deepEqual([dus.received.purchased,dus.funding],[12,{unrecorded:4,hibah:4,operasional:4}]);
+  assert.deepEqual([dus.received.purchased,dus.funding],[16,{unrecorded:4,hibah:8,operasional:4}]);
+  // Grant purchases per program (year · name), the O6 report view.
+  assert.deepEqual(dus.grants,{'2025 · Hibah Peralatan Fiktif':4,'2026 · Hibah Kedua Fiktif':4});
 });

@@ -361,7 +361,9 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
           // P5: donated quantity per donor category (no names); receipts recorded before the field count as unrecorded.
           if(donorsEnabled()&&group==='received'&&key==='donated'){const c=DONOR_CATEGORIES.includes(row.donorCategory)?row.donorCategory:'unrecorded';b.donors??={};b.donors[c]=(b.donors[c]??0)+row.quantity;}
           // Paket 3: purchased quantity per funding source; purchases recorded before the field count as unrecorded.
-          if(fundingEnabled()&&group==='received'&&key==='purchased'){const s=validFunding(row.funding,row.at)?row.funding.source:'unrecorded';b.funding??={};b.funding[s]=(b.funding[s]??0)+row.quantity;}
+          if(fundingEnabled()&&group==='received'&&key==='purchased'){const s=validFunding(row.funding,row.at)?row.funding.source:'unrecorded';b.funding??={};b.funding[s]=(b.funding[s]??0)+row.quantity;
+            // Grant purchases per program (year · name): the O6 view without a new index. Grant names are program names, not people.
+            if(s==='hibah'){const g=row.funding.grantYear+' · '+row.funding.grantName;b.grants??={};b.grants[g]=(b.grants[g]??0)+row.quantity;}}
         }
       }
       await check();

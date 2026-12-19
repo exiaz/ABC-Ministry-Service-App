@@ -36,6 +36,8 @@ test('Paket 4 Chrome: content type in the service form, detail and list filter a
     await page.locator('#filter-content').selectOption('umum');await page.locator('#event-filters button').click();await idle();
     await page.waitForFunction(()=>/Pelayanan Umum Fiktif/.test(document.querySelector('#event-list')?.innerText??''),null,{timeout:30000});
     assert.doesNotMatch(await page.locator('#event-list').innerText(),/Pelayanan Kristen Fiktif/);
+    // The card names the content type as text (not by colour only).
+    assert.match(await page.locator('#event-list').innerText(),/Materi umum/);
     await fits('filtered list');
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}

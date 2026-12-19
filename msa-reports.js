@@ -47,6 +47,7 @@ function sections(r,label=''){
       ['Keluar: dibagikan',num(u.issued.distribute)],['Keluar: dimusnahkan',num(u.issued.dispose)],['Keluar: transfer',num(u.issued.transfer)],['Keluar: dipinjam',num(u.issued.loan)],['Keluar: lainnya',u.issued.other?num(u.issued.other):null],
       ...Object.entries(u.donors??{}).map(([k,n])=>['Donasi dari '+(DONOR[k]??k),num(n)]),
       ...Object.entries(u.funding??{}).map(([k,n])=>['Dibeli dengan '+(FUNDING[k]??k),num(n)]),
+      ...Object.entries(u.grants??{}).sort(([a],[b])=>a.localeCompare(b,'id')).map(([k,n])=>['Hibah '+k,num(n)]),
       ['Kembali dari pinjaman',num(u.loanReturns)],['Penyesuaian opname (+/−)',num(u.adjustments.in)+' / '+num(u.adjustments.out)]])).join('');
     out.push(card('inventory','Inventaris',rows([['Pergerakan',num(v.movements)]])+(units||'<p class="ptn-text">Tidak ada pergerakan barang bulan ini.</p>')
       +'<p class="ptn-text">Jumlah dijumlahkan per satuan; satuan yang berbeda tidak digabung.</p>'));}
