@@ -1,5 +1,10 @@
 /* 5A-3: organization report. Counts in label/value rows; cards stack at 360 px, two columns from 768 px. */
-.msa-reports .rp-tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-3)}
+body.msa-reports .ptn-tools.rp-tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2)}
+.msa-reports .rp-tools .ui-btn--gray{background:var(--surface-100);border-color:var(--control-border)}
+@media(max-width:600px){
+  body.msa-reports .rp-tools .ui-field{flex-basis:100%;min-width:0}
+  .msa-reports .rp-tools .ui-btn{flex:1 0 auto;padding-inline:var(--space-2);font-size:14px}
+}
 .msa-reports .rp-tools .ui-field{flex:1 1 180px;margin:0}
 .msa-reports .rp-grid{display:grid;gap:var(--space-4)}
 @media (min-width:768px){.msa-reports .rp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -10,7 +15,7 @@
 .msa-reports .rp-sub{margin:var(--space-3) 0 var(--space-1);font:var(--type-label)}
 .msa-reports .rp-period{font-weight:700}
 @media print{
-  .msa-reports .rp-tools,.msa-reports .ptn-head a,.msa-reports nav,.msa-reports .msa-nav-menu,.msa-reports header.msa-topbar,#msa-navigation,#msa-org,#msa-pilot-banner,#msa-skip{display:none!important}
+  body.msa-reports .ptn-tools.rp-tools,.msa-reports .ptn-head a,.msa-reports nav,.msa-reports .msa-nav-menu,.msa-reports header.msa-topbar,#msa-navigation,#msa-org,#msa-pilot-banner,#msa-skip{display:none!important}
   .msa-reports .rp-grid{grid-template-columns:1fr 1fr}
   .msa-reports .rp-card{break-inside:avoid}
 }

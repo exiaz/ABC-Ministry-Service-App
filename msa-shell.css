@@ -91,7 +91,20 @@ body[data-msa-portal].msa-shell-active.msa-portal main.intake{max-width:1200px}
 .msa-portal #portal-service-state{font-size:14px;color:var(--msa-muted)}
 
 
-@media(max-width:1100px){html:has(body[data-msa-portal].msa-shell-active){scroll-padding-bottom:120px}}
+@media(max-width:600px){
+  body:is(.msa-inventory,.msa-assignments,.msa-rundown,.msa-finance) .ui-tabs[role=tablist]{flex-wrap:wrap;gap:4px;padding:4px;margin-inline:0;background:var(--surface-soft);border-radius:18px}
+  body:is(.msa-inventory,.msa-assignments,.msa-rundown,.msa-finance) .ui-tab{flex:1 0 auto;padding-inline:6px;min-width:var(--control);border-radius:14px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+  body.msa-inventory .ui-tabs:has(:nth-child(6)) .ui-tab{flex-basis:30%}
+  body.msa-rundown .ui-tabs .ui-tab{flex-basis:46%}
+  body.msa-assignments{--control-primary:52px;--field-height:48px;--type-greeting:800 24px/28px var(--font-display)}
+  body:is(.msa-access,.msa-partners) .ui-chip-row{flex-wrap:wrap;gap:var(--space-1)}
+  body:is(.msa-access,.msa-partners) .ui-chip-row .ui-chip{padding-inline:10px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+}
+@media screen and (max-width:1100px){
+  html:has(body[data-msa-portal].msa-shell-active){scroll-padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+  html:has(.msa-shell-active :is(.rol-savebar,.rdn-savebar)){scroll-padding-bottom:calc(232px + env(safe-area-inset-bottom,0px))}
+  body.msa-shell-active:has(#msa-navigation)::before{content:"";position:fixed;inset:auto 0 0;height:calc(var(--nav-height) + 24px + var(--safe-bottom));background:var(--surface-100);z-index:18}
+}
 
 
 /* Setelah masuk (Beranda): merek disembunyikan, pengantar dirapatkan. */
@@ -302,7 +315,8 @@ body[data-msa-portal] .msa-hero{background:var(--primary);color:var(--on-primary
    klik scrim mengenai body sehingga penutup "klik luar" berjalan tanpa mengaktifkan tautan di bawahnya. */
 #msa-navigation .msa-sheet-head,#msa-navigation .msa-tile-chevron{display:none}
 @media(max-width:1100px){
-  body:has(#msa-navigation :is(.msa-sheet,#msa-account)[open])::after{content:"";position:fixed;inset:0;z-index:19;background:rgba(35,31,32,.5)}
+  #msa-navigation.ui-nav:has(:is(.msa-sheet,#msa-account)[open]){z-index:71}
+  body:has(#msa-navigation :is(.msa-sheet,#msa-account)[open])::after{content:"";position:fixed;inset:0;z-index:70;background:rgba(35,31,32,.5)}
   #msa-navigation .msa-nav-menu .msa-nav-panel{max-height:min(75vh,640px);max-height:min(80dvh,calc(100dvh - 116px - var(--safe-bottom)),680px);scroll-padding-top:124px;padding:0 var(--space-4) var(--space-5);border-radius:24px;background:var(--surface-soft)}
   #msa-navigation .msa-nav-menu .msa-nav-panel:has(input[type=search]){height:80dvh}
   #msa-navigation .msa-nav-menu .msa-nav-panel::after{content:"";display:block;height:var(--menu-overlap,0px)}

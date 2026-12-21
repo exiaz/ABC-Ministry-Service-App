@@ -11,8 +11,12 @@
 }
 
 .msa-recap .recap-filters {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   margin-block: var(--space-3);
+}
+
+@media (max-width: 600px) {
+  .msa-recap .recap-filters > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 .msa-recap .recap-export {

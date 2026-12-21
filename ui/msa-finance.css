@@ -3,6 +3,11 @@ body.msa-finance #msa-finance-page{max-width:960px}
 @media (min-width:1101px){body[data-msa-portal].msa-finance #msa-finance-page{margin-inline:0}}
 .msa-finance .fin-follow{list-style:none;margin:var(--space-4) 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:var(--space-3)}
 .msa-finance .fin-follow li{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-4);background:var(--surface-soft);border-radius:var(--radius-lg)}
+@media(max-width:600px){
+  .msa-finance .fin-follow{gap:var(--space-2);grid-template-columns:repeat(2,minmax(0,1fr))}
+  .msa-finance .fin-follow li{padding:var(--space-3);border-radius:18px;font:var(--type-caption);overflow-wrap:anywhere}
+  .msa-finance .fin-follow li:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;gap:var(--space-2)}
+}
 .msa-finance .fin-follow__n{font:var(--type-subtitle);font-variant-numeric:tabular-nums}
 .msa-finance .fin-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-4);padding:var(--space-5);border-radius:var(--radius-xl);background:var(--blue-pale);color:var(--ink);margin:var(--space-3) 0 var(--space-4)}
 .msa-finance .fin-summary__metric{display:grid;gap:var(--space-1);min-width:0}
