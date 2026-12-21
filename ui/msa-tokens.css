@@ -50,8 +50,8 @@
   --shadow-float:0 8px 24px rgba(35,31,32,.18);
 
 }
-html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
-.ui-root,body.mentor-account{background:var(--surface-200);color:var(--ink);font:var(--type-body);color-scheme:light}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+.ui-root,body.mentor-account{margin:0;background:var(--surface-200);color:var(--ink);font:var(--type-body);color-scheme:light}
 .ui-root ::selection,body.mentor-account ::selection{background:var(--accent-yellow);color:var(--ink)}
 .ui-root :is(input,textarea),body.mentor-account :is(input,textarea){caret-color:var(--primary)}
 .ui-root :is(button,a,[role="button"],summary),body.mentor-account :is(button,a,[role="button"],summary){touch-action:manipulation}
@@ -60,5 +60,5 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 .ui-root .ui-hero__body{background:var(--surface-100)}
 .ui-root :is(.ui-input,.ui-select){min-height:var(--field-height)}
 .ui-root :is(button,a,input,select,summary){min-height:var(--tap-min);min-width:var(--tap-min)}
-.ui-root *,.ui-tokens *{transition-duration:var(--motion-duration);transition-timing-function:var(--motion-ease)}
+.ui-root :is(a,button,input,select,textarea,summary,[role="button"],[role="switch"]),.ui-tokens :is(a,button,input,select,textarea,summary,[role="button"],[role="switch"]){transition-property:background-color,border-color,color,box-shadow,transform,opacity;transition-duration:var(--motion-duration);transition-timing-function:var(--motion-ease)}
 @media(prefers-reduced-motion:reduce){.ui-root *,.ui-tokens *{transition-duration:0s!important;animation-duration:0s!important}}

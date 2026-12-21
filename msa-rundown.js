@@ -183,7 +183,7 @@ function savebar(){
 }
 function render(){
   root.removeAttribute('aria-busy');
-  if(phase==='loading')root.innerHTML='<p>Memuat susunan acara…</p>';
+  if(phase==='loading')root.innerHTML='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat susunan acara…</p></div>';
   else if(phase==='missing')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Pelayanan belum dipilih','Buka halaman ini dari detail pelayanan, lewat tombol susunan acara.',{alert:true});
   else if(phase==='denied')root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+icon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin menyunting susunan acara pelayanan ini. Tidak ada data yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a></div>';
   else if(phase==='inactive')root.innerHTML='<div class="ui-state" role="status"><h1 class="ui-state__title">Susunan acara belum aktif</h1><p class="ui-state__text">Fitur ini belum tersedia di pilot lokal.</p><a class="ui-btn ui-btn--primary" href="/msa-events.html#organization='+encodeURIComponent(org)+'&amp;event='+encodeURIComponent(eventId)+'">Kembali ke pelayanan</a></div>';
@@ -232,10 +232,11 @@ async function createFrom(source,extra={}){
 
 // ---------- Lembar ----------
 function sheet(title,html,{label,onSubmit}={}){
+  const opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog rdn-dialog';d.setAttribute('aria-labelledby','rdn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="rdn-dt" tabindex="-1">'+esc(title)+'</h2>'+html+'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>'+(label?'Batal':'Tutup')+'</button>'+(label?'<button type="submit" class="ui-btn ui-btn--primary">'+esc(label)+'</button>':'')+'</div></form>';
-  d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>d.remove());
+  d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();if(!onSubmit)return;
     const f=e.currentTarget,err=f.querySelector('.ptn-err'),b=f.querySelector('[type=submit]');err.hidden=true;b.disabled=true;

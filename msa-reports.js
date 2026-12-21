@@ -80,7 +80,7 @@ function combined(parts){
 function render(){
   root.removeAttribute('aria-busy');
   const tools='<form class="ptn-tools rp-tools" id="rp-form"><div class="ui-field"><label class="ui-field__label" for="rp-month">Bulan</label><input id="rp-month" name="month" class="ui-input" type="month" required value="'+uiEsc(month)+'"></div>'
-    +(orgs.length>1?'<div class="ui-field"><label class="ui-field__label" for="rp-scope">Organisasi</label><select id="rp-scope" name="scope" class="ui-input">'
+    +(orgs.length>1?'<div class="ui-field"><label class="ui-field__label" for="rp-scope">Organisasi</label><select id="rp-scope" name="scope" class="ui-select">'
       +orgs.map(o=>'<option value="'+uiEsc(o.id)+'"'+(scope===o.id?' selected':'')+'>'+uiEsc(o.name)+'</option>').join('')
       +'<option value="'+ALL+'"'+(scope===ALL?' selected':'')+'>Gabungan semua organisasi</option></select></div>':'')
     +'<button type="submit" class="ui-btn ui-btn--secondary">Tampilkan</button>'+(report?.any?'<button type="button" class="ui-btn ui-btn--gray" data-act="print">Cetak</button><button type="button" class="ui-btn ui-btn--gray" data-act="xlsx">Unduh XLSX</button>':'')+'</form>';

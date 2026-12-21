@@ -55,7 +55,7 @@
   display: grid;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3);
+  padding: var(--space-4);
   background: var(--surface-soft);
   border-radius: var(--radius-lg);
 }
@@ -70,10 +70,11 @@
 .msa-volunteers .vol-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm, 6px);
+  min-height: 28px;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
   border: 1px solid var(--control-border);
-  background: var(--surface, #ffffff);
+  background: var(--surface-100);
   font: var(--type-caption);
 }
 
@@ -148,6 +149,7 @@ body.msa-volunteers :is(.ui-btn, button, select, .ui-input, a.ui-btn) {
 }
 
 .msa-volunteers :is(.ui-input, .ui-select, .ui-textarea, .ui-btn, button, a, summary, input[type="checkbox"]):focus-visible {
-  outline: 3px solid var(--focus-ring, #1d5f99);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--surface-100);
 }

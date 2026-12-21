@@ -126,6 +126,7 @@ const confirmation=()=>`<label class="ui-field"><span class="ui-field__label">Al
   <label class="inv-choice"><input type="checkbox" name="confirm" required> Saya mengonfirmasi tindakan ini.</label>`;
 
 function dialogFor(title){
+  const opener=document.activeElement;
   const dialog=document.createElement('dialog');
   dialog.className='inv-dialog';
   dialog.setAttribute('aria-labelledby','inv-dialog-title');
@@ -158,8 +159,9 @@ function dialogFor(title){
     finally{setBusy(false);}
   };};
   cancel.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',event=>{if(!busy&&event.target===dialog)dialog.close();});
   dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
-  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected)opener.focus();},{once:true});
   root.append(dialog);
   dialog.showModal();
   return {dialog,fields,submit,onSubmit,setBusy,localFeedback};

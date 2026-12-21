@@ -38,12 +38,13 @@ function toast(text){
 // ---------- Lembar (dialog) ----------
 const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-field__label" for="'+id+'">'+label+'</label>'+control+(hint?'<p class="ui-field__hint" id="'+id+'-hint">'+hint+'</p>':'')+'</div>';
 function openSheet({title,text='',fields='',label,send}){
+  const opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
     +field('Alasan perubahan','ptn-reason','<textarea id="ptn-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="ptn-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di jejak perubahan.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
-  d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>d.remove());
+  d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.currentTarget,err=f.querySelector('.ptn-err'),button=f.querySelector('[type=submit]');

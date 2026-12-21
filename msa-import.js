@@ -162,6 +162,7 @@ function render(focus=false){
 }
 
 function openRollback(batch){
+  const opener=document.activeElement;
   const dialog=document.createElement('dialog');
   dialog.className='ptn-dialog';
   dialog.setAttribute('aria-labelledby','import-rollback-title');
@@ -170,8 +171,9 @@ function openRollback(batch){
     ${reason('import-rollback-reason','Alasan pembatalan')}<div class="import-feedback"></div>
     <div class="ui-sheet__actions">${button('close','Kembali','gray')}${submit('Batalkan impor ini')}</div></form>`;
   dialog.querySelector('[data-act="close"]').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',event=>{if(!busy&&event.target===dialog)dialog.close();});
   dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
-  dialog.addEventListener('close',()=>dialog.remove());
+  dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected)opener.focus();});
   const form=dialog.querySelector('form');
   form.addEventListener('submit',event=>{
     event.preventDefault();

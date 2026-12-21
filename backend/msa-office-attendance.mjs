@@ -96,20 +96,38 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
     return {ref,prior};
   }
 
-  // A1: office points are managed by authorized users.
+  // A1: office points are managed by authorized users. Deletion is a soft-delete that keeps history and historical siteId links.
   async function saveSite(actor,org,key,value){
     enabled();
-    coreMutationInput(value,siteFields);
-    validSite(value);
-    if(key!==undefined&&!validId(key)||key===undefined&&value.expectedRevision!==0)fail(400,'Permintaan titik kantor tidak valid.');
-    const fingerprint=hash(JSON.stringify([officeId(org),key??null,...siteFields.map(field=>value[field]),value.expectedRevision,value.reason]));
+    const removing=value?.action==='delete';
+    if(removing){
+      if(key===undefined||!validId(key))fail(400,'Permintaan titik kantor tidak valid.');
+      coreMutationInput(value,['action']);
+    }else{
+      coreMutationInput(value,siteFields);
+      validSite(value);
+      if(key!==undefined&&!validId(key)||key===undefined&&value.expectedRevision!==0)fail(400,'Permintaan titik kantor tidak valid.');
+    }
+    const fingerprint=hash(JSON.stringify(removing?[officeId(org),key,'delete',value.expectedRevision,value.reason]:[officeId(org),key??null,...siteFields.map(field=>value[field]),value.expectedRevision,value.reason]));
     return db.runTransaction(async tx=>{
       const at=now();
       await access(tx,actor,org,at,'office:sites:manage');
       const {ref:receipt,prior}=await replay(tx,actor,'msaOfficeReceipts',value,fingerprint);
       if(prior)return prior.result;
       const id=key??'site-'+receipt.id.slice(0,24),ref=sites(org).doc(id),old=(await tx.get(ref)).data();
-      if(key===undefined?old:!old)fail(key===undefined?409:404,key===undefined?'Titik kantor sudah ada.':'Titik kantor tidak ditemukan.');
+      if(removing){
+        if(!old)fail(404,'Titik kantor tidak ditemukan.');
+        if(old.status==='deleted')fail(409,'Titik kantor sudah dihapus.');
+        if(old.revision!==value.expectedRevision)fail(409,'Titik kantor sudah berubah. Muat ulang sebelum mencoba lagi.');
+        const next={...old,status:'deleted',deletedAt:at,revision:old.revision+1,updatedAt:at};
+        await access(tx,actor,org,at,'office:sites:manage');
+        tx.set(ref,next);
+        tx.create(ref.collection('history').doc(String(next.revision)),{...next,action:'delete',actorUid:actor.uid,at,reason:value.reason.trim()});
+        const result={id,revision:next.revision,status:next.status};
+        tx.create(receipt,{fingerprint,result});
+        return result;
+      }
+      if(key===undefined?old:!old||old.status==='deleted')fail(key===undefined?409:404,key===undefined?'Titik kantor sudah ada.':'Titik kantor tidak ditemukan.');
       if(old&&old.revision!==value.expectedRevision)fail(409,'Titik kantor sudah berubah. Muat ulang sebelum mencoba lagi.');
       const next={id,organizationId:officeId(org),name:value.name.trim(),lat:value.latitude,lng:value.longitude,radiusM:value.radiusM,status:value.status,
         revision:value.expectedRevision+1,createdAt:old?.createdAt??at,updatedAt:at};
@@ -420,7 +438,7 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
   }
 
   return {enabled,
-    sites:{enabled,list:async(actor,org,filter={})=>{const {rows,nextCursor}=await pageOf(actor,org,filter,sites,'office:sites:manage',['cursor','limit']);return {sites:rows,nextCursor};},
+    sites:{enabled,list:async(actor,org,filter={})=>{const {rows,nextCursor}=await pageOf(actor,org,filter,sites,'office:sites:manage',['cursor','limit']);return {sites:rows.filter(row=>row.status!=='deleted'),nextCursor};},
       create:(actor,org,value)=>saveSite(actor,org,undefined,value),save:saveSite},
     attendance:{enabled,list,aggregate,create:checkIn,save:saveRecord},
     exceptions:{enabled,list:async(actor,org,filter={})=>{if(filter.q!==undefined)return findAccounts(actor,org,filter.q);const {rows,people,nextCursor}=await pageOf(actor,org,filter,exceptions,'office:exceptions:manage',['cursor','limit']);return {exceptions:rows,people,nextCursor};},

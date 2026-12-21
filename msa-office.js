@@ -60,7 +60,7 @@ function openSheet({title,text='',fields='',label,send}){
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
   let saving=false;
   d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
-  d.addEventListener('click',e=>{if(!saving&&e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('click',e=>{if(!saving&&(e.target===d||e.target.closest('[data-close]')))d.close();});
   d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
   const form=d.querySelector('form');
   form.addEventListener('submit',async e=>{
@@ -75,7 +75,11 @@ function openSheet({title,text='',fields='',label,send}){
       const {response,data}=await post(body.path,body.value);
       if(response.ok){body.afterOk?.(data);saving=false;d.close();toast(body.done?.(data)??label+' berhasil.');await refresh();}
       else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
-      else{err.textContent=failText(response,data);err.hidden=false;}
+      else{
+        err.textContent=failText(response,data);err.hidden=false;
+        const jump=d.querySelector('[data-open-sites]');
+        if(jump&&sites&&!sites.error&&/radius kantor|Titik kantor belum diatur/i.test(err.textContent))jump.hidden=false;
+      }
     }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
     finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
   });
@@ -85,7 +89,7 @@ function infoDialog(title,text){
   const opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<div class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2><p class="ptn-text">'+uiEsc(text)+'</p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--primary" data-close>Tutup</button></div></div>';
-  d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
   d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
   document.body.append(d);d.showModal();
 }
@@ -109,7 +113,8 @@ function stepSheet(record){
       +'<details class="of-privacy"><summary>Detail privasi</summary><p class="ptn-text">'+uiEsc(policy?.notice??'')+'</p></details>'
       +'<div class="ui-field"><label class="ptn-check"><input type="checkbox" name="notice" required aria-describedby="of-notice"> Saya setuju menggunakan lokasi.</label></div>')
       // Shown only after a failed location read; replaces the blocking window.confirm.
-      +'<div class="ui-field of-noloc" hidden><label class="ptn-check"><input type="checkbox" name="noLocation" value="1"> Absen tanpa lokasi (hanya untuk staf dengan pengecualian kerja lapangan).</label></div>',
+      +'<div class="ui-field of-noloc" hidden><label class="ptn-check"><input type="checkbox" name="noLocation" value="1"> Absen tanpa lokasi (hanya untuk staf dengan pengecualian kerja lapangan).</label></div>'
+      +(sites&&!sites.error?'<button type="button" class="ui-btn ui-btn--secondary" data-open-sites hidden>Atur titik kantor</button>':''),
     send:async(v,meta)=>{
       if(!out&&!policy?.noticeVersion)return {error:'Pemberitahuan privasi belum dimuat. Muat ulang halaman lalu coba lagi.'};
       let point;
@@ -126,6 +131,9 @@ function stepSheet(record){
       return out?{path:base('attendance')+'/'+encodeURIComponent(record.id),value:{...meta,reason,expectedRevision:record.revision,action:'check-out',...(point??{})},done:resultText}
         :{path:base('attendance'),value:{...meta,reason,expectedRevision:0,privacyNotice:policy.noticeVersion,...(point??{})},afterOk:saveNotice,done:resultText};
     }});
+  dialog.querySelector('[data-open-sites]')?.addEventListener('click',()=>{
+    dialog.close();tab='kantor';history.replaceState(null,'','#kantor');render();document.getElementById('of-tab-kantor')?.focus();
+  });
 }
 const stepText=(label,step)=>step?label+' '+clock(step.at)+(step.distanceM!==undefined?' · ± '+step.distanceM+' m':'')+(step.exceptionId?' · pengecualian':'')+(step.flags?.length?' · '+step.flags.map(f=>FLAG[f]??f).join(', '):'')+(step.suspect?.length?' ('+step.suspect.map(x=>SUSPECT[x]??x).join(', ')+')':''):label+' —';
 const LEAVE={izin:'Izin',sakit:'Sakit',cuti:'Cuti'};
@@ -178,17 +186,19 @@ function queuePanel(){
 function sitesPanel(){
   if(!sites)return spinner;
   if(sites.error)return stateHtml('Titik kantor tidak dapat ditampilkan',sites.error,{alert:true,retry:true});
-  return '<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="site-add">'+uiIcon('plus')+'Tambah titik kantor</button></div>'
+  return '<p class="ptn-text">Atur titik lokasi dan radius kantor yang menjadi acuan absensi seluruh staf.</p>'
+    +'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="site-add">'+uiIcon('plus')+'Tambah titik kantor</button></div>'
     +(sites.rows.length?'<ul class="ptn-list">'+sites.rows.map(s=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(s.name)+'</strong>'
       +(s.status==='active'?'<span class="ui-badge ui-badge--published">'+uiIcon('check')+'Aktif</span>':'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+'Diarsipkan</span>')+'</span>'
-      +'<span class="ptn-card__meta">Radius '+s.radiusM+' m</span><div class="ptn-actions">'+act('site-edit',s.id,'Ubah',false,s.name)+'</div></li>').join('')+'</ul>'
-      :stateHtml('Belum ada titik kantor',''));
+      +'<span class="ptn-card__meta">Radius '+s.radiusM+' m'+(Number.isFinite(s.lat)&&Number.isFinite(s.lng)?' · '+s.lat.toFixed(4)+', '+s.lng.toFixed(4):'')+'</span><div class="ptn-actions">'+act('site-edit',s.id,'Ubah',false,s.name)+act('site-delete',s.id,'Hapus',false,s.name)+'</div></li>').join('')+'</ul>'
+      :stateHtml('Belum ada titik kantor','Tambahkan titik lokasi kantor agar staf dapat melakukan absensi.'));
 }
 function siteSheet(s){
   const num=(id,name,label,value,min,max,step)=>field(label,id,'<input id="'+id+'" name="'+name+'" class="ui-input" type="number" inputmode="decimal" required min="'+min+'" max="'+max+'" step="'+step+'" value="'+uiEsc(value??'')+'">');
   const dialog=openSheet({title:s?'Ubah titik kantor':'Tambah titik kantor',label:'Simpan',
+    text:'Tentukan titik lokasi kantor sebagai acuan jarak absensi staf. Gunakan posisi Anda sekarang atau pilih di peta.',
     fields:field('Nama','st-name','<input id="st-name" name="name" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(s?.name??'')+'">')
-      +'<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--dark" id="st-open" aria-controls="st-panel" aria-expanded="false">Pilih di peta</button><button type="button" class="ui-btn ui-btn--gray" id="st-gps">Lokasi saya</button></div>'
+      +'<div class="of-site-tools"><button type="button" class="ui-btn ui-btn--dark" id="st-open" aria-controls="st-panel" aria-expanded="false">Pilih di peta</button><button type="button" class="ui-btn ui-btn--secondary" id="st-gps">'+uiIcon('map-pin')+'Lokasi saya</button></div>'
       +'<div id="st-panel" hidden><div id="st-map" role="group" tabindex="0" aria-label="Pilih titik dengan mengetuk peta atau tombol panah"></div>'
       +'<div class="of-map-tools"><button class="ui-btn ui-btn--icon" type="button" aria-label="Perkecil" id="st-minus">−</button><button class="ui-btn ui-btn--icon" type="button" aria-label="Perbesar" id="st-plus">+</button><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div></div>'
       +'<span id="st-msg" role="status"></span><div class="of-coords">'+num('st-lat','latitude','Lintang',s?.lat,-90,90,'any')+num('st-lng','longitude','Bujur',s?.lng,-180,180,'any')+'</div>'
@@ -252,7 +262,7 @@ function siteMap(dialog){
     if(!dialog.open||previous[0]!==lat.value||previous[1]!==lng.value){msg.textContent='';return;}
     if(!point){msg.textContent=error;return;}
     lat.value=point.latitude.toFixed(6);lng.value=point.longitude.toFixed(6);zoom=17;
-    msg.textContent='Akurasi ±'+Math.round(point.accuracyM)+' m';
+    msg.textContent='Titik diisi dari lokasi Anda sekarang (akurasi ±'+Math.round(point.accuracyM)+' m).';
     if(!panel.hidden)center();
   };
   for(const input of [lat,lng])input.onchange=()=>{if(!panel.hidden)center();};
@@ -372,6 +382,10 @@ root.addEventListener('click',async e=>{
     send:(v,meta)=>({path:base('exceptions')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'revoke'}})});}
   if(a==='site-add')return siteSheet(null);
   if(a==='site-edit'){const s=sites?.rows?.find(y=>y.id===id);if(s)return siteSheet(s);}
+  if(a==='site-delete'){const s=sites?.rows?.find(y=>y.id===id);if(!s)return;return openSheet({title:'Hapus titik kantor?',label:'Hapus',
+    text:`"${s.name}" akan dihapus dari daftar titik absensi aktif. Riwayat absensi lama yang pernah memakai titik ini tetap tersimpan.`,
+    fields:reasonField('Minimal 5 huruf. Dicatat di riwayat.'),
+    send:(v,meta)=>({path:base('sites')+'/'+encodeURIComponent(s.id),value:{...meta,expectedRevision:s.revision,action:'delete'},done:()=>'Titik kantor dihapus.'})});}
 });
 tab=['saya','tinjau','kantor','kecuali'].includes(location.hash.slice(1))?location.hash.slice(1):'saya';
 addEventListener('hashchange',()=>{

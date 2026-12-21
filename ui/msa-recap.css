@@ -70,7 +70,7 @@
   display: grid;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3);
+  padding: var(--space-4);
   background: var(--surface-soft);
   border-radius: var(--radius-lg);
 }
@@ -103,8 +103,9 @@ body.msa-recap :is(.ui-btn, select, summary, a.ui-btn) {
 }
 
 .msa-recap :is(.ui-select, .ui-btn, summary, .recap-table-wrap):focus-visible {
-  outline: 3px solid var(--focus-ring, #1d5f99);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--surface-100);
 }
 
 @media (min-width: 1024px) {
@@ -125,10 +126,15 @@ body.msa-recap :is(.ui-btn, select, summary, a.ui-btn) {
   }
 
   .msa-recap .recap-table :is(th, td) {
-    padding: var(--space-2);
-    border-bottom: 1px solid var(--control-border);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--line);
     text-align: left;
     vertical-align: top;
     overflow-wrap: normal;
+  }
+  .msa-recap .recap-table thead th {
+    font: var(--type-label);
+    color: var(--ink-muted);
+    background: var(--surface-soft);
   }
 }

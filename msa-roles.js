@@ -105,14 +105,15 @@ function openSave(){
   if(!c.total){toast('Belum ada perubahan untuk disimpan.');return;}
   const impact=detail.isNew?'Peran baru belum dipegang akun mana pun.':'Berlaku langsung untuk '+people(detail.memberCount,detail.memberCountCapped)+' yang memegang peran ini.';
   const delegation=c.perms.includes('assignments:manage')?'<p class="rol-text">Penugasan yang diberikan pemegang peran ini bisa ikut berhenti atau berlaku lagi, karena izin Kelola penugasan berubah.</p>':'';
+  const opener=document.activeElement;
   const d=document.createElement('dialog');d.className='rol-dialog';d.setAttribute('aria-labelledby','rol-dt');
   d.innerHTML='<form class="rol-form" novalidate><h2 id="rol-dt" tabindex="-1">Simpan peran '+uiEsc(label)+'?</h2><p class="rol-text">'+uiEsc(impact)+'</p>'+delegation
     +field('Alasan perubahan','rol-reason','<textarea id="rol-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="rol-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di riwayat peran.')
     +field('Kata sandi Anda','rol-password','<input id="rol-password" name="password" type="password" class="ui-input" required maxlength="128" autocomplete="current-password" aria-describedby="rol-password-hint">','Ketik ulang kata sandi untuk mengonfirmasi perubahan izin.')
     +'<p class="ui-field__error rol-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">Simpan perubahan</button></div></form>';
-  d.addEventListener('click',e=>{if(e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
   const from=location.hash,leave=()=>d.close();window.addEventListener('hashchange',leave);
-  d.addEventListener('close',()=>{window.removeEventListener('hashchange',leave);d.remove();});
+  d.addEventListener('close',()=>{window.removeEventListener('hashchange',leave);d.remove();if(opener?.isConnected)opener.focus();});
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.currentTarget,err=f.querySelector('.rol-err'),button=f.querySelector('[type=submit]'),pw=$('rol-password'),reason=$('rol-reason').value.trim();

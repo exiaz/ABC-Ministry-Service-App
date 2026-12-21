@@ -15,7 +15,7 @@ body.ui-admin :focus-visible{outline:3px solid var(--focus-ring);outline-offset:
 body.ui-admin .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 /* Kartu */
-body.ui-admin :is(form,article,fieldset,#detail){padding:var(--space-5);background:var(--surface-soft);border:0;border-radius:var(--radius-xl);box-shadow:none;margin:var(--space-4) 0;min-width:0}
+body.ui-admin :is(form,article,fieldset),body.ui-admin #detail{padding:var(--space-5);background:var(--surface-soft);border:0;border-radius:var(--radius-xl);box-shadow:none;margin:var(--space-4) 0;min-width:0}
 body.ui-admin :is(form,article,fieldset) :is(form,article,fieldset){padding:var(--space-4);background:var(--surface-100);border-radius:var(--radius-lg);box-shadow:none;margin:var(--space-3) 0}
 body.ui-admin dialog :is(form,article){padding:0;background:none;box-shadow:none;border-radius:0;margin:0}
 body.ui-admin legend{font:var(--type-caption);padding:0 var(--space-2)}
@@ -28,7 +28,8 @@ body.ui-admin select.ui-select{padding-right:48px}
 body.ui-admin textarea{display:block;width:100%;min-height:96px;padding:var(--space-3) var(--space-5);border:1.5px solid var(--control-border);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);font:var(--type-body)}
 body.ui-admin :is(input,select,textarea):disabled{background:var(--disabled-bg);color:var(--disabled-ink)}
 body.ui-admin :is(input,select,textarea)[aria-invalid="true"]{border-color:var(--primary)}
-body.ui-admin :is(input[type=checkbox],input[type=radio]){font:var(--type-body);appearance:none;-webkit-appearance:none;display:inline-grid;place-items:center;flex:none;width:var(--check-size);height:var(--check-size);min-height:var(--check-size);margin:0;padding:0;border:1.5px solid var(--control-border);border-radius:var(--radius-round);background:var(--surface-100);color:var(--ink);cursor:pointer}
+body.ui-admin :is(input[type=checkbox],input[type=radio]){font:var(--type-body);appearance:none;-webkit-appearance:none;display:inline-grid;place-items:center;flex:none;width:var(--check-size);height:var(--check-size);min-height:var(--check-size);margin:0;padding:0;border:1.5px solid var(--control-border);border-radius:10px;background:var(--surface-100);color:var(--ink);cursor:pointer}
+body.ui-admin input[type=radio]{border-radius:var(--radius-round)}
 body.ui-admin input[type=checkbox]:checked::before{content:"\2713";font:800 22px/1 var(--font-body)}
 body.ui-admin input[type=radio]:checked::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--ink)}
 body.ui-admin :is(input[type=checkbox],input[type=radio]):checked{background:var(--accent-yellow);border:2px solid var(--ink)}
@@ -54,7 +55,7 @@ body.ui-admin a:not(.btn,.ui-btn){color:var(--accent-3-text)}
 body.ui-admin dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:var(--space-5);border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink);box-shadow:var(--shadow-float)}
 body.ui-admin dialog::backdrop{background:rgba(35,31,32,.45)}
 body.ui-admin dialog :is(h2,h3){margin-top:0}
-body.ui-admin.ui-admin.ui-admin.ui-admin dialog button{display:flex;width:100%;margin:var(--space-3) 0 0}
+body.ui-admin.ui-admin.ui-admin.ui-admin dialog button:not(.ui-btn){display:flex;width:100%;margin:var(--space-3) 0 0}
 
 /* Status: badge berikon */
 body.ui-admin :is(.core-status,.msa-user-status,.review-state,.device-state){display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px var(--space-3);border-radius:var(--radius-pill);background:var(--blue-pale);color:var(--ink);font:var(--type-label);letter-spacing:0;text-transform:none}
@@ -92,7 +93,7 @@ body.msa-core .core-member .core-status[data-state=revoked]{color:var(--primary)
 body.msa-core #core-platform{margin-top:var(--space-5);padding:var(--space-4);border-radius:var(--radius-xl);background:var(--surface-soft)}
 body.msa-core #core-platform-list article{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-100)}
 body.msa-core #core-platform-list :is(h3,p){margin:var(--space-1) 0}
-@media(max-width:480px){body.ui-admin :is(form,article,fieldset,#detail){padding:var(--space-4)}body.msa-core .core-member{grid-template-columns:1fr;gap:var(--space-1);border-radius:var(--radius-lg)}body.msa-core #core-member-list .core-member{padding:var(--space-3) var(--space-4)}body.msa-core .core-member .core-status{grid-column:1;grid-row:auto;justify-self:start}}
+@media(max-width:480px){body.ui-admin :is(form,article,fieldset):not(dialog *),body.ui-admin #detail{padding:var(--space-4)}body.msa-core .core-member{grid-template-columns:1fr;gap:var(--space-1);border-radius:var(--radius-lg)}body.msa-core #core-member-list .core-member{padding:var(--space-3) var(--space-4)}body.msa-core .core-member .core-status{grid-column:1;grid-row:auto;justify-self:start}}
 @media(prefers-reduced-motion:reduce){body.ui-admin *{scroll-behavior:auto!important;transition:none!important}}
 
 /* U6b: Pengguna & izin (a1.html). Daftar padat di desktop, satu kolom di ponsel. */
@@ -208,15 +209,14 @@ body.msa-accounts #account-panel-title{position:absolute;width:1px;height:1px;ma
 
 /* P6c: Dasbor kehadiran (body.msa-dashboard) */
 body.msa-dashboard #msa-dashboard-page{max-width:960px;margin:0 auto;padding:var(--space-5) var(--space-4) var(--space-6)}
-body.msa-org-active[data-msa-portal].msa-shell-active.msa-dashboard #msa-dashboard-page{padding-top:80px}
 body.msa-dashboard h2{font:var(--type-title);margin:var(--space-5) 0 var(--space-3)}
 body.msa-dashboard .dash-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
 body.msa-dashboard .dash-head h1{flex:1;min-width:0;margin:0;font:var(--type-screen)}
 body.msa-dashboard .dash-back{display:inline-grid;place-items:center;width:var(--control);height:var(--control);border-radius:var(--radius-round);background:var(--surface-soft);color:var(--ink)}
 body.msa-dashboard .dash-period{display:flex;align-items:center;gap:var(--space-2);flex:1 0 100%}
 body.msa-dashboard .dash-period label{font:var(--type-label);font-size:14px}
-body.msa-dashboard .dash-period select{min-height:var(--control);padding:0 var(--space-5);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--ink);font:var(--type-body)}
-body.msa-dashboard :is(select,a,button):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+body.msa-dashboard .dash-period select{min-height:var(--control);padding:0 var(--space-5);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background-color:var(--surface-100);color:var(--ink);font:var(--type-body)}
+body.msa-dashboard :is(select,a,button):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--surface-100)}
 body.msa-dashboard .dash-focus{margin-top:var(--space-5);padding:var(--space-5);border-radius:var(--radius-xl);background:var(--primary);color:var(--on-primary)}
 body.msa-dashboard .dash-focus p{margin:0}
 body.msa-dashboard .dash-focus__label,body.msa-dashboard .dash-focus__range{font:var(--type-caption)}
@@ -254,9 +254,8 @@ body.msa-dashboard .dash-state[role=alert]{background:var(--surface-100)}
 
 /* M1: halaman Akses efektif (body.msa-access). Ponsel: alur bertahap; ≥1101 px: kolom Akun + Organisasi lalu tabel padat. */
 body.msa-access #msa-access-page{max-width:1180px;margin:0 auto;padding:var(--space-5) var(--space-4) var(--space-6)}
-body.msa-access.msa-org-active #msa-access-page{padding-top:80px}
 body.msa-access h2{font:var(--type-title);margin:var(--space-5) 0 var(--space-3)}
-body.msa-access :is(a,button,input,select,summary):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+body.msa-access :is(a,button,input,select,summary):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--surface-100)}
 body.msa-access .acc-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
 body.msa-access .acc-title{flex:1 1 200px;min-width:0}
 body.msa-access .acc-title h1{margin:0;font:var(--type-screen)}
@@ -307,8 +306,8 @@ body.msa-access .acc-tablewrap{display:none}
 body.msa-access .acc-history{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-top:var(--space-4)}
 body.msa-access .acc-denied{margin-top:var(--space-6)}
 @media(min-width:1101px){
+  body[data-msa-portal].msa-shell-active.ui-admin :is(#msa-dashboard-page,#msa-devices){margin-inline:0}
   body.msa-access #msa-access-page{padding:var(--space-6)}
-  body.msa-access.msa-org-active #msa-access-page{padding-top:88px}
   body.msa-access .acc-steps,body.msa-access .acc-orgs-list{display:none}
   body.msa-access .acc-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:var(--space-5);align-items:start}
   body.msa-access .acc-step{display:block!important}
@@ -326,9 +325,13 @@ body.msa-access .acc-denied{margin-top:var(--space-6)}
 @media(prefers-reduced-motion:reduce){body.msa-access *{transition:none!important}}
 @media(min-width:768px){body.msa-dashboard .dash-tiles{grid-template-columns:repeat(4,1fr)}body.msa-dashboard .dash-period{flex:none}}
 /* Tombol daftar/alasan halaman Akses efektif bukan tombol utama: kalahkan gaya tombol merah bawaan body.ui-admin (spesifisitas 0,5,2). */
-body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org,.acc-reason-btn),body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org,.acc-reason-btn):hover{margin:0;justify-content:flex-start;color:var(--ink);background:var(--surface-100)}
+body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org,.acc-reason-btn){margin:0;justify-content:flex-start;color:var(--ink);background:var(--surface-100)}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account.is-selected,.acc-org[aria-checked="true"]){background:var(--blue-pale)}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account.is-selected,.acc-org[aria-checked="true"]):focus-visible{box-shadow:inset 0 0 0 1px var(--ink),0 0 0 2px var(--surface-100)}
-body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn,body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn:hover{background:none;border:0;color:var(--accent-3-text);padding:0 var(--space-2)}
+body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn{background:none;border:0;color:var(--accent-3-text);padding:0 var(--space-2)}
+@media (hover:hover) and (pointer:fine){
+  body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org):not(.is-selected,[aria-checked="true"]):hover{background:var(--surface-soft);border-color:var(--ink)}
+  body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn:hover{background:var(--surface-soft);border:0;color:var(--accent-3-text)}
+}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin .ui-search .ui-input{padding-left:52px}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org){min-height:64px}

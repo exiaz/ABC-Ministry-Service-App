@@ -10,7 +10,7 @@
 .msa-reports .rp-sub{margin:var(--space-3) 0 var(--space-1);font:var(--type-label)}
 .msa-reports .rp-period{font-weight:700}
 @media print{
-  .msa-reports .rp-tools,.msa-reports .ptn-head a,.msa-reports nav,.msa-reports .msa-nav-menu,.msa-reports header.msa-topbar{display:none!important}
+  .msa-reports .rp-tools,.msa-reports .ptn-head a,.msa-reports nav,.msa-reports .msa-nav-menu,.msa-reports header.msa-topbar,#msa-navigation,#msa-org,#msa-pilot-banner,#msa-skip{display:none!important}
   .msa-reports .rp-grid{grid-template-columns:1fr 1fr}
   .msa-reports .rp-card{break-inside:avoid}
 }

@@ -34,7 +34,7 @@
   display: grid;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3);
+  padding: var(--space-4);
   background: var(--surface-soft);
   border-radius: var(--radius-lg);
 }
@@ -75,8 +75,9 @@ body.msa-import :is(.ui-btn, input, select, textarea, .import-check) {
 }
 
 .msa-import :is(.ui-btn, input, select, textarea):focus-visible {
-  outline: 3px solid var(--focus-ring, #1d5f99);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--surface-100);
 }
 
 .msa-import .import-file::file-selector-button {

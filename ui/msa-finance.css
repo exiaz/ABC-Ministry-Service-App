@@ -11,7 +11,7 @@ body.msa-finance #msa-finance-page{max-width:960px}
 .msa-finance .fin-summary .ptn-actions{gap:var(--space-2)}
 .msa-finance .fin-summary .ui-btn--gray{background:var(--surface-100);border-color:var(--control-border)}
 .msa-finance .ptn-history__item span{display:block;overflow-wrap:anywhere}
-.msa-finance .ui-banner{margin-block:var(--space-3);border-radius:var(--radius-lg)}
+.msa-finance main .ui-banner{margin-block:var(--space-3);border-radius:var(--radius-lg)}
 .ptn-dialog .fin-lines{border:0;margin:0;padding:0;display:grid;gap:var(--space-3);min-width:0}
 .ptn-dialog .fin-lines legend{font-weight:700;margin-bottom:var(--space-2)}
 .ptn-dialog .fin-line{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);padding-bottom:var(--space-3);border-bottom:1px solid var(--control-border)}
@@ -21,7 +21,7 @@ body.msa-finance #msa-finance-page{max-width:960px}
 .msa-finance .fin-receipt{display:grid;gap:var(--space-1);justify-items:start}
 .msa-finance .fin-receipt .ptn-actions{justify-self:stretch}
 .msa-finance .fin-receipt__status{margin-top:var(--space-1)}
-.msa-finance .fin-receipt--fix{box-shadow:inset 4px 0 0 var(--primary)}
+.msa-finance .fin-receipt--fix{background:var(--surface-100);border:2px solid var(--primary)}
 .msa-finance .fin-summary{background:var(--ink);color:var(--on-primary)}
 .msa-finance .fin-summary__label{color:var(--on-primary);opacity:.85}
 .msa-finance .fin-summary .ui-btn--gray{background:var(--surface-100);color:var(--ink)}

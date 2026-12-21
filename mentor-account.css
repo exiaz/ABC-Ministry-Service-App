@@ -3,7 +3,7 @@
 .mentor-account main{max-width:1280px;margin:auto;padding:var(--space-4) var(--space-4) calc(var(--space-5) + var(--safe-bottom))}
 .mentor-account [hidden]{display:none!important}
 .mentor-account :is(h1,h2,h3,p){overflow-wrap:anywhere}
-.mentor-account :is(button,a,input,select,textarea):focus-visible,.mentor-account .status-select:focus-within{outline:3px solid var(--focus-ring);outline-offset:3px}
+.mentor-account :is(button,a,input,select,textarea):focus-visible,.mentor-account .status-select:focus-within{outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--surface-100)}
 .mentor-account .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .mentor-account .eyebrow{margin:var(--space-3) 0;font:var(--type-label);letter-spacing:var(--label-tracking);color:var(--accent-3-text)}
 .mentor-account .muted,.mentor-account .calendar-hint,.mentor-account .summary-note{color:var(--ink-muted);font:var(--type-caption)}
@@ -37,7 +37,7 @@
 .mentor-account .success-mark{display:grid;place-items:center;width:var(--avatar-size);height:var(--avatar-size);border-radius:var(--radius-round);background:var(--accent-yellow);border:2px solid var(--ink)}
 .mentor-account .btn.small{min-height:var(--control)}
 .mentor-account .back-btn{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control);padding:0 var(--space-4);border:0;border-radius:var(--radius-pill);background:var(--surface-soft);color:var(--ink);font:var(--type-button);cursor:pointer}
-.mentor-account dialog{box-sizing:border-box;width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:var(--space-5)}
+.mentor-account dialog{box-sizing:border-box;width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:var(--space-5);box-shadow:var(--shadow-float)}
 .mentor-account dialog::backdrop{background:rgba(35,31,32,.55)}
 .mentor-account dialog h2{margin:0 0 var(--space-3);font:var(--type-title)}
 .mentor-account dialog form{display:grid;gap:var(--space-3)}
@@ -120,7 +120,7 @@
 .mentor-account .ui-mentor .mentor-cta--pick .ui-btn{flex:none}
 .mentor-account .mentor-other{display:grid;gap:var(--space-2);margin:var(--space-3) 0}
 .mentor-account .mentor-review-title{margin:var(--space-4) 0 var(--space-2);font:var(--type-row)}
-.mentor-account .mentor-review-list{max-height:40vh;overflow:auto}
+.mentor-account .mentor-review-list{max-height:40vh;max-height:40dvh;overflow:auto;overscroll-behavior:contain}
 .mentor-account .ui-mentor :is(.present-btn,.mentor-pick).ui-check{display:inline-grid;place-items:center;width:var(--check-size);height:var(--check-size);min-width:var(--check-size);min-height:var(--check-size);padding:0;border:1.5px solid var(--control-border);border-radius:var(--radius-round);background:var(--surface-100);color:transparent;font-size:0}
 .mentor-account .ui-mentor :is(.present-btn,.mentor-pick).ui-check[aria-pressed=true]{border:2px solid var(--ink);background:var(--accent-yellow);color:var(--ink)}
 .mentor-account .ui-mentor :is(.present-btn,.mentor-pick).ui-check svg.icon{width:24px;height:24px;stroke-width:3}

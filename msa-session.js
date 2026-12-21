@@ -59,10 +59,10 @@ function orgPlaceholder(failed){
   trigger.innerHTML='<span class="msa-org-initial" aria-hidden="true">'+(failed?'!':'…')+'</span><span class="msa-org-name">'+(failed?'Daftar organisasi gagal dimuat':'Memuat organisasi…')+'</span>';
   if(failed){
     const box=document.createElement('div'),text=document.createElement('p'),retry=document.createElement('button');
-    box.className='msa-org-sheet';box.id='msa-org-error';text.className='msa-org-note';text.setAttribute('role','alert');text.textContent='Periksa sambungan internet, lalu coba lagi. Tidak ada data yang berubah.';
+    box.className='msa-org-sheet msa-org-sheet--inline';box.id='msa-org-error';text.className='msa-org-note';text.setAttribute('role','alert');text.textContent='Periksa sambungan internet, lalu coba lagi. Tidak ada data yang berubah.';
     retry.type='button';retry.className='ui-btn ui-btn--secondary';retry.textContent='Coba lagi';retry.onclick=()=>location.reload();box.append(text,retry);root.append(trigger,box);
   }else{trigger.setAttribute('aria-busy','true');trigger.setAttribute('role','status');root.append(trigger);}
-  document.body.prepend(root);void ensureUiStyles();
+  document.body.append(root);void ensureUiStyles();
 }
 // options.onDenied: halaman yang menampilkan keadaan "ditolak" sendiri (tanpa permintaan data) alih-alih kembali ke Beranda.
 export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
@@ -355,7 +355,9 @@ export async function mountMsaShell(profile,options={}){
   const orgPart=location.pathname!=='/msa-office.html'&&Array.isArray(profile.organizations)?orgSwitcher(profile,navigationMedia,main):undefined;orgUi=orgPart?.ui;
   shellCleanup=()=>{menuCleanup();createCleanup?.();createCleanup=undefined;orgUi?.cleanup();orgUi=undefined;document.removeEventListener('click',close);document.removeEventListener('keydown',close);document.body.style.overflow='';if(actions&&home)home.insertBefore(actions,after?.parentNode===home?after:null);};
   const banner=pilotBanner();shell.append(logo,nav,account);
-  document.body.prepend(...[skip,shell,banner,orgPart?.root].filter(Boolean));document.body.classList.add('msa-shell-active');if(orgPart)document.body.classList.add('msa-org-active');
+  document.body.prepend(...[skip,shell,banner].filter(Boolean));
+  if(orgPart)document.body.append(orgPart.root);
+  document.body.classList.add('msa-shell-active');if(orgPart)document.body.classList.add('msa-org-active');
   if(!actionList.length&&stored(createKey))actionList=[createAction];renderCreate();updateMsaNavigation();
 }
 

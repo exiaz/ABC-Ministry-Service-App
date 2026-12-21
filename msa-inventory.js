@@ -81,7 +81,7 @@ function openSheet({title,text='',fields='',label,send,setup}){
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
   let saving=false;
   d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
-  d.addEventListener('click',e=>{if(!saving&&e.target.closest('[data-close]'))d.close();});
+  d.addEventListener('click',e=>{if(!saving&&(e.target===d||e.target.closest('[data-close]')))d.close();});
   d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
   const form=d.querySelector('form');
   setup?.(form);

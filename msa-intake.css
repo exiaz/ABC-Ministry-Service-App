@@ -135,7 +135,7 @@ body:not([data-msa-portal]) #event-pending{display:none}
 .msa-events .calendar-day>h3{margin:0;scroll-margin-top:var(--space-4)}
 @media(max-width:899px){
  .msa-events #calendar-filter-details[open]::before{content:"";position:fixed;inset:0;z-index:30;background:rgba(35,31,32,.45)}
- .msa-events #calendar-filters{position:fixed;left:0;right:0;bottom:0;z-index:31;width:100%;max-width:560px;max-height:90dvh;overflow:auto;margin:0 auto;padding:var(--space-5) var(--space-5) calc(var(--space-5) + var(--safe-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0}
+ .msa-events #calendar-filters{position:fixed;left:0;right:0;bottom:0;z-index:31;width:100%;max-width:560px;max-height:90dvh;overflow:auto;overscroll-behavior:contain;margin:0 auto;padding:var(--space-5) var(--space-5) calc(var(--space-5) + var(--safe-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0}
 }
 @media(min-width:900px){
  .msa-events #calendar-filter-details{flex-basis:100%;order:2}
@@ -149,7 +149,7 @@ body:not([data-msa-portal]) #event-pending{display:none}
 }
 
 /* Dialog konfirmasi */
-.msa-events dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:var(--space-5);border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink);box-shadow:var(--shadow-float)}
+.msa-events dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:var(--space-5);border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink);box-shadow:var(--shadow-float)}
 .msa-events dialog::backdrop{background:rgba(35,31,32,.45)}
 .msa-events dialog form{padding:0;border:0;margin:0;box-shadow:none}
 .msa-events dialog .ui-btn{display:flex;width:100%;margin:var(--space-3) 0 0}
@@ -181,6 +181,7 @@ body:not([data-msa-portal]) #event-pending{display:none}
 .msa-events .calendar-week{max-width:none;gap:4px;margin:16px 0;padding:4px;overflow-x:auto;scroll-padding:4px}
 .msa-events .calendar-week li{flex:1 0 48px;min-width:0}
 .msa-events .calendar-week__day{min-width:0;min-height:96px;padding:8px 0;gap:4px;background:var(--surface-soft);border-radius:var(--radius-pill);font:var(--type-row)}
+@media (hover:hover) and (pointer:fine){.msa-events .calendar-week__day:not([aria-current="date"]):hover{background:var(--blue-pale)}}
 .msa-events .calendar-week__day .ui-week__dot{background:transparent;border:0;box-shadow:none;font:var(--type-button)}
 .msa-events .calendar-week__day[aria-current="date"]{background:var(--ink);color:var(--surface-100)}
 .msa-events .calendar-week__day[aria-current="date"] .ui-week__dot{color:inherit;box-shadow:none}

@@ -48,11 +48,11 @@ body.mentor-account:has(#account-login:not([hidden])) #account-brand .btn{displa
 .ui-auth__lead{margin:0;color:var(--ink-muted)}
 .ui-auth__form{display:grid;gap:24px;margin:0;padding:0;border:0;background:transparent;border-radius:0}
 .ui-auth__fields{display:flex;flex-direction:column;gap:16px;min-width:0}
-.ui-auth-page #portal-heading,.ui-auth-page #portal-welcome{margin:0 0 16px}
-.ui-auth-page #portal-heading{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.ui-auth-page[data-auth-screen] #portal-heading,.ui-auth-page #portal-welcome{margin:0 0 16px}
+.ui-auth-page[data-auth-screen] #portal-heading{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .ui-auth-page[data-auth-screen=login] #portal-heading .msa-eyebrow{display:none}
-.ui-auth-page #portal-heading h1{font:var(--type-greeting);margin:8px 0 0;letter-spacing:0;max-width:none}
-.ui-auth-page #portal-intro{margin:0;color:var(--ink-muted);font:var(--type-body)}
+.ui-auth-page[data-auth-screen] #portal-heading h1{font:var(--type-greeting);margin:8px 0 0;letter-spacing:0;max-width:none}
+.ui-auth-page[data-auth-screen] #portal-intro{margin:0;color:var(--ink-muted);font:var(--type-body)}
 .ui-auth-page[data-auth-screen=login] #portal-back{margin:0}
 body.ui-auth-page[data-auth-screen] #portal-login,body.ui-auth-page #registration,.ui-auth-login #account-login{
   max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
@@ -187,7 +187,7 @@ body.ui-auth-page[data-auth-screen] #portal-brand,body.mentor-account:has(#accou
 .ui-auth .ui-password{background:transparent;border-radius:var(--radius-pill)}
 .ui-auth .ui-password .ui-input{padding-right:104px}
 .ui-auth .ui-password .ui-btn{right:var(--space-2)}
-.ui-auth .ui-btn--secondary{background:var(--surface-soft);border-color:var(--surface-soft);color:var(--ink)}
+.ui-auth:not(.msa-shell-active) .ui-btn--secondary{background:var(--surface-soft);border-color:var(--surface-soft);color:var(--ink)}
 .ui-auth :is(.ui-btn,input,select){box-shadow:none;transition-duration:var(--motion-duration);transition-timing-function:var(--motion-ease)}
 .ui-auth :is(.ui-btn,input,select):focus-visible{box-shadow:0 0 0 2px var(--surface-100)}
 .ui-auth-page .msa-visual:has(>img[src$="msa-auth-documentation.png"])::after,body.mentor-account #account-login .msa-visual:has(>img[src$="msa-auth-documentation.png"])::after{content:'Ilustrasi kegiatan belajar';position:absolute;right:16px;bottom:48px;padding:4px 12px;background:var(--surface-100);color:var(--ink-muted);font:var(--type-label);border-radius:var(--radius-pill)}

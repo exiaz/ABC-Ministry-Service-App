@@ -21,12 +21,16 @@ body.msa-inventory #msa-inventory-page{max-width:960px}
 .msa-inventory .inv-lines{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-1)}
 .msa-inventory .inv-lines li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);overflow-wrap:anywhere}
 /* R5: location browser. Whole row is one button; breadcrumb items are link-styled buttons. */
-.msa-inventory .inv-row{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:56px;margin:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.msa-inventory .inv-row{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:56px;margin:0;padding:0 var(--space-2);border:0;border-radius:var(--radius-lg);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .msa-inventory .inv-row>.ui-icon{flex:none;color:var(--ink-muted)}
 .msa-inventory .inv-row .ui-item-row__body{display:grid;flex:1;min-width:0}
 .msa-inventory .inv-row .ui-item-row__title{overflow-wrap:anywhere}
 .msa-inventory .ui-item-list .ui-item-row{padding:0}
-.msa-inventory .inv-crumb button{min-height:48px;padding:0;border:0;background:none;color:var(--accent-3-text);font:inherit;text-decoration:underline;cursor:pointer}
+.msa-inventory .inv-crumb button{min-width:var(--tap-min);min-height:48px;padding:0 var(--space-2);border:0;border-radius:var(--radius-pill);background:none;color:var(--accent-3-text);font:inherit;text-decoration:underline;cursor:pointer}
+@media (hover:hover) and (pointer:fine){
+  .msa-inventory .inv-row:hover{background:var(--blue-pale)}
+  .msa-inventory .inv-crumb button:hover{background:var(--surface-soft)}
+}
 .msa-inventory .inv-crumb [aria-current]{display:inline-flex;align-items:center;min-height:48px}
 /* P7 (c): printable tag labels; hidden on screen, the only content on paper. */
 .inv-print{display:none}
