@@ -37,6 +37,9 @@ function toast(text){
 
 // ---------- Lembar (dialog) ----------
 const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-field__label" for="'+id+'">'+label+'</label>'+control+(hint?'<p class="ui-field__hint" id="'+id+'-hint">'+hint+'</p>':'')+'</div>';
+// The API stores a language code; an unlisted code from older data stays selectable.
+const LANGUAGES=[['id','Indonesia'],['jv','Jawa'],['en','Inggris'],['zh','Mandarin']];
+const languages=code=>LANGUAGES.some(([v])=>v===code)?LANGUAGES:[...LANGUAGES,[code,code]];
 function openSheet({title,text='',fields='',label,send}){
   const opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
@@ -77,7 +80,7 @@ function storySheet(story){
       +field('Tema (opsional)','st-theme','<input id="st-theme" name="theme" class="ui-input" maxlength="120" autocomplete="off" value="'+uiEsc(s.theme)+'">')
       +field('Durasi, menit (opsional)','st-dur','<input id="st-dur" name="durationMinutes" class="ui-input" type="number" inputmode="numeric" min="1" max="600" step="1" value="'+uiEsc(s.durationMinutes)+'">')
       +field('Format (opsional)','st-format','<input id="st-format" name="format" class="ui-input" maxlength="60" autocomplete="off" value="'+uiEsc(s.format)+'">')
-      +field('Bahasa','st-lang','<input id="st-lang" name="language" class="ui-input" maxlength="16" autocomplete="off" value="'+uiEsc(s.language||'id')+'">','Kode bahasa, misalnya id.')
+      +field('Bahasa','st-lang','<select id="st-lang" name="language" class="ui-select">'+languages(s.language||'id').map(([v,l])=>'<option value="'+uiEsc(v)+'"'+(v===(s.language||'id')?' selected':'')+'>'+uiEsc(l)+'</option>').join('')+'</select>','')
       +field('Catatan peralatan (opsional)','st-equip','<textarea id="st-equip" name="equipmentNote" class="ui-textarea" maxlength="300" rows="2">'+uiEsc(s.equipmentNote)+'</textarea>'),
     send:v=>saveStory(s,v)
   });

@@ -632,11 +632,8 @@ root.addEventListener('click',event=>{
     contactFeedback=null;
     void loadContact();
   }else if(act==='open-add'){
-    view='add';
-    saveFeedback=null;
-    addState={query:'',accounts:null,loading:false,error:'',selected:null};
-    requestIds.profile=crypto.randomUUID();
-    renderAdd();
+    // A history entry of its own: Android Back returns to the list instead of leaving the page.
+    location.hash='#tambah';openAdd();
   }else if(act==='pick-candidate'){
     const picked=addState.accounts?.find(a=>a.uid===control.dataset.uid)??null;
     addState={...addState,selected:picked};
@@ -646,11 +643,23 @@ root.addEventListener('click',event=>{
   }
 });
 
+function openAdd(){
+  view='add';
+  saveFeedback=null;
+  addState={query:'',accounts:null,loading:false,error:'',selected:null};
+  requestIds.profile=crypto.randomUUID();
+  renderAdd();
+}
+
 window.addEventListener('hashchange',()=>{
   const uid=parseHashUid();
+  if(location.hash==='#tambah'){
+    if(view!=='add'&&canWrite)openAdd();
+    return;
+  }
   if(uid&&uid!==selectedUid){
     void openDetail(uid);
-  }else if(!uid&&view==='detail'){
+  }else if(!uid&&view!=='list'){
     void loadList();
   }
 });
@@ -667,6 +676,7 @@ async function initialize(){
       await openDetail(hashUid);
     }else{
       await loadList();
+      if(location.hash==='#tambah'&&canWrite)openAdd();
     }
   }catch(error){
     if(error.denied)return denied();

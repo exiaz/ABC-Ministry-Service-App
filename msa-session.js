@@ -221,6 +221,35 @@ export function msaConfirm(title,text,action){
     document.body.append(d);d.showModal();d.querySelector('button').focus();
   });
 }
+// Form sheets: Android Back, Batal and an outside tap ask first when the sheet holds unsaved input.
+// Marks live on the controls, so a sheet that re-renders after saving is clean again. A saving sheet keeps its own rules.
+const unsavedSheet=d=>d?.localName==='dialog'&&d.querySelector('[data-close]')&&!d.querySelector('[aria-busy="true"]')&&[...d.querySelectorAll('[data-edited]')].some(n=>n.value.trim()!==''&&n.value!==n.defaultValue);
+const markEdited=e=>{const n=e.target;if(n.matches?.('dialog :is(input:not([type=search],[type=checkbox],[type=radio]),textarea,select)'))n.dataset.edited='';};
+const askDiscard=(d,e)=>{e.preventDefault();e.stopImmediatePropagation();void msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian').then(ok=>{if(ok)d.close();});};
+// The browser writes its own validation bubbles in the phone's language; the app is Indonesian.
+function invalidText(n){
+  const v=n.validity;
+  if(v.valueMissing)return n.localName==='select'?'Pilih salah satu.':n.type==='checkbox'?'Centang untuk melanjutkan.':'Wajib diisi.';
+  if(v.tooShort)return 'Isi minimal '+n.minLength+' karakter.';
+  if(v.rangeUnderflow&&n.type==='number')return 'Isi angka '+n.min+' atau lebih.';
+  if(v.rangeOverflow&&n.type==='number')return 'Isi angka '+n.max+' atau kurang.';
+  if(v.rangeUnderflow||v.rangeOverflow)return 'Pilih tanggal dalam rentang yang diizinkan.';
+  if(v.stepMismatch)return 'Angka tidak sesuai kelipatan yang diizinkan.';
+  return 'Periksa format isian ini.';
+}
+const clearInvalid=n=>{if(n?.dataset?.invalidText!==undefined){delete n.dataset.invalidText;n.setCustomValidity('');}};
+if(typeof document!=='undefined'){
+  document.addEventListener('input',e=>{markEdited(e);clearInvalid(e.target);},true);
+  document.addEventListener('change',e=>{markEdited(e);clearInvalid(e.target);},true);
+  document.addEventListener('cancel',e=>{if(unsavedSheet(e.target))askDiscard(e.target,e);},true);
+  document.addEventListener('invalid',e=>{const n=e.target;if(n.validity.customError)return;n.dataset.invalidText='';n.setCustomValidity(invalidText(n));},true);
+  document.addEventListener('click',e=>{
+    const t=e.target;if(!t.closest)return;
+    // Our message must not block the next submit after the value was changed by script.
+    t.closest('button,input[type=submit]')?.form?.querySelectorAll('[data-invalid-text]').forEach(clearInvalid);
+    const d=t.closest('dialog');if((t===d||t.closest('[data-close]'))&&unsavedSheet(d))askDiscard(d,e);
+  },true);
+}
 // Konfirmasi Keluar (hanya portal): satu penangkap fase capture untuk semua tombol Keluar halaman (id berakhiran "logout").
 // Mencegah keluar tak sengaja, misalnya ketukan saat gestur kembali di ponsel. Batal, Escape atau ketuk luar = tetap masuk.
 const confirmLogout=()=>msaConfirm('Keluar dari MSA?','Anda perlu masuk lagi untuk melanjutkan.','Keluar');
@@ -338,6 +367,8 @@ function addBackLink(main){
   head.className='msa-page-head';back.className='ui-btn ui-btn--icon';back.href='/';back.setAttribute('aria-label','Kembali ke Beranda');back.append(icon('arrow-left'));
   title.replaceWith(head);head.append(back,title);
 }
+// Everyday words that people search for but that are not in the menu labels.
+const menuKeywords={'/msa-events.html#kalender':'jadwal agenda acara','/msa-partners.html':'sekolah gereja kontak','/msa-stories.html':'boneka materi','/msa-volunteers.html':'relawan','/msa-assignments.html':'tim mentor pic divisi','/msa-office.html':'check-in izin sakit cuti','/msa-inventory.html':'barang stok pinjam opname transfer gudang','/msa-finance.html':'kas nota uang dana belanja','/msa-devices.html':'hp kode aktivasi','/msa-import.html':'excel xlsx unggah','/msa-reports.html':'cetak bulanan'};
 // Navigasi hanya proyeksi modul yang diotorisasi server, bukan otoritas.
 // options.accountActions: elemen berisi tombol "Periksa ulang izin" dan "Keluar" milik halaman; dipinjam ke menu akun dan dikembalikan saat shell dilepas.
 export async function mountMsaShell(profile,options={}){
@@ -345,6 +376,8 @@ export async function mountMsaShell(profile,options={}){
   await ensureUiStyles();if(token!==shellToken)return;
   const main=document.getElementById('admin-root')??document.querySelector('main');if(!main)return;main.id||='msa-main';main.setAttribute('tabindex','-1');
   addBackLink(main);
+  // The on-screen keyboard shrinks the page, so sheet buttons stay above it.
+  const viewport=document.querySelector('meta[name=viewport]');if(viewport&&!/interactive-widget/.test(viewport.content))viewport.content+=',interactive-widget=resizes-content';
   const skip=document.createElement('a');skip.id='msa-skip';skip.href='#'+main.id;skip.textContent='Langsung ke isi';
   const shell=document.createElement('aside');shell.id='msa-navigation';shell.className='ui-nav ui-tokens';
   const logo=document.createElement('div');logo.className='msa-shell-brand ui-nav__brand';logo.innerHTML=msaBrand();
@@ -390,7 +423,7 @@ export async function mountMsaShell(profile,options={}){
       for(const box of panel.querySelectorAll('.msa-nav-group')){
         const category=box.querySelector('h3').textContent.toLowerCase();
         for(const link of box.querySelectorAll('a')){
-          link.hidden=!category.includes(query)&&!(link.textContent+' '+(link.getAttribute('aria-label')??'')).toLowerCase().includes(query);
+          link.hidden=!category.includes(query)&&!(link.textContent+' '+(link.getAttribute('aria-label')??'')+' '+(menuKeywords[link.getAttribute('href')]??'')).toLowerCase().includes(query);
         }
         box.hidden=!box.querySelector('a:not([hidden])');
       }

@@ -71,6 +71,13 @@ try{
   // Katalog cerita.
   await page.goto(origin+'/msa-stories.html');await page.waitForSelector('.ptn-card');
   const list=await page.locator('#partners-root').innerText();assert.match(list,/Diarsipkan/);assert.match(list,/Aktif/);assert.match(list,/Domba Hilang/);await noOverflow('katalog');
+  // Form sheets: Indonesian validation text, and unsaved input is never dropped without asking.
+  await page.locator('[data-act=add]').click();await page.locator('dialog [type=submit]').click();
+  assert.equal(await page.locator('dialog #st-title').evaluate(n=>n.validationMessage),'Wajib diisi.');
+  await page.locator('dialog [data-close]').click();await page.locator('dialog').waitFor({state:'detached'});
+  await page.locator('[data-act=add]').click();await page.locator('dialog #st-title').fill('Belum disimpan');assert.equal(await page.locator('dialog #st-title').evaluate(n=>n.validationMessage),'');
+  await page.keyboard.press('Escape');await page.locator('.msa-confirm [value="0"]').click();assert.equal(await page.locator('dialog #st-title').inputValue(),'Belum disimpan');
+  await page.locator('dialog [data-close]').click();await page.locator('.msa-confirm [value="1"]').click();await page.locator('dialog').first().waitFor({state:'detached'});
   await page.locator('[data-act=add]').click();await page.locator('dialog #st-title').fill('Cerita Baru Uji');await page.locator('dialog #st-aud').selectOption('adult');await page.locator('dialog #ptn-reason').fill('Menambah katalog uji');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached'});
   const created=posts.find(b=>b.title==='Cerita Baru Uji');assert.deepEqual([created.expectedRevision,created.audience,created.language,created.durationMinutes,created.status,created.confirmed],[0,'adult','id',null,'active',true]);
   await page.locator('[data-act=archive][data-id=s1]').click();await page.locator('dialog #ptn-reason').fill('Tidak dipakai lagi');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached'});

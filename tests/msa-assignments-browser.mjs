@@ -137,13 +137,15 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     await page.waitForFunction(()=>document.querySelector('#asg-limit').classList.contains('is-error'));
     assert.equal(await page.locator('#asg-limit').textContent(),'Penerima belum mempunyai sumber aktif di organisasi ini.');
     await page.locator('#asg-reason').fill('Mencoba menugaskan.');assert.equal(await page.locator('#asg-submit').isDisabled(),true);
+    // Unsaved input asks first (22 Dec 2026; old: Batal closed the dialog at once).
+    const discard=async()=>{await page.locator('#asg-dialog [data-close]').click();await page.locator('.msa-confirm [value="1"]').click();};
     // 3b. Kandidat gagal dimuat: galat server tampil dengan "Coba lagi" di dalam dialog; coba lagi memuat ulang daftar.
     S.candidatesFail=true;await page.locator('#asg-q').fill('Budi');await page.waitForSelector('#asg-cands [data-act=retry]');
     assert.match(await page.locator('#asg-cands').innerText(),/Galat uji kandidat\./);assert.equal(await page.locator('#asg-cands [role=alert]').count(),1);
     assert.ok((await page.locator('#asg-cands [data-act=retry]').boundingBox()).height>=47.5,'Coba lagi kandidat <48 px');
     S.candidatesFail=false;await page.locator('#asg-cands [data-act=retry]').click();await page.waitForSelector('#asg-cands .asg-cand');
     assert.match(await page.locator('#asg-cands').innerText(),/Budi Uji/);assert.equal(await page.locator('#asg-dialog[open]').count(),1,'dialog tetap terbuka');
-    await page.locator('#asg-dialog [data-close]').click();await dialog.waitFor({state:'hidden'});
+    await discard();await dialog.waitFor({state:'hidden'});
 
     // 4. Pindahkan ke divisi lain dan akhiri penugasan (menu per orang).
     await page.locator('[aria-label="Menu untuk Cici Uji"]').click();await page.locator('#asg-m-as-tim [data-move]').click();await dialog.waitFor({state:'visible'});
@@ -206,12 +208,12 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     await page.locator('#asg-eff').fill(future(20));await page.locator('#asg-reason').fill('Uji ditolak.');await page.locator('#asg-confirm').check();await page.locator('#asg-submit').click();
     await page.waitForFunction(()=>!document.querySelector('#asg-form-msg').hidden);
     assert.equal(await page.locator('#asg-form-msg').textContent(),'Akun Anda tidak berwenang mengubah Mentor kelompok ini.');assert.equal(await dialog.evaluate(d=>d.open),true);
-    await page.locator('#asg-form [data-close]').click();await dialog.waitFor({state:'hidden'});
+    await discard();await dialog.waitFor({state:'hidden'});
     S.mentorMode='conflict';await page.getByRole('button',{name:/Ganti Mentor mulai tanggal/}).click();await dialog.waitFor({state:'visible'});
     await page.locator('#asg-eff').fill(future(21));await page.locator('#asg-reason').fill('Uji konflik.');await page.locator('#asg-confirm').check();await page.locator('#asg-submit').click();
     await page.waitForFunction(()=>!document.querySelector('#asg-form-msg').hidden);
     assert.equal(await page.locator('#asg-form-msg').textContent(),'Penugasan telah berubah. Muat ulang form.');
-    await page.locator('#asg-form [data-close]').click();await dialog.waitFor({state:'hidden'});S.mentorMode='ok';
+    await discard();await dialog.waitFor({state:'hidden'});S.mentorMode='ok';
     // 7e. Tombol nonaktif disertai alasan terlihat; tanpa sesi mendatang pengganti dinonaktifkan.
     S.mentorGroup.sessions=[];await open('#mentor');await page.waitForSelector('#asg-panel .asg-cards');
     {const b=page.getByRole('button',{name:'Pengganti untuk satu sesi'});assert.equal(await b.isDisabled(),true);

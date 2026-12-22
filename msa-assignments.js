@@ -264,7 +264,7 @@ dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-clos
 function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}){
   opener=document.activeElement;
   dlg.innerHTML='<form id="asg-form" novalidate><div class="ui-sheet__grip"></div><h2 id="asg-dialog-title" class="ui-h-title" tabindex="-1">'+uiEsc(title)+'</h2>'+(intro?'<p class="ui-caption">'+uiEsc(intro)+'</p>':'')+fields
-    +'<p id="asg-form-msg" class="ui-field__error" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--secondary" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary" id="asg-submit"'+(ready?'':' disabled')+'>'+uiEsc(submit)+'</button></div></form>';
+    +'<p id="asg-form-msg" class="ui-field__error" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary" id="asg-submit"'+(ready?'':' disabled')+'>'+uiEsc(submit)+'</button></div></form>';
   const form=$('asg-form'),btn=$('asg-submit');
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(btn.disabled)return;

@@ -48,6 +48,7 @@
 .mentor-account dialog :is(select,input){width:100%;min-height:var(--field-height);padding:0 var(--space-4);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-soft);color:var(--ink);font:var(--type-row)}
 .mentor-account .modal-actions{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-top:var(--space-3)}
 .mentor-account .modal-actions>.btn{flex:1 1 140px}
+@media(max-width:480px){.mentor-account .modal-actions>.btn.primary{flex-basis:100%}}
 @media(max-width:999px){html:has(body.mentor-account.account-signed-in){scroll-padding-bottom:calc(168px + env(safe-area-inset-bottom))}.mentor-account :is(button,input,select,textarea,a){scroll-margin-bottom:calc(96px + env(safe-area-inset-bottom))}}
 @media(min-width:600px){.mentor-account .account-access-groups{grid-template-columns:1fr 1fr}.mentor-account .pairing-actions>.btn{flex:0 1 auto}}
 
@@ -151,6 +152,7 @@
 
 .mentor-account .ui-mentor .account-group-choice.btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0 0 var(--space-2);padding:var(--space-3) var(--space-4);border:1.5px solid var(--control-border);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);text-align:left}
 .mentor-account .ui-mentor .account-group-choice.btn[aria-current=true]{border:2px solid var(--ink);background:var(--accent-yellow)}
+.mentor-account .ui-mentor div.account-group-choice{display:grid;gap:2px}
 .mentor-account .ui-mentor .account-group-choice strong{font:var(--type-title);font-size:17px}
 .mentor-account .ui-mentor .account-group-choice span{font:var(--type-caption)}
 .mentor-account .ui-mentor .account-selected{color:var(--ink);font-weight:800}
@@ -171,6 +173,14 @@
 body[data-screen=home] :is(#account-attendance,#account-manage-devices,#account-device-management,#account-device:has(.account-verified)),
 body[data-screen=device] :is(#account-profile,#account-attendance),
 body[data-screen=attendance] :is(#account-profile,#account-device,#account-manage-devices,#account-device-management){display:none!important}
+
+/* Students first: with one group there is nothing to switch, so its panel goes below the roster. */
+.mentor-account .ui-mentor #secure-mentor:not(:has(.account-switcher [data-action=select-group])){display:flex;flex-direction:column}
+.mentor-account .ui-mentor #secure-mentor:not(:has(.account-switcher [data-action=select-group]))>.account-switcher{order:1}
+.mentor-account .ui-mentor #attendance-status:is([data-state=ready],[data-state=saved]){display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-block:var(--space-2);padding-block:var(--space-1)}
+.mentor-account .ui-mentor #attendance-status:is([data-state=ready],[data-state=saved]) .btn{flex:none;max-width:50%;margin:0;padding-inline:var(--space-3);border-color:transparent;background:transparent;color:var(--accent-3-text)}
+/* Until the device is active, the next step follows the card directly. */
+.mentor-account .ui-mentor:has(.account-activation-panel) #account-profile .msa-visual{display:none}
 
 /* D1: kartu fokus merah, cadangan gelap, lainnya abu. */
 .mentor-account .ui-mentor .mentor-focus-card{background:var(--primary);color:var(--surface-200)}

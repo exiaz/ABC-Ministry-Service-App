@@ -50,6 +50,8 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     const milkRow=page.locator('[data-act=item-open][data-id="'+milk.id+'"]');await milkRow.waitFor({timeout:30000});
     assert.match(await milkRow.innerText(),/35\s*dus/);await noOverflow(page,'browse');
     await milkRow.click();await page.waitForSelector('#inv-h-batch');
+    // Browser Back returns to the building before it leaves the page.
+    await page.goBack();await milkRow.waitFor({timeout:30000});
     await page.locator('.inv-crumb [data-act=loc-open][data-id=""]').click();await page.waitForSelector('[data-act=loc-open][data-id="'+castle.id+'"]');
     await page.locator('#pick-loc').selectOption(castle.id);await page.locator('#pick-item').selectOption(milk.id);
     await page.waitForSelector('#inv-h-batch');

@@ -164,6 +164,8 @@ try{
   await page.getByText('Kontak hanya untuk akun berizin.').waitFor();
 
   await page.getByRole('button',{name:'Kembali ke daftar',exact:true}).click();
+  // Browser Back leaves the add view, not the page.
+  await page.getByRole('button',{name:'Tambah Volunteer',exact:true}).click();await page.locator('#vol-cand-hint').waitFor();await page.goBack();
   await page.getByRole('button',{name:'Tambah Volunteer',exact:true}).click();
   await page.getByLabel('Cari akun Volunteer',{exact:true}).fill('Andi');
   await page.getByRole('button',{name:'Cari akun',exact:true}).click();

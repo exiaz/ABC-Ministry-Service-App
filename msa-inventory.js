@@ -542,6 +542,7 @@ root.addEventListener('click',async e=>{
   if(act==='retry')return void load();
   if(act==='loc-open'||act==='item-open'){
     const mine=++seq;if(act==='loc-open'){pick.locationId=t.dataset.id;pick.itemId='';}else pick.itemId=t.dataset.id;
+    history.pushState({pick:{...pick}},'');
     ledger=null;here=null;render();await loadStock(mine);if(mine!==seq)return;render();
     (pick.itemId?document.getElementById('pick-item'):root.querySelector('.inv-crumb [aria-current],.inv-crumb button'))?.focus();return;}
   if(act==='loc-add')return locationSheet(null);
@@ -557,6 +558,12 @@ root.addEventListener('click',async e=>{
   if(act==='stock-more'){if(t.disabled)return;const mine=++seq;t.disabled=true;t.textContent='Memuat…';await loadLedger(true,mine);if(mine===seq)render();}
 });
 tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'stok';
+// Android Back walks up through the opened locations and items before it leaves the page.
+addEventListener('popstate',async e=>{
+  const next=e.state?.pick??{itemId:'',locationId:''};
+  if(tab!=='stok'||!org||next.itemId===pick.itemId&&next.locationId===pick.locationId)return;
+  const mine=++seq;pick={...next};ledger=null;here=null;render();await loadStock(mine);if(mine===seq)render();
+});
 // Back/forward and links that change only the hash switch the tab without a page reload.
 addEventListener('hashchange',async()=>{
   const next=location.hash.slice(1);if(!tabs().some(([k])=>k===next)||next===tab||!org)return;
