@@ -94,9 +94,7 @@
 .mentor-account .ui-mentor .heading h1{font:var(--type-greeting);font-size:28px;line-height:32px}
 .mentor-account .ui-mentor .mentor-roster{display:grid;gap:var(--space-4);margin:var(--space-4) 0}
 .mentor-account .ui-mentor :is(.mentor-progress__note,.mentor-hint,.mentor-cta__note){margin:0;font:var(--type-caption);color:var(--ink-muted)}
-.mentor-account .ui-mentor .mentor-roster .roster-toolbar{display:grid;gap:var(--space-1);margin:0}
-.mentor-account .ui-mentor .mentor-roster .ui-field__label{display:block;margin:0;font:var(--type-caption);color:var(--ink)}
-.mentor-account .ui-mentor .mentor-roster .search{position:relative;display:block;flex:none}
+.mentor-account .ui-mentor .mentor-roster .search{position:relative;display:block;flex:1;min-width:0}
 .mentor-account .ui-mentor .mentor-roster .search .icon{position:absolute;left:var(--space-4);top:0;bottom:0;margin:auto 0;color:var(--ink-muted);pointer-events:none}
 .mentor-account .ui-mentor .mentor-roster .search .ui-input{display:block;width:100%;min-height:var(--control);height:var(--control);padding:0 var(--space-4) 0 52px;border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-100);color:var(--ink);font:var(--type-body)}
 .mentor-account .ui-mentor .mentor-tabs{background:var(--surface-100)}
@@ -106,7 +104,7 @@
 .mentor-account .ui-mentor .mentor-tabs .ui-tab[aria-pressed=true]{background:var(--accent-yellow);color:var(--on-accent)}
 .mentor-account .ui-mentor .ui-student-list{display:flex;flex-direction:column;gap:var(--space-2)}
 .mentor-account .ui-mentor .ui-student-list .empty{padding:var(--space-5);border-radius:var(--radius-lg);background:var(--surface-100);text-align:center;color:var(--ink-muted)}
-.mentor-account .ui-mentor .student-row{flex-wrap:nowrap;gap:var(--space-3);min-height:var(--student-row-min);margin:0;padding:var(--space-2) var(--space-3);border:0;border-radius:var(--radius-lg);background:var(--surface-100)}
+.mentor-account .ui-mentor .student-row{position:relative;flex-wrap:nowrap;gap:var(--space-3);min-height:var(--student-row-min);margin:0;padding:var(--space-2) var(--space-3);border:0;border-radius:var(--radius-lg);background:var(--surface-100)}
 .mentor-account .ui-mentor .student-row .avatar{width:var(--avatar-size);height:var(--avatar-size);margin:0;border-radius:var(--radius-round);background:var(--blue-pale);color:var(--accent-3-text);font:var(--type-label);letter-spacing:0}
 .mentor-account .ui-mentor .student-row .student-name{flex:1;min-width:0}
 .mentor-account .ui-mentor .student-row .student-name strong{display:block;font:var(--type-title);font-size:17px;white-space:normal;overflow-wrap:anywhere}
@@ -117,9 +115,9 @@
 .mentor-account .ui-mentor .badge svg.icon{width:16px;height:16px;stroke-width:3}
 .mentor-account .ui-mentor .mentor-pick-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
 .mentor-account .ui-mentor .mentor-pick-head .ui-btn{flex:none}
-.mentor-account .ui-mentor .mentor-cta.mentor-cta--pick{display:flex;align-items:center}
-.mentor-account .ui-mentor .mentor-cta--pick .ui-btn{flex:none}
-.mentor-account .mentor-other{display:grid;gap:var(--space-2);margin:var(--space-3) 0}
+.mentor-account .ui-mentor .mentor-cta.mentor-cta--pick{display:flex;flex-wrap:wrap;align-items:center}
+.mentor-account .ui-mentor .mentor-cta__top{display:flex;flex:1 0 100%;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.mentor-account .ui-mentor .mentor-cta--pick>.ui-btn{flex:1 1 0;min-width:0;padding-inline:var(--space-2);white-space:nowrap}
 .mentor-account .mentor-review-title{margin:var(--space-4) 0 var(--space-2);font:var(--type-row)}
 .mentor-account .mentor-review-list{max-height:40vh;max-height:40dvh;overflow:auto;overscroll-behavior:contain}
 .mentor-account .ui-mentor :is(.present-btn,.mentor-pick).ui-check{display:inline-grid;place-items:center;width:var(--check-size);height:var(--check-size);min-width:var(--check-size);min-height:var(--check-size);padding:0;border:1.5px solid var(--control-border);border-radius:var(--radius-round);background:var(--surface-100);color:transparent;font-size:0}
@@ -198,17 +196,11 @@ body[data-screen=attendance] :is(#account-profile,#account-device,#account-manag
 .mentor-account .ui-mentor .mentor-attend-head h1{margin:0}
 .mentor-account .ui-mentor .mentor-attend-head p{margin:var(--space-1) 0 0;color:var(--ink-muted);font:var(--type-caption)}
 .mentor-account .ui-mentor .mentor-back{flex:none;border-color:transparent;background:var(--surface-soft)}
-.mentor-account .ui-mentor .mentor-progress{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4);border-radius:var(--radius-xl);background:var(--ink);color:var(--surface-200)}
-.mentor-account .ui-mentor .mentor-ring{position:relative;flex:none;display:grid;place-items:center;width:112px;height:112px;border-radius:var(--radius-round);background:conic-gradient(var(--accent-yellow) calc(var(--pct)*1%),rgba(255,255,255,.22) 0)}
-.mentor-account .ui-mentor .mentor-ring::before{content:"";position:absolute;inset:12px;border-radius:var(--radius-round);background:var(--ink)}
-.mentor-account .ui-mentor .mentor-ring__label{position:relative;text-align:center;font:var(--type-caption)}
-.mentor-account .ui-mentor .mentor-ring__label strong{display:block;font:var(--type-stat);font-size:24px;line-height:26px}
-.mentor-account .ui-mentor .mentor-progress__side{display:grid;gap:var(--space-2);min-width:0}
-.mentor-account .ui-mentor .mentor-progress__count{margin:0;font:var(--type-title)}
-.mentor-account .ui-mentor .mentor-progress__count strong{font:var(--type-stat);font-size:32px}
-.mentor-account .ui-mentor .mentor-progress .mentor-progress__note{color:rgba(255,255,255,.85)}
-.mentor-account .ui-mentor .mentor-progress__chips{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0}
-.mentor-account .ui-mentor .mentor-stat-chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:rgba(255,255,255,.16);color:var(--surface-200);font:var(--type-caption)}
+.mentor-account .ui-mentor .mentor-progress{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--ink);color:var(--surface-200)}
+.mentor-account .ui-mentor .mentor-progress__count{margin:0;font:var(--type-body)}
+.mentor-account .ui-mentor .mentor-progress__count strong{font:var(--type-stat);font-size:24px;line-height:26px}
+.mentor-account .ui-mentor .mentor-progress .mentor-progress__note{color:var(--surface-200)}
+.mentor-account .ui-mentor .mentor-bar{grid-column:1/-1;height:8px;border-radius:var(--radius-pill);background:linear-gradient(to right,var(--accent-yellow) calc(var(--pct)*1%),rgba(255,255,255,.22) 0)}
 
 /* Ponsel: saat Absensi aktif, bilah aksi bawah menggantikan navigasi. */
 @media(max-width:899px){
@@ -220,3 +212,15 @@ body[data-screen=attendance] :is(#account-profile,#account-device,#account-manag
 /* Ikon umpan balik Masuk Mentor: CSP Mentor (default-src 'self') memblokir mask data: di ui/msa-auth.css, jadi ikon digambar dengan CSS murni (lingkaran + glyph). */
 html body.mentor-account:has(#account-login:not([hidden])) #account-feedback:not(:empty)::before{content:"i";display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;border:2.2px solid var(--accent-3-text);border-radius:50%;background:none;-webkit-mask:none;mask:none;color:var(--accent-3-text);font:800 14px/1 inherit;font-family:inherit}
 html body.mentor-account:has(#account-login:not([hidden])) #account-feedback[data-tone=error]:not(:empty)::before{content:"!";border-color:var(--primary);color:var(--primary);background:none;-webkit-mask:none;mask:none}
+
+/* The whole row is the tap target of its check button. */
+.mentor-account .ui-mentor .student-row .mentor-pick::after{content:"";position:absolute;inset:0;border-radius:var(--radius-lg)}
+/* A transform would make the pressed button the containing block, shrink the target and lose the click. */
+.mentor-account .ui-mentor .student-row .mentor-pick:active{transform:none}
+.mentor-account .ui-mentor .student-row:has(.mentor-pick[aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--ink)}
+/* Home: the assignment card is the first thing to see after sign-in. One date repeats the card, so the week strip needs two. */
+.mentor-account.account-signed-in main>.eyebrow,.mentor-account.account-signed-in #account-dates:not(:has(li+li)){display:none}
+.mentor-account.account-signed-in #account-brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.mentor-account.account-signed-in #account-brand>.btn{margin:0;padding-inline:var(--space-3);border-color:transparent;font:var(--type-caption);font-weight:800}
+.mentor-account .account-device-help{margin-top:var(--space-3)}
+.mentor-account .account-device-help summary{display:flex;align-items:center;min-height:var(--control);cursor:pointer;color:var(--accent-3-text);font:var(--type-caption);font-weight:800}

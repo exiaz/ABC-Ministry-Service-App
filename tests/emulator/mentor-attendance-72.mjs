@@ -28,7 +28,7 @@ test('ATT-1 absensi Mentor 72 siswa: tanpa overflow, CTA tidak menutupi baris, t
     await page.locator('#account-username').fill(user.username);await page.locator('#account-password').fill(user.password);await page.locator('#account-login-form button[type=submit]').click();
     await page.waitForSelector('#account-code');await page.locator('#account-code').fill(await f.issue());await page.locator('#account-activation button').click();
     await page.waitForSelector('[data-account-action=associate]');await page.locator('[data-account-action=associate]').click();
-    await page.locator('#account-nav-attendance').click();await page.waitForSelector('#secure-roster-rows .student-row');
+    await page.waitForSelector('#secure-roster-rows .student-row');
     assert.equal(await page.locator('#secure-roster-rows .student-row').count(),TOTAL);
     for(const [width,height] of [[360,740],[390,844]]){
       await page.setViewportSize({width,height});await page.evaluate(()=>scrollTo(0,0));
