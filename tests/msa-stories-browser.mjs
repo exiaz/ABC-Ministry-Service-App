@@ -104,7 +104,12 @@ try{
   await page.goto(origin+'/msa-events.html#baru');
   await page.waitForSelector('#event-form:not([hidden])');
   assert.ok(!calls.some(key=>['dashboard','catalog','events'].includes(key)));
-  await page.click('#event-cancel');
+  // Unsaved input: leaving the page warns, Batal asks, and a clean form closes at once.
+  await page.locator('#draft-name').fill('Belum disimpan');
+  const warned=page.waitForEvent('dialog');const leaving=page.goto(origin+'/').catch(()=>{});const warning=await warned;assert.equal(warning.type(),'beforeunload');await warning.dismiss();await leaving;
+  assert.equal(await page.locator('#draft-name').inputValue(),'Belum disimpan');
+  await page.click('#event-cancel');await page.locator('.msa-confirm [value="0"]').click();assert.equal(await page.locator('#draft-name').inputValue(),'Belum disimpan');
+  await page.click('#event-cancel');await page.locator('.msa-confirm [value="1"]').click();
   await page.waitForFunction(()=>document.querySelector('#event-workspace').getAttribute('aria-busy')==='true');
   await page.evaluate(()=>new Promise(resolve=>{window.addEventListener('hashchange',()=>resolve(),{once:true});location.hash='#kalender';}));
   const agenda=page.waitForRequest(req=>new URL(req.url()).pathname.endsWith('/calendar'),{timeout:5000});

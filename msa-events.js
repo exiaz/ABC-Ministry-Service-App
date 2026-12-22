@@ -1,4 +1,4 @@
-import {lockControls,msaFetch,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
+import {lockControls,msaConfirm,msaFetch,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('event-brand').innerHTML=msaBrand();let token='',busy=false,organizations=[],options={programs:[],pics:[]},editing=null,pending,focusAfter,calendarOrganizations=[],calendarEvents=[],calendarCurrent,calendarPending,calendarAvailable=false,schedulingAvailable=false,seriesPending;
@@ -91,7 +91,10 @@ function renderGroups(row){
   box.innerHTML='<legend class="ui-field__label">Kelompok yang melayani</legend>'+(options.groups.length?options.groups.map(g=>`<label style="display:flex;align-items:center;gap:.5rem;min-height:48px;overflow-wrap:anywhere"><input type="checkbox" name="groupIds" value="${esc(g.id)}"${chosen.has(g.id)?' checked':''}>${esc(g.name)}</label>`).join(''):'<p>Belum ada Kelompok di organisasi ini.</p>');
   $('draft-optional').after(box);
 }
-function closeForm(){groupsBox()?.remove();clearRecurrence();if(org())$('event-new').hidden=!org().permissions.includes('events:create');editing=null;pending=undefined;$('event-form').reset();$('event-form').hidden=true;$('event-conflict').hidden=true;$('event-reload').hidden=true;$('draft-optional').open=false;$('draft-ext').hidden=true;$('draft-after').open=false;ext.seq++;}
+// Unsaved input in the full-page form. Browser Back, links and reload get the browser's own warning; Batal asks with the MSA dialog.
+let edited=false;
+const mayDiscard=async()=>!edited||await msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian');
+function closeForm(){edited=false;groupsBox()?.remove();clearRecurrence();if(org())$('event-new').hidden=!org().permissions.includes('events:create');editing=null;pending=undefined;$('event-form').reset();$('event-form').hidden=true;$('event-conflict').hidden=true;$('event-reload').hidden=true;$('draft-optional').open=false;$('draft-ext').hidden=true;$('draft-after').open=false;ext.seq++;}
 function clearOrganization(){closeForm();options={programs:[],pics:[]};$('event-organization').hidden=true;$('event-list').replaceChildren();listRows=[];listStatus='';$('event-status').hidden=true;$('event-status').replaceChildren();$('event-detail').replaceChildren();$('event-detail').hidden=true;$('draft-pic').replaceChildren();$('draft-program').replaceChildren();$('draft-org').value='';$('event-filters').reset();$('filter-program').innerHTML='<option value="*">Semua program</option><option value="">Tanpa program</option>';}
 function clearCalendar(){calendarEvents=[];calendarCurrent=undefined;calendarPending=undefined;$('calendar-confirm').close();$('calendar-confirm-form').reset();$('calendar-confirm-copy').textContent='';$('calendar-confirm-title').textContent='';$('calendar-operation-feedback').textContent='';$('calendar-detail').replaceChildren();$('calendar-detail').hidden=true;$('calendar-list').replaceChildren();$('calendar-result').textContent='';}
 function clearDashboard(){document.body.classList.remove('dashboard-active');$('dashboard-workspace').hidden=true;$('dashboard-content').replaceChildren();$('dashboard-result').textContent='';}
@@ -329,11 +332,16 @@ $('calendar-confirm-form').onsubmit=e=>{e.preventDefault();void action(async()=>
   calendarPending=undefined;$('calendar-confirm').close();await calendarList();await calendarDetail(p.row.organizationId,p.row.id);note(p.operation==='publish'?'Pelayanan terbit di kalender MSA.':'Pelayanan dibatalkan. Riwayat tetap tersimpan.');
 });};
 $('event-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const password=$('event-password').value;$('event-password').value='';const r=await request('/api/a1/login',{username:$('event-username').value,password});token=r.token;await load();});};
-$('event-org').onchange=()=>void action(openOrganization);$('event-refresh').onclick=()=>void action(load);$('event-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{clear();note('Anda sudah keluar.');}});
+$('event-org').onchange=()=>void action(openOrganization);$('event-refresh').onclick=async()=>{if(await mayDiscard())void action(load);};$('event-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{clear();note('Anda sudah keluar.');}});
 $('draft-partner').onchange=()=>void fillContacts($('draft-partner').value,null);
 $('draft-story-add').onchange=()=>{const id=$('draft-story-add').value;if(id&&!ext.ids.includes(id)&&ext.ids.length<20){ext.ids.push(id);renderStories();}$('draft-story-add').focus();};
-$('draft-stories').onclick=e=>{const b=e.target.closest('[data-story-remove]');if(b){ext.ids=ext.ids.filter(id=>id!==b.dataset.storyRemove);renderStories();$('draft-story-add').focus();}};
-$('event-new').onclick=()=>{if(!busy){form();note('');}};$('event-cancel').onclick=()=>{if(!busy){
+$('draft-stories').onclick=e=>{const b=e.target.closest('[data-story-remove]');if(b){ext.ids=ext.ids.filter(id=>id!==b.dataset.storyRemove);edited=true;renderStories();$('draft-story-add').focus();}};
+$('event-new').onclick=()=>{if(!busy){form();note('');}};for(const type of ['input','change'])$('event-form').addEventListener(type,()=>{edited=true;});
+// Logout and an expired session must not be held up by the warning.
+window.addEventListener('msa-session-ended',()=>{edited=false;});
+window.addEventListener('beforeunload',e=>{if(edited&&!$('event-form').hidden)e.preventDefault();});
+$('event-cancel').onclick=async()=>{if(!busy){
+  if(!await mayDiscard())return;
   closeForm();$('event-new').focus();
   if(!$('event-list').hasChildNodes())void action(list);
 }};

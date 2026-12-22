@@ -11,6 +11,7 @@ Modul, form, tombol Back, keyboard dan absensi Mentor dijalani dengan sentuhan n
 - `msa-shell.css`: bilah bawah disembunyikan saat mengetik dengan keyboard terbuka, kecuali di halaman Peran.
 - `msa-volunteers.js`, `msa-inventory.js`: Back dari "Tambah Volunteer" kembali ke daftar; Back di Inventaris naik satu lokasi, bukan keluar halaman.
 - `msa-assignments.js`, `ui/msa-assignments.css`: tombol simpan lembar penugasan selalu terlihat; Batal memakai gaya abu-abu seperti lembar lain.
+- `msa-events.js`: form Pelayanan (baru dan sunting) memperingatkan sebelum Back, tautan atau muat ulang membuang isian; Batal dan "Periksa ulang izin" bertanya "Buang isian?". Logout dan sesi habis tidak tertahan.
 - `msa-stories.js`: bahasa cerita dipilih dari daftar, bukan mengetik kode.
 - `mentor-account.js`, `mentor-account.css`: absensi terbuka di judulnya; daftar siswa lebih dekat ke atas; panel kelompok turun ke bawah bila hanya ada satu kelompok; langkah aktivasi langsung di bawah kartu; tombol konfirmasi tidak lagi pecah tiga baris. Kolom kode aktivasi memakai `autocomplete="one-time-code"` karena Chrome menawarkan menyimpannya sebagai kata sandi.
 
@@ -30,10 +31,14 @@ Modul, form, tombol Back, keyboard dan absensi Mentor dijalani dengan sentuhan n
 - Urutan tombol dialog Tinjau (Batal di atas) diubah setelah pemeriksaan HP terakhir; belum dilihat ulang di HP.
 - `npm run check`: 362 file lulus. `npm test`: 470/470.
 - Browser: stories, volunteers, partners, assignments, roles, invitations, recap, portal-focus, access, auth-pilot, `pil-browser`, dan `msa-portal-browser` bagian auth, pic, owner lulus.
+- Tambahan form Pelayanan: `check`, unit 470/470, stories (pemeriksaan baru), auth-pilot, portal owner dan pic, stage9a, stage9b1, stage9b2 lulus.
 - Emulator: 17 berkas lulus (inventory, finance, office, volunteers, stories, worst-data, invitations, rundown, a2-3, a2-4a, a2-4b, session1a, mentor-attendance-72, stage8, stage9a, stage9b1, stage9b2).
 
 ## Risks and open questions
-- Form "Buat Pelayanan Baru" adalah halaman, bukan lembar; Back dari sana belum bertanya sebelum isian hilang.
+- Peringatan Back di form Pelayanan adalah dialog bawaan browser, jadi bahasanya mengikuti bahasa browser (di HP uji: "Leave site?").
+- Peringatan form Pelayanan diuji di HP untuk Batal dan Back; tautan, muat ulang izin dan logout diuji di Chrome desktop 360 px.
+- Mengganti organisasi (`#event-org`) saat form terisi masih mengosongkan form tanpa bertanya; pilot hanya punya satu organisasi.
+- Perilaku lama: Keluar dari halaman Pelayanan tidak kembali ke layar masuk; kerangka menu tetap tampil dengan pesan "Anda sudah keluar."
 - Konfirmasi "Buang isian?" bergantung pada event `cancel` Chrome. Menekan Back berkali-kali tanpa menyentuh layar tetap dapat menutup lembar.
 
 ## Serah terima
