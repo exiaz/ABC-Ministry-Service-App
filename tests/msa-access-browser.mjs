@@ -52,8 +52,17 @@ test('M1 UI: kapsul organisasi, lembar pilih, header konteks, organisasi dicabut
     // 1. Superadmin: profil memuat organizations + role; kapsul, kartu Beranda, akun tanpa teks peran ganda.
     await login(PILOT_USERNAME,password);
     const profile=(await api('/api/portal/session')).body;
-    assert.ok(Array.isArray(profile.organizations)&&profile.organizations.length>=2,'Superadmin pilot harus punya ≥2 organisasi');assert.equal(profile.role,'superadmin');
-    const orgs=profile.organizations,first=orgs.find(o=>o.status==='active')??orgs[0],other=orgs.find(o=>o.id!==first.id);
+    // The pilot runs as one organization (18 Dec 2026; old: the seed had to have 2 or more): static capsule, no switcher.
+    assert.equal(profile.organizations?.length,1,'Pilot harus punya tepat satu organisasi');assert.equal(profile.role,'superadmin');
+    const first=profile.organizations[0],other={...first,id:'fictional-organisasi-kedua',name:'Organisasi Kedua Fiktif'},orgs=[first,other];
+    await page.goto(origin+'/');await page.waitForSelector('#portal-org .msa-org-card');
+    assert.equal(await page.locator('#msa-org button.msa-org-trigger').count(),0);assert.equal(await page.locator('#msa-org .msa-org-name').textContent(),first.name);
+    // The switcher stays in the app for accounts with more organizations. Parts 1-4 add a fictional second one in the browser only:
+    // the server knows only the first, so its requests are forwarded under the first ID while the page's own header is asserted.
+    const profileUrl='**/api/portal/session',dispatchUrl='**/api/portal/dispatch/**';
+    await page.route(profileUrl,async route=>{const response=await route.fetch(),body=await response.json();await route.fulfill({response,json:Array.isArray(body.organizations)?{...body,organizations:orgs}:body});});
+    await page.route(dispatchUrl,route=>{const headers=route.request().headers();return route.continue({headers:headers['x-msa-organization']===other.id?{...headers,'x-msa-organization':first.id}:headers});});
+    dispatchHeaders.length=0;
     await page.goto(origin+'/');await page.waitForSelector('#msa-org button.msa-org-trigger');
     const trigger=page.locator('#msa-org button.msa-org-trigger');
     assert.equal(await trigger.getAttribute('aria-label'),'Organisasi aktif: '+first.name+'. Ganti organisasi');
@@ -101,6 +110,7 @@ test('M1 UI: kapsul organisasi, lembar pilih, header konteks, organisasi dicabut
     await capture('org-revoked');
     await page.unroute(dashboard);await page.locator('#msa-org-sheet [data-org="'+first.id+'"]').click();
     await page.waitForSelector('#portal-org .msa-org-card');await sheet.waitFor({state:'hidden'});assert.equal(await page.locator('#msa-main').isVisible(),true);
+    await page.unroute(profileUrl);await page.unroute(dispatchUrl);
 
     // 5. Halaman Akses efektif: cari akun → organisasi → keputusan (ikon + teks), alasan, tanpa kontrol ubah.
     accessRequests.length=0;

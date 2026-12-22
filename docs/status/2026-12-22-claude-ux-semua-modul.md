@@ -36,16 +36,15 @@ Waktu load di Mode Uji (satu kali ukur, sebelum → sesudah): Pelayanan 4,2 → 
 - Emulator UI: 24 file lulus (finance, office, reports, volunteers, import, workbook, stage8, 9a, 9b1, 9b2, content-type, groups, rundown, invitations, inventory, recap, worst-data, stories, a1, a2-2, a2-3, a2-4a, a2-4b, session1a). `9b1` dan `a2-3` lulus setelah penyesuaian test di atas.
 - `msa-portal-browser` per bagian: `auth`, `owner`, `pic` masing-masing 1/1 (`owner` setelah penyesuaian test).
 - HP BRP_NX1 (Chrome, sentuhan nyata, Superadmin): detail pelayanan, kembali ke agenda, menu "+", formulir baru dengan keyboard, menu Akun, Periksa ulang izin, tombol kembali, Inventaris, Jenis mitra, Rekap. Tidak ada overflow atau kontrol yang tertinggal terkunci.
-- Gagal: `msa-access-browser` 0/1. Test menuntut Superadmin punya ≥2 organisasi, sedangkan seed pilot sudah satu organisasi. Tidak diubah.
+- `msa-access-browser` 1/1 setelah disesuaikan (sebelumnya 0/1). Lama: seed wajib punya ≥2 organisasi. Baru: seed wajib tepat satu organisasi dengan kapsul statis; alur ganti dan cabut organisasi diuji dengan organisasi kedua fiktif yang hanya ada di browser, sehingga respons server untuk organisasi kedua tidak diuji di sini.
 - Not tested: peran Supervisor, Staf dan Mentor di HP fisik, iOS, screen reader.
 
 ## Risks and open questions
 - Inventaris dan Perangkat masih 4–5 detik sampai semua request selesai. Mempercepatnya lebih jauh memerlukan perubahan API.
-- `msa-access-browser` perlu disesuaikan dengan keputusan satu organisasi.
 
 ## Serah terima
 - Task author and turn status: Claude, selesai.
-- Baseline commit: 0ad5a76; task scope/paths: file pada bagian Changes dan tiga test di atas.
+- Baseline commit: 0ad5a76; task scope/paths: file pada bagian Changes dan empat test di atas.
 - Local changes of other tasks that are kept: `.claude/launch.json`, `screenshots/` untracked.
 - Remaining work: lihat Risks.
 
