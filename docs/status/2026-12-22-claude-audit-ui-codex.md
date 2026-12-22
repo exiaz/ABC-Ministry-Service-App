@@ -28,8 +28,8 @@ none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchan
 - `msa-portal-browser` per bagian: `auth`, `owner` dan `pic` masing-masing lulus 1/1 pada percobaan pertama.
 - Simpan Peran di Chrome terhadap backend emulator (salinan sementara Mode Uji, sudah dihapus): buat, ubah dan arsip menghasilkan revisi 1–3 dan riwayat yang sesuai; tab kedua dengan revisi lama ditolak dan error tampil di luar field kata sandi.
 - HP BRP_NX1 lewat ADB: keyboard, dialog dan pencarian Kelola diperiksa sebelum perbaikan. Setelah perbaikan, tombol Back dengan draft meminta konfirmasi, draft tetap ada setelah dibatalkan, dan tombol Kelola di Pemulihan akun selebar 80,7 px.
-- Setelah dialog diganti: check 362 file, unit 470/470, `msa-roles-browser` 4 kali berturut-turut, fokus portal 2/2 dan `msa-portal-browser` bagian `auth` (termasuk Keluar) lulus. Pemeriksaan HP di atas memakai dialog lama.
-- Not tested: dialog baru di HP (layar terkunci), suite emulator penuh, iOS, screen reader.
+- Setelah dialog diganti: check 362 file, unit 470/470, `msa-roles-browser` 4 kali berturut-turut, fokus portal 2/2 dan `msa-portal-browser` bagian `auth` (termasuk Keluar) lulus. Di HP BRP_NX1: Back membuka dialog, Back kedua menutupnya tanpa menghapus draft, Batal pada Urungkan mempertahankan draft, dan Tinggalkan kembali ke daftar Peran.
+- Not tested: suite emulator penuh, iOS, screen reader.
 
 ## Risks and open questions
 - Tab Chrome headless crash dua kali saat audit panjang, tidak terulang pada tiga percobaan terpisah. Penyebab belum pasti.
