@@ -29,9 +29,11 @@ none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchan
 - Simpan Peran di Chrome terhadap backend emulator (salinan sementara Mode Uji, sudah dihapus): buat, ubah dan arsip menghasilkan revisi 1–3 dan riwayat yang sesuai; tab kedua dengan revisi lama ditolak dan error tampil di luar field kata sandi.
 - HP BRP_NX1 lewat ADB: keyboard, dialog dan pencarian Kelola diperiksa sebelum perbaikan. Setelah perbaikan, tombol Back dengan draft meminta konfirmasi, draft tetap ada setelah dibatalkan, dan tombol Kelola di Pemulihan akun selebar 80,7 px.
 - Setelah dialog diganti: check 362 file, unit 470/470, `msa-roles-browser` 4 kali berturut-turut, fokus portal 2/2 dan `msa-portal-browser` bagian `auth` (termasuk Keluar) lulus. Di HP BRP_NX1: Back membuka dialog, Back kedua menutupnya tanpa menghapus draft, Batal pada Urungkan mempertahankan draft, dan Tinggalkan kembali ke daftar Peran.
-- Not tested: suite emulator penuh, iOS, screen reader.
+- Suite emulator, satu emulator terisolasi per file: API 59/59 file lulus; browser 23/26 file lulus. Gagal: `msa-stage9a-ui`, `msa-stage9b1-ui` (2 test) dan `msa-stage9b2-ui`, semuanya pada assertion font kontrol minimal 16 px. Dengan assertion itu diganti pencatatan di salinan sementara (sudah dihapus), ketiganya lulus sampai akhir.
+- Not tested: `local-demo-recovery` dan `stage3-startup` (tidak terkait perubahan UI ini), iOS, screen reader.
 
 ## Risks and open questions
+- `e0c2646` (Antigravity, 21 Desember) mengubah `.ui-btn` dari `--type-button` (16 px) menjadi 15 px di `ui/msa-components.css`. Ini bertentangan dengan `docs/ui-overhaul/BRIEF.md` baris 73 (tombol dan isian minimal 16 px) dan membuat tiga test kalender di atas gagal. Tinggi kontrol tetap minimal 48 px. Belum diperbaiki; menunggu keputusan pengguna.
 - Tab Chrome headless crash dua kali saat audit panjang, tidak terulang pada tiga percobaan terpisah. Penyebab belum pasti.
 - Konfirmasi reload atau menutup tab tetap memakai dialog browser; teksnya tidak bisa diatur aplikasi.
 
@@ -39,4 +41,4 @@ none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchan
 - Task author and turn status: Claude, selesai.
 - Baseline commit: acd6b95; paths: file pada Changes dan laporan ini.
 - Local changes of other tasks that are kept: `.claude/launch.json`, `screenshots/`.
-- Remaining work: none.
+- Remaining work: keputusan ukuran font `.ui-btn` (lihat Risks).
