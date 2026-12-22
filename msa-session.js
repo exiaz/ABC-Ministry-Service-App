@@ -4,10 +4,10 @@ import {msaBrand} from './msa-brand.js';
 export const portalMarker='portal-session';
 export const isMsaPortal=()=>typeof document!=='undefined'&&document.body.dataset.msaPortal==='true';
 // Organisasi aktif (hanya ada bila profil sesi memuat `organizations`). Disimpan per uid di sessionStorage sebagai petunjuk tampilan, bukan kontrol akses.
-let orgs=[],activeOrg='',orgUi,orgRevokedNote='';
+let orgs=[],activeOrg='',sessionUid='',orgUi,orgRevokedNote='';
 const orgKey=uid=>'msa-org:'+uid;
 export function setMsaOrganizations(profile){
-  orgRevokedNote='';
+  orgRevokedNote='';sessionUid=profile?.uid??'';
   if(!Array.isArray(profile?.organizations)){orgs=[];activeOrg='';return;}
   orgs=profile.organizations;let saved='';
   try{saved=sessionStorage.getItem(orgKey(profile.uid))??'';}catch{/* Hanya petunjuk tampilan. */}
@@ -91,7 +91,8 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
       if(onDenied){await onDenied(profile);await mountMsaShell(profile);return;}
       if(redirect)location.replace('/');return;
     }
-    await Promise.all([ready(profile,portalMarker),mountMsaShell(profile)]);
+    // The page's own "Periksa ulang izin" and "Keluar" buttons move into the Akun menu instead of being shown twice.
+    await Promise.all([ready(profile,portalMarker),mountMsaShell(profile,{accountActions:document.querySelector('.event-account-actions,.core-account-actions')??undefined})]);
     const hideMain=()=>{const m=document.getElementById('admin-root')??document.querySelector('main');if(m)m.hidden=true;};
     if(Number.isFinite(profile.expiresAt))setTimeout(()=>{window.dispatchEvent(new Event('msa-session-ended'));clearMsaShell();hideMain();location.replace('/');},Math.max(0,profile.expiresAt-Date.now()));
     const verify=async()=>{
@@ -122,12 +123,19 @@ function ensureUiStyles(){
     const link=document.createElement('link');link.rel='stylesheet';link.href=href;link.onload=link.onerror=resolve;document.head.append(link);
   })));
 }
+// Locks page controls while a request runs. data-locked keeps their normal look, so short loads do not flash grey.
+// Shell controls stay usable. The returned function unlocks only what this call locked.
+export function lockControls(selector){
+  const nodes=[...document.querySelectorAll(selector)].filter(n=>!n.disabled&&!n.closest('#msa-navigation,#msa-pilot-banner,#msa-org'));
+  for(const n of nodes){n.disabled=true;n.dataset.locked='';}
+  return ()=>{for(const n of nodes){n.disabled=false;delete n.dataset.locked;}};
+}
 function removeShell(){
   shellCleanup?.();shellCleanup=undefined;
   if(navigationMediaChange)navigationMedia.removeEventListener('change',navigationMediaChange);navigationMediaChange=undefined;
   document.getElementById('msa-navigation')?.remove();document.getElementById('msa-skip')?.remove();document.getElementById('msa-pilot-banner')?.remove();document.getElementById('msa-org')?.remove();document.body.classList.remove('msa-shell-active','msa-org-active');
 }
-export function clearMsaShell(){shellToken++;actionList=[];orgs=[];activeOrg='';orgRevokedNote='';stored(createKey,false);removeShell();}
+export function clearMsaShell(){shellToken++;actionList=[];orgs=[];activeOrg='';orgRevokedNote='';rememberActions([]);removeShell();}
 function updateMsaNavigation(){
   const current=location.pathname==='/'?(location.hash==='#modul'?'/#modul':'/'):location.pathname;
   if(location.hash==='#modul'){const menu=document.getElementById('modul');if(menu)menu.open=true;}
@@ -180,14 +188,19 @@ function sheetBehavior(menu,always){
   document.addEventListener('keydown',key);document.addEventListener('click',outside);
   return ()=>{watcher?.destroy();menu.removeEventListener('toggle',toggle);document.removeEventListener('keydown',key);document.removeEventListener('click',outside);};
 }
+// Last action list for this account and organization, so the centre button looks the same on every page.
+// A display hint only: the server checks each action.
+function rememberActions(list){try{if(list.length)sessionStorage.setItem(createKey,JSON.stringify({uid:sessionUid,org:activeOrg,list}));else sessionStorage.removeItem(createKey);}catch{/* Display hint only. */}}
+function rememberedActions(){try{const v=JSON.parse(sessionStorage.getItem(createKey));return v.uid===sessionUid&&v.org===activeOrg?validActions(v.list):[];}catch{return [];}}
+const validActions=actions=>(Array.isArray(actions)?actions:[]).filter(a=>a&&typeof a.href==='string'&&/^\/(?!\/)/.test(a.href)&&typeof a.label==='string'&&a.label);
 const createAction={href:'/msa-events.html#baru',label:'Buat pelayanan',icon:'plus'};
 // Tombol tengah: 0 aksi = tidak tampil (bilah 4 kolom), 1 aksi = tautan langsung, 2+ aksi = lembar "Buat atau catat".
 // Daftar aksi berasal dari server; menyembunyikan tombol bukan kontrol akses.
 export function setMsaActions(actions){
-  actionList=(Array.isArray(actions)?actions:[]).filter(a=>a&&typeof a.href==='string'&&/^\/(?!\/)/.test(a.href)&&typeof a.label==='string'&&a.label);
-  stored(createKey,actionList.length===1&&actionList[0].href===createAction.href);renderCreate();
+  actionList=validActions(actions);rememberActions(actionList);renderCreate();
 }
-export const setMsaCreate=allowed=>setMsaActions(allowed===true?[createAction]:[]);
+// Pages that only know the create permission keep the other remembered actions.
+export const setMsaCreate=allowed=>setMsaActions([...(allowed===true?[createAction]:[]),...(actionList.length?actionList:rememberedActions()).filter(a=>a.href!==createAction.href)]);
 function renderCreate(){
   const nav=document.querySelector('#msa-navigation nav');if(!nav)return;
   createCleanup?.();createCleanup=undefined;nav.querySelector('[data-msa-center]')?.remove();syncScrollLock();
@@ -242,6 +255,7 @@ function accountMenu(profile,options){
   const bar=fillNavItem(document.createElement('span'),'Akun','user');bar.className='msa-account-bar';summary.append(avatar,bar,who,chevron);
   panel.className='msa-account-panel';line.className='msa-account-line';line.textContent=(roleText?roleText+' · ':'')+'@'+profile.username;panel.append(line);
   const actions=accountActions(options);
+  panel.addEventListener('click',e=>{if(e.target.closest('button:not([id$="logout"])'))menu.open=false;});
   panel.append(actions);menu.append(summary,panel);return menu;
 }
 function pilotBanner(){
@@ -316,12 +330,21 @@ function orgSwitcher(profile,media,main){
   if(orgRevokedNote){forced=true;main.hidden=true;renderTrigger();queueMicrotask(()=>open(orgRevokedNote));}
   return {root,ui};
 }
+// Older pages have a plain heading: give them the same back link as the newer pages. Pelayanan is a main tab and needs none.
+function addBackLink(main){
+  const title=main.querySelector(':scope>h1,:scope>header>h1,:scope>header>div>h1');
+  if(!title||['/','/msa-events.html'].includes(location.pathname)||main.querySelector('a.ui-btn--icon'))return;
+  const head=document.createElement('div'),back=document.createElement('a');
+  head.className='msa-page-head';back.className='ui-btn ui-btn--icon';back.href='/';back.setAttribute('aria-label','Kembali ke Beranda');back.append(icon('arrow-left'));
+  title.replaceWith(head);head.append(back,title);
+}
 // Navigasi hanya proyeksi modul yang diotorisasi server, bukan otoritas.
 // options.accountActions: elemen berisi tombol "Periksa ulang izin" dan "Keluar" milik halaman; dipinjam ke menu akun dan dikembalikan saat shell dilepas.
 export async function mountMsaShell(profile,options={}){
   if(!isMsaPortal())return;removeShell();const token=++shellToken;
   await ensureUiStyles();if(token!==shellToken)return;
   const main=document.getElementById('admin-root')??document.querySelector('main');if(!main)return;main.id||='msa-main';main.setAttribute('tabindex','-1');
+  addBackLink(main);
   const skip=document.createElement('a');skip.id='msa-skip';skip.href='#'+main.id;skip.textContent='Langsung ke isi';
   const shell=document.createElement('aside');shell.id='msa-navigation';shell.className='ui-nav ui-tokens';
   const logo=document.createElement('div');logo.className='msa-shell-brand ui-nav__brand';logo.innerHTML=msaBrand();
@@ -401,7 +424,7 @@ export async function mountMsaShell(profile,options={}){
   document.body.prepend(...[skip,shell,banner].filter(Boolean));
   if(orgPart)document.body.append(orgPart.root);
   document.body.classList.add('msa-shell-active');if(orgPart)document.body.classList.add('msa-org-active');
-  if(!actionList.length&&stored(createKey))actionList=[createAction];renderCreate();updateMsaNavigation();
+  if(!actionList.length)actionList=rememberedActions();renderCreate();updateMsaNavigation();
   if(navigationMedia.matches)menu.querySelector('a[aria-current]')?.scrollIntoView({block:'center'});
 }
 
@@ -410,9 +433,11 @@ export const uiEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 export const uiIcon=name=>'<svg class="ui-icon" aria-hidden="true"><use href="'+spriteHref+name+'"/></svg>';
 const statusView={draft:['Draf','file-pen'],published:['Terbit','circle-check'],cancelled:['Dibatalkan','circle-x']};
 export const statusBadge=(status,extra='')=>{const [label,name]=statusView[status]??statusView.draft;return '<span class="ui-badge ui-badge--'+uiEsc(status)+' draft-badge" data-status="'+uiEsc(status)+'">'+uiIcon(name)+uiEsc(label)+uiEsc(extra)+'</span>';};
+// Indonesian zone names instead of IANA codes in visible text.
+export const zoneName=zone=>({'Asia/Jakarta':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'}[zone]??zone);
 // Kartu boarding-pass. `action` adalah HTML tombol/tautan tepercaya milik pemanggil; seluruh kartu menjadi area klik lewat CSS.
 export function serviceCardHtml(e,{action='',className=''}={}){
   const day=new Date(e.startDate+'T12:00:00Z'),part=o=>day.toLocaleDateString('id-ID',{timeZone:'UTC',...o}),status=e.status==='cancelled'||e.status==='draft'?' ui-service-card--'+e.status:'';
   const org=[e.organizationName,e.programName].filter(Boolean).map(uiEsc).join(' · ');
-  return '<article class="ui-service-card'+status+(className?' '+className:'')+'"><span class="ui-service-card__stub" aria-hidden="true">'+uiEsc(part({weekday:'short'}))+'<strong>'+uiEsc(part({day:'numeric'}))+'</strong>'+uiEsc(part({month:'short'}))+'</span><div class="ui-service-card__body"><div class="ui-service-card__top"><span class="ui-service-card__org">'+(org||'&nbsp;')+'</span>'+statusBadge(e.status)+'</div><h4 class="ui-service-card__title">'+uiEsc(e.name)+'</h4><p class="ui-service-card__meta">'+uiIcon('calendar')+uiEsc(part({weekday:'long',day:'numeric',month:'long'}))+' · '+uiEsc(e.startTime)+' '+uiEsc(e.timezone)+'</p><p class="ui-service-card__meta">'+uiIcon('map-pin')+uiEsc(e.venue)+'</p>'+(e.teamStatus?'<p class="ui-service-card__meta"><span class="ui-badge ui-badge--'+(e.teamStatus.withoutMentor===0?'published':'draft')+'">'+(e.teamStatus.withoutMentor===0?uiIcon('circle-check')+'Tim lengkap':uiIcon('circle-alert')+uiEsc(e.teamStatus.withoutMentor)+' Kelompok tanpa Mentor')+'</span></p>':'')+(e.contentType==='kristen'||e.contentType==='umum'?'<p class="ui-service-card__meta">'+uiIcon('book-open')+'Materi '+(e.contentType==='kristen'?'Kristen':'umum')+'</p>':'')+(action?'<div class="ui-service-card__action">'+action+'</div>':'')+'</div></article>';
+  return '<article class="ui-service-card'+status+(className?' '+className:'')+'"><span class="ui-service-card__stub" aria-hidden="true">'+uiEsc(part({weekday:'short'}))+'<strong>'+uiEsc(part({day:'numeric'}))+'</strong>'+uiEsc(part({month:'short'}))+'</span><div class="ui-service-card__body"><div class="ui-service-card__top"><span class="ui-service-card__org">'+(org||'&nbsp;')+'</span>'+statusBadge(e.status)+'</div><h4 class="ui-service-card__title">'+uiEsc(e.name)+'</h4><p class="ui-service-card__meta">'+uiIcon('calendar')+uiEsc(part({weekday:'long',day:'numeric',month:'long'}))+' · '+uiEsc(e.startTime)+' '+uiEsc(zoneName(e.timezone))+'</p><p class="ui-service-card__meta">'+uiIcon('map-pin')+uiEsc(e.venue)+'</p>'+(e.teamStatus?'<p class="ui-service-card__meta"><span class="ui-badge ui-badge--'+(e.teamStatus.withoutMentor===0?'published':'draft')+'">'+(e.teamStatus.withoutMentor===0?uiIcon('circle-check')+'Tim lengkap':uiIcon('circle-alert')+uiEsc(e.teamStatus.withoutMentor)+' Kelompok tanpa Mentor')+'</span></p>':'')+(e.contentType==='kristen'||e.contentType==='umum'?'<p class="ui-service-card__meta">'+uiIcon('book-open')+'Materi '+(e.contentType==='kristen'?'Kristen':'umum')+'</p>':'')+(action?'<div class="ui-service-card__action">'+action+'</div>':'')+'</div></article>';
 }

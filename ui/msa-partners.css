@@ -56,8 +56,10 @@ body.ui-admin .ptn-card__link:not(.ui-btn){color:var(--ink)}
 @media (max-width:560px){.ptn-history__side{align-items:flex-start;text-align:left;flex:1 1 100%}.ptn-history__side .ui-badge{align-self:flex-start}}
 
 /* Jenis mitra */
-.ptn-kind{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--surface-soft);border-radius:var(--radius-lg)}
-.ptn-kind__body{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);min-width:0}
+.ptn-kind{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-3) var(--space-4);background:var(--surface-soft);border-radius:var(--radius-lg)}
+.ptn-kind>.ptn-actions{display:contents}
+.ptn-kind .ui-btn{margin:0}
+.ptn-kind__body{flex:1 1 140px;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);min-width:0}
 .ptn-kind__body strong{font:var(--type-title);overflow-wrap:anywhere}
 .ptn-up .ui-icon{transform:rotate(180deg)}
 

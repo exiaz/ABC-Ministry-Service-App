@@ -14,7 +14,7 @@ function render(state){
   // Hanya penyembunyian tampilan; server tetap penegak izin (seperti secure-admin.js).
   if(state.role!=='superadmin'){root.innerHTML=stateHtml('Izin Anda tidak mencakup pengelolaan akun Admin.');return;}
   const key=root.contains(document.activeElement)&&document.activeElement.id?'#'+document.activeElement.id:'';
-  root.innerHTML=accountPanel.view()+(state.msaA1===true?'<a class="btn" href="/msa-users.html">Pengelolaan pengguna MSA · Uji A1</a>':'');
+  root.innerHTML=accountPanel.view()+(state.msaA1===true?'<a class="btn" href="/msa-users.html">Pengelolaan pengguna MSA</a>':'');
   if(key)root.querySelector(key)?.focus();
 }
 const client=createAdminClient(state=>{

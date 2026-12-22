@@ -154,7 +154,9 @@
 .mentor-account .ui-mentor .account-group-choice strong{font:var(--type-title);font-size:17px}
 .mentor-account .ui-mentor .account-group-choice span{font:var(--type-caption)}
 .mentor-account .ui-mentor .account-selected{color:var(--ink);font-weight:800}
-.mentor-account .ui-mentor .account-activation-panel input{font:var(--type-body);min-height:var(--control);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);padding:0 var(--space-4)}
+.mentor-account .ui-mentor .account-activation-panel label{display:grid;gap:var(--space-1);margin-bottom:var(--space-3)}
+.mentor-account #account-brand>.btn{margin-top:var(--space-3)}
+.mentor-account .ui-mentor .account-activation-panel input{width:100%;font:var(--type-body);min-height:var(--control);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);padding:0 var(--space-4)}
 .mentor-account .ui-mentor .account-dates:empty,.mentor-account .ui-mentor #account-dates:empty{display:none}
 .mentor-account .ui-mentor .msa-visual{margin:0}
 

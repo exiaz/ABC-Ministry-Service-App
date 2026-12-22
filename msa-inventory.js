@@ -104,13 +104,13 @@ function openSheet({title,text='',fields='',label,send,setup}){
 
 // ---------- Lokasi ----------
 const pathOf=location=>{const names=[],seen=new Set();for(let l=location;l&&!seen.has(l.id);l=locations.find(x=>x.id===l.parentId)){seen.add(l.id);names.unshift(l.name);}return names.join(' › ');};
-async function loadLocations(){
+async function loadLocations(progress){
   // Pohon kecil pada pilot: muat gedung lalu anak per tingkat secara paralel. Rak tidak memiliki anak.
   const rows=await all(base('locations'),'locations');
   let wave=rows.filter(l=>l.type!=='rack'&&l.status==='active');
   while(wave.length){
     const children=(await Promise.all(wave.map(l=>all(base('locations')+'?parentId='+encodeURIComponent(l.id),'locations')))).flat();
-    rows.push(...children);
+    rows.push(...children);locations=sortLocations([...rows]);progress?.();
     wave=children.filter(l=>l.type!=='rack'&&l.status==='active');
   }
   locations=sortLocations(rows);
@@ -504,8 +504,13 @@ async function load(){
   root.setAttribute('aria-busy','true');
   if(!org){root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Organisasi belum dipilih','Pilih organisasi di bagian atas halaman, lalu muat ulang.',{alert:true});return;}
   try{
-    let rows;
-    try{[rows]=await Promise.all([all(base('items'),'items'),loadLocations()]);}
+    let rows,ready=false;
+    // Show the top levels as soon as they are known; deeper levels fill in while the user can already browse.
+    const progress=()=>{
+      if(!ready||tab!=='stok'||document.querySelector('dialog[open]'))return;
+      const focus=document.activeElement?.id;render();if(focus)document.getElementById(focus)?.focus();
+    };
+    try{[rows]=await Promise.all([all(base('items'),'items').then(list=>{items=list;ready=true;return list;}),loadLocations(progress)]);progress();}
     catch(error){
       if(error.status!==403)throw error;
       // No organization inventory read: try the custodian view before showing the denied state.

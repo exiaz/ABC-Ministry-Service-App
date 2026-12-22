@@ -40,7 +40,10 @@ const count=(value,label)=>value==null?blank(label):uiEsc(value);
 const link=url=>/^https?:\/\//i.test(url??'')?`<a href="${uiEsc(url)}" target="_blank" rel="noopener noreferrer">Buka dokumentasi<span class="ui-sr-only"> (tab baru)</span></a>`:uiEsc(url??'');
 const text=value=>value?uiEsc(value):'';
 const badges=row=>(row.imported?badge('Hasil impor','circle-check','published'):'')+(row.status==='cancelled'?badge('Dibatalkan','ban','cancelled'):'');
-const when=row=>[row.date,row.weekday,row.time].filter(Boolean).map(uiEsc).join(' · ');
+const day=value=>/^\d{4}-\d{2}-\d{2}$/.test(value??'')?new Date(value+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}):value;
+// The server sends "Anggota <8 hex>" when it has no PIC name; never show that ID fragment.
+const pic=value=>/^Anggota [0-9a-f]{8}$/.test(value??'')?'Nama tidak tersedia':text(value);
+const when=row=>[day(row.date),row.weekday,row.time].filter(Boolean).map(uiEsc).join(' · ');
 
 function totalLine(label,total){
   const note=`dari ${total.recorded} pelayanan yang tercatat${total.blank?`; ${total.blank} belum diisi`:''}`;
@@ -54,7 +57,7 @@ function card(row){
   return `<li class="recap-card"><div class="ptn-card__top"><strong>${uiEsc(row.name||'Tanpa nama')}</strong><span class="recap-badges">${badges(row)}</span></div>
     <p class="recap-when">${when(row)}</p>
     <dl class="recap-facts"><div><dt>Program</dt><dd>${text(row.program)||'—'}</dd></div><div><dt>Mitra</dt><dd>${text(row.partner)||'—'}</dd></div>
-    <div><dt>Lokasi</dt><dd>${text(row.location)||'—'}</dd></div><div><dt>PIC</dt><dd>${text(row.pic)||'—'}</dd></div>
+    <div><dt>Lokasi</dt><dd>${text(row.location)||'—'}</dd></div><div><dt>PIC</dt><dd>${pic(row.pic)||'—'}</dd></div>
     <div><dt>Anak</dt><dd>${count(row.children,'Anak')}</dd></div><div><dt>Dewasa</dt><dd>${count(row.adults,'Dewasa')}</dd></div></dl>
     ${details.length?`<details class="recap-details"><summary>Detail</summary><dl class="recap-facts">${details.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></details>`:''}</li>`;
 }
@@ -68,8 +71,8 @@ function cards(rows){
 function table(rows,contacts){
   const cols=['Tahun','Tanggal','Hari','Jam','Organisasi','Program','Mitra','Lokasi','Tema','Cerita boneka','Jenis kegiatan','PIC','Tim','Anak','Dewasa','Dokumentasi','Catatan',...contacts?['Kontak mitra']:[]];
   return `<div class="recap-table-wrap" tabindex="0" role="region" aria-label="Tabel rekap riwayat"><table class="recap-table"><thead><tr>${cols.map(col=>`<th scope="col">${col}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>{
-    const cells=[text(row.year),text(row.date)+badges(row),text(row.weekday),text(row.time),text(row.organization),text(row.program),text(row.partner),text(row.location),
-      text(row.theme),text(row.puppetStory),text(row.activityType),text(row.pic),row.team?`${uiEsc(row.team)}${row.teamCount?` (${uiEsc(row.teamCount)})`:''}`:'',
+    const cells=[text(row.year),text(day(row.date))+badges(row),text(row.weekday),text(row.time),text(row.organization),text(row.program),text(row.partner),text(row.location),
+      text(row.theme),text(row.puppetStory),text(row.activityType),pic(row.pic),row.team?`${uiEsc(row.team)}${row.teamCount?` (${uiEsc(row.teamCount)})`:''}`:'',
       count(row.children,'Anak'),count(row.adults,'Dewasa'),link(row.documentationUrl),text(row.notes)];
     if(contacts)cells.push(row.partnerContact?uiEsc(row.partnerContact.name):'');
     return `<tr>${cells.map(cell=>`<td>${cell}</td>`).join('')}</tr>`;

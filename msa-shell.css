@@ -43,7 +43,7 @@ body[data-msa-portal] :is(.msa-events #draft-optional,.msa-core #core-platform)>
 body[data-msa-portal] main a:not(.ui-btn,.ui-tile,.ui-link-row,.ptn-card__link,.rol-row){display:inline-flex;align-items:center;min-height:var(--control);padding:8px 4px}
 body[data-msa-portal] :focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
 body[data-msa-portal] :is(main,section,nav,article,header,footer){min-width:0}
-body[data-msa-portal] button:disabled:not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){opacity:.6;cursor:wait}
+body[data-msa-portal] button:disabled:not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day,[data-locked]){opacity:.6;cursor:wait}
 body[data-msa-portal] .msa-eyebrow{font-size:12px;letter-spacing:1px;font-weight:750;color:var(--msa-muted);margin:0 0 8px}
 body[data-msa-portal] .msa-muted{font-size:14px;color:var(--msa-muted)}
 body[data-msa-portal] .msa-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:28px 0 12px}
@@ -146,8 +146,13 @@ body[data-msa-portal].msa-shell-active{background:var(--surface-200);padding-top
 #msa-account .msa-account-who,#msa-account .msa-account-chevron,#msa-account .msa-account-bar{display:none}
 #msa-account .msa-account-panel{position:absolute;padding:var(--space-4);background:var(--surface-100);border-radius:var(--radius-lg);box-shadow:var(--shadow-float)}
 #msa-account .msa-account-line{margin:0 0 var(--space-3);font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
-#msa-account .portal-actions{display:grid;gap:var(--space-2);margin:0}
-#msa-account .portal-actions .ui-btn{width:100%}
+#msa-account :is(.portal-actions,.event-account-actions,.core-account-actions){display:grid;gap:var(--space-2);margin:0}
+#msa-account :is(.portal-actions,.event-account-actions,.core-account-actions) .ui-btn{width:100%;margin:0}
+/* The Akun menu already has Keluar on every portal page. */
+.msa-shell-active main :is(#msa-logout,#logout,#recovery-logout){display:none}
+.msa-page-head{display:flex;align-items:center;gap:var(--space-3);margin:0 0 var(--space-2)}
+body[data-msa-portal] .msa-page-head h1{margin:0;min-width:0}
+.msa-page-head .ui-btn{flex:none;margin:0}
 #msa-account[open] .msa-account-chevron{transform:rotate(180deg)}
 @media(max-width:1100px){
   #msa-navigation.ui-nav{padding:6px 8px;gap:2px}
@@ -159,7 +164,8 @@ body[data-msa-portal].msa-shell-active{background:var(--surface-200);padding-top
   #msa-navigation :is(.msa-nav-primary>.ui-nav__item,.msa-nav-menu>summary) .ui-nav__icon,#msa-account .ui-nav__icon{width:44px;height:26px;border-radius:var(--radius-pill)}
   #msa-navigation :is(.msa-nav-primary>.ui-nav__item,.msa-nav-menu>summary,#msa-account) .ui-nav__icon .ui-icon{width:20px;height:20px}
   #msa-navigation [data-msa-center]{flex:0 0 54px}
-  #msa-navigation #msa-create{min-width:48px}
+  /* Beats the page rule body.ui-admin summary{font}: the label stays for screen readers only. */
+  #msa-navigation #msa-create{min-width:48px;font-size:0;line-height:0}
   #msa-navigation #msa-create .ui-nav__icon{width:48px;height:48px}
   #msa-account>summary{flex-direction:column;justify-content:center;width:100%;padding:0}
   #msa-account .msa-avatar{display:none}

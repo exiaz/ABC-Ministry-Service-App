@@ -16,8 +16,8 @@ const esc=uiEsc;
 const pathFor=uid=>'/'+encodeURIComponent(uid);
 const button=(label,attrs='')=>`<button type="button" class="ui-btn ui-btn--secondary" ${attrs}>${label}</button>`;
 const icon=name=>`<span aria-hidden="true">${uiIcon(name)}</span>`;
-const state=(message,error=false)=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}">
-  <span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><p class="ui-state__text">${esc(message)}</p></div>`;
+const state=(message,error=false,action='')=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}">
+  <span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><p class="ui-state__text">${esc(message)}</p>${action}</div>`;
 const loading=message=>`<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span>
   <p class="ui-state__text">${message}</p></div>`;
 const badge=(label,symbol)=>`<span class="inv-status">${icon(symbol)}${label}</span>`;
@@ -285,7 +285,7 @@ root.addEventListener('click',event=>{
 });
 
 if(org&&eventId)void resumeMsaSession(loadList,{onDenied:showDenied});
-else{
+else void resumeMsaSession(()=>{
   root.removeAttribute('aria-busy');
-  content.innerHTML=state('Buka halaman ini dari detail pelayanan.',true);
-}
+  content.innerHTML=state('Buka halaman ini dari detail pelayanan.',true,'<a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a>');
+},{onDenied:showDenied});

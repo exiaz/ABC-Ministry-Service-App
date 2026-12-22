@@ -16,7 +16,9 @@ export function createAdminClient(onChange,{request=msaFetch}={}){
     if(typeof result?.uid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(result.uid)||result.mode!=='emulator-lokal')throw Error();
     return {uid:result.uid,mode:result.mode,...(result.msaA1===true?{msaA1:true}:{}),...(result.role?{role:result.role,actions:result.actions??[]}: {})};
   };
+  let reading;
   async function deviceRequest(path,body){
+    if(body!==undefined)reading=undefined;
     if(!token||logoutToken||state.phase!=='active')throw Error('Sesi admin belum aktif.');
     const g=generation;
     const response=await call(path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -41,7 +43,12 @@ export function createAdminClient(onChange,{request=msaFetch}={}){
     readAccounts(){return deviceRequest('/api/admin/accounts');},
     createAccount(body){return deviceRequest('/api/admin/accounts',body);},
     updateAccount(id,body){return deviceRequest('/api/admin/accounts/'+deviceId(id),body);},
-    readPairingContext(){return deviceRequest('/api/admin/pairing-context');},
+    // Several panels ask for this at the same moment: share the read that is still running. A write or a new session starts a fresh one.
+    readPairingContext(){
+      if(reading?.g===generation)return reading.promise;
+      const own={g:generation,promise:deviceRequest('/api/admin/pairing-context').finally(()=>{if(reading===own)reading=undefined;})};
+      return (reading=own).promise;
+    },
     readServices(){return deviceRequest('/api/admin/service-sessions');},
     saveService(body){return deviceRequest('/api/admin/service-sessions',body);},
     readDevices(){return deviceRequest('/api/admin/devices');},

@@ -5,7 +5,7 @@ import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './ms
 const root=document.getElementById('partners-root'),API='/api/stage9a/';
 const $=id=>document.getElementById(id);
 const STATUS=[['','Semua'],['active','Aktif'],['archived','Diarsipkan']];
-let org='',kinds=[],activeCount,filters={q:'',kind:'',area:'',status:''},seqList=0,seqDetail=0,detail,timer;
+let org='',kinds=[],kindsReady,activeCount,filters={q:'',kind:'',area:'',status:''},seqList=0,seqDetail=0,detail,timer;
 const areas=new Set();
 const kindLabel=id=>kinds.find(k=>k.id===id)?.label??id;
 const dateText=d=>d?new Date(d+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'';
@@ -138,7 +138,7 @@ async function loadList(){
   host.setAttribute('aria-busy','true');host.innerHTML=loading('Memuat mitra…');
   const qs=new URLSearchParams();for(const k of ['q','kind','area','status'])if(filters[k])qs.set(k,filters[k]);
   try{
-    const {response,data}=await api(base()+(qs.toString()?'?'+qs:''));
+    const {response,data}=await api(base()+(qs.toString()?'?'+qs:''));await kindsReady;
     if(mine!==seqList)return;host.removeAttribute('aria-busy');
     if([401,403].includes(response.status))return denied();
     if(!response.ok||!Array.isArray(data?.partners)){host.innerHTML=stateHtml('Daftar mitra gagal dimuat',data?.error??'Server tidak menjawab. Tidak ada yang berubah pada data mitra.',{alert:true,retry:'retry-list'});return;}
@@ -167,7 +167,7 @@ async function showDetail(id){
   const mine=++seqDetail,url=base()+'/'+encodeURIComponent(id);
   root.setAttribute('aria-busy','true');root.innerHTML=head('Mitra','','#')+loading('Memuat mitra…');
   let p,c;
-  try{[p,c]=await Promise.all([api(url),api(url+'/contacts')]);}
+  try{[p,c]=await Promise.all([api(url),api(url+'/contacts'),kindsReady]);}
   catch{if(mine===seqDetail){root.removeAttribute('aria-busy');root.innerHTML=head('Mitra','','#')+stateHtml('Mitra gagal dimuat','Server tidak menjawab. Tidak ada yang berubah pada data mitra.',{alert:true,retry:'retry-detail'});}return;}
   if(mine!==seqDetail)return;root.removeAttribute('aria-busy');
   if([401,403].includes(p.response.status))return denied();
@@ -208,7 +208,7 @@ root.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.filter){filters[t.dataset.filter]=t.dataset.value;renderChips();void loadList();return;}
   const act=t.dataset.act,p=detail?.partner,c=findContact(t.dataset.contact);
-  if(act==='add')return partnerSheet({id:crypto.randomUUID(),revision:0,status:'active'});
+  if(act==='add')return void Promise.resolve(kindsReady).then(()=>partnerSheet({id:crypto.randomUUID(),revision:0,status:'active'}));
   if(act==='clear'){filters={q:'',kind:'',area:'',status:''};const q=$('ptn-q');if(q)q.value='';renderChips();void loadList();return;}
   if(act==='retry-list')return void loadList();
   if(act==='retry-detail')return void showDetail(route());
@@ -233,6 +233,6 @@ async function loadKinds(){
 }
 void resumeMsaSession(async()=>{
   org=msaActiveOrganization()?.id??'';
-  if(org)await loadKinds();
+  if(org)kindsReady=loadKinds();
   await render();
 },{onDenied:()=>denied()});
