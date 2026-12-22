@@ -19,7 +19,9 @@ body.msa-field .fld-label{font:var(--type-label);color:var(--ink-muted)}
 body.msa-field .fld-now{margin:var(--space-3) 0}
 body.msa-field .fld-now__row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin:var(--space-2) 0 0}
 body.msa-field .fld-now__row>.rdn-chip,body.msa-field .fld-mark .rdn-chip{flex:none;white-space:nowrap}
-body.msa-field .fld-now__row>span:last-child{flex:1 1 180px;min-width:0}
+body.msa-field .fld-now__row>span:last-child{flex:1 1 130px;min-width:0}
+body.msa-field .fld-range{white-space:nowrap}
+body.msa-field .fld-jump{min-height:48px;padding:0 var(--space-1) 0 0;white-space:normal;text-align:left}
 body.msa-field .fld-share{display:grid;gap:var(--space-3);margin:var(--space-4) 0}
 body.msa-field .fld-share .rdn-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 body.msa-field .fld-share .ui-btn:disabled{opacity:.55}
@@ -27,6 +29,8 @@ body.msa-field .fld-share .ui-btn:disabled{opacity:.55}
   body.msa-field .fld-item{grid-template-columns:150px minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.2fr);align-items:start}
   body.msa-field .fld-meta{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+/* An empty cue takes a whole row on a phone; the wide grid and the print sheet keep the column. */
+@media screen and (max-width:719px){body.msa-field .fld-blank{display:none}}
 @media print{
   @page{size:A4 landscape;margin:10mm}
   body.msa-field{background:#fff}

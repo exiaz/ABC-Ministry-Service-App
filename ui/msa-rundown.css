@@ -96,3 +96,6 @@ body.msa-rundown .rdn-sheet .ptn-text{display:flex;align-items:center;gap:var(--
 body.msa-rundown .rdn-changes{display:grid;gap:var(--space-3);margin:var(--space-3) 0}
 body.msa-rundown .rdn-changes dt{font:var(--type-label);color:var(--ink-muted)}
 body.msa-rundown .rdn-changes dd{margin:0;overflow-wrap:anywhere}
+/* The next step (Tinjau & terbitkan) sits in the save bar, so the toast goes above it. */
+body.msa-rundown:has(.rdn-savebar) .ptn-toast{bottom:calc(var(--nav-clearance) + var(--safe-bottom,0px) + 136px)}
+@media (min-width:1101px){body.msa-rundown:has(.rdn-savebar) .ptn-toast{bottom:96px}}

@@ -48,7 +48,7 @@ function marks(){
   return out;
 }
 function nowHtml(m){
-  const row=(label,ic,item)=>'<p class="fld-now__row">'+chip(label,ic,'ok')+'<span>'+(item?'<strong>'+esc(item.agenda)+'</strong> · '+range(item):'tidak ada')+'</span></p>';
+  const row=(label,ic,item)=>'<p class="fld-now__row">'+chip(label,ic,'ok')+'<span>'+(item?'<button type="button" class="ui-btn ui-btn--text fld-jump" data-jump="'+esc(item.id)+'">'+esc(item.agenda)+'</button> <span class="fld-range">'+range(item)+'</span>':'tidak ada')+'</span></p>';
   const by=id=>d.items.find(i=>i.id===id);
   return '<div class="rdn-notice" role="status"><span>'+icon('history')+'</span><span><strong>Menurut jam perangkat ('+dots(m.time)+' WIB)</strong>'
     +(m.sameDay?row('Sekarang','history',by(m.now))+row('Berikutnya','chevron-right',by(m.next)):'<br>Tanggal pelayanan bukan hari ini, jadi penanda sekarang dan berikutnya tidak ditampilkan.')+'</span></div>';
@@ -64,10 +64,10 @@ function listHtml(m){
   if(!d.items.length)return '<p class="ptn-text">Versi terbit ini tidak punya butir.</p>';
   return '<ol class="fld-list">'+d.items.map(i=>{
     const cls=i.id===m.now?' is-now':i.id===m.next?' is-next':'',mark=i.id===m.now?chip('Sekarang','history','ok'):i.id===m.next?chip('Berikutnya','chevron-right','ok'):'';
-    return '<li class="fld-item'+cls+'" data-id="'+esc(i.id)+'"><div class="fld-time"><span class="ui-sr-only">Waktu </span>'+range(i)+(i.minutes==null?'':'<br><small>'+mins(i)+'</small>')+(mark?'<div class="fld-mark">'+mark+'</div>':'')+'</div>'
+    return '<li class="fld-item'+cls+'" tabindex="-1" data-id="'+esc(i.id)+'"><div class="fld-time"><span class="ui-sr-only">Waktu </span>'+range(i)+(i.minutes==null?'':'<br><small>'+mins(i)+'</small>')+(mark?'<div class="fld-mark">'+mark+'</div>':'')+'</div>'
       +'<div><h3 class="fld-agenda">'+esc(i.agenda)+'</h3>'+(i.brief?'<p class="fld-text">'+esc(i.brief)+'</p>':'')+'</div>'
       +'<div><span class="fld-label">PIC</span><p class="fld-text">'+esc(i.pics?.length?i.pics.join(', '):'—')+'</p></div>'
-      +'<div><span class="fld-label">Isyarat lapangan</span><p class="fld-text">'+esc(i.cue||'—')+'</p></div></li>';
+      +'<div'+(i.cue?'':' class="fld-blank"')+'><span class="fld-label">Isyarat lapangan</span><p class="fld-text">'+esc(i.cue||'—')+'</p></div></li>';
   }).join('')+'</ol>';
 }
 function sheetHtml(m){
@@ -195,17 +195,20 @@ function render(){
   else if(phase==='error')root.innerHTML=backHead()+stateHtml('Field gagal dimuat','Server tidak menjawab. Tidak ada yang berubah.',{alert:true,retry:true,back:true});
   else{
     const m=marks();
-    root.innerHTML=backHead(d.header.eventName)+'<div id="fld-now" class="fld-now">'+nowHtml(m)+'</div>'+sheetHtml(m)+wbHtml()+shareHtml();
+    root.innerHTML=backHead(d.header.eventName)+'<div id="fld-now" class="fld-now">'+nowHtml(m)+'</div><button type="button" class="ui-btn ui-btn--gray" data-act="to-share">Bagikan ke grup</button>'+sheetHtml(m)+wbHtml()+shareHtml();
     syncShare();timer=setInterval(tick,30000);
-    if(location.hash==='#bagikan'){const h=$('fld-sh');h.tabIndex=-1;h.scrollIntoView();h.focus();}
+    if(location.hash==='#bagikan')jump($('fld-sh'));
   }
 }
+const jump=el=>{if(!el)return;el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'center'});};
 function tick(){if(phase!=='ready'||!$('fld-now'))return;const m=marks();$('fld-now').innerHTML=nowHtml(m);$('fld-list').innerHTML=listHtml(m);}
 
 root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.act==='retry')return void load();
   if(b.dataset.act==='workbook')return void downloadWorkbook();
+  if(b.dataset.act==='to-share')return jump($('fld-sh'));
+  if(b.dataset.jump)return jump([...root.querySelectorAll('.fld-item')].find(x=>x.dataset.id===b.dataset.jump));
   if(b.dataset.share&&!b.disabled)void share(b.dataset.share);
 });
 root.addEventListener('change',e=>{if(e.target.id==='fld-confirm')syncShare();});

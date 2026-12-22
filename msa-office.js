@@ -73,7 +73,7 @@ function openSheet({title,text='',fields='',label,send}){
       if(body.error){err.textContent=body.error;err.hidden=false;return;}
       button.textContent='Menyimpan…';
       const {response,data}=await post(body.path,body.value);
-      if(response.ok){body.afterOk?.(data);saving=false;d.close();toast(body.done?.(data)??label+' berhasil.');await refresh();}
+      if(response.ok){body.afterOk?.(data);saving=false;d.close();toast(body.done?.(data)??'Berhasil disimpan.');await refresh();}
       else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
       else{
         err.textContent=failText(response,data);err.hidden=false;

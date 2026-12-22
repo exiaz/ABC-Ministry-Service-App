@@ -127,6 +127,11 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     assert.deepEqual(afterSheet.itemOrder.map(id=>afterSheet.items[id].agenda),['Welcoming','Games Fiktif','Penutup Draf']);
     assert.equal(byName(afterSheet,'Welcoming'),byName(beforeSheet,'Welcoming'),'a matched item keeps its ID');
     assert.equal(afterSheet.items[byName(afterSheet,'Welcoming')].minutes,25);
+    // The saved draft is not published yet, so publishing is the red button and the toast does not cover it.
+    const publish=master.getByRole('button',{name:'Tinjau & terbitkan',exact:true});
+    assert.match(await publish.getAttribute('class'),/ui-btn--primary/);
+    const bar=await page.locator('#rdn-savebar').boundingBox(),toastBox=await page.locator('.ptn-toast').boundingBox();
+    assert.ok(toastBox&&toastBox.y+toastBox.height<=bar.y,'the toast sits above the save bar');
     await capture('master-sheet',viewports[0]);
 
     const query=new URLSearchParams({org:coreOrgA,event:eventId});
@@ -134,6 +139,15 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     const field=page.locator('#field-root');
     await field.getByRole('heading',{name:'Penutup',exact:true}).waitFor({state:'visible',timeout:15000});
     assert.doesNotMatch(await field.innerText(),/Penutup Draf/);
+    // On the service day the current item is one tap away.
+    const published=await json(rundownPath+'/field'),first=published.items.find(i=>i.start);
+    await page.evaluate(at=>{const D=Date,off=D.parse(at)-D.now();window.realDate=D;window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+off);}static now(){return D.now()+off;}};document.dispatchEvent(new Event('visibilitychange'));},published.header.startDate+'T'+first.start+':30+07:00');
+    await field.locator('#fld-now').getByRole('button',{name:first.agenda,exact:true}).click();
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.id),first.id);
+    assert.ok(await field.locator('.fld-item.is-now').isVisible());
+    await page.evaluate(()=>{window.Date=window.realDate;});
+    await field.getByRole('button',{name:'Bagikan ke grup',exact:true}).click();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'fld-sh');
     const sharing=field.getByRole('region',{name:'Bagikan ke grup'});
     const confirmation=sharing.getByRole('checkbox',{name:'Saya sudah memeriksa tidak ada nama lengkap atau data pribadi anak'});
     assert.equal(await confirmation.isChecked(),false);

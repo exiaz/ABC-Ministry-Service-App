@@ -145,7 +145,7 @@ function blocks(){
       const t=tm.get(it.key),sk=it.approval==='skipped';
       return '<li class="ui-card rdn-item'+(sk?' is-skipped':'')+'"><div class="rdn-item__top"><span class="rdn-item__no">'+(i+1)+'.</span><strong class="rdn-item__name">'+esc(it.agenda)+'</strong></div>'
         +'<p class="rdn-item__time"><span class="ui-sr-only">Waktu </span>'+range(t)+' · '+(it.minutes==null?'durasi kosong':it.minutes+' menit')+'</p>'
-        +'<p class="rdn-item__meta">PIC: '+esc(picsText(it))+'</p><div class="rdn-tags">'+(t?checkChip(t.check):'')+apprChip(it.approval)+'</div>'+actions(it,i,n)+'</li>';
+        +'<p class="rdn-item__meta">PIC: '+esc(picsText(it))+'</p><div class="rdn-tags">'+(t&&!(sk&&t.check==='Dilewati')?checkChip(t.check):'')+apprChip(it.approval)+'</div>'+actions(it,i,n)+'</li>';
     }).join('')+'</ol>';
   }).join('');
 }
@@ -181,8 +181,10 @@ function main(){
 const sheetBar=()=>readOnly()?'':'<div class="rdn-sheet">'+(doc.header.sheetUrl?'<p class="ptn-text">'+icon('circle-check')+' Terhubung ke Google Sheets.</p><div class="rdn-bar"><button type="button" class="ui-btn ui-btn--secondary" data-act="sheet-pull">'+icon('history')+'Tarik perubahan sheet</button><button type="button" class="ui-btn ui-btn--gray" data-act="sheet">Ganti tautan</button></div>':'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--secondary" data-act="sheet">'+icon('plus')+'Ambil dari Google Sheets</button></div>')+'</div>';
 function savebar(){
   if(readOnly())return '';
+  // One red button: save while there are edits, then publish while the saved draft is not published yet.
+  const due=!dirty&&!flags.busy&&doc.items.length>0&&(!srv.publishedVersion||flags.saved);
   const st=flags.busy?['Menyimpan…','loader-circle']:dirty?['Belum disimpan','circle-alert']:['Tersimpan · revisi '+srv.revision,'circle-check'];
-  return '<div class="rdn-savebar" id="rdn-savebar"><span class="rdn-savebar__state" role="status">'+icon(st[1])+' '+esc(st[0])+'</span><button type="button" class="ui-btn ui-btn--gray" data-act="review">Tinjau & terbitkan</button><button type="button" class="ui-btn ui-btn--primary" data-act="save"'+(dirty&&!flags.busy&&!flags.conflict?'':' disabled')+'>Simpan</button></div>';
+  return '<div class="rdn-savebar" id="rdn-savebar"><span class="rdn-savebar__state" role="status">'+icon(st[1])+' '+esc(st[0])+'</span><button type="button" class="ui-btn ui-btn--'+(due?'primary':'gray')+'" data-act="review">Tinjau & terbitkan</button><button type="button" class="ui-btn ui-btn--'+(due?'gray':'primary')+'" data-act="save"'+(dirty&&!flags.busy&&!flags.conflict?'':' disabled')+'>Simpan</button></div>';
 }
 function render(){
   root.removeAttribute('aria-busy');
@@ -352,7 +354,7 @@ async function save(){
   try{
     const {response,data}=await post(base(),{requestId:rid('save',body),...body});
     flags.busy=false;
-    if(response.ok&&data?.rundown){rids.delete('save');fromServer(data);flags.conflict=false;render();toast('Tersimpan. Waktu dan total diperbarui dari server.');return;}
+    if(response.ok&&data?.rundown){rids.delete('save');fromServer(data);flags.conflict=false;flags.saved=true;render();toast('Tersimpan. Waktu dan total diperbarui dari server.');return;}
     if(isConflict(response,data))flags.conflict=true;
     else if(response.status===403)flags.denied=true;
     else flags.message=data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
@@ -380,14 +382,14 @@ async function review(){
   const next=(srv.publishedVersion??0)+1,tm=srv.rundown.times,perms=msaActiveOrganization()?.permissions;
   const may=canPublish&&(!Array.isArray(perms)||perms.includes('rundown:publish'));
   const warn=[...tm.warnings,...(tm.items.filter(i=>['Durasi kosong','PIC belum diisi'].includes(i.check)).length?['Perlu dicek: '+tm.items.filter(i=>['Durasi kosong','PIC belum diisi'].includes(i.check)).length+' butir']:[])];
-  const html='<h3 class="rdn-block">Peringatan</h3>'+(warn.length?'<ul class="rdn-warn">'+warn.map(w=>'<li>'+icon('circle-alert')+'<span>'+esc(w)+'</span></li>').join('')+'</ul><p class="ptn-text">Peringatan tidak menghalangi penerbitan.</p>':'<p class="ptn-text">'+icon('circle-check')+' Tidak ada peringatan.</p>')
+  const html='<h3 class="rdn-block">Peringatan</h3>'+(warn.length?'<ul class="rdn-warn">'+warn.map(w=>'<li>'+icon('circle-alert')+'<span>'+esc(w)+(/^Belum disetujui/.test(w)?' · '+esc(doc.items.filter(i=>i.approval==='pending').map(i=>i.agenda).join(', ')):'')+'</span></li>').join('')+'</ul><p class="ptn-text">Peringatan tidak menghalangi penerbitan.</p>':'<p class="ptn-text">'+icon('circle-check')+' Tidak ada peringatan.</p>')
     +'<h3 class="rdn-block">Perubahan dari versi terbit</h3><p class="ptn-text" id="rdn-diff" role="status">'+(srv.publishedVersion?'Memuat versi '+srv.publishedVersion+'…':'Belum ada versi terbit. Semua butir baru.')+'</p>'
-    +(may?field('Alasan penerbitan','rdn-pub-reason','<textarea id="rdn-pub-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3"></textarea>','5–300 karakter. Dicatat di jejak perubahan.')+'<label class="ui-check-label"><input type="checkbox" name="confirmed" required>Saya sudah memeriksa peringatan di atas.</label>'
+    +(may?field('Alasan penerbitan','rdn-pub-reason','<textarea id="rdn-pub-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3">'+(srv.publishedVersion?'':'Terbitan pertama')+'</textarea>','5–300 karakter. Dicatat di jejak perubahan.')+'<label class="ui-check-label"><input type="checkbox" name="confirmed" required>Saya sudah memeriksa peringatan di atas.</label>'
       :notice('Penerbitan hanya untuk pengguna berwenang.','eye-off','warn'));
   const d=sheet('Tinjau dan terbitkan',html,may?{label:'Terbitkan versi '+next,onSubmit:async f=>{
     const body={expectedRevision:srv.revision,reason:String(new FormData(f).get('reason')).trim(),confirmed:true};
     const {response,data}=await post(base()+'/publish',{requestId:rid('publish',body),...body});
-    if(response.ok&&data?.published){rids.delete('publish');d.close();toast('Versi '+data.version+' diterbitkan.');await load();return;}
+    if(response.ok&&data?.published){rids.delete('publish');flags.saved=false;d.close();toast('Versi '+data.version+' diterbitkan.');await load();return;}
     if(response.status===403){canPublish=false;d.close();return void review();}
     if(isConflict(response,data)){flags.conflict=true;d.close();return render();}
     if(response.status===409&&/dibatalkan/.test(data?.error??'')){if(event)event.status='cancelled';d.close();return render();}
@@ -426,7 +428,7 @@ function restore(n){
     {label:'Pulihkan versi ini',onSubmit:async f=>{
       const body={version:n,expectedRevision:srv.revision,reason:String(new FormData(f).get('reason')).trim(),confirmed:true};
       const {response,data}=await post(base()+'/restore',{requestId:rid('restore',body),...body});
-      if(response.ok&&data?.rundown){rids.delete('restore');d.close();fromServer(data);flags.conflict=false;render();toast('Versi '+n+' dipulihkan ke draf.');return;}
+      if(response.ok&&data?.rundown){rids.delete('restore');d.close();fromServer(data);flags.conflict=false;flags.saved=true;render();toast('Versi '+n+' dipulihkan ke draf.');return;}
       if(isConflict(response,data)){d.close();await load();return;}
       return response.status===403?'Akun Anda tidak punya izin memulihkan versi.':data?.error??'Pemulihan gagal. Coba lagi.';
     }});

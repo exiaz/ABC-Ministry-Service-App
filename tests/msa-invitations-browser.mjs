@@ -81,6 +81,7 @@ try{
   const button=(scope,name)=>scope.getByRole('button',{name,exact:true});
   const dialog=page.getByRole('dialog');
   const confirm=async label=>{
+    assert.equal(await dialog.locator('[name="reason"]').inputValue()!=='',!/gagal/i.test(label),'ready reason for '+label);
     await dialog.locator('[name="reason"]').fill(reason);
     await dialog.locator('[name="confirm"]').check();
     await button(dialog,label).click();

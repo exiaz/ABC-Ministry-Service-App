@@ -81,7 +81,7 @@ function renderList(counts){
   });
   const summary=`<dl class="ui-card inv-summary" aria-label="Ringkasan undangan">${Object.entries(statuses)
     .map(([key,label])=>`<div><dt>${label}</dt><dd>${esc(counts[key]??0)}</dd></div>`).join('')}</dl>`;
-  content.innerHTML=summary+button('Undang Volunteer','data-invite')+
+  content.innerHTML=(rows.length?summary:'')+button('Undang Volunteer','data-invite')+
     (rows.length?`<ul class="inv-list" aria-label="Daftar undangan">${cards.join('')}</ul>
       <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabel undangan"><table class="inv-table"><thead><tr>
         ${['Volunteer','Kanal',...labels,'Tindakan'].map(label=>`<th scope="col">${label}</th>`).join('')}
@@ -121,8 +121,10 @@ async function loadList(){
   }
 }
 
-const confirmation=()=>`<label class="ui-field"><span class="ui-field__label">Alasan (5–300 karakter)</span>
-  <textarea class="ui-input" name="reason" required minlength="5" maxlength="300" rows="2"></textarea></label>
+// Routine steps start with a ready reason (editable); a failed message still needs a written one.
+const reasons={create:'Undangan pelayanan',open:'Kirim undangan',remind:'Kirim pengingat','mark-sent':'Pesan sudah dikirim',rsvp:'Jawaban dari Volunteer'};
+const confirmation=action=>`<label class="ui-field"><span class="ui-field__label">Alasan (5–300 karakter)</span>
+  <textarea class="ui-input" name="reason" required minlength="5" maxlength="300" rows="2">${reasons[action]??''}</textarea></label>
   <label class="inv-choice"><input type="checkbox" name="confirm" required> Saya mengonfirmasi tindakan ini.</label>`;
 
 function dialogFor(title){
@@ -188,7 +190,7 @@ function act(row,action,label){
     .map(answer=>`<label class="inv-choice"><input type="radio" name="answer" value="${answer}" required> ${statuses[answer]}</label>`).join('')}</fieldset>
     <label class="ui-field"><span class="ui-field__label">Catatan (opsional)</span>
     <textarea class="ui-input" name="note" maxlength="300" rows="2"></textarea></label>`:
-    action==='open'?'<p>Pesan dibuka di perangkat Anda. Anda yang mengirimnya.</p>':'')+confirmation();
+    action==='open'?'<p>Pesan dibuka di perangkat Anda. Anda yang mengirimnya.</p>':'')+confirmation(action);
   submit.textContent=label;
   onSubmit(async(values,reason)=>{
     const body={requestId:crypto.randomUUID(),expectedRevision:row.revision,reason,confirmed:true};
@@ -254,7 +256,7 @@ async function invite(){
       fields.innerHTML=`<div class="inv-previews">${previews.map((preview,i)=>`<section class="ui-card">
         <h3>${esc(selected[i].displayName)} · ${channels[selected[i].channel]}</h3>
         ${preview.subject?`<p><strong>Subjek</strong> ${esc(preview.subject)}</p>`:''}
-        <p class="inv-message">${esc(preview.text)}</p></section>`).join('')}</div>`+confirmation();
+        <p class="inv-message">${esc(preview.text)}</p></section>`).join('')}</div>`+confirmation('create');
       submit.textContent='Buat undangan';
       onSubmit(async(_values,reason)=>{
         const results=[];

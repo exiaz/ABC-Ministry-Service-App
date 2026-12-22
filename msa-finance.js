@@ -74,7 +74,7 @@ function openSheet({title,text='',fields='',label,send}){
       const body=send(values,{requestId,confirmed:true,reason:values.reason});
       if(body.error){err.textContent=body.error;err.hidden=false;return;}
       const {response,data}=await post(body.path,body.value);
-      if(response.ok){saving=false;d.close();toast(label+' berhasil.');await refresh();}
+      if(response.ok){saving=false;d.close();toast('Berhasil disimpan.');await refresh();}
       // Stale revision or status: reload the data so the next attempt starts from the current state.
       else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
       else{err.textContent=failText(response,data);err.hidden=false;}

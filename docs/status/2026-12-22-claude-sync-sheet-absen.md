@@ -21,6 +21,12 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `msa-invitations.js`: tanpa calon, ada tautan ke direktori Volunteer. `msa-access.js`: hasil pencarian digulir ke layar. `msa-import.js`: nomor langkah tidak tampil saat hanya membuka riwayat. `msa-dashboard.js`: pesan kosong menyebut nama sekolah. `admin-devices.js`: tanggal terbaca; ID sesi hanya tampil bila tanggalnya sama.
 - `msa-partners.js`, `msa-stories.js`, `msa-inventory.js`, `msa-volunteers.js`: alasan untuk data baru terisi otomatis dan bisa diubah. Perubahan data lama tetap wajib ditulis.
 
+### Tambahan: rundown, Field, undangan dan peran di HP (sesudah fea32d4)
+- `msa-rundown-field.js`, `ui/msa-rundown-field.css`: butir "Sekarang" dan "Berikutnya" bisa diketuk menuju butirnya; tombol "Bagikan ke grup" di atas; isyarat kosong tidak memakan tempat di layar kecil (tabel lebar dan cetak tetap).
+- `msa-rundown.js`, `ui/msa-rundown.css`: sesudah simpan, "Tinjau & terbitkan" menjadi tombol merah; toast tidak lagi menutupinya; tinjauan menyebut nama butir yang belum disetujui; label "Dilewati" tidak ganda; alasan terbitan pertama terisi.
+- `msa-invitations.js`, `ui/msa-invitations.css`: alasan langkah rutin (buat, buka pesan, tandai dikirim, pengingat, jawaban) terisi dan bisa diubah; "Tandai gagal" tetap wajib ditulis. Ringkasan nol disembunyikan bila belum ada undangan; tombol dialog selalu terlihat.
+- `msa-office.js`, `msa-finance.js`, `msa-inventory.js`: pesan "Ajukan berhasil." → "Berhasil disimpan."
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -28,6 +34,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `#calendar-export-form` kini di dalam `<details id="calendar-export">`. ID baru: `#calendar-rundown`, `#calendar-invitations`, `#ptn-filter`.
 - `#account-device` memuat "Hapus izin lokal perangkat" di dalam `details.account-device-help`.
 - `data-act="change-candidate"` baru; `#vol-cand-q` tidak ada selama akun terpilih. Opsi `#device-visit` memakai tanggal Indonesia, `value` tetap.
+- Baru di Field: `data-jump`, `data-act="to-share"`. `.fld-item` kini `tabindex="-1"`.
 - Test, lama → baru: klik `#account-nav-attendance` setelah associate → tidak perlu, daftar siswa terbuka sendiri (4 file). Ekspor kalender dan filter Mitra/Volunteer → buka `summary` dulu.
 
 ## Kebutuhan integrasi (for the integrator)
@@ -45,7 +52,9 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Sesudah tambahan cek HP: `check` lulus; `npm.cmd test` 477/477; browser `msa-volunteers`, `msa-partners`, `msa-access`, `msa-import`, `msa-stories`, `msa-invitations`, `msa-portal` (auth, owner, pic) lulus; `stage3` `--a2-3`, `--volunteers`, `--invitations`, `--imports`, `--stories`, `--inventory-transfers` lulus.
 - `--inventory-ui` utuh melewati batas 5 menit (dihentikan dua kali di tengah test API). Dijalankan terpisah: bagian Chrome 5/5 lewat salinan sementara runner, test API lulus dalam potongan.
 - HP, tambahan: koreksi absensi sampai selesai ulang; tambah mitra, barang, peran dan cerita; form nota, kas kecil dan cuti; Volunteer dari cari akun sampai pratinjau undangan; perangkat; sisa modul dibuka per layar.
-- Not tested: "Buat undangan" di HP (bisa membuka WhatsApp), halaman Field susunan acara di HP pada putaran tambahan, WebKit, screen reader.
+- HP, putaran kedua (376×715, data fiktif): rundown dari tempelan sel → simpan → terbit → Field, termasuk penanda waktu dengan jam yang disimulasikan dan salin teks; Volunteer → undangan → jawaban "Bersedia"; Staf mengajukan izin → Supervisor menerima; Beranda, Absensi kantor, Keuangan dan Inventaris sebagai Staf.
+- Sesudah putaran kedua: `check` lulus; unit 477/477; `stage3` `--rundown`, `--invitations`, `--finance-ui`, `--workbook` lulus; Chrome inventaris 5/5; browser `msa-invitations` lulus.
+- Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
 - Sheet harus terbuka untuk siapa saja yang punya link, jadi nama tim di dalamnya juga terbaca mereka. Alternatifnya tempel isi sel.
