@@ -15,11 +15,14 @@ function render(state){
     const actions=(state.canVerify?'<button type="button" class="ui-btn ui-btn--secondary" data-admin="verify">Periksa kembali sesi</button>':'')+(wait?'':'<a class="ui-btn ui-btn--secondary" href="/">Beranda MSA / Masuk</a>');
     root.innerHTML=stateHtml(wait?'Memeriksa sesi MSA…':state.message,{alert,actions});return;
   }
+  const codes='#pairing-code-once,[data-activation-code]',hadCode=!!root.querySelector(codes);
   const key=root.contains(document.activeElement)?focusKey(document.activeElement):'';
   // Jadwal pelayanan di antara perangkat dan cadangan: jadwal menentukan cakupan kode aktivasi.
   root.innerHTML=devicePanel.view()+'<h2>Jadwal pelayanan</h2>'+calendarPanel.view()+backupPanel.view();
-  if(navigator.clipboard?.writeText)root.querySelectorAll('#pairing-code-once,[data-activation-code]').forEach(code=>{const b=document.createElement('button');b.type='button';b.className='ui-btn ui-btn--secondary';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
+  if(navigator.clipboard?.writeText)root.querySelectorAll(codes).forEach(code=>{const b=document.createElement('button');b.type='button';b.className='ui-btn ui-btn--secondary';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
   if(key)root.querySelector(key)?.focus();
+  // The code is shown once and sits below the form: bring it into view.
+  if(!hadCode)root.querySelector(codes)?.scrollIntoView({block:'center'});
 }
 const client=createAdminClient(state=>{
   if(state.phase!=='active'){devicePanel?.reset({preserveIntent:state.phase==='checking'});backupPanel?.reset({preserveIntent:state.phase==='checking'});calendarPanel?.reset({preserveIntent:state.phase==='checking'});if(dialog.open)dialog.close();}

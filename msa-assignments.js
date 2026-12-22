@@ -293,7 +293,7 @@ function assignDialog({type,resourceType,resources,resourceId,title,divisions=[]
       +'<p class="ui-field__hint" id="asg-limit">Pilih penerima untuk melihat batas dari server.</p>'
       +'<div class="asg-impact" id="asg-impact" aria-live="polite"><strong>Dampak</strong><p>Pilih penerima untuk melihat dampak dari server.</p></div>'+reasonField(),
     onOpen(){
-      const sync=()=>{const btn=$('asg-submit');btn.disabled=!(pick&&pv&&reasonOk);btn.textContent=pick?'Tugaskan '+pick.displayName:'Tugaskan';};
+      const sync=()=>{const btn=$('asg-submit');btn.disabled=!(pick&&pv&&reasonOk);btn.textContent=!pick?'Tugaskan':pv&&!reasonOk?'Isi alasan dulu':'Tugaskan '+pick.displayName;};
       const body=()=>({uid:pick.uid,type:hasDivision&&$('asg-div').value?'event-division':type,resourceId:currentResource(),...(hasDivision&&$('asg-div').value?{divisionId:$('asg-div').value}:{})});
       async function preview(){
         pv=undefined;sync();if(!pick)return;const mine=++seqPreview,until=$('asg-until');

@@ -130,6 +130,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     const issuance=page.waitForResponse(r=>r.url().endsWith('/api/admin/activation-codes')&&r.request().method()==='POST');
     await page.locator('[data-activation=issue]').click();assert.equal((await issuance).status(),201);await page.waitForSelector('[data-activation-code]');
     const code=await page.locator('[data-activation-code]').textContent();assert.match(code,/^[A-Za-z0-9_-]{22}$/);
+    assert.equal(await page.locator('[data-activation-code]').evaluate(n=>{const r=n.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),true,'the one-time code is scrolled into view');
     const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKey=keys.publicKey.export({type:'spki',format:'der'}).toString('base64url');
     const redemption={code,publicKey},proof={method:'POST',target:'/api/pairing/redeem',body:JSON.stringify(redemption),timestamp:String(Date.now()),nonce:randomBytes(16).toString('base64url')};
     proof.signature=sign('sha256',proofMessage({...proof,token:code}),{key:keys.privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url');
@@ -272,7 +273,8 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     await page.locator('#modul summary').click();assert.equal(await page.locator('#msa-navigation a[href="/msa-core.html"]').isVisible(),true);
     await page.screenshot({path:path.join(screenshots,'module-menu-390.png')});await page.locator('#msa-navigation a[href="/msa-core.html"]').focus();assert.equal(await page.locator('#msa-navigation a[href="/msa-core.html"]').evaluate(n=>n===document.activeElement),true);await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#msa-navigation a[href="/msa-core.html"]').evaluate(n=>getComputedStyle(n).transitionDuration),'0s');await page.emulateMedia({reducedMotion:'no-preference'});await page.locator('#modul summary').click();
     await page.waitForFunction(()=>document.querySelector('#portal-schedule a[href*="event="]'));
-    await page.locator('#portal-schedule a[href*="event="]').first().click();await page.waitForSelector('#calendar-detail:not([hidden])');assert.equal(await page.locator('#calendar-detail h2').textContent(),'Pelayanan PIC Fiktif');assert.equal(await page.locator('#calendar-publish').count(),0);
+    // By ID: before 09:00 WIB today's fixture services are still upcoming and come first.
+    await page.locator('#portal-schedule a[href*="event=fictional-pic-upcoming"]').first().click();await page.waitForSelector('#calendar-detail:not([hidden])');assert.equal(await page.locator('#calendar-detail h2').textContent(),'Pelayanan PIC Fiktif');assert.equal(await page.locator('#calendar-publish').count(),0);
     const catalog=await api('/api/stage9a/organizations');assert.deepEqual(catalog.body.organizations.map(o=>o.id),['fictional-abc-movement']);assert.ok(!catalog.body.organizations[0].permissions.includes('events:publish'));assert.ok(!catalog.body.organizations[0].permissions.includes('events:cancel'));
     for(const route of ['/api/a1/accounts','/api/a2-4c/preflight','/api/stage9a/organizations/fictional-yayasan-abc/options'])assert.equal((await api(route)).status,403);
     const options=await api('/api/stage9a/organizations/fictional-abc-movement/options');

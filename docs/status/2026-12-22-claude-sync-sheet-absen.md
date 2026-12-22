@@ -35,6 +35,13 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `msa-inventory.js`: pinjam dan transfer menampilkan stok di lokasi yang dipilih; penolakan karena orang yang sama menampilkan alasan dari server, bukan "tidak punya izin".
 - `msa-finance.js`, `ui/msa-finance.css`: "Lihat barang dan catatan" di kartu nota, supaya pemeriksa tidak perlu membuka "Ubah".
 
+### Tambahan: perangkat, Akun Admin, Penugasan dan Beranda (sesudah 3079150)
+- `admin-devices.js`: bila hanya ada satu sekolah atau satu tanggal, isinya terpilih sendiri; kelompok tetap dipilih manual.
+- `msa-devices.js`: sesudah kode terbit, layar digulir ke kode yang hanya tampil sekali itu.
+- `admin-activation.js`: `dayText()` baru; tanggal pelayanan di Perangkat, jadwal, backup dan Akun Admin kini berbahasa Indonesia, bukan `2026-12-23`.
+- `msa-assignments.js`: tombol yang belum aktif berbunyi "Isi alasan dulu".
+- `msa-portal.js`: "Belum ada penugasan aktif." → "Belum ada tugas sebagai PIC pelayanan." Teks lama keliru untuk anggota tim (lihat Risks).
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -45,6 +52,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Baru di Field: `data-jump`, `data-act="to-share"`. `.fld-item` kini `tabindex="-1"`.
 - Test, lama → baru: klik `#account-nav-attendance` setelah associate → tidak perlu, daftar siswa terbuka sendiri (4 file). Ekspor kalender dan filter Mitra/Volunteer → buka `summary` dulu.
 - ID baru di tinjauan identitas: `#scope-pick`, `#scope-pick-field`; daftar nama dibaca dari `GET /api/admin/pairing-context` yang sudah ada. Kelas baru `.fin-detail`, `#registration.is-sent`.
+- Perangkat: `#device-school` dan `#device-visit` bisa sudah terisi saat halaman dimuat. `admin-calendar.js`, `admin-backup.js` dan `admin-accounts.js` kini mengimpor `dayText` dari `admin-activation.js`.
+- Test, lama → baru: `tests/msa-portal-browser.mjs` (pic) membuka link jadwal pertama → link `event=fictional-pic-upcoming`. Sebelum pukul 09.00 WIB dua pelayanan fiktif hari ini masih "mendatang" dan tampil lebih dulu, jadi test lama gagal di jam itu.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -66,9 +75,14 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Sesudah tambahan terakhir (23 Des): `check` lulus; `npm.cmd test` 477/477; `stage3` `--a1`, `--a2-2`, `--a2-3`, `--stage9a`, `--stage9b1`, `--stage9b2`, `--finance-ui` lulus; Chrome inventaris 5/5; browser `msa-portal-focus`, `auth-pilot`, `msa-portal` (auth) lulus.
 - `--finance-ui` gagal pada putaran pertama (`403` saat check-in manager di test API 4D-1), lalu lulus saat diulang tanpa perubahan kode. Dugaan, belum dibuktikan: `check()` di `backend/msa-http.mjs` menelan semua error verifikasi akun menjadi "ditolak", jadi gangguan sesaat emulator tampil sebagai `403`.
 - Putaran terakhir dicek di browser pane 376×715, bukan di HP (terkunci): daftar, tinjauan identitas, buat pelayanan sampai terbit, opname sampai pengajuan, pengajuan pinjaman, rincian nota, buku kas, Laporan, Rekap, Dasbor.
+- Sesudah tambahan perangkat dan Penugasan (23 Des): `check` lulus; `npm.cmd test` 478/478; `stage3 --a2-3`, browser `msa-assignments`, `msa-access`, `msa-portal` (auth, owner, pic) dan `msa-portal-focus` lulus. `msa-portal` (auth) gagal sekali di urutan fokus menu Modul (baris 192), lalu lulus dua kali tanpa perubahan kode; penyebabnya belum dibuktikan.
+- Pindaian otomatis di Chrome headless: 40 kombinasi halaman dan peran (Superadmin, Supervisor, Staf) pada lebar 360 dan 768 tanpa overflow horizontal, tombol di bawah 44 px, atau error JavaScript. Hanya tampilan awal tiap halaman, bukan dialognya.
+- Demo inventaris, tiga akun terpisah: pinjaman disetujui orang kedua, lalu dikeluarkan penjaga gudang. Formulir pengembalian dibuka tetapi tidak disimpan. Persetujuan opname oleh orang kedua tidak dicoba di layar.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
+- Belum diperbaiki, backend: "Penugasan aktif" di Beranda hanya memuat PIC pelayanan dari jalur lama (`backend/msa-access.mjs:165-174`). Orang yang ditambahkan lewat menu Penugasan tidak melihat tugasnya di sana.
+- Belum diperbaiki, backend: `labels` di `backend/msa-assignments.mjs:17` tidak punya `rundown:read` dan `rundown:edit`, jadi "Dampak" menampilkan butir kosong dan tidak menyebut izin menyunting susunan acara.
 - Sheet harus terbuka untuk siapa saja yang punya link, jadi nama tim di dalamnya juga terbaca mereka. Alternatifnya tempel isi sel.
 - Bila susunan kolom sheet berubah, impor ditolak dengan pesan. Nama tab MASTER dibaca dari halaman `/htmlview`; bila Google mengubahnya, isi FIELD yang dipakai.
 - Butir yang Approved di sheet dicatat disetujui oleh akun yang menjalankan sync.

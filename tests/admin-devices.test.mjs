@@ -24,6 +24,11 @@ test('Issuance selects exact permitted scope, blocks duplicate clicks and reveal
   f.panel.hideCode();assert.equal(f.panel.view().includes(f.code),false);f.panel.choose('group','g13',true);assert.equal(f.panel.view().includes(f.code),false);
   f.panel.choose('group','g1',true);assert.deepEqual(f.panel.state.groups,['g13']);
 });
+test('The only school and visit are preselected; groups and a real choice of schools stay explicit',async()=>{
+  const f=fixture();await f.panel.load();assert.deepEqual([f.panel.state.school,f.panel.state.visit,f.panel.state.groups],['s1',scope.serviceSessionId,[]]);
+  const g=fixture();g.client.readPairingContext=async()=>({contexts:[context,{...context,schoolId:'s2',schoolName:'Sekolah Fiktif 2',serviceSessionId:'fictional-second'}]});
+  await g.panel.load();assert.deepEqual([g.panel.state.school,g.panel.state.visit],['','']);
+});
 test('Expired/hidden codes cannot reappear, and logout/reset drops delayed issuance results',async()=>{
   const f=fixture();await f.panel.load();f.select();await f.panel.issue();const now=Date.now;
   try{Date.now=()=>now()+300001;f.panel.expireCode();assert.equal(f.panel.view().includes(f.code),false);}finally{Date.now=now;}
