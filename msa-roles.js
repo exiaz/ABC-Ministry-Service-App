@@ -1,4 +1,4 @@
-import {msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaConfirm,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Peran dan izin peran (khusus Superadmin, R10). Daftar, jumlah akun dan izin dipakai apa adanya dari server;
 // menyembunyikan halaman bukan kontrol akses: server memeriksa Superadmin dan kata sandi pada setiap simpan.
@@ -249,14 +249,14 @@ async function route(){
   if(!catalog.length&&!await loadList())return;
   await openRole(decodeURIComponent(match[1]));
 }
-root.addEventListener('click',e=>{
+root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.perm&&!t.disabled)return toggle(t);
   const act=t.dataset.act;
   if(act==='create'){location.hash='#peran/baru';return;}
   if(act==='list'||act==='role')return void route();
   if(act==='reset'){
-    if(!confirm('Urungkan semua perubahan yang belum disimpan?'))return;
+    if(!await msaConfirm('Urungkan perubahan?','Semua perubahan yang belum disimpan akan hilang.','Urungkan'))return;
     const r=detail.role;
     draft={label:r.label,description:r.description??'',status:r.status,permissions:new Set(r.permissions)};
     return renderEditor();
@@ -272,10 +272,17 @@ root.addEventListener('click',e=>{
 });
 // A visible save bar means unsaved changes; a page hidden by an ended session never blocks leaving.
 const unsaved=()=>Boolean(root.querySelector('.rol-savebar')?.getClientRects().length);
-window.addEventListener('hashchange',e=>{
-  if(unsaved()&&!confirm('Tinggalkan halaman ini? Perubahan yang belum disimpan akan hilang.')){
+let asking=false;
+window.addEventListener('hashchange',async e=>{
+  if(unsaved()){
+    // Stay on the editor URL while asking, so a save in flight still matches its role.
     history.pushState(null,'',e.oldURL);
-    return;
+    if(asking)return;
+    asking=true;
+    const leave=await msaConfirm('Tinggalkan halaman ini?','Perubahan yang belum disimpan akan hilang.','Tinggalkan');
+    asking=false;
+    if(!leave)return;
+    history.replaceState(null,'',e.newURL);
   }
   void route();
 });

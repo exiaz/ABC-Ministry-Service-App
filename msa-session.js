@@ -198,17 +198,19 @@ function renderCreate(){
   panel.className='msa-nav-panel';tiles.className='ui-tiles';tiles.append(...actionList.map(a=>menuTile(a,'yellow')));panel.append(tiles);menu.append(summary,panel);nav.append(menu);
   createCleanup=sheetBehavior(menu,true);
 }
-// Konfirmasi Keluar (hanya portal): satu penangkap fase capture untuk semua tombol Keluar halaman (id berakhiran "logout").
-// Mencegah keluar tak sengaja, misalnya ketukan saat gestur kembali di ponsel. Batal, Escape atau ketuk luar = tetap masuk.
-function confirmLogout(){
+// Shared confirmation dialog. Resolves true only for the action button; Batal, Escape and an outside tap resolve false.
+export function msaConfirm(title,text,action){
   return new Promise(resolve=>{
     const d=document.createElement('dialog');d.className='msa-confirm ui-tokens';d.setAttribute('aria-labelledby','msa-confirm-title');
-    d.innerHTML='<h2 id="msa-confirm-title">Keluar dari MSA?</h2><p>Anda perlu masuk lagi untuk melanjutkan.</p><div class="msa-confirm-actions"><button type="button" class="ui-btn ui-btn--gray" value="0">Batal</button><button type="button" class="ui-btn ui-btn--primary" value="1">Keluar</button></div>';
+    d.innerHTML='<h2 id="msa-confirm-title">'+uiEsc(title)+'</h2><p>'+uiEsc(text)+'</p><div class="msa-confirm-actions"><button type="button" class="ui-btn ui-btn--gray" value="0">Batal</button><button type="button" class="ui-btn ui-btn--primary" value="1">'+uiEsc(action)+'</button></div>';
     d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)d.close(b.value);else if(e.target===d)d.close('0');});
     d.addEventListener('close',()=>{d.remove();resolve(d.returnValue==='1');});
     document.body.append(d);d.showModal();d.querySelector('button').focus();
   });
 }
+// Konfirmasi Keluar (hanya portal): satu penangkap fase capture untuk semua tombol Keluar halaman (id berakhiran "logout").
+// Mencegah keluar tak sengaja, misalnya ketukan saat gestur kembali di ponsel. Batal, Escape atau ketuk luar = tetap masuk.
+const confirmLogout=()=>msaConfirm('Keluar dari MSA?','Anda perlu masuk lagi untuk melanjutkan.','Keluar');
 // Back-forward cache memulihkan snapshot lama (mis. layar masuk sebelum login) tanpa menjalankan skrip: muat ulang agar sesi diperiksa lagi.
 if(typeof window!=='undefined')window.addEventListener('pageshow',e=>{if(e.persisted&&isMsaPortal())location.reload();});
 if(typeof document!=='undefined')document.addEventListener('click',e=>{

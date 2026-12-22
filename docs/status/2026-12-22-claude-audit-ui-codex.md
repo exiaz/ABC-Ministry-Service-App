@@ -9,11 +9,12 @@ Audit atas `f48d978`, `eedde03` dan `acd6b95`. Klaim yang diuji ulang terbukti. 
 ## Changes
 - `msa-roles.js`: konfirmasi sebelum meninggalkan draft (tautan, Back, reload); kategori izin kembali ke keadaan semula setelah pencarian dikosongkan; pencarian Peran hanya memakai nama dan badge; error server umum tampil di bawah semua field, bukan di field kata sandi; bar simpan hilang begitu simpan berhasil.
 - `msa-session.js`: sidebar desktop menggulir ke menu halaman aktif saat shell dipasang.
+- `msa-session.js` mengekspor `msaConfirm(title,text,action)` dari dialog Keluar yang sudah ada. Konfirmasi draft dan Urungkan di `msa-roles.js` memakainya sebagai pengganti `confirm()`, yang tombolnya tampil Cancel/OK di HP uji.
 - `msa-intake.css`: aturan `summary` dan `a` halaman Pemulihan akun dibatasi ke `main`, sehingga tombol Kelola tidak lagi 44 px.
 - `tests/msa-roles-browser.mjs`: regression test untuk perubahan Peran dan sidebar.
 
 ## Kontrak yang berubah (mandatory, for other agents)
-none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchange` dan `beforeunload` di halaman Peran meminta konfirmasi jika bar simpan terlihat.
+none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchange` dan `beforeunload` di halaman Peran meminta konfirmasi jika bar simpan terlihat. Test: `dialog` native → `.msa-confirm`, kecuali reload.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -27,11 +28,12 @@ none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchan
 - `msa-portal-browser` per bagian: `auth`, `owner` dan `pic` masing-masing lulus 1/1 pada percobaan pertama.
 - Simpan Peran di Chrome terhadap backend emulator (salinan sementara Mode Uji, sudah dihapus): buat, ubah dan arsip menghasilkan revisi 1–3 dan riwayat yang sesuai; tab kedua dengan revisi lama ditolak dan error tampil di luar field kata sandi.
 - HP BRP_NX1 lewat ADB: keyboard, dialog dan pencarian Kelola diperiksa sebelum perbaikan. Setelah perbaikan, tombol Back dengan draft meminta konfirmasi, draft tetap ada setelah dibatalkan, dan tombol Kelola di Pemulihan akun selebar 80,7 px.
-- Not tested: suite emulator penuh, iOS, screen reader.
+- Setelah dialog diganti: check 362 file, unit 470/470, `msa-roles-browser` 4 kali berturut-turut, fokus portal 2/2 dan `msa-portal-browser` bagian `auth` (termasuk Keluar) lulus. Pemeriksaan HP di atas memakai dialog lama.
+- Not tested: dialog baru di HP (layar terkunci), suite emulator penuh, iOS, screen reader.
 
 ## Risks and open questions
 - Tab Chrome headless crash dua kali saat audit panjang, tidak terulang pada tiga percobaan terpisah. Penyebab belum pasti.
-- Konfirmasi draft dan Urungkan memakai `confirm()` bawaan. Di HP uji tombolnya berbahasa Inggris (Cancel/OK), tidak sesuai aturan teks UI Indonesia.
+- Konfirmasi reload atau menutup tab tetap memakai dialog browser; teksnya tidak bisa diatur aplikasi.
 
 ## Serah terima
 - Task author and turn status: Claude, selesai.
