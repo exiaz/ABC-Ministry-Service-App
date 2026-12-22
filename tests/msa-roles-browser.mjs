@@ -18,7 +18,8 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     page.setDefaultTimeout(6000);
     const href='/msa-roles.html',roles=['custom','builtin'].map((id,i)=>({id,label:i?'Bawaan uji':'Tim uji',builtIn:!!i,editable:!i,status:'active',memberCount:1,permissionCount:1,permissions:['read'],description:''}));
     const catalog=['read','edit','system'].map((code,i)=>({code,name:['Baca','Ubah','Sistem'][i],hint:'Izin uji',category:'Inventaris',selectable:i<2}));
-    await page.route('**/api/portal/session',r=>r.fulfill({json:{username:'fictional',role:'superadmin',modules:[{href,label:'Peran'}]}}));
+    const modules=[{href,label:'Peran'},...['core','finance','reports','stories','users','inventory'].map(name=>({href:'/msa-'+name+'.html',label:name}))];
+    await page.route('**/api/portal/session',r=>r.fulfill({json:{username:'fictional',role:'superadmin',modules}}));
     await page.route('**/api/portal/roles',r=>r.fulfill({json:{roles,catalog}}));
     await page.route('**/api/portal/roles/*',r=>r.fulfill({json:{role:roles.find(x=>r.request().url().endsWith('/'+x.id)),memberCount:1,history:[]}}));
     await page.goto('http://127.0.0.1:'+server.address().port+href);
@@ -35,7 +36,31 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     assert.deepEqual(await page.locator('[data-perm]:visible').evaluateAll(es=>es.map(e=>e.dataset.perm)),['edit']);
     await page.locator('[data-act=save]').click();
     assert.match(await page.locator('.rol-review').innerText(),/Tambahkan izin: Ubah/);
+    const reachable=selector=>page.locator(selector).evaluateAll(nodes=>nodes.length>0&&nodes.every(el=>{
+      const r=el.getBoundingClientRect();
+      return r.top>=0&&r.bottom<=innerHeight+1&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'rol-dt');
+    await page.setViewportSize({width:740,height:320});
+    assert(await reachable('.rol-dialog button'));
+    await page.locator('.rol-dialog [type=submit]').click();
+    assert(await reachable('#rol-reason'));
+    assert(await reachable('.rol-err'));
     await page.locator('[data-close]').click();
+    await page.locator('#modul>summary').click();
+    await page.locator('#modul input').fill('Peran');
+    assert(await reachable('#modul a[href="/msa-roles.html"]'));
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({width:360,height:740});
+    await page.locator('.rol-profile summary').click();
+    await page.locator('#rol-label').fill('');
+    await page.locator('[data-act=save]').click();
+    await page.setViewportSize({width:360,height:366});
+    await page.waitForFunction(()=>document.querySelector('#rol-label-error').getBoundingClientRect().bottom<=document.querySelector('.rol-savebar').getBoundingClientRect().top);
+    assert(await reachable('#rol-label'));
+    assert(await reachable('.rol-savebar button'));
+    assert(await reachable('#modul>summary,#msa-account>summary'));
+    await page.setViewportSize({width:360,height:740});
     page.once('dialog',d=>d.accept());
     await page.locator('[data-act=reset]').click();
     assert.equal(await page.locator('.rol-savebar').isVisible(),false);
@@ -47,6 +72,18 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     assert.equal(await page.locator('[data-perm=read]').isDisabled(),true);
     assert.equal(await page.locator('[data-act=save]').count(),0);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.setViewportSize({width:1365,height:740});
+    await page.evaluate(async()=>{
+      const {setMsaActions}=await import('/msa-session.js');
+      setMsaActions(['Buat pelayanan','Ajukan nota','Absensi kantor','Catat barang','Pinjam barang'].map((label,i)=>({label,href:'/test-'+i})));
+    });
+    await page.locator('#msa-create').click();
+    assert(await reachable('.msa-nav-create a'));
+    await page.setViewportSize({width:1365,height:320});
+    assert(await reachable('.msa-nav-primary>a,#msa-create,#msa-account>summary'));
+    for(const link of await page.locator('.msa-nav-create a').all())await link.click({trial:true});
+    await page.keyboard.press('Escape');
+    assert(await reachable('#msa-create'));
   }finally{
     await browser?.close();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
     for(const key of Object.keys(process.env))if(!(key in prior))delete process.env[key];

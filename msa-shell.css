@@ -102,7 +102,7 @@ body[data-msa-portal].msa-shell-active.msa-portal main.intake{max-width:1200px}
 }
 @media screen and (max-width:1100px){
   html:has(body[data-msa-portal].msa-shell-active){scroll-padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
-  html:has(.msa-shell-active :is(.rol-savebar,.rdn-savebar)){scroll-padding-bottom:calc(232px + env(safe-area-inset-bottom,0px))}
+  html:has(.msa-shell-active :is(.rol-savebar,.rdn-savebar):not([hidden])){scroll-padding-bottom:calc(232px + env(safe-area-inset-bottom,0px))}
   body.msa-shell-active:has(#msa-navigation)::before{content:"";position:fixed;inset:auto 0 0;height:calc(var(--nav-height) + 24px + var(--safe-bottom));background:var(--surface-100);z-index:18}
 }
 
@@ -176,15 +176,21 @@ body.msa-shell-active>main>p:has(>a.btn[href="/"]:only-child){display:none}
   body[data-msa-portal].msa-shell-active{padding-left:272px;padding-top:0;padding-bottom:0}
   #msa-navigation.ui-nav{overflow-y:auto}
   #msa-navigation nav{display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;gap:var(--space-1);padding:6px;margin:-6px}
+  @media(max-height:500px){
+    #msa-navigation .msa-shell-brand{display:none}
+    #msa-navigation.ui-nav{padding-block:var(--space-2)}
+  }
   #msa-navigation .msa-nav-primary{display:contents}
   #msa-navigation .msa-nav-primary>:nth-child(n),#msa-navigation .msa-nav-menu{order:0}
   #msa-account{flex:none}
-  /* Aksi utama: kapsul hitam di dasar sidebar, ikon plus di lingkaran kuning. Dengan 2+ aksi kapsul membuka lembar di atasnya. */
+  /* Keep the action picker outside the scrolling sidebar on desktop. */
   #msa-navigation :is(a#msa-create,.msa-nav-create){order:99;margin-top:auto;flex:none}
-  #msa-navigation .msa-nav-create{position:relative}
+  #msa-navigation .msa-nav-create .msa-nav-panel{position:fixed;left:calc(var(--sidebar-width) + var(--space-2));right:auto;bottom:var(--space-4);margin:0;width:280px;max-height:calc(100dvh - 32px)}
+  #msa-navigation .msa-nav-create .ui-tiles{grid-template-columns:minmax(0,1fr)}
+  #msa-navigation .msa-nav-create .ui-tile{padding-inline:var(--space-2);border-radius:18px}
   #msa-navigation #msa-create{flex-direction:row-reverse;justify-content:space-between;padding:0 var(--space-2) 0 var(--space-5);background:var(--ink);color:var(--surface-100);font:var(--type-button)}
   #msa-navigation #msa-create .ui-nav__icon{width:40px;height:40px;border-radius:var(--radius-round);background:var(--accent-yellow);color:var(--ink)}
-  #msa-navigation .msa-nav-menu{flex:none}
+  #msa-navigation .msa-nav-menu{flex:1;min-height:0;overflow-y:auto}
   #msa-navigation .msa-nav-menu summary{display:none}
   /* Kelola di sidebar: daftar tetap terbuka, ubin menjadi baris. */
   #msa-navigation .msa-nav-menu .msa-nav-panel{position:static;max-height:none;overflow:visible;margin:0;padding:0;background:none;box-shadow:none;border-radius:0}
@@ -344,6 +350,13 @@ dialog.msa-confirm h2{margin:0 0 var(--space-2);font:var(--type-title)}
 dialog.msa-confirm p{margin:0 0 var(--space-5);color:var(--ink-muted);font:var(--type-body)}
 dialog.msa-confirm .msa-confirm-actions{display:flex;gap:var(--space-2)}
 dialog.msa-confirm .msa-confirm-actions .ui-btn{flex:1}
+@media screen and (max-width:1100px) and (max-height:500px){
+  #msa-navigation .msa-nav-menu .msa-nav-panel{scroll-padding-top:68px}
+  #msa-navigation .msa-sheet-head{flex-wrap:nowrap;padding-block:var(--space-2)}
+  #msa-navigation .msa-sheet-head input{order:-1;flex:1}
+  #msa-navigation .msa-sheet-head:has(input) h2{position:absolute;clip-path:inset(50%)}
+  #msa-account .msa-account-panel{max-height:calc(100dvh - 116px - var(--safe-bottom));overflow-y:auto}
+}
 @media print{
   #msa-navigation,#msa-org,#msa-pilot-banner,#msa-skip{display:none!important}
   body[data-msa-portal].msa-shell-active{padding:0!important;background:#fff!important}

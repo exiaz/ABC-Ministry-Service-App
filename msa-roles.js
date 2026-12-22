@@ -92,7 +92,7 @@ function renderEditor(){
   const sub=locked?(r.builtIn?'Peran bawaan · hanya bisa dilihat':'Peran migrasi · hanya bisa dilihat'):people(detail.memberCount,detail.memberCountCapped)+' memegang peran ini';
   root.innerHTML=head(title,sub,'#')
     +(locked?'<p class="rol-note">'+uiIcon('lock')+'Izin peran ini dilindungi sistem dan tidak bisa diubah di sini.</p>'
-      :'<details class="rol-profile"'+(detail.isNew?' open':'')+'><summary>Nama dan deskripsi'+uiIcon('chevron-down')+'</summary><div class="rol-fields"><div class="ui-field"><label class="ui-field__label" for="rol-label">Nama peran</label><input id="rol-label" class="ui-input" maxlength="60" autocomplete="off" required value="'+uiEsc(draft.label)+'"></div>'
+      :'<details class="rol-profile"'+(detail.isNew?' open':'')+'><summary>Nama dan deskripsi'+uiIcon('chevron-down')+'</summary><div class="rol-fields"><div class="ui-field"><label class="ui-field__label" for="rol-label">Nama peran</label><input id="rol-label" aria-describedby="rol-label-error" class="ui-input" maxlength="60" autocomplete="off" required value="'+uiEsc(draft.label)+'"><p id="rol-label-error" class="ui-field__error" role="alert" hidden>Isi nama peran dulu.</p></div>'
       +'<div class="ui-field"><label class="ui-field__label" for="rol-desc">Deskripsi <span class="rol-optional">(opsional)</span></label><input id="rol-desc" class="ui-input" maxlength="160" autocomplete="off" value="'+uiEsc(draft.description)+'"></div></div>'
       +'<p class="rol-note">'+uiIcon('info')+'Peran khusus berlaku di tingkat organisasi. Izin sistem, platform dan perangkat tidak tersedia untuk peran khusus.</p></details>')
     +'<div class="rol-heading"><h2>Izin</h2><span id="rol-count"></span></div>'
@@ -102,7 +102,14 @@ function renderEditor(){
     +(!locked&&!detail.isNew?'<div class="rol-archive"><button type="button" class="ui-btn ui-btn--gray" data-act="status">'+(draft.status==='active'?'Arsipkan peran':'Aktifkan kembali peran')+'</button><p class="ui-field__hint">'+statusHint()+'</p></div>':'')
     +(detail.history?.length?'<h2 class="ui-group-label rol-group">Riwayat</h2><ol class="ui-timeline rol-history">'+detail.history.map((h,i)=>'<li class="ui-timeline__item'+(i===0?' ui-timeline__item--current':'')+'"><span class="ui-timeline__title">Revisi '+h.revision+' · '+uiEsc(h.actorName)+'</span><span class="ui-timeline__meta">'+date(h.at)+' · +'+h.added.length+' / −'+h.removed.length+' izin'+(h.status==='archived'?' · diarsipkan':'')+'</span><span class="ui-timeline__meta">'+uiEsc(h.reason)+'</span></li>').join('')+'</ol>':'')
     +(locked?'':'<div class="ui-savebar rol-savebar" hidden><p class="rol-sum" id="rol-sum" aria-live="polite">'+summaryText()+'</p><button type="button" class="ui-btn ui-btn--gray" data-act="reset">Urungkan</button><button type="button" class="ui-btn ui-btn--primary" data-act="save">Simpan</button></div>');
-  $('rol-label')?.addEventListener('input',e=>{draft.label=e.target.value;updateBar();});
+  $('rol-label')?.addEventListener('input',e=>{
+    draft.label=e.target.value;
+    if(draft.label.trim()){
+      e.target.removeAttribute('aria-invalid');
+      $('rol-label-error').hidden=true;
+    }
+    updateBar();
+  });
   $('rol-desc')?.addEventListener('input',e=>{draft.description=e.target.value;updateBar();});
   $('rol-search')?.addEventListener('input',()=>filterPermissions(true));
   $('rol-filter')?.addEventListener('change',()=>filterPermissions(true));
@@ -110,9 +117,26 @@ function renderEditor(){
   if(!locked)updateBar();
   $('rol-h1').focus();
 }
+function revealField(){
+  const input=document.activeElement;
+  if(input.closest('.rol-dialog')){
+    input.closest('.ui-field')?.scrollIntoView({block:'nearest'});
+    return;
+  }
+  if(!root.contains(input)||!input.matches('input,select'))return;
+  const field=input.closest('.ui-field')??input;
+  const bar=root.querySelector('.rol-savebar:not([hidden])')??$('msa-navigation');
+  if(bar&&field.getBoundingClientRect().bottom>bar.getBoundingClientRect().top&&matchMedia('(max-width:1100px)').matches){
+    field.scrollIntoView({block:'nearest'});
+  }
+}
+window.addEventListener('resize',revealField);
+root.addEventListener('focusin',revealField);
 function updateBar(){
+  const bar=$('rol-sum').parentElement,wasHidden=bar.hidden;
   $('rol-sum').innerHTML=summaryText();
-  $('rol-sum').parentElement.hidden=!changes().total;
+  bar.hidden=!changes().total;
+  if(wasHidden&&!bar.hidden)revealField();
 }
 function filterPermissions(expand){
   const query=$('rol-search')?.value.trim().toLowerCase()??'',filter=$('rol-filter')?.value;
@@ -149,7 +173,13 @@ function openSave(){
   const c=changes(),label=draft.label.trim();
   // Freeze the target and the payload now: a later hash change must not redirect this save.
   const target={id:detail.role.id,revision:detail.role.revision},payload={label,description:draft.description.trim(),permissions:[...draft.permissions],status:draft.status};
-  if(!label){root.querySelector('.rol-profile').open=true;toast('Isi nama peran dulu.');$('rol-label')?.focus();return;}
+  if(!label){
+    root.querySelector('.rol-profile').open=true;
+    $('rol-label-error').hidden=false;
+    $('rol-label').setAttribute('aria-invalid','true');
+    $('rol-label').focus();
+    return;
+  }
   if(!c.total){toast('Belum ada perubahan untuk disimpan.');return;}
   const impact=detail.isNew?'Peran baru belum dipegang akun mana pun.':'Berlaku langsung untuk '+people(detail.memberCount,detail.memberCountCapped)+' yang memegang peran ini.';
   const labels={label:'Nama peran',description:'Deskripsi',status:draft.status==='archived'?'Arsipkan peran':'Aktifkan kembali peran'};
@@ -157,20 +187,28 @@ function openSave(){
   const delegation=c.perms.includes('assignments:manage')?'<p class="rol-text">Penugasan yang diberikan pemegang peran ini bisa ikut berhenti atau berlaku lagi, karena izin Kelola penugasan berubah.</p>':'';
   const opener=document.activeElement;
   const d=document.createElement('dialog');d.className='rol-dialog';d.setAttribute('aria-labelledby','rol-dt');
-  d.innerHTML='<form class="rol-form" novalidate><h2 id="rol-dt" tabindex="-1">Simpan peran '+uiEsc(label)+'?</h2><p class="rol-text">'+uiEsc(impact)+'</p>'+delegation
+  d.innerHTML='<form class="rol-form" novalidate><div class="rol-form-body"><h2 id="rol-dt" tabindex="-1" autofocus>Simpan peran '+uiEsc(label)+'?</h2><p class="rol-text">'+uiEsc(impact)+'</p>'+delegation
     +'<ul class="rol-review">'+review.map(line=>'<li>'+uiEsc(line)+'</li>').join('')+'</ul>'
     +field('Alasan perubahan','rol-reason','<textarea id="rol-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="rol-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di riwayat peran.')
     +field('Kata sandi Anda','rol-password','<input id="rol-password" name="password" type="password" class="ui-input" required maxlength="128" autocomplete="current-password" aria-describedby="rol-password-hint">','Ketik ulang kata sandi untuk mengonfirmasi perubahan izin.')
-    +'<p class="ui-field__error rol-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">Simpan perubahan</button></div></form>';
+    +'<p class="ui-field__error rol-err" role="alert" hidden></p></div><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">Simpan perubahan</button></div></form>';
+  d.addEventListener('input',e=>{
+    const error=e.target.closest('.ui-field')?.querySelector('.rol-err');
+    if(error)error.hidden=true;
+  });
   d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
   const from=location.hash,leave=()=>d.close();window.addEventListener('hashchange',leave);
   d.addEventListener('close',()=>{window.removeEventListener('hashchange',leave);d.remove();if(opener?.isConnected)opener.focus();});
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.currentTarget,err=f.querySelector('.rol-err'),button=f.querySelector('[type=submit]'),pw=$('rol-password'),reason=$('rol-reason').value.trim();
-    const show=text=>{err.textContent=text;err.hidden=false;};
+    const show=(text,input=pw)=>{
+      input.after(err);
+      err.textContent=text;err.hidden=false;
+      input.closest('.ui-field').scrollIntoView({block:'nearest'});
+    };
     err.hidden=true;
-    if(reason.length<5){show('Tulis alasan minimal 5 huruf.');$('rol-reason').focus();return;}
+    if(reason.length<5){show('Tulis alasan minimal 5 huruf.',$('rol-reason'));$('rol-reason').focus();return;}
     if(!pw.value){show('Ketik kata sandi Anda.');pw.focus();return;}
     button.disabled=true;
     const body={...payload,expectedRevision:target.revision,reason,password:pw.value};
@@ -193,7 +231,7 @@ function openSave(){
     }catch{show('Server tidak menjawab. Tidak ada yang berubah.');}
     finally{body.password='';button.disabled=false;}
   });
-  document.body.append(d);d.showModal();$('rol-reason').focus();
+  document.body.append(d);d.showModal();
 }
 
 async function route(){

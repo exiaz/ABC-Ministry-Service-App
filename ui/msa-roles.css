@@ -32,7 +32,7 @@ body.msa-roles .rol-review{padding:var(--space-3) var(--space-3) var(--space-3) 
   body.msa-roles .rol-savebar .ui-btn{padding-inline:var(--space-2);font-size:14px;min-height:var(--control)}
   body.msa-roles .rol-savebar .rol-sum strong{font:var(--type-caption);font-weight:800}
   body.msa-roles .rol-savebar .rol-sum{padding-left:var(--space-2);font:var(--type-label)}
-  body.msa-roles dialog.rol-dialog{width:100%;max-width:100%;padding:var(--space-4);border-radius:24px 24px 0 0}
+  body.msa-roles dialog.rol-dialog{width:100%;max-width:100%;border-radius:24px 24px 0 0}
 }
 body.msa-roles .rol-note{display:flex;gap:var(--space-2);align-items:flex-start;margin:0 0 var(--space-4);color:var(--ink-muted);font:var(--type-caption)}
 body.msa-roles .rol-note .ui-icon{flex:0 0 auto;width:18px;height:18px}
@@ -60,6 +60,7 @@ body.msa-roles .rol-badge--ink{border-color:var(--ink);background:var(--ink);col
 }
 
 /* Editor izin: baris penuh adalah sakelar (target sentuh besar); keadaan juga tertulis, bukan hanya warna. */
+body.msa-roles .rol-fields .ui-field{scroll-margin-block:var(--space-3)}
 body.msa-roles .rol-fields{display:grid;gap:var(--space-3);margin-bottom:var(--space-4)}
 body.msa-roles .rol-group{margin:var(--space-5) 0 var(--space-2)}
 /* Beats the generic body.ui-admin button rules in msa-admin.css (specificity 0,5,2). */
@@ -93,12 +94,17 @@ body.msa-roles .rol-sum strong{display:block;font:var(--type-row);color:var(--in
 @media (min-width:1101px){body.msa-roles .rol-savebar{bottom:var(--space-3)}}
 
 /* Lembar simpan */
-.rol-dialog .rol-form{display:grid;gap:var(--space-3)}
+body.msa-roles dialog.rol-dialog{padding:0;overflow:hidden}
+.rol-dialog .rol-form{display:grid;grid-template-rows:minmax(0,1fr) auto;max-height:calc(100dvh - 32px)}
+.rol-dialog .rol-form-body{display:grid;gap:var(--space-3);padding:var(--space-4);overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:var(--space-3)}
+.rol-dialog .ui-sheet__actions{margin:0;padding:var(--space-3) var(--space-4) calc(var(--space-3) + var(--safe-bottom));border-top:1px solid var(--line)}
+.rol-dialog .ui-sheet__actions .ui-btn{min-height:var(--control);padding-inline:var(--space-2);font-size:14px}
+.rol-dialog #rol-dt:focus{outline:none;box-shadow:none}
 .rol-dialog h2{margin:0}
 .rol-dialog .rol-text{margin:0}
 .rol-dialog .rol-err{margin:0}
 @media (max-width:899px){
-  dialog.rol-dialog{width:100%;max-width:560px;max-height:90dvh;margin:auto auto 0;padding:var(--space-5) var(--space-5) calc(var(--space-5) + var(--safe-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0}
+  body.msa-roles dialog.rol-dialog{margin:auto auto 0;border-radius:24px 24px 0 0}
 }
 .rol-toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-clearance) + var(--safe-bottom) + var(--space-3));z-index:40;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--ink);color:var(--surface-100);font:var(--type-caption);box-shadow:var(--shadow-float)}
 @media (min-width:1101px){.rol-toast{left:auto;right:var(--space-5);bottom:var(--space-5);max-width:420px}}
