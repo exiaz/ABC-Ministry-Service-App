@@ -98,7 +98,14 @@ body:not([data-msa-portal]) #event-pending{display:none}
 .msa-events #calendar-publish{margin-bottom:var(--space-2)}
 .msa-events #calendar-export-form{margin-top:var(--space-3);padding:var(--space-4);border-radius:var(--radius-lg);background:var(--surface-200)}
 .msa-events #calendar-export-form .ui-btn{margin:var(--space-3) var(--space-2) 0 0}
-.msa-events #calendar-export-title{font:var(--type-title);margin:var(--space-5) 0 var(--space-2)}
+.msa-events #calendar-export{margin-top:var(--space-4)}
+.msa-events #calendar-export summary{display:flex;align-items:center;min-height:48px;cursor:pointer}
+.msa-events #calendar-export summary::after{content:"";flex:none;width:8px;height:8px;margin-left:var(--space-3);border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.msa-events #calendar-export[open] summary::after{transform:rotate(-135deg)}
+.msa-events #calendar-export-title{font:var(--type-title);margin:0}
+.msa-events .calendar-next:not(:empty){margin-top:var(--space-5)}
+.msa-events .calendar-next h3{margin:0 0 var(--space-1);font:var(--type-title)}
+.msa-events .calendar-next .ui-btn{margin:var(--space-2) var(--space-2) 0 0}
 .msa-events .calendar-back{margin-left:calc(var(--space-3) * -1)}
 .msa-events #event-detail details{margin-top:var(--space-3)}
 @media(min-width:900px){

@@ -171,19 +171,20 @@ async function detail(id,edit=false){
   void rundownCard(e);
   void invitationsCard(e);
 }
+const eventBase=e=>'/api/stage9a/organizations/'+encodeURIComponent(e.organizationId);
 // Invitations card (2E-UI): shown only when the server answers 200 (actor holds invitations:send on this event).
-async function invitationsCard(e){
-  let r;try{r=await msaFetch(base()+'/events/'+e.id+'/invitations',{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});}catch{return;}
-  const box=$('event-invitations');if(!box||box.dataset.id!==e.id||!r.ok)return;
+async function invitationsCard(e,boxId='event-invitations'){
+  let r;try{r=await msaFetch(eventBase(e)+'/events/'+e.id+'/invitations',{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});}catch{return;}
+  const box=$(boxId);if(!box||box.dataset.id!==e.id||!r.ok)return;
   const d=await r.json().catch(()=>null);if(!d)return;
   const q=`?org=${encodeURIComponent(e.organizationId)}&event=${encodeURIComponent(e.id)}`;
   box.innerHTML='<h3>Undangan Volunteer</h3><p>'+(d.invitations.length?d.invitations.length+' undangan':'Belum ada undangan')+'</p><a class="ui-btn ui-btn--secondary" href="/msa-invitations.html'+q+'">Kelola undangan</a>';
 }
 // Kartu susunan acara (2F-3): 200 = editor dengan draf, 404 = editor tanpa draf, selain itu kartu tidak ditampilkan (server yang memutuskan akses).
-async function rundownCard(e){
-  const get=path=>msaFetch(base()+'/events/'+e.id+'/rundown'+path,{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
+async function rundownCard(e,boxId='event-rundown'){
+  const get=path=>msaFetch(eventBase(e)+'/events/'+e.id+'/rundown'+path,{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
   let r;try{r=await get('');}catch{return;}
-  const box=$('event-rundown');if(!box||box.dataset.id!==e.id||e.status==='cancelled'&&r.status===404)return;
+  const box=$(boxId);if(!box||box.dataset.id!==e.id||e.status==='cancelled'&&r.status===404)return;
   const q=`?org=${encodeURIComponent(e.organizationId)}&event=${encodeURIComponent(e.id)}`,link=(label,cls)=>`<a class="ui-btn ${cls}" href="/msa-rundown.html${q}">${label}</a>`;
   // Field (2F-4): hanya versi terbit; "Bagikan" membuka bagian berbagi di halaman Field.
   const field=n=>`<a class="ui-btn ui-btn--secondary" href="/msa-rundown-field.html${q}">Buka Field versi ${n}</a><a class="ui-btn ui-btn--tertiary" href="/msa-rundown-field.html${q}#bagikan">Bagikan Field ke grup</a>`;
@@ -242,7 +243,7 @@ async function showCalendar(){setView('calendar-show');clearDashboard();closeFor
 async function calendarDetail(organizationId,eventId,source){
   setView('calendar-show');
   $('calendar-detail').hidden=true;$('calendar-detail').replaceChildren();calendarCurrent=undefined;note('Memuat detail pelayanan…');const r=await calendarData(calendarPath(organizationId,eventId)),e=r.event;calendarCurrent=r;
-  $('calendar-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(e.organizationName)}</dd><dt>Program</dt><dd>${esc(e.programName??'Tanpa program')}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd id="calendar-pic">${esc(picDetail(e.picLabel))}</dd></dl>${e.status==='cancelled'?'<p>Alasan pembatalan: '+esc(e.cancellationReason)+'</p>':''}<p>ID pelayanan: ${esc(e.id)}</p>${r.capabilities.publish?'<button class="ui-btn ui-btn--primary ui-btn--lg" id="calendar-publish">Terbitkan pelayanan</button>':''}${r.capabilities.edit?'<button id="calendar-edit" class="ui-btn ui-btn--secondary">Sunting pelayanan</button>':''}${r.capabilities.cancel?'<button id="calendar-cancel" class="ui-btn ui-btn--secondary">Batalkan pelayanan</button>':''}`;
+  $('calendar-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(e.organizationName)}</dd><dt>Program</dt><dd>${esc(e.programName??'Tanpa program')}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd id="calendar-pic">${esc(picDetail(e.picLabel))}</dd></dl>${e.status==='cancelled'?'<p>Alasan pembatalan: '+esc(e.cancellationReason)+'</p>':''}${r.capabilities.publish?'<button class="ui-btn ui-btn--primary ui-btn--lg" id="calendar-publish">Terbitkan pelayanan</button>':''}${r.capabilities.edit?'<button id="calendar-edit" class="ui-btn ui-btn--secondary">Sunting pelayanan</button>':''}${r.capabilities.cancel?'<button id="calendar-cancel" class="ui-btn ui-btn--secondary">Batalkan pelayanan</button>':''}<section id="calendar-rundown" class="calendar-next" data-id="${esc(e.id)}" aria-label="Susunan acara"></section><section id="calendar-invitations" class="calendar-next" data-id="${esc(e.id)}" aria-label="Undangan Volunteer"></section>`;
   if(organizations.some(o=>o.id===organizationId)&&e.picMembershipId){
     const target=$('calendar-pic');
     void soft('/api/stage9a/organizations/'+encodeURIComponent(organizationId)+'/options').then(data=>{
@@ -262,9 +263,12 @@ async function calendarDetail(organizationId,eventId,source){
   };
   $('calendar-detail').hidden=false;$('calendar-detail').focus();note('');
   if(e.status==='published'){
-    $('calendar-detail').insertAdjacentHTML('beforeend','<section aria-labelledby="calendar-export-title"><h3 id="calendar-export-title">Tambahkan ke kalender</h3><p>Salinan manual ini tidak otomatis mengikuti perubahan atau pembatalan di MSA. Periksa MSA untuk jadwal terbaru.</p><form id="calendar-export-form"><label for="calendar-export-duration">Durasi untuk salinan kalender (menit)</label><input class="ui-input" id="calendar-export-duration" type="number" inputmode="numeric" required min="1" step="1" aria-describedby="calendar-export-help"><p id="calendar-export-help">Isi durasi yang sudah Anda pastikan. Waktu selesai dihitung dari durasi ini; tidak ada durasi bawaan dan event MSA tidak diubah. Nama dan tempat memakai data pelayanan terbit, tanpa kontak penanggung jawab atau catatan internal.</p><button class="ui-btn ui-btn--tertiary" type="submit" name="format" value="google">Tambahkan ke Google Calendar</button><button class="ui-btn ui-btn--secondary" type="submit" name="format" value="ics">Unduh .ics</button><p id="calendar-export-result" role="status" aria-live="polite"></p></form></section>');
+    $('calendar-detail').insertAdjacentHTML('beforeend','<details id="calendar-export"><summary><h3 id="calendar-export-title">Tambahkan ke kalender</h3></summary><p>Salinan manual ini tidak otomatis mengikuti perubahan atau pembatalan di MSA. Periksa MSA untuk jadwal terbaru.</p><form id="calendar-export-form"><label for="calendar-export-duration">Durasi untuk salinan kalender (menit)</label><input class="ui-input" id="calendar-export-duration" type="number" inputmode="numeric" required min="1" step="1" aria-describedby="calendar-export-help"><p id="calendar-export-help">Isi durasi yang sudah Anda pastikan. Waktu selesai dihitung dari durasi ini; tidak ada durasi bawaan dan event MSA tidak diubah. Nama dan tempat memakai data pelayanan terbit, tanpa kontak penanggung jawab atau catatan internal.</p><button class="ui-btn ui-btn--tertiary" type="submit" name="format" value="google">Tambahkan ke Google Calendar</button><button class="ui-btn ui-btn--secondary" type="submit" name="format" value="ics">Unduh .ics</button><p id="calendar-export-result" role="status" aria-live="polite"></p></form></details>');
     $('calendar-export-form').onsubmit=exportCalendar;
   }
+  $('calendar-detail').insertAdjacentHTML('beforeend','<p>ID pelayanan: '+esc(e.id)+'</p>');
+  // The same next steps as in Kelola pelayanan; each card shows itself only when the server allows it.
+  void rundownCard(e,'calendar-rundown');void invitationsCard(e,'calendar-invitations');
   if($('calendar-publish'))$('calendar-publish').onclick=()=>confirmLifecycle('publish');if($('calendar-cancel'))$('calendar-cancel').onclick=()=>confirmLifecycle('cancel');
   if($('calendar-edit'))$('calendar-edit').onclick=()=>void action(async()=>{$('calendar-workspace').hidden=true;$('event-org').value=e.organizationId;await openOrganization();await detail(e.id,true);});
 }

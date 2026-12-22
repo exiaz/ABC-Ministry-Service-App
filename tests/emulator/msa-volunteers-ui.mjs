@@ -71,6 +71,7 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     await noOverflow(page,'Relawan list');
 
     // Filter to inactive -> empty state, then reset to all.
+    await page.locator('.ptn-filter summary').click();
     await page.getByLabel('Status',{exact:true}).selectOption('inactive');
     await page.getByRole('button',{name:'Terapkan filter',exact:true}).click();
     await page.getByText('Tidak ada Volunteer yang cocok dengan filter.').waitFor();

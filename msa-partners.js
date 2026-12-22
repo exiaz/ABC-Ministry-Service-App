@@ -121,7 +121,7 @@ function showList(){
   root.removeAttribute('aria-busy');
   root.innerHTML=head('Mitra','Direktori mitra pelayanan','/')+'<div id="ptn-hero"></div>'
     +'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="add">'+uiIcon('plus')+'Tambah mitra</button>'
-    +'<div class="ui-field" role="search"><label class="ui-field__label" for="ptn-q">Cari mitra</label><span class="ui-search">'+uiIcon('search')+'<input id="ptn-q" class="ui-input" type="search" autocomplete="off" maxlength="120" placeholder="Nama mitra" value="'+uiEsc(filters.q)+'"></span></div><div id="ptn-chips"></div></div><div id="ptn-list" aria-live="polite"></div>';
+    +'<div class="ui-field" role="search"><label class="ui-field__label" for="ptn-q">Cari mitra</label><span class="ui-search">'+uiIcon('search')+'<input id="ptn-q" class="ui-input" type="search" autocomplete="off" maxlength="120" placeholder="Nama mitra" value="'+uiEsc(filters.q)+'"></span></div><details id="ptn-filter" class="ptn-filter"'+(matchMedia('(min-width:768px)').matches||filtered()?' open':'')+'><summary>Filter<span id="ptn-filter-n"></span></summary><div id="ptn-chips"></div></details></div><div id="ptn-list" aria-live="polite"></div>';
   $('ptn-q').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{filters.q=$('ptn-q').value.trim();void loadList();},350);});
   renderChips();void loadList();
 }
@@ -130,6 +130,7 @@ function renderChips(){
   const host=$('ptn-chips');if(!host)return;
   const k=kinds.filter(x=>x.status==='active').map(x=>[x.id,x.label]);
   host.innerHTML=(k.length?chipGroup('kind','Jenis',[['','Semua'],...k],filters.kind):'')+(areas.size?chipGroup('area','Area',[['','Semua'],...[...areas].sort().map(a=>[a,a])],filters.area):'')+chipGroup('status','Status',STATUS,filters.status);
+  const n=['kind','area','status'].filter(g=>filters[g]).length;$('ptn-filter-n').textContent=n?' · '+n+' aktif':'';
 }
 const filtered=()=>Object.values(filters).some(Boolean);
 async function loadList(){

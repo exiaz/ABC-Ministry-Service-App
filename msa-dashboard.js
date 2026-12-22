@@ -17,7 +17,7 @@ function schoolPicker(list){
 }
 
 function shell(){
-  root.innerHTML='<header class="dash-head"><a class="dash-back" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><h1>Dasbor kehadiran</h1><div class="dash-period" id="dash-school-wrap" hidden><label for="dash-school">Sekolah</label><select id="dash-school"></select></div><div class="dash-period"><label for="dash-weeks">Periode</label><select id="dash-weeks">'
+  root.innerHTML='<header class="dash-head"><a class="dash-back ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><h1>Dasbor kehadiran</h1><div class="dash-period" id="dash-school-wrap" hidden><label for="dash-school">Sekolah</label><select id="dash-school"></select></div><div class="dash-period"><label for="dash-weeks">Periode</label><select id="dash-weeks">'
     +WEEKS.map(w=>'<option value="'+w+'"'+(w===weeks?' selected':'')+'>'+w+' pekan</option>').join('')+'</select></div></header><div id="dash-content" aria-live="polite"></div>';
   content=document.getElementById('dash-content');
   document.getElementById('dash-weeks').addEventListener('change',e=>{weeks=Number(e.target.value);void load();});
@@ -37,6 +37,8 @@ async function load(){
   if(mine!==seq)return;
   if(res.status===400&&data?.error)return message(data.error,{alert:true});
   if(!res.ok||!data||!Array.isArray(data.groups))return message('Dasbor belum dapat dimuat. Coba lagi.',{alert:true,retry:true});
+  // Several schools and none chosen yet: open the first one, the picker stays above it.
+  if(!schoolId&&!data.groups.length&&data.schools?.length>1){schoolId=data.schools[0].id;return load();}
   schoolPicker(data.schools);
   if(data.notice&&!data.groups.length)return message(data.notice);
   render(data);

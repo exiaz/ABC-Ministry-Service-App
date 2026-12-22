@@ -110,9 +110,12 @@ function denied(){
 }
 
 function filtersHtml(){
-  return `<form class="vol-filters" data-form="filters" aria-label="Filter Volunteer">
+  if(!listData.volunteers.length&&!hasFilter())return '';
+  const more=matchMedia('(min-width:768px)').matches||['status','channel','interest'].some(k=>filters[k]);
+  return `<form class="vol-filterform" data-form="filters" aria-label="Filter Volunteer">
     <div class="ui-field"><label class="ui-field__label" for="vol-q">Cari nama</label>
       <input class="ui-input" id="vol-q" name="q" type="search" value="${uiEsc(filters.q)}"></div>
+    <details class="ptn-filter"${more?' open':''}><summary>Filter lain</summary><div class="vol-filters">
     <div class="ui-field"><label class="ui-field__label" for="vol-status">Status</label>
       <select class="ui-select" id="vol-status" name="status">
         <option value="">Semua</option>
@@ -128,6 +131,7 @@ function filtersHtml(){
       </select></div>
     <div class="ui-field"><label class="ui-field__label" for="vol-interest">Minat</label>
       <input class="ui-input" id="vol-interest" name="interest" type="text" value="${uiEsc(filters.interest)}"></div>
+    </div></details>
     <div class="vol-filter-actions">
       <button type="submit" class="ui-btn ui-btn--secondary">Terapkan filter</button>
     </div>

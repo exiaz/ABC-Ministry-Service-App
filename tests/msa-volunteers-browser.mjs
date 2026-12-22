@@ -122,6 +122,7 @@ try{
   await layout('Daftar');
 
   await page.getByLabel('Cari nama',{exact:true}).fill('Budi');
+  await page.locator('.ptn-filter summary').click();
   await page.getByLabel('Status',{exact:true}).selectOption('active');
   await page.getByLabel('Kanal',{exact:true}).selectOption('whatsapp');
   await page.getByLabel('Minat',{exact:true}).fill('Musik');

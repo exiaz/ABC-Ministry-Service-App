@@ -6,7 +6,8 @@ const root=document.getElementById('partners-root'),API='/api/stage9a/';
 const TABS=[['nota','Nota'],['kas','Kas kecil']];
 const STATUS={submitted:['Diajukan','history','draft'],missing_info:['Kurang lengkap','circle-alert','draft'],pending_verification:['Menunggu persetujuan','history','draft'],
   approved:['Disetujui','circle-check','published'],rejected:['Ditolak','circle-x','cancelled'],reconciled:['Sudah dicocokkan','check','published']};
-const FOLLOW=[['submitted','Menunggu diperiksa'],['missingInfo','Kurang lengkap'],['pendingVerification','Menunggu persetujuan'],['approvedUnreconciled','Belum dicocokkan'],['missingProof','Nota fisik hilang']];
+// Third value: the status filter that shows those receipts (no status means there is no filter for it).
+const FOLLOW=[['submitted','Menunggu diperiksa','submitted'],['missingInfo','Kurang lengkap','missing_info'],['pendingVerification','Menunggu persetujuan','pending_verification'],['approvedUnreconciled','Belum dicocokkan','approved'],['missingProof','Nota fisik hilang']];
 const KIND={opening:'Saldo awal',replenish:'Isi ulang',payout:'Bayar nota',count:'Hitung kas (sesuai)','count-pending':'Hitung kas (ada selisih)',adjust:'Penyesuaian selisih','reject-variance':'Selisih ditolak'};
 const LINES=5;
 // Paket 2: money stays per legal entity (shown only when the server reports legalEntities).
@@ -138,7 +139,7 @@ function receiptsPanel(){
   if(!receipts)return '<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat…</p></div>';
   if(receipts.error)return stateHtml('Nota tidak dapat ditampilkan',receipts.error,{alert:true,retry:true});
   const f=receipts.followUp??{};
-  const stats='<ul class="fin-follow" aria-label="Tindak lanjut nota">'+FOLLOW.map(([k,l])=>'<li class="ui-card"><span class="fin-follow__n">'+(f[k]??0)+'</span><span>'+l+'</span></li>').join('')+'</ul>';
+  const open=FOLLOW.filter(([k])=>f[k]>0),stats=open.length?'<ul class="fin-follow" aria-label="Tindak lanjut nota">'+open.map(([k,l,s])=>{const text='<span class="fin-follow__n">'+f[k]+'</span><span>'+l+'</span>';return '<li class="ui-card">'+(s?'<button type="button" class="ui-btn ui-btn--gray" data-filter="'+s+'" aria-pressed="'+(s===status)+'">'+text+uiIcon('chevron-right')+'</button>':text)+'</li>';}).join('')+'</ul>':'';
   const chips='<div class="ptn-group"><p class="ptn-group__label" id="rc-g">Status</p><div class="ui-chip-row" role="group" aria-labelledby="rc-g">'+[['','Semua'],...Object.entries(STATUS).map(([k,[l]])=>[k,l])].map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+v+'" aria-pressed="'+(v===status)+'">'+l+'</button>').join('')+'</div></div>';
   // Notes to complete come first; then newest change first.
   const rows=receipts.rows.filter(r=>!status||r.status===status).sort((a,b)=>(b.status==='missing_info')-(a.status==='missing_info')||(b.updatedAt??0)-(a.updatedAt??0));
