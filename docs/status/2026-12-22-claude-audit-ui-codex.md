@@ -24,11 +24,14 @@ none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchan
 - `npm.cmd run check` 362 file; `npm.cmd test` 470/470; `tests/msa-roles-browser.mjs` lulus; browser suite fokus portal, Penugasan, Mitra, Rekap dan Volunteer 6/6; `tests/pil-browser.mjs` exit 0.
 - Kode lama gagal pada assertion pencarian, kategori, konfirmasi draft dan sidebar.
 - Mode Uji di Chrome: 27 halaman pada 360, 390, 768 dan 1365 px tanpa overflow horizontal pada tampilan awal (sebelum perbaikan). Setelah perbaikan: menu aktif terlihat pada 1365×740, 1365×420 dan 1101×700; tombol Kelola di Pemulihan akun 44 → 76,5 px; logout dengan draft tidak terhalang.
-- HP BRP_NX1 lewat ADB: keyboard, dialog dan pencarian Kelola diperiksa sebelum perbaikan.
-- Not tested: perbaikan ini di HP (ADB terputus), simpan Peran sungguhan di browser, `msa-portal-browser`, suite emulator penuh, iOS, screen reader.
+- `msa-portal-browser` per bagian: `auth`, `owner` dan `pic` masing-masing lulus 1/1 pada percobaan pertama.
+- Simpan Peran di Chrome terhadap backend emulator (salinan sementara Mode Uji, sudah dihapus): buat, ubah dan arsip menghasilkan revisi 1–3 dan riwayat yang sesuai; tab kedua dengan revisi lama ditolak dan error tampil di luar field kata sandi.
+- HP BRP_NX1 lewat ADB: keyboard, dialog dan pencarian Kelola diperiksa sebelum perbaikan. Setelah perbaikan, tombol Back dengan draft meminta konfirmasi, draft tetap ada setelah dibatalkan, dan tombol Kelola di Pemulihan akun selebar 80,7 px.
+- Not tested: suite emulator penuh, iOS, screen reader.
 
 ## Risks and open questions
 - Tab Chrome headless crash dua kali saat audit panjang, tidak terulang pada tiga percobaan terpisah. Penyebab belum pasti.
+- Konfirmasi draft dan Urungkan memakai `confirm()` bawaan. Di HP uji tombolnya berbahasa Inggris (Cancel/OK), tidak sesuai aturan teks UI Indonesia.
 
 ## Serah terima
 - Task author and turn status: Claude, selesai.
