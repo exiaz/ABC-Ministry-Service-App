@@ -128,6 +128,14 @@ try{
   await page.waitForSelector('#calendar-workspace [data-calendar-event]');
   assert.equal(calls.filter(key=>key==='calendar').length,2);
   assert.equal(calls.filter(key=>key==='catalog').length,1);
+  // Keluar (the fixture hides the navigation, so it is clicked by script): a failed logout keeps the page and the input; a successful one returns to Beranda without the leave warning.
+  let logoutStatus=500;await page.route('**/api/portal/logout',route=>json(route,logoutStatus,logoutStatus===200?{signedOut:true}:{error:'Gangguan uji.'}));
+  await page.goto('about:blank');await page.goto(origin+'/msa-events.html#baru');await page.waitForSelector('#event-form:not([hidden])');await page.locator('#draft-name').fill('Belum disimpan');
+  const signOut=async()=>{await page.locator('#event-logout').evaluate(n=>n.click());await page.locator('.msa-confirm [value="1"]').click();};
+  await signOut();await page.waitForFunction(()=>document.querySelector('#feedback').textContent==='Keluar belum berhasil. Coba lagi.');
+  assert.equal(await page.locator('#draft-name').inputValue(),'Belum disimpan');
+  const prompts=[];page.on('dialog',d=>{prompts.push(d.type());void d.accept();});
+  logoutStatus=200;await signOut();await page.waitForURL(origin+'/');assert.deepEqual(prompts,[]);
   assert.deepEqual(errors,[]);
   console.log('UI 2B smoke: OK');
 }finally{await browser?.close();server.close();}

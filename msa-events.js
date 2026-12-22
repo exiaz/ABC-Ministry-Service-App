@@ -1,4 +1,4 @@
-import {lockControls,msaConfirm,msaFetch,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
+import {isMsaPortal,lockControls,msaConfirm,msaFetch,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('event-brand').innerHTML=msaBrand();let token='',busy=false,organizations=[],options={programs:[],pics:[]},editing=null,pending,focusAfter,calendarOrganizations=[],calendarEvents=[],calendarCurrent,calendarPending,calendarAvailable=false,schedulingAvailable=false,seriesPending;
@@ -332,7 +332,13 @@ $('calendar-confirm-form').onsubmit=e=>{e.preventDefault();void action(async()=>
   calendarPending=undefined;$('calendar-confirm').close();await calendarList();await calendarDetail(p.row.organizationId,p.row.id);note(p.operation==='publish'?'Pelayanan terbit di kalender MSA.':'Pelayanan dibatalkan. Riwayat tetap tersimpan.');
 });};
 $('event-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const password=$('event-password').value;$('event-password').value='';const r=await request('/api/a1/login',{username:$('event-username').value,password});token=r.token;await load();});};
-$('event-org').onchange=()=>void action(openOrganization);$('event-refresh').onclick=async()=>{if(await mayDiscard())void action(load);};$('event-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{clear();note('Anda sudah keluar.');}});
+$('event-org').onchange=()=>void action(openOrganization);$('event-refresh').onclick=async()=>{if(await mayDiscard())void action(load);};$('event-logout').onclick=()=>void action(async()=>{
+  // The portal signs in on Beranda. A failed logout keeps the page and the input, because the session is still valid.
+  if(isMsaPortal()){
+    try{await request('/api/a1/logout',{});}catch(e){if(e.status!==401)throw Error('Keluar belum berhasil. Coba lagi.');}
+    window.dispatchEvent(new Event('msa-session-ended'));location.replace('/');return;
+  }
+  try{await request('/api/a1/logout',{});}finally{clear();note('Anda sudah keluar.');}});
 $('draft-partner').onchange=()=>void fillContacts($('draft-partner').value,null);
 $('draft-story-add').onchange=()=>{const id=$('draft-story-add').value;if(id&&!ext.ids.includes(id)&&ext.ids.length<20){ext.ids.push(id);renderStories();}$('draft-story-add').focus();};
 $('draft-stories').onclick=e=>{const b=e.target.closest('[data-story-remove]');if(b){ext.ids=ext.ids.filter(id=>id!==b.dataset.storyRemove);edited=true;renderStories();$('draft-story-add').focus();}};
