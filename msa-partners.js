@@ -47,11 +47,12 @@ function toast(text){
 // ---------- Lembar (dialog) ----------
 const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-field__label" for="'+id+'">'+label+'</label>'+control+(hint?'<p class="ui-field__hint" id="'+id+'-hint">'+hint+'</p>':'')+'</div>';
 // send(values) → {response,data}; after(data,dialog) boleh mengembalikan true agar lembar tetap terbuka (mis. peringatan duplikat).
-function openSheet({title,text='',fields='',label,send,after}){
+// New records get a ready reason (editable); changes to existing data still need a written one.
+function openSheet({title,text='',fields='',label,reason='',send,after}){
   const opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
-    +field('Alasan perubahan','ptn-reason','<textarea id="ptn-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="ptn-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di jejak perubahan.')
+    +field('Alasan perubahan','ptn-reason','<textarea id="ptn-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="ptn-reason-hint">'+uiEsc(reason)+'</textarea>','Minimal 5 huruf. Alasan dicatat di jejak perubahan.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
   d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
   d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
@@ -85,7 +86,7 @@ function saveContact(c,v,over={}){
 function partnerSheet(p){
   const isNew=!p.name,options=kinds.filter(k=>k.status==='active'||k.id===p.kind);
   openSheet({
-    title:isNew?'Tambah mitra':'Ubah mitra',label:'Simpan mitra',
+    title:isNew?'Tambah mitra':'Ubah mitra',label:'Simpan mitra',reason:isNew?'Mitra baru':'',
     fields:field('Nama mitra','ptn-name','<input id="ptn-name" name="name" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(p.name)+'">')
       +field('Jenis','ptn-kind','<select id="ptn-kind" name="kind" class="ui-select" required><option value="">Pilih jenis…</option>'+options.map(k=>'<option value="'+uiEsc(k.id)+'"'+(k.id===p.kind?' selected':'')+'>'+uiEsc(k.label)+'</option>').join('')+'</select>')
       +field('Area','ptn-area','<input id="ptn-area" name="area" class="ui-input" required maxlength="80" autocomplete="off" value="'+uiEsc(p.area)+'">')
@@ -104,7 +105,7 @@ function partnerSheet(p){
 function contactSheet(c){
   const isNew=!c.name;
   openSheet({
-    title:isNew?'Tambah kontak':'Ubah kontak',label:'Simpan kontak',
+    title:isNew?'Tambah kontak':'Ubah kontak',label:'Simpan kontak',reason:isNew?'Kontak baru':'',
     fields:field('Nama kontak','ptn-c-name','<input id="ptn-c-name" name="name" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(c.name)+'">')
       +field('Peran (opsional)','ptn-c-role','<input id="ptn-c-role" name="role" class="ui-input" maxlength="80" autocomplete="off" value="'+uiEsc(c.role)+'">')
       +field('WhatsApp (opsional)','ptn-c-wa','<input id="ptn-c-wa" name="whatsapp" class="ui-input" type="tel" inputmode="tel" maxlength="30" autocomplete="off" value="'+uiEsc(c.whatsapp)+'">','Contoh: 081234567890')

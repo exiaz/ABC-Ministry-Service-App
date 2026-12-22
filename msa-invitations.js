@@ -238,7 +238,7 @@ async function invite(){
         <span>${name}${status?` <span class="inv-status">${icon('info')}${status}</span>`:''}</span></label>
         ${available?`<label class="ui-field"><span class="ui-field__label">Kanal untuk ${name}</span><select class="ui-select" name="channel-${i}">
           <option value="whatsapp">WhatsApp</option><option value="email"${candidate.preferredChannel==='email'?' selected':''}>Email</option></select></label>`:''}</div>`;
-    }).join(''):state('Tidak ada calon Volunteer.');
+    }).join(''):state('Belum ada Volunteer di direktori. Tambahkan dulu, lalu buka undangan lagi.',false,'<a class="ui-btn ui-btn--secondary" href="/msa-volunteers.html">Buka direktori Volunteer</a>');
     onSubmit(async values=>{
       const selected=values.getAll('candidate').map(i=>({...candidates[Number(i)],channel:values.get('channel-'+i)}));
       if(!selected.length)throw new Error('Pilih minimal satu Volunteer.');

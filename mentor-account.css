@@ -46,9 +46,10 @@
 .mentor-account dialog .form-row{display:grid;gap:var(--space-2)}
 .mentor-account dialog .form-row label{padding-left:var(--space-4);font:var(--type-caption)}
 .mentor-account dialog :is(select,input){width:100%;min-height:var(--field-height);padding:0 var(--space-4);border:1.5px solid var(--control-border);border-radius:var(--radius-pill);background:var(--surface-soft);color:var(--ink);font:var(--type-row)}
-.mentor-account .modal-actions{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-top:var(--space-3)}
-.mentor-account .modal-actions>.btn{flex:1 1 140px}
-@media(max-width:480px){.mentor-account .modal-actions>.btn.primary{flex-basis:100%}}
+/* Stays in reach at the bottom of a dialog taller than the screen. */
+.mentor-account .modal-actions{position:sticky;bottom:calc(-1*var(--space-5));display:flex;gap:var(--space-2);margin:0 0 calc(-1*var(--space-5));padding:var(--space-3) 0 var(--space-5);background:var(--surface-100)}
+.mentor-account .modal-actions>.btn{flex:0 0 auto;margin:0}
+.mentor-account .modal-actions>.btn.primary{flex:1 1 0;min-width:0;line-height:1.25}
 @media(max-width:999px){html:has(body.mentor-account.account-signed-in){scroll-padding-bottom:calc(168px + env(safe-area-inset-bottom))}.mentor-account :is(button,input,select,textarea,a){scroll-margin-bottom:calc(96px + env(safe-area-inset-bottom))}}
 @media(min-width:600px){.mentor-account .account-access-groups{grid-template-columns:1fr 1fr}.mentor-account .pairing-actions>.btn{flex:0 1 auto}}
 

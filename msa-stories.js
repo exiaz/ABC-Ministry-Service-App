@@ -40,11 +40,12 @@ const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-fie
 // The API stores a language code; an unlisted code from older data stays selectable.
 const LANGUAGES=[['id','Indonesia'],['jv','Jawa'],['en','Inggris'],['zh','Mandarin']];
 const languages=code=>LANGUAGES.some(([v])=>v===code)?LANGUAGES:[...LANGUAGES,[code,code]];
-function openSheet({title,text='',fields='',label,send}){
+// New records get a ready reason (editable); changes to existing data still need a written one.
+function openSheet({title,text='',fields='',label,reason='',send}){
   const opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
-    +field('Alasan perubahan','ptn-reason','<textarea id="ptn-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="ptn-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di jejak perubahan.')
+    +field('Alasan perubahan','ptn-reason','<textarea id="ptn-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="ptn-reason-hint">'+uiEsc(reason)+'</textarea>','Minimal 5 huruf. Alasan dicatat di jejak perubahan.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
   d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
   d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
@@ -74,7 +75,7 @@ function storySheet(story){
   const s={...story,requestId:crypto.randomUUID()};
   const isNew=!s.revision;
   openSheet({
-    title:isNew?'Tambah cerita':'Ubah cerita',label:'Simpan cerita',
+    title:isNew?'Tambah cerita':'Ubah cerita',label:'Simpan cerita',reason:isNew?'Cerita baru':'',
     fields:field('Judul cerita','st-title','<input id="st-title" name="title" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(s.title)+'">')
       +field('Audiens','st-aud','<select id="st-aud" name="audience" class="ui-select" required><option value="">Pilih audiens…</option>'+Object.entries(AUDIENCE).map(([k,l])=>'<option value="'+k+'"'+(k===s.audience?' selected':'')+'>'+l+'</option>').join('')+'</select>')
       +field('Tema (opsional)','st-theme','<input id="st-theme" name="theme" class="ui-input" maxlength="120" autocomplete="off" value="'+uiEsc(s.theme)+'">')

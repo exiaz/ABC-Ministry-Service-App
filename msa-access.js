@@ -77,7 +77,8 @@ async function search(){
     if(mine!==seqSearch)return;$('acc-accounts').removeAttribute('aria-busy');
     if([401,403].includes(response.status))return denied();
     if(!response.ok||!Array.isArray(data?.accounts))return renderAccounts(undefined,{title:'Akun belum dapat dicari',text:data?.error??'Server tidak menjawab. Tidak ada yang berubah pada akun ini.',alert:true,retry:'search'});
-    renderAccounts(data.accounts);
+    // The filters push the result below a phone screen, so bring it into view.
+    renderAccounts(data.accounts);$('acc-q').blur();$('acc-accounts').scrollIntoView({block:'nearest'});
   }catch{if(mine===seqSearch){$('acc-accounts').removeAttribute('aria-busy');renderAccounts(undefined,{title:'Akun belum dapat dicari',text:'Server tidak menjawab. Tidak ada yang berubah pada akun ini.',alert:true,retry:'search'});}}
 }
 function pickAccount(uid){

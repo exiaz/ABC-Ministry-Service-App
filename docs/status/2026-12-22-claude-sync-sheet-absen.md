@@ -15,12 +15,19 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `msa-events.js`, `msa-intake.css`: detail pelayanan dari agenda memuat kartu Susunan acara dan Undangan; form kalender dilipat.
 - `msa-partners.js`, `msa-volunteers.js`: filter dilipat di layar kecil. `msa-finance.js`: angka tindak lanjut yang nol disembunyikan, yang lain menjadi filter. `msa-dashboard.js`: sekolah pertama langsung dibuka.
 
+### Tambahan: cek ulang di HP (sesudah dc746a6)
+- `secure-mentor.js`, `mentor-account.css`: form koreksi mewajibkan pilih siswa dan status (sebelumnya status awal "Belum Diabsen"); tombol dialog selalu terlihat di dasar dialog.
+- `msa-volunteers.js`: sesudah "Pilih", form menggantikan pencarian (sebelumnya muncul di bawah layar); gagal simpan profil atau kontak tidak lagi menghapus isian; hasil kosong menjelaskan syarat akun.
+- `msa-invitations.js`: tanpa calon, ada tautan ke direktori Volunteer. `msa-access.js`: hasil pencarian digulir ke layar. `msa-import.js`: nomor langkah tidak tampil saat hanya membuka riwayat. `msa-dashboard.js`: pesan kosong menyebut nama sekolah. `admin-devices.js`: tanggal terbaca; ID sesi hanya tampil bila tanggalnya sama.
+- `msa-partners.js`, `msa-stories.js`, `msa-inventory.js`, `msa-volunteers.js`: alasan untuk data baru terisi otomatis dan bisa diubah. Perubahan data lama tetap wajib ditulis.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
 - `data-action="roster-other"` dihapus. `roster-mark` memakai `data-id` yang sama.
 - `#calendar-export-form` kini di dalam `<details id="calendar-export">`. ID baru: `#calendar-rundown`, `#calendar-invitations`, `#ptn-filter`.
 - `#account-device` memuat "Hapus izin lokal perangkat" di dalam `details.account-device-help`.
+- `data-act="change-candidate"` baru; `#vol-cand-q` tidak ada selama akun terpilih. Opsi `#device-visit` memakai tanggal Indonesia, `value` tetap.
 - Test, lama → baru: klik `#account-nav-attendance` setelah associate → tidak perlu, daftar siswa terbuka sendiri (4 file). Ekspor kalender dan filter Mitra/Volunteer → buka `summary` dulu.
 
 ## Kebutuhan integrasi (for the integrator)
@@ -35,7 +42,10 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Browser: `auth-pilot`, `msa-portal` (auth, owner, pic), `msa-partners`, `msa-volunteers`, `msa-access`, `pil` lulus. `mentor-attendance-72` 1/1.
 - HP Android lewat ADB (Chrome, 376×715): aktivasi, absen, tinjau, selesai, Beranda; detail pelayanan; sync dari link asli ke data emulator (9 butir, 70 menit, selesai 10.10); tarik ulang melaporkan tidak ada perubahan.
 - Browser pane 376×715: Mitra, Volunteer (kosong), Keuangan, Dasbor versi akhir. HP sudah terkunci saat itu.
-- Not tested: koreksi absensi di HP, Volunteer berisi data di HP, WebKit, screen reader. Modul Inventaris, Absensi kantor, Laporan, Peran, Akses, Impor, Rekap, Cerita, Penugasan, Pengguna, Akun Admin, Perangkat dan Jenis mitra hanya dilihat layar awalnya; tidak diubah.
+- Sesudah tambahan cek HP: `check` lulus; `npm.cmd test` 477/477; browser `msa-volunteers`, `msa-partners`, `msa-access`, `msa-import`, `msa-stories`, `msa-invitations`, `msa-portal` (auth, owner, pic) lulus; `stage3` `--a2-3`, `--volunteers`, `--invitations`, `--imports`, `--stories`, `--inventory-transfers` lulus.
+- `--inventory-ui` utuh melewati batas 5 menit (dihentikan dua kali di tengah test API). Dijalankan terpisah: bagian Chrome 5/5 lewat salinan sementara runner, test API lulus dalam potongan.
+- HP, tambahan: koreksi absensi sampai selesai ulang; tambah mitra, barang, peran dan cerita; form nota, kas kecil dan cuti; Volunteer dari cari akun sampai pratinjau undangan; perangkat; sisa modul dibuka per layar.
+- Not tested: "Buat undangan" di HP (bisa membuka WhatsApp), halaman Field susunan acara di HP pada putaran tambahan, WebKit, screen reader.
 
 ## Risks and open questions
 - Sheet harus terbuka untuk siapa saja yang punya link, jadi nama tim di dalamnya juga terbaca mereka. Alternatifnya tempel isi sel.

@@ -52,6 +52,7 @@ const detailsByUid={
 };
 
 const requests=[],contactRequests=[],savePosts=[];
+let saveFails=false;
 let denied=false,contactDenied=false,readOnly=false,browser;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
@@ -94,6 +95,7 @@ try{
       const data=detailsByUid[detailMatch[1]];
       return data?json(route,200,{...data,canWrite:!readOnly}):json(route,404,{error:'Volunteer tidak ditemukan.'});
     }
+    if(detailMatch&&method==='POST'&&saveFails)return json(route,503,{error:'Server uji tidak siap.'});
     if(detailMatch&&method==='POST'){
       const body=JSON.parse(route.request().postData()||'{}');
       savePosts.push({pathname,body});
@@ -171,10 +173,19 @@ try{
   await page.getByLabel('Cari akun Volunteer',{exact:true}).fill('Andi');
   await page.getByRole('button',{name:'Cari akun',exact:true}).click();
   await page.getByRole('button',{name:'Pilih Andi Pratama',exact:true}).click();
+  // The form replaces the search, and a failed save keeps the typed values.
+  assert.equal(await page.locator('#vol-cand-q').count(),0);
+  assert.equal(await page.getByLabel('Alasan perubahan',{exact:true}).inputValue(),'Volunteer baru');
   await page.getByLabel('Alasan perubahan',{exact:true}).fill('Daftarkan relawan baru');
+  await page.locator('#add-interests').fill('Musik, Boneka');
   await page.getByLabel('Saya mengonfirmasi perubahan data Volunteer ini.',{exact:true}).check();
-  await page.getByRole('button',{name:'Simpan profil',exact:true}).click();
+  saveFails=true;await page.getByRole('button',{name:'Simpan profil',exact:true}).click();
+  await page.getByText('Server uji tidak siap.').waitFor();
+  assert.equal(await page.locator('#add-interests').inputValue(),'Musik, Boneka');
+  assert.equal(await page.getByLabel('Alasan perubahan',{exact:true}).inputValue(),'Daftarkan relawan baru');
+  saveFails=false;await page.getByRole('button',{name:'Simpan profil',exact:true}).click();
   await page.getByText('Data Volunteer berhasil disimpan.').waitFor();
+  assert.deepEqual(savePosts.at(-1).body.interests,['Musik','Boneka']);
   assert.equal(savePosts.at(-1).body.expectedRevision,0);
   assert.equal(savePosts.at(-1).body.listedHere,true);
 

@@ -155,7 +155,7 @@ function historyStep(){
 function render(focus=false){
   const content=[fileStep,mappingStep,previewStep,confirmationStep,historyStep][step]();
   root.removeAttribute('aria-busy');
-  root.innerHTML=head()+`<p class="import-progress">Langkah ${step+1} dari ${STEPS.length}</p>
+  root.innerHTML=head()+`${step===4&&!result?'':`<p class="import-progress">Langkah ${step+1} dari ${STEPS.length}</p>`}
     <section class="ui-card import-panel" aria-labelledby="import-step"><h2 id="import-step" tabindex="-1">${STEPS[step]}</h2>
     <div class="import-feedback"></div>${content}</section>`;
   if(focus)root.querySelector('#import-step').focus();

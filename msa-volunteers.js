@@ -213,7 +213,7 @@ function profileFormHtml({uid,initial,isNew}){
     <div class="ui-field"><label class="ui-field__label" for="${prefix}-note">Catatan persetujuan</label>
       <textarea class="ui-textarea" id="${prefix}-note" name="consentNote" rows="2" maxlength="300">${uiEsc(v.consent?.note??'')}</textarea></div>
     <div class="ui-field"><label class="ui-field__label" for="${prefix}-reason">Alasan perubahan</label>
-      <textarea class="ui-textarea" id="${prefix}-reason" name="reason" rows="2" required minlength="5" maxlength="300" aria-describedby="${prefix}-reason-hint"></textarea>
+      <textarea class="ui-textarea" id="${prefix}-reason" name="reason" rows="2" required minlength="5" maxlength="300" aria-describedby="${prefix}-reason-hint">${isNew?'Volunteer baru':''}</textarea>
       <p class="ui-field__hint" id="${prefix}-reason-hint">Minimal 5 karakter. Alasan dicatat di jejak perubahan.</p></div>
     <label class="vol-check"><input type="checkbox" name="confirmed" required><span>Saya mengonfirmasi perubahan data Volunteer ini.</span></label>
     <div class="ptn-actions">
@@ -343,24 +343,20 @@ function renderAdd(){
           <div class="ptn-card__top"><strong>${uiEsc(a.displayName)}</strong><span class="vol-muted">${a.hasProfile?'Sudah punya profil di organisasi lain':'Belum punya profil'}</span></div>
           <div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="pick-candidate" data-uid="${uiEsc(a.uid)}">Pilih<span class="ui-sr-only"> ${uiEsc(a.displayName)}</span></button></div>
         </li>`).join('')}</ul>`
-      :stateHtml('Tidak ada akun yang cocok.');
+      :stateHtml('Tidak ada akun yang cocok.','Yang muncul hanya akun terverifikasi yang sudah punya akses di organisasi ini dan belum terdaftar sebagai Volunteer.');
   }
-  const selectedHtml=addState.selected
-    ?`<div class="vol-panel"><p>Akun dipilih: <strong>${uiEsc(addState.selected.displayName)}</strong></p></div>`
-      +profileFormHtml({uid:addState.selected.uid,initial:null,isNew:true})
-    :'';
   root.innerHTML=head()
     +`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="back-list">Kembali ke daftar</button></div>`
     +`<section class="vol-section" aria-labelledby="vol-add-heading">
-      <h2 id="vol-add-heading">Tambah Volunteer</h2>
-      <form class="ptn-form vol-panel" data-form="candidates">
+      <h2 id="vol-add-heading" tabindex="-1">Tambah Volunteer</h2>
+      ${addState.selected?`<div class="ptn-card__top"><p>Akun dipilih: <strong>${uiEsc(addState.selected.displayName)}</strong></p><button type="button" class="ui-btn ui-btn--gray" data-act="change-candidate">Ganti akun</button></div>`
+      +profileFormHtml({uid:addState.selected.uid,initial:null,isNew:true}):`<form class="ptn-form vol-panel" data-form="candidates">
         <div class="ui-field"><label class="ui-field__label" for="vol-cand-q">Cari akun Volunteer</label>
           <input class="ui-input" id="vol-cand-q" name="q" type="search" minlength="2" required value="${uiEsc(addState.query)}" aria-describedby="vol-cand-hint">
           <p class="ui-field__hint" id="vol-cand-hint">Isi minimal 2 karakter nama atau username.</p></div>
         <div class="ptn-actions"><button type="submit" class="ui-btn ui-btn--primary"${addState.loading?' disabled':''}>Cari akun</button></div>
       </form>
-      ${resultsHtml}
-      ${selectedHtml}
+      ${resultsHtml}`}
     </section>`;
 }
 
@@ -447,6 +443,14 @@ function parseTags(raw){
   return [...new Set(String(raw??'').split(',').map(s=>s.trim()).filter(Boolean))];
 }
 
+// Only the message box changes: a full render would drop what the user typed.
+function showError(id,feedback,reloadAct){
+  const box=root.querySelector('#'+id);if(!box)return;
+  box.outerHTML=feedbackHtml(feedback,id,reloadAct);
+  root.querySelector('#'+id).focus();
+}
+const showProfileError=(message,type='error')=>showError('vol-profile-feedback',saveFeedback={type,message},view==='add'?'':'reload-detail');
+const showContactError=(message,type='error')=>showError('vol-contact-feedback',contactFeedback={type,message},'load-contact');
 async function submitProfile(form){
   if(saving)return;
   const uid=form.dataset.uid;
@@ -458,22 +462,13 @@ async function submitProfile(form){
   const note=String(data.get('consentNote')??'').trim();
 
   if(reason.length<5||reason.length>300){
-    saveFeedback={type:'error',message:'Tulis alasan perubahan 5 sampai 300 karakter.'};
-    if(isNew)renderAdd();else renderDetail('vol-profile-feedback');
-    root.querySelector('#vol-profile-feedback')?.focus();
-    return;
+    return showProfileError('Tulis alasan perubahan 5 sampai 300 karakter.');
   }
   if(interests.length>20||interests.some(t=>t.length>60)||skills.length>20||skills.some(t=>t.length>60)){
-    saveFeedback={type:'error',message:'Minat dan keahlian maksimal 20 item, masing-masing 60 karakter.'};
-    if(isNew)renderAdd();else renderDetail('vol-profile-feedback');
-    root.querySelector('#vol-profile-feedback')?.focus();
-    return;
+    return showProfileError('Minat dan keahlian maksimal 20 item, masing-masing 60 karakter.');
   }
   if(!data.get('confirmed')){
-    saveFeedback={type:'error',message:'Centang kotak konfirmasi sebelum menyimpan.'};
-    if(isNew)renderAdd();else renderDetail('vol-profile-feedback');
-    root.querySelector('#vol-profile-feedback')?.focus();
-    return;
+    return showProfileError('Centang kotak konfirmasi sebelum menyimpan.');
   }
 
   saving=true;
@@ -502,9 +497,7 @@ async function submitProfile(form){
     addState={query:'',accounts:null,loading:false,error:'',selected:null};
     await openDetail(uid,{keepFeedback:true,focusId:'vol-profile-feedback'});
   }catch(error){
-    saveFeedback={type:error.status===409?'conflict':'error',message:failText(error)};
-    if(isNew)renderAdd();else renderDetail('vol-profile-feedback');
-    root.querySelector('#vol-profile-feedback')?.focus();
+    showProfileError(failText(error),error.status===409?'conflict':'error');
   }finally{
     saving=false;
     const submitBtn=root.querySelector('form[data-form="profile"] button[type="submit"]');
@@ -521,24 +514,16 @@ async function submitContact(form){
   const reason=String(data.get('reason')??'').trim();
 
   if(whatsapp&&!/^\+?[0-9]{7,20}$/.test(whatsapp)){
-    contactFeedback={type:'error',message:'Format nomor WhatsApp tidak valid.'};
-    renderDetail('vol-contact-feedback');
-    return;
+    return showContactError('Format nomor WhatsApp tidak valid.');
   }
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-    contactFeedback={type:'error',message:'Format email tidak valid.'};
-    renderDetail('vol-contact-feedback');
-    return;
+    return showContactError('Format email tidak valid.');
   }
   if(reason.length<5||reason.length>300){
-    contactFeedback={type:'error',message:'Tulis alasan perubahan kontak 5 sampai 300 karakter.'};
-    renderDetail('vol-contact-feedback');
-    return;
+    return showContactError('Tulis alasan perubahan kontak 5 sampai 300 karakter.');
   }
   if(!data.get('confirmed')){
-    contactFeedback={type:'error',message:'Centang kotak konfirmasi sebelum menyimpan.'};
-    renderDetail('vol-contact-feedback');
-    return;
+    return showContactError('Centang kotak konfirmasi sebelum menyimpan.');
   }
 
   saving=true;
@@ -562,8 +547,7 @@ async function submitContact(form){
     contactFeedback={type:'success',message:'Kontak Volunteer berhasil disimpan.'};
     renderDetail('vol-contact-feedback');
   }catch(error){
-    contactFeedback={type:error.status===409?'conflict':'error',message:failText(error)};
-    renderDetail('vol-contact-feedback');
+    showContactError(failText(error),error.status===409?'conflict':'error');
   }finally{
     saving=false;
     const submitBtn=root.querySelector('form[data-form="contact"] button[type="submit"]');
@@ -643,7 +627,10 @@ root.addEventListener('click',event=>{
     addState={...addState,selected:picked};
     saveFeedback=null;
     requestIds.profile=crypto.randomUUID();
-    renderAdd();
+    renderAdd();root.querySelector('#vol-add-heading').focus();
+  }else if(act==='change-candidate'){
+    addState={...addState,selected:null};saveFeedback=null;
+    renderAdd();root.querySelector('#vol-cand-q').focus();
   }
 });
 

@@ -44,8 +44,8 @@ async function load(){
   render(data);
 }
 
-function render({groups,sessionsCounted}){
-  if(!groups.some(g=>g.latest)&&!sessionsCounted)return message('Belum ada absensi pada periode ini');
+function render({groups,sessionsCounted,schools}){
+  if(!groups.some(g=>g.latest)&&!sessionsCounted){const school=schools?.length>1&&schools.find(s=>s.id===schoolId);return message('Belum ada absensi '+(school?'di '+school.name+' ':'')+'pada periode ini'+(school?'. Pilih sekolah lain di atas.':''));}
   const trend=groups.flatMap(g=>Array.isArray(g.trend)?g.trend:[]);
   const byDate=new Map();
   for(const t of trend){const d=byDate.get(t.date)??{present:0,total:0};d.present+=t.present;d.total+=t.total;byDate.set(t.date,d);}

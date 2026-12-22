@@ -73,11 +73,12 @@ const fundingSetup=form=>{
 const fundingValue=v=>!v.fundingSource?{}:{funding:v.fundingSource==='hibah'?{source:'hibah',grantName:v.grantName,grantYear:Number(v.grantYear)}:{source:v.fundingSource}};
 const fundingText=f=>f?FUNDING[f.source]+(f.source==='hibah'?' '+f.grantName+' '+f.grantYear:''):'';
 // requestId tetap selama satu lembar terbuka, sehingga kirim ulang setelah koneksi putus memakai pengajuan yang sama.
-function openSheet({title,text='',fields='',label,send,setup}){
+// New records get a ready reason (editable); changes to existing data still need a written one.
+function openSheet({title,text='',fields='',label,reason='',send,setup}){
   const requestId=crypto.randomUUID(),opener=document.activeElement;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
-    +field('Alasan','inv-reason','<textarea id="inv-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="2" aria-describedby="inv-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di riwayat.')
+    +field('Alasan','inv-reason','<textarea id="inv-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="2" aria-describedby="inv-reason-hint">'+uiEsc(reason)+'</textarea>','Minimal 5 huruf. Alasan dicatat di riwayat.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
   let saving=false;
   d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
@@ -129,7 +130,7 @@ function sortLocations(rows){
 }
 function locationSheet(parent){
   const type=parent?LEVELS[LEVELS.indexOf(parent.type)+1]:'building';
-  openSheet({title:'Tambah '+LEVEL[type].toLowerCase()+(parent?' di '+parent.name:''),label:'Simpan lokasi',
+  openSheet({title:'Tambah '+LEVEL[type].toLowerCase()+(parent?' di '+parent.name:''),label:'Simpan lokasi',reason:'Lokasi baru',
     fields:field('Nama '+LEVEL[type].toLowerCase(),'loc-name','<input id="loc-name" name="name" class="ui-input" required maxlength="120" autocomplete="off">'),
     send:v=>post(base('locations'),{...v.meta,expectedRevision:0,name:v.name,type,parentId:parent?.id??null,status:'active'})});
 }
@@ -144,7 +145,7 @@ function locationsPanel(){
 
 // ---------- Barang ----------
 function itemSheet(){
-  openSheet({title:'Tambah barang',label:'Simpan barang',
+  openSheet({title:'Tambah barang',label:'Simpan barang',reason:'Barang baru',
     fields:field('Nama barang','it-name','<input id="it-name" name="name" class="ui-input" required maxlength="120" autocomplete="off">')
       +field('Kategori','it-cat','<input id="it-cat" name="category" class="ui-input" required maxlength="120" autocomplete="off">','Misalnya Audio, Alat peraga, Konsumsi.')
       +field('Keterangan (opsional)','it-desc','<textarea id="it-desc" name="description" class="ui-textarea" maxlength="1000" rows="2"></textarea>')
