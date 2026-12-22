@@ -5,6 +5,7 @@ import {picName} from './msa-events.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {evaluate} from './msa-authz.mjs';
 import {planningWorkbook} from './msa-sheet-templates.mjs';
+import {readRundownSheet,sheetLink} from './msa-sheet-source.mjs';
 const teamRoles={'event-pic':'PIC pelayanan','event-team':'Tim pelayanan','event-division':'Divisi'};
 
 export const LIMITS=Object.freeze({items:60,groups:30,supplies:60,evaluation:30,pics:10});
@@ -74,9 +75,9 @@ function pic(p){if(!exact(p,['label','membershipId'])||!line(p.label,80)||p.memb
 // Validates and normalizes a full draft body. previous = stored draft (or null). Returns the content fields only.
 export function sanitizeDraft(body,previous,at,uid){
   if(!exact(body,['requestId','expectedRevision','header','prepUntilItemId','prepUntilIndex','items','groups','supplies','evaluation'])||!Array.isArray(body.items))bad();
-  const h=body.header??{};if(!exact(h,['verse','notice','departureTime','departurePlace','timekeeper','documentation']))bad();
+  const h=body.header??{};if(!exact(h,['verse','notice','departureTime','departurePlace','timekeeper','documentation','sheetUrl']))bad();
   if(h.departureTime!==undefined&&h.departureTime!==null&&h.departureTime!==''&&!hhmm(h.departureTime))bad();
-  const header=keep({verse:opt(h.verse,300,1),notice:opt(h.notice,300,1),departureTime:h.departureTime||undefined,departurePlace:opt(h.departurePlace,80),timekeeper:opt(h.timekeeper,80),documentation:opt(h.documentation,80)});
+  const header=keep({verse:opt(h.verse,300,1),notice:opt(h.notice,300,1),departureTime:h.departureTime||undefined,departurePlace:opt(h.departurePlace,80),timekeeper:opt(h.timekeeper,80),documentation:opt(h.documentation,80),sheetUrl:h.sheetUrl?sheetLink(h.sheetUrl).url:undefined});
   const groups=withIds(body.groups??[],new Set((previous?.groups??[]).map(g=>g.id)),'grp-',LIMITS.groups,(g,key)=>{if(!exact(g,['id','name','mentor'])||!line(g.name,80))bad();return keep({id:key,name:g.name.trim(),mentor:opt(g.mentor,80)});}).map(([,v])=>v);
   const supplies=withIds(body.supplies??[],new Set((previous?.supplies??[]).map(g=>g.id)),'sup-',LIMITS.supplies,(s,key)=>{if(!exact(s,['id','item','preparedBy','ready','broughtBy'])||!line(s.item,80)||s.ready!==undefined&&typeof s.ready!=='boolean')bad();return keep({id:key,item:s.item.trim(),preparedBy:opt(s.preparedBy,80),ready:s.ready===true,broughtBy:opt(s.broughtBy,80)});}).map(([,v])=>v);
   const evaluation=withIds(body.evaluation??[],new Set((previous?.evaluation??[]).map(g=>g.id)),'evl-',LIMITS.evaluation,(e,key)=>{if(!exact(e,['id','aspect','note','followUp'])||!line(e.aspect,80))bad();return keep({id:key,aspect:e.aspect.trim(),note:opt(e.note,1000,1),followUp:opt(e.followUp,1000,1)});}).map(([,v])=>v);
@@ -126,7 +127,9 @@ function draftFromVersion(v,keepPeople){
   const supplies=v.supplies.map(s=>keep({id:fresh('sup-'),item:s.item,preparedBy:keepPeople?s.preparedBy:undefined,ready:false,broughtBy:keepPeople?s.broughtBy:undefined}));
   const auto=composeBrief(groups);
   const items=Object.fromEntries(v.itemOrder.map(k=>{const {approvedBy,approvedAt,...i}=v.items[k];return [map.get(k),keep({...i,pics:keepPeople?i.pics:[],support:keepPeople?i.support:undefined,brief:i.briefAuto?auto||undefined:i.brief,approval:'pending'})];}));
-  return {header:v.header,prepUntilItemId:v.prepUntilItemId===null?null:map.get(v.prepUntilItemId)??null,itemOrder:v.itemOrder.map(k=>map.get(k)),items,groups,supplies,evaluation:[]};
+  // The sheet tab belongs to the source service; a later sync must not pull last week's tab into the copy.
+  const {sheetUrl,...header}=v.header;
+  return {header,prepUntilItemId:v.prepUntilItemId===null?null:map.get(v.prepUntilItemId)??null,itemOrder:v.itemOrder.map(k=>map.get(k)),items,groups,supplies,evaluation:[]};
 }
 const templateView=t=>keep({id:t.id,name:t.name,programId:t.programId,version:t.version,revision:t.revision,status:t.status,prepUntilIndex:t.prepUntilIndex,items:t.items});
 
@@ -140,7 +143,7 @@ export function fieldView(version,event,picLabel){
   };
 }
 
-export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.now}){
+export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.now,fetcher=fetch}){
   const col=n=>root.collection(n);
   const enabled=()=>{assertLocal();if(!m3Enabled(root))fail(503,'Susunan acara uji tidak aktif.');core.enabled();};
   // Reads the event and its program inside the transaction and builds the event resource the evaluator expects.
@@ -195,6 +198,12 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
     async get(actor,org,eventId){enabled();
       return db.runTransaction(async tx=>{const at=now(),ctx=await access(tx,actor,org,eventId,'rundown:edit',at),d=(await tx.get(col('msaRundowns').doc(eventId))).data();
         if(!d||d.organizationId!==org)fail(404,'Susunan acara belum dibuat.');await access(tx,actor,org,eventId,'rundown:edit',at);return draftOut(d,ctx.event);});
+    },
+    // Preview only: returns the parsed tab. The editor merges it and saves through save(), so there is no second write path.
+    async sheet(actor,org,eventId,value){enabled();
+      if(!exact(value,['url']))bad();
+      const check=()=>db.runTransaction(tx=>access(tx,actor,org,eventId,'rundown:edit',now()));
+      await check();const result=await readRundownSheet(value.url,{fetcher});await check();return result;
     },
     async create(actor,org,eventId,value){enabled();
       head(value,['source','keepPeople'],{revision:false});

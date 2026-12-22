@@ -27,11 +27,14 @@ body.msa-rundown .rdn-item.is-skipped{opacity:.8;border:1.5px dashed var(--contr
 body.msa-rundown .rdn-item__top{display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap}
 body.msa-rundown .rdn-item__no{font:var(--type-label);color:var(--ink-muted)}
 body.msa-rundown .rdn-item__name{font:var(--type-title);min-width:0;overflow-wrap:anywhere}
-body.msa-rundown .rdn-item__time{font:var(--type-caption);font-variant-numeric:tabular-nums}
+body.msa-rundown .rdn-item__time{margin:0;font:var(--type-caption);font-variant-numeric:tabular-nums}
 body.msa-rundown .rdn-item__meta{margin:0;font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
 body.msa-rundown .rdn-tags{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 body.msa-rundown .rdn-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 body.msa-rundown .rdn-up .ui-icon{transform:rotate(180deg)}
+body.msa-rundown .rdn-move{width:48px;min-width:48px;padding:0}
+body.msa-rundown .rdn-item .rdn-actions .ui-btn:not(.rdn-move) .ui-icon{display:none}
+body.msa-rundown #rundown-root>.rdn-tags{margin-bottom:var(--space-3)}
 body.msa-rundown .rdn-chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:var(--surface-100);border:1.5px solid var(--control-border);font:var(--type-label)}
 body.msa-rundown .rdn-chip--warn{background:var(--accent-yellow);border-color:var(--ink)}
 body.msa-rundown .rdn-chip--ok{background:var(--blue-pale);color:var(--accent-3-text)}
@@ -87,3 +90,9 @@ body.msa-rundown .rdn-wb{display:grid;gap:var(--space-2);justify-items:start;mar
 body.msa-rundown .rdn-wb .ptn-text{margin:0}
 body.msa-rundown .rdn-wb [role=alert]:empty{display:none}
 body.msa-rundown .rdn-wb [role=alert]{padding:var(--space-3);border:2px solid var(--primary);border-radius:var(--radius-lg);overflow-wrap:anywhere}
+/* Google Sheets sync: compact strip above the tabs, and the change list in its preview dialog. */
+body.msa-rundown .rdn-sheet{margin:var(--space-3) 0}
+body.msa-rundown .rdn-sheet .ptn-text{display:flex;align-items:center;gap:var(--space-2);margin:0}
+body.msa-rundown .rdn-changes{display:grid;gap:var(--space-3);margin:var(--space-3) 0}
+body.msa-rundown .rdn-changes dt{font:var(--type-label);color:var(--ink-muted)}
+body.msa-rundown .rdn-changes dd{margin:0;overflow-wrap:anywhere}

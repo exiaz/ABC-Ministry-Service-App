@@ -5,7 +5,7 @@ import {createMsaCore} from '../backend/msa-core.mjs';
 import {createMsaRundown,computeRundown,composeBrief} from '../backend/msa-rundown.mjs';
 
 // Fictional data only. Users: mgr (org-manager), sup (supervisor), staff, leader (no rundown grants), other (org-b manager).
-function fixture(t,{namespace='test-rundown',flags=true}={}){
+function fixture(t,{namespace='test-rundown',flags=true,fetcher}={}){
   const keys=['ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3','ABC_MSA_STAGE8'],prior=keys.map(k=>process.env[k]);keys.forEach(k=>flags?process.env[k]='1':delete process.env[k]);
   t.after(()=>keys.forEach((k,i)=>prior[i]===undefined?delete process.env[k]:process.env[k]=prior[i]));
   const data=new Map(),put=(name,key,row)=>data.set(name+'/'+key,structuredClone(row));
@@ -28,7 +28,7 @@ function fixture(t,{namespace='test-rundown',flags=true}={}){
   put('msaServiceEvents','ev-2',{id:'ev-2',organizationId:'org-a',programId:null,status:'published',name:'Pelayanan Kedua',startDate:'2026-12-13',startTime:'11:00',timezone:'Asia/Jakarta',startAt:1797134400000,revision:1});
   const core=createMsaCore({db,root,auth,assertEnabled:()=>{}});
   const clockRef={at:1000};
-  return {data,put,users,clockRef,api:createMsaRundown({db,root,auth,core,now:()=>clockRef.at})};
+  return {data,put,users,clockRef,api:createMsaRundown({db,root,auth,core,now:()=>clockRef.at,fetcher})};
 }
 const rid=()=>randomUUID();
 const item=(agenda,minutes,extra={})=>({agenda,minutes,pics:[{label:'Tim Fiktif'}],...extra});
@@ -304,4 +304,17 @@ test('template limit of 200 per organization answers 409',async t=>{
 test('flags off or a non-test root answer 503',async t=>{
   const off=fixture(t,{flags:false});await rejects(()=>off.api.get(off.users.mgr,'org-a','ev-1'),503);
   const prod=fixture(t,{namespace:'msa-prod'});await rejects(()=>prod.api.create(prod.users.mgr,'org-a','ev-1',{requestId:rid(),source:{type:'blank'}}),503);
+});
+
+test('sheet link: stored as a canonical link, not copied to another service; reading needs rundown:edit and writes nothing',async t=>{
+  const link='https://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit?gid=7#gid=7',csv='MULAI,SELESAI,MENIT,AGENDA,BREAKDOWN,PIC\n11:00,11:10,10,Games,,Tim Fiktif';let reads=0;
+  const f=await seeded(t,{fetcher:async()=>{reads++;return new Response(csv,{headers:{'content-type':'text/csv'}});}}),before=f.data.size;
+  const seen=await f.api.sheet(f.users.staff,'org-a','ev-1',{url:link});assert.equal(seen.sheet.items[0].agenda,'Games');assert.equal(f.data.size,before);
+  for(const who of ['leader','other'])await rejects(()=>f.api.sheet(f.users[who],'org-a','ev-1',{url:link}),403);assert.equal(reads,1);
+  await rejects(()=>f.api.sheet(f.users.staff,'org-a','ev-1',{url:link,extra:1}),400);
+  const saved=await f.api.save(f.users.mgr,'org-a','ev-1',body({header:{sheetUrl:link}}));assert.equal(saved.rundown.header.sheetUrl,'https://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit#gid=7');
+  await rejects(()=>f.api.save(f.users.mgr,'org-a','ev-1',body({expectedRevision:2,header:{sheetUrl:'https://evil.test/x'}})),400);
+  await f.api.publish(f.users.mgr,'org-a','ev-1',publishBody(2));
+  assert.equal(JSON.stringify(await f.api.field(f.users.mgr,'org-a','ev-1')).includes('docs.google.com'),false);
+  const copy=await f.api.create(f.users.mgr,'org-a','ev-2',{requestId:rid(),source:{type:'event',eventId:'ev-1'}});assert.equal(copy.rundown.header.sheetUrl,undefined);
 });

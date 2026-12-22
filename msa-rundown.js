@@ -1,4 +1,5 @@
 import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {mergeSheet,parseCells,parseRundownSheet} from './rundown-sheet.js';
 
 // Master susunan acara (2F-3). Semua waktu, total dan cek berasal dari respons server; klien tidak pernah menghitungnya.
 // Menyembunyikan tombol bukan kontrol akses: server tetap menolak dengan 403. Simpan = full replace dengan expectedRevision.
@@ -75,7 +76,7 @@ function buildBody(){
     return o;
   });
   const clean=(list,fields)=>list.map(r=>({...(r.id?{id:r.id}:{}),...Object.fromEntries(fields.map(([f,,kind])=>[f,kind==='check'?!!r[f]:r[f]??'']))}));
-  return {expectedRevision:srv.revision,header:Object.fromEntries(HEADER.map(([k])=>[k,doc.header[k]??''])),prepUntilIndex:doc.items.findIndex(x=>x.key===doc.prep),items,
+  return {expectedRevision:srv.revision,header:{...Object.fromEntries(HEADER.map(([k])=>[k,doc.header[k]??''])),...(doc.header.sheetUrl?{sheetUrl:doc.header.sheetUrl}:{})},prepUntilIndex:doc.items.findIndex(x=>x.key===doc.prep),items,
     groups:clean(doc.groups,LISTS.groups.fields),supplies:clean(doc.supplies,LISTS.supplies.fields),evaluation:clean(doc.evaluation,LISTS.evaluation.fields)};
 }
 
@@ -128,8 +129,8 @@ const picsText=it=>it.pics.length?it.pics.map(p=>p.label).join(', '):'—';
 function actions(it,i,n){
   const nm='<span class="ui-sr-only"> '+esc(it.agenda)+'</span>',k=esc(it.key),off=readOnly()?' disabled':'';
   const b=(act,label,ic,cls='',dis='')=>'<button type="button" class="ui-btn ui-btn--gray'+cls+'" data-act="'+act+'" data-key="'+k+'" data-k="'+act+':'+k+'"'+dis+off+'>'+(ic?icon(ic):'')+label+nm+'</button>';
-  return '<div class="rdn-actions">'+b('up','Naik','chevron-down',' rdn-up',i===0?' disabled':'')+b('down','Turun','chevron-down','',i===n-1?' disabled':'')
-    +b('approve',it.approval==='approved'?'Batalkan setuju':'Setujui','check')+b('skip',it.approval==='skipped'?'Aktifkan lagi':'Lewati','ban')+b('edit','Ubah','pencil')+'</div>';
+  return '<div class="rdn-actions">'+b('up','<span class="ui-sr-only">Naik</span>','chevron-down',' rdn-move rdn-up',i===0?' disabled':'')+b('down','<span class="ui-sr-only">Turun</span>','chevron-down',' rdn-move',i===n-1?' disabled':'')
+    +b('edit','Ubah','pencil')+b('skip',it.approval==='skipped'?'Aktifkan lagi':'Lewati','ban')+b('approve',it.approval==='approved'?'Batalkan setuju':'Setujui','check')+'</div>';
 }
 function prepControl(){
   return '<div class="ui-field rdn-prep"><label class="ui-field__label" for="rdn-prep">Persiapan sampai</label><select id="rdn-prep" class="ui-select" data-prep'+(readOnly()?' disabled':'')+'><option value="">Tanpa blok persiapan</option>'+doc.items.map((it,i)=>'<option value="'+esc(it.key)+'"'+(it.key===doc.prep?' selected':'')+'>'+(i+1)+'. '+esc(it.agenda||'(tanpa nama)')+'</option>').join('')+'</select><p class="ui-field__hint">Butir sampai dengan pilihan ini berjalan dari jam berangkat; butir sesudahnya dari jam mulai pelayanan.</p></div>';
@@ -172,10 +173,12 @@ function listPanel(name){
 }
 function main(){
   const tabs=[['rundown','Rundown'],['groups','Kelompok & mentor'],['supplies','Barang'],['evaluation','Evaluasi']];
-  return head()+banners()+summary()+'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--gray" data-act="history">'+icon('history')+'Riwayat versi</button><button type="button" class="ui-btn ui-btn--gray" data-act="template">'+icon('file-pen')+'Simpan sebagai template</button></div>'+wbHtml()
+  // The agenda comes first; version, template and download actions are rare, so they follow it.
+  return head()+banners()+summary()+sheetBar()
     +'<div class="ui-tabs" role="tablist" aria-label="Bagian susunan acara">'+tabs.map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="rdn-tab-'+k+'" aria-controls="rdn-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>'
-    +'<div id="rdn-panel" role="tabpanel" aria-labelledby="rdn-tab-'+tab+'">'+(tab==='rundown'?headerPanel()+prepControl()+blocks()+(readOnly()?'':'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--secondary" data-act="add">'+icon('plus')+'Tambah butir</button></div>'):listPanel(tab))+'</div>'+savebar();
+    +'<div id="rdn-panel" role="tabpanel" aria-labelledby="rdn-tab-'+tab+'">'+(tab==='rundown'?headerPanel()+prepControl()+blocks()+(readOnly()?'':'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--secondary" data-act="add">'+icon('plus')+'Tambah butir</button></div>'):listPanel(tab))+'</div><div class="rdn-bar rdn-more"><button type="button" class="ui-btn ui-btn--gray" data-act="history">'+icon('history')+'Riwayat versi</button><button type="button" class="ui-btn ui-btn--gray" data-act="template">'+icon('file-pen')+'Simpan sebagai template</button></div>'+wbHtml()+savebar();
 }
+const sheetBar=()=>readOnly()?'':'<div class="rdn-sheet">'+(doc.header.sheetUrl?'<p class="ptn-text">'+icon('circle-check')+' Terhubung ke Google Sheets.</p><div class="rdn-bar"><button type="button" class="ui-btn ui-btn--secondary" data-act="sheet-pull">'+icon('history')+'Tarik perubahan sheet</button><button type="button" class="ui-btn ui-btn--gray" data-act="sheet">Ganti tautan</button></div>':'<div class="rdn-bar"><button type="button" class="ui-btn ui-btn--secondary" data-act="sheet">'+icon('plus')+'Ambil dari Google Sheets</button></div>')+'</div>';
 function savebar(){
   if(readOnly())return '';
   const st=flags.busy?['Menyimpan…','loader-circle']:dirty?['Belum disimpan','circle-alert']:['Tersimpan · revisi '+srv.revision,'circle-check'];
@@ -212,9 +215,10 @@ function createHtml(){
   const c=createData,ro=readOnly()?' disabled':'';
   const evOpt=c?.events?.length?c.events.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name+(e.startDate?' · '+e.startDate:''))+'</option>').join(''):'';
   return head()+(readOnly()?notice('Pelayanan ini dibatalkan. Susunan acara tidak dapat dibuat.','ban','warn'):'')+'<div class="rdn-create"><p class="ptn-text" id="rdn-create-msg" role="status"></p>'
+    +'<section class="ui-card" aria-labelledby="rdn-c0"><h2 id="rdn-c0">Ambil dari Google Sheets</h2><p class="ptn-text">Pakai tab MASTER atau FIELD yang biasa diisi tim. Agenda, menit, PIC, brief, kelompok dan barang ikut terisi.</p><button type="button" class="ui-btn ui-btn--primary" data-act="sheet"'+ro+'>Ambil dari sheet</button></section>'
     +'<section class="ui-card" aria-labelledby="rdn-c1"><h2 id="rdn-c1">Salin dari pelayanan sebelumnya</h2>'+(c===null?'<p class="ptn-text">Memuat daftar pelayanan…</p>':!c.events?'<p class="ptn-text">Daftar pelayanan tidak dapat dimuat.</p>':'<form id="rdn-copy" class="ptn-form">'
     +field('Pelayanan sumber','rdn-src','<select id="rdn-src" class="ui-select" required><option value="">Pilih pelayanan…</option>'+evOpt+'</select>','Hanya pelayanan yang susunan acaranya sudah terbit yang dapat disalin. Semua persetujuan dikembalikan ke Belum disetujui.')
-    +'<label class="ui-check-label"><input type="checkbox" id="rdn-keep" checked>Bawa PIC, pendukung, kelompok dan mentor</label><button type="submit" class="ui-btn ui-btn--primary"'+ro+'>Salin susunan acara</button></form>')+'</section>'
+    +'<label class="ui-check-label"><input type="checkbox" id="rdn-keep" checked>Bawa PIC, pendukung, kelompok dan mentor</label><button type="submit" class="ui-btn ui-btn--secondary"'+ro+'>Salin susunan acara</button></form>')+'</section>'
     +'<section class="ui-card" aria-labelledby="rdn-c2"><h2 id="rdn-c2">Pakai template</h2>'+(c===null?'<p class="ptn-text">Memuat template…</p>':!c.templates?'<p class="ptn-text">Template tidak dapat dimuat atau Anda belum berwenang melihatnya.</p>':!c.templates.length?'<p class="ptn-text">Belum ada template di organisasi ini.</p>'
     :'<ul class="rdn-rows">'+c.templates.map(t=>'<li class="rdn-row"><strong>'+esc(t.name)+'</strong><span class="rdn-item__meta">'+t.items.length+' butir · versi template '+t.version+'</span><button type="button" class="ui-btn ui-btn--secondary" data-act="use-template" data-id="'+esc(t.id)+'"'+ro+'>Pakai template<span class="ui-sr-only"> '+esc(t.name)+'</span></button></li>').join('')+'</ul>')+'</section>'
     +'<section class="ui-card" aria-labelledby="rdn-c3"><h2 id="rdn-c3">Mulai kosong</h2><p class="ptn-text">Susun butir satu per satu.</p><button type="button" class="ui-btn ui-btn--gray" data-act="blank"'+ro+'>Mulai kosong</button></section></div>';
@@ -228,6 +232,58 @@ async function createFrom(source,extra={}){
     if(response.status===409&&/sudah ada/.test(data?.error??''))return void await load();
     if(msg)msg.textContent=response.status===403?'Akun Anda tidak punya izin membuat susunan acara.':data?.error??'Susunan acara belum dibuat. Coba lagi.';
   }catch{if(msg)msg.textContent='Server tidak menjawab. Tidak ada yang berubah; Anda dapat mencoba lagi.';}
+}
+
+// ---------- Google Sheets ----------
+// One direction: sheet -> MSA. Nothing is written until the user confirms the preview; then it is a normal save.
+const emptyDoc=()=>({header:{},prep:null,items:[],groups:[],supplies:[],evaluation:[]});
+const newKey=()=>'tmp-'+(++tmp);
+async function readLink(url){
+  const {response,data}=await post(base()+'/sheet',{url});
+  if(response.ok&&data?.sheet)return data;
+  throw Error(response.status===403?'Akun Anda tidak punya izin menyunting susunan acara ini.':data?.error??'Sheet belum dapat dibaca. Coba lagi.');
+}
+function openSheet(){
+  if(dirty)return toast('Simpan perubahan Anda dulu sebelum mengambil dari sheet.');
+  const d=sheet('Ambil dari Google Sheets',
+    field('Tautan tab rundown','rdn-sh-url','<input id="rdn-sh-url" name="url" class="ui-input" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://docs.google.com/spreadsheets/…" value="'+esc(doc?.header.sheetUrl)+'">','Buka tab MASTER atau FIELD, lalu salin tautannya. Sheet harus bisa dilihat siapa saja yang memiliki link.')
+    +'<details class="rdn-info"><summary>Sheet tidak dibagikan? Tempel isinya</summary>'+field('Isi tab','rdn-sh-text','<textarea id="rdn-sh-text" name="text" class="ui-textarea" rows="4"></textarea>','Di sheet, pilih semua sel, salin, lalu tempel di sini. Isi tempelan tidak bisa ditarik ulang otomatis.')+'</details>',
+    {label:'Periksa isi sheet',onSubmit:async f=>{
+      const v=new FormData(f),pasted=String(v.get('text')),url=String(v.get('url')).trim();
+      if(!pasted.trim()&&!url)return 'Isi tautan sheet atau tempel isi tabnya.';
+      let result;try{result=pasted.trim()?{sheet:parseRundownSheet(parseCells(pasted))}:await readLink(url);}
+      catch(e){if(e instanceof TypeError||e.name==='TimeoutError')throw e;return e.message;}
+      d.close();sheetPreview(result);
+    }});
+}
+async function pullSheet(button){
+  if(dirty)return toast('Simpan perubahan Anda dulu sebelum menarik perubahan sheet.');
+  button.disabled=true;toast('Membaca sheet…');
+  try{const result=await readLink(doc.header.sheetUrl);document.querySelector('.ptn-toast')?.remove();sheetPreview(result);}
+  catch(e){toast(e instanceof TypeError||e.name==='TimeoutError'?'Server tidak menjawab. Coba lagi.':e.message);}
+  finally{button.disabled=false;}
+}
+function sheetPreview({sheet:data,url}){
+  const {report}=mergeSheet(doc??emptyDoc(),data,()=>'preview'),linked=!url||doc?.header.sheetUrl===url;
+  const same=!report.added.length&&!report.changed.length&&!report.removed.length&&!report.moved&&!report.other;
+  if(same&&linked)return toast('Susunan acara sudah sama dengan sheet.');
+  const day=v=>new Date(v+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}),warn=[
+    data.date&&event?.startDate&&data.date!==event.startDate&&'Tanggal di sheet '+day(data.date)+', sedangkan pelayanan ini '+day(event.startDate)+'. Pastikan tabnya benar.',
+    data.start&&event?.startTime&&data.start!==event.startTime&&'Jam mulai di sheet '+dots(data.start)+', sedangkan di MSA '+dots(event.startTime)+'. Waktu dihitung dari jam di MSA; ubah lewat Sunting pelayanan bila perlu.',
+    data.kind==='field'&&'Tab FIELD tidak memuat pendukung, kebutuhan, status, kelompok dan barang. Isi MSA untuk bagian itu tetap.',
+    data.cuts&&data.cuts+' teks terlalu panjang dan akan dipotong.'].filter(Boolean);
+  const row=(label,names)=>names.length?'<div><dt>'+label+' ('+names.length+')</dt><dd>'+esc(names.join(', '))+'</dd></div>':'';
+  const d=sheet('Periksa sebelum disimpan',(warn.length?'<ul class="rdn-warn">'+warn.map(w=>'<li>'+icon('circle-alert')+'<span>'+esc(w)+'</span></li>').join('')+'</ul>':'')
+    +'<dl class="rdn-changes">'+row('Butir baru',report.added)+row('Butir berubah',report.changed)+row('Dihapus dari draf',report.removed)+'</dl>'
+    +(report.moved?'<p class="ptn-text">Urutan mengikuti sheet.</p>':'')+(report.other?'<p class="ptn-text">Info Master, batas persiapan, kelompok, barang atau evaluasi ikut diperbarui.</p>':'')+(same?'<p class="ptn-text">Isinya sudah sama. Tautan sheet akan disimpan.</p>':'')
+    +'<p class="ptn-text">Yang sudah terbit tidak berubah sampai Anda menerbitkan versi baru.</p>',
+    {label:'Terapkan dan simpan',onSubmit:async()=>{
+      if(!doc){const body={source:{type:'blank'}},{response,data:made}=await post(base()+'/create',{requestId:rid('create',body),...body});
+        if(!response.ok||!made?.rundown)return response.status===403?'Akun Anda tidak punya izin membuat susunan acara.':made?.error??'Susunan acara belum dibuat. Coba lagi.';
+        rids.delete('create');fromServer(made);}
+      doc=mergeSheet(doc,data,newKey).doc;if(url)doc.header.sheetUrl=url;
+      dirty=true;tab='rundown';d.close();render();await save();
+    }});
 }
 
 // ---------- Lembar ----------
@@ -392,7 +448,7 @@ function templateSheet(){
 const find=key=>doc.items.findIndex(x=>x.key===key);
 function move(key,by){const i=find(key),j=i+by;if(i<0||j<0||j>=doc.items.length)return;const [it]=doc.items.splice(i,1);doc.items.splice(j,0,it);dirty=true;focusKey=(by<0?'up:':'down:')+key;render();}
 root.addEventListener('click',e=>{
-  const t=e.target.closest('button');if(!t||!doc&&!['retry','blank','use-template'].includes(t.dataset.act))return;
+  const t=e.target.closest('button');if(!t||!doc&&!['retry','blank','use-template','sheet'].includes(t.dataset.act))return;
   if(t.dataset.tab){tab=t.dataset.tab;return render();}
   const a=t.dataset.act,key=t.dataset.key,it=key?doc?.items[find(key)]:null;
   if(a==='retry')return void load();
@@ -402,6 +458,8 @@ root.addEventListener('click',e=>{
   if(a==='history')return void history();
   if(a==='template')return templateSheet();
   if(a==='workbook')return void downloadWorkbook();
+  if(a==='sheet')return openSheet();
+  if(a==='sheet-pull')return void pullSheet(t);
   if(a==='blank')return void createFrom({type:'blank'});
   if(a==='use-template')return void createFrom({type:'template',id:t.dataset.id});
   if(a==='add')return openItem({agenda:'',minutes:null,pics:[],approval:'pending',briefAuto:false},doc.items.length);

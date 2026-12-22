@@ -105,7 +105,30 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     }));
     await json(rundownPath,{...saveFields,expectedRevision:current.revision,items:draftItems});
 
+    // Sync from a sheet. The bad link proves the route reaches the service without leaving this machine; the cells are pasted.
+    const badLink=await f.request(rundownPath+'/sheet',{url:'https://example.test/sheet'},token);
+    assert.equal(badLink.status,400,await badLink.text());
+    const beforeSheet=(await json(rundownPath)).rundown;
     await page.setViewportSize(viewports[0]);
+    await page.reload();
+    await master.getByRole('button',{name:'Ambil dari Google Sheets',exact:true}).click();
+    await page.getByText('Sheet tidak dibagikan? Tempel isinya').click();
+    await page.locator('#rdn-sh-text').fill([
+      ['NO. AUTO','AGENDA','BREAKDOWN','PIC','SUPPORT','MENIT','PERLENGKAPAN','CUE / TRANSISI','MULAI AUTO','SELESAI AUTO','BRIEF SESI','','CEK PER SESI','STATUS'],
+      ['1','Welcoming','','Tim Fiktif 2F UI','','25'],
+      ['2','Games Fiktif','','Tim Fiktif 2F UI','','10'],
+      ['3','Penutup Draf','','Tim Fiktif 2F UI','','5']
+    ].map(row=>row.join('\t')).join('\n'));
+    await page.getByRole('button',{name:'Periksa isi sheet',exact:true}).click();
+    await page.getByRole('button',{name:'Terapkan dan simpan',exact:true}).click();
+    await page.getByText('Tersimpan. Waktu dan total diperbarui dari server.').waitFor({timeout:15000});
+    await master.locator('.rdn-item__name').filter({hasText:'Games Fiktif'}).waitFor({state:'visible',timeout:15000});
+    const afterSheet=(await json(rundownPath)).rundown,byName=(r,name)=>r.itemOrder.find(id=>r.items[id].agenda===name);
+    assert.deepEqual(afterSheet.itemOrder.map(id=>afterSheet.items[id].agenda),['Welcoming','Games Fiktif','Penutup Draf']);
+    assert.equal(byName(afterSheet,'Welcoming'),byName(beforeSheet,'Welcoming'),'a matched item keeps its ID');
+    assert.equal(afterSheet.items[byName(afterSheet,'Welcoming')].minutes,25);
+    await capture('master-sheet',viewports[0]);
+
     const query=new URLSearchParams({org:coreOrgA,event:eventId});
     await page.goto(f.portalBase+'/msa-rundown-field.html?'+query);
     const field=page.locator('#field-root');

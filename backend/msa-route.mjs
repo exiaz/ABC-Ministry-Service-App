@@ -236,7 +236,7 @@ export async function storiesRoute({req,url,authorization,local,adminAuthenticat
 
 // Rundown bodies carry up to 60 items, so they get a larger body limit than the 4 KB default.
 export async function rundownRoute({req,url,authorization,local,adminAuthentication,send}){
-  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/events\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/rundown(?:\/(create|publish|restore|field|versions|workbook)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/events\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/rundown(?:\/(create|publish|restore|sheet|field|versions|workbook)(?:\/(\d{1,6}))?)?$/.exec(url.pathname);
   if(!match)return false;
   const [,org,eventId,action,number]=match,a1=adminAuthentication?.a1,api=a1?.rundown;
   if(!local||!api)fail(503,'Susunan acara uji tidak aktif.');
@@ -257,7 +257,7 @@ export async function rundownRoute({req,url,authorization,local,adminAuthenticat
   }
   if(req.method==='POST'&&number===undefined){
     if(!action){send(200,await api.save(actor,org,eventId,await body()));return true;}
-    if(['create','publish','restore'].includes(action)){send(200,await api[action](actor,org,eventId,await body()));return true;}
+    if(['create','publish','restore','sheet'].includes(action)){send(200,await api[action](actor,org,eventId,await body()));return true;}
   }
   fail(405,'Metode susunan acara tidak diizinkan.');
 }
