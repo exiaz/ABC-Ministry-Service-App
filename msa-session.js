@@ -400,6 +400,7 @@ export async function mountMsaShell(profile,options={}){
   if(orgPart)document.body.append(orgPart.root);
   document.body.classList.add('msa-shell-active');if(orgPart)document.body.classList.add('msa-org-active');
   if(!actionList.length&&stored(createKey))actionList=[createAction];renderCreate();updateMsaNavigation();
+  if(navigationMedia.matches)menu.querySelector('a[aria-current]')?.scrollIntoView({block:'center'});
 }
 
 // Komponen tampilan bersama beranda, daftar pelayanan dan kalender (U6a). Hanya membangun markup dari data yang sudah dikirim API.

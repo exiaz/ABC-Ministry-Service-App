@@ -1,0 +1,37 @@
+# Audit hasil UI Codex dan perbaikan temuan
+
+Agent: Claude · Branch: development · Base: development @ acd6b95 · Date: 2026-12-22
+Status: IMPLEMENTED · Production: NO-GO
+
+## Summary
+Audit atas `f48d978`, `eedde03` dan `acd6b95`. Klaim yang diuji ulang terbukti. Tujuh temuan UI diperbaiki, termasuk draft Peran yang hilang tanpa peringatan.
+
+## Changes
+- `msa-roles.js`: konfirmasi sebelum meninggalkan draft (tautan, Back, reload); kategori izin kembali ke keadaan semula setelah pencarian dikosongkan; pencarian Peran hanya memakai nama dan badge; error server umum tampil di bawah semua field, bukan di field kata sandi; bar simpan hilang begitu simpan berhasil.
+- `msa-session.js`: sidebar desktop menggulir ke menu halaman aktif saat shell dipasang.
+- `msa-intake.css`: aturan `summary` dan `a` halaman Pemulihan akun dibatasi ke `main`, sehingga tombol Kelola tidak lagi 44 px.
+- `tests/msa-roles-browser.mjs`: regression test untuk perubahan Peran dan sidebar.
+
+## Kontrak yang berubah (mandatory, for other agents)
+none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchange` dan `beforeunload` di halaman Peran meminta konfirmasi jika bar simpan terlihat.
+
+## Kebutuhan integrasi (for the integrator)
+- `sw.js` cache version: no
+- New modules in `server.mjs`: no
+- Proposed `PROJECT_STATUS.md` index line: 22 Desember 2026 — Audit UI Codex, perlindungan draft Peran dan perbaikan navigasi kecil.
+
+## Actual verification
+- `npm.cmd run check` 362 file; `npm.cmd test` 470/470; `tests/msa-roles-browser.mjs` lulus; browser suite fokus portal, Penugasan, Mitra, Rekap dan Volunteer 6/6; `tests/pil-browser.mjs` exit 0.
+- Kode lama gagal pada assertion pencarian, kategori, konfirmasi draft dan sidebar.
+- Mode Uji di Chrome: 27 halaman pada 360, 390, 768 dan 1365 px tanpa overflow horizontal pada tampilan awal (sebelum perbaikan). Setelah perbaikan: menu aktif terlihat pada 1365×740, 1365×420 dan 1101×700; tombol Kelola di Pemulihan akun 44 → 76,5 px; logout dengan draft tidak terhalang.
+- HP BRP_NX1 lewat ADB: keyboard, dialog dan pencarian Kelola diperiksa sebelum perbaikan.
+- Not tested: perbaikan ini di HP (ADB terputus), simpan Peran sungguhan di browser, `msa-portal-browser`, suite emulator penuh, iOS, screen reader.
+
+## Risks and open questions
+- Tab Chrome headless crash dua kali saat audit panjang, tidak terulang pada tiga percobaan terpisah. Penyebab belum pasti.
+
+## Serah terima
+- Task author and turn status: Claude, selesai.
+- Baseline commit: acd6b95; paths: file pada Changes dan laporan ini.
+- Local changes of other tasks that are kept: `.claude/launch.json`, `screenshots/`.
+- Remaining work: none.

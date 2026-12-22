@@ -2,7 +2,7 @@
 /* Shared MSA brand geometry; keep the supplied image bytes unchanged. */
 .brand.msa-brand{display:flex;align-items:center;gap:8px;width:max-content;max-width:100%}.msa-brand .brand-logo{width:82px;height:40px;object-fit:contain}.msa-brand .brand-copy{border-left:1px solid var(--control-border);padding-left:8px;font-size:12px;line-height:1.4;letter-spacing:0}
 
-.account-recovery summary,.account-recovery a{display:inline-flex;align-items:center;min-height:var(--control);padding:8px 0}.account-recovery #request-screen{max-width:560px}.account-recovery .check{min-height:var(--control)}
+.account-recovery :where(main) :is(summary,a){display:inline-flex;align-items:center;min-height:var(--control);padding:8px 0}.account-recovery #request-screen{max-width:560px}.account-recovery .check{min-height:var(--control)}
 
 @media(min-width:900px){.account-recovery .recovery-layout{display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2fr);align-items:start;gap:20px}.account-recovery .recovery-layout>*{min-width:0}}
 

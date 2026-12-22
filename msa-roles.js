@@ -37,7 +37,7 @@ function renderList(){
     +sections.filter(([,list])=>list.length).map(([title,list])=>'<section><h2 class="rol-group">'+title+'</h2><ul class="rol-list">'+list.map(r=>'<li><a class="rol-row" href="#peran/'+encodeURIComponent(r.id)+'"><span class="ui-disc ui-disc--'+(r.builtIn?'dark':'blue')+' ui-disc--sm" aria-hidden="true">'+uiIcon(r.builtIn?'shield':'key')+'</span><span class="rol-row__body"><strong>'+uiEsc(r.label)+'</strong><span>'+people(r.memberCount,r.memberCountCapped)+' · '+r.permissionCount+' izin</span></span><span class="rol-row__tags">'+badge(r)+archived(r)+'</span>'+uiIcon('chevron-right')+'</a></li>').join('')+'</ul></section>').join('')+noMatch;
   $('rol-search').oninput=e=>{
     const q=e.target.value.trim().toLowerCase();
-    for(const item of root.querySelectorAll('.rol-list li'))item.hidden=!item.textContent.toLowerCase().includes(q);
+    for(const item of root.querySelectorAll('.rol-list li'))item.hidden=![...item.querySelectorAll('strong,.rol-row__tags')].some(el=>el.textContent.toLowerCase().includes(q));
     for(const section of root.querySelectorAll('section'))section.hidden=!section.querySelector('li:not([hidden])');
     $('rol-empty').hidden=Boolean(root.querySelector('li:not([hidden])'));
   };
@@ -155,7 +155,13 @@ function filterPermissions(expand){
     }
     group.querySelector('.rol-tally').textContent=active+' / '+buttons.length;
     group.hidden=!shown;
-    if(expand)group.open=Boolean(query||filter);
+    if(expand&&(query||filter)){
+      group.dataset.wasOpen??=String(group.open);
+      group.open=true;
+    }else if(expand&&group.dataset.wasOpen){
+      group.open=group.dataset.wasOpen==='true';
+      delete group.dataset.wasOpen;
+    }
   }
   if($('rol-empty'))$('rol-empty').hidden=Boolean(root.querySelector('.rol-category:not([hidden])'));
 }
@@ -202,14 +208,15 @@ function openSave(){
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.currentTarget,err=f.querySelector('.rol-err'),button=f.querySelector('[type=submit]'),pw=$('rol-password'),reason=$('rol-reason').value.trim();
-    const show=(text,input=pw)=>{
-      input.after(err);
+    // Without an input the error concerns the whole save, so it goes below all fields.
+    const show=(text,input)=>{
+      input?input.after(err):f.querySelector('.rol-form-body').append(err);
       err.textContent=text;err.hidden=false;
-      input.closest('.ui-field').scrollIntoView({block:'nearest'});
+      (input?.closest('.ui-field')??err).scrollIntoView({block:'nearest'});
     };
     err.hidden=true;
     if(reason.length<5){show('Tulis alasan minimal 5 huruf.',$('rol-reason'));$('rol-reason').focus();return;}
-    if(!pw.value){show('Ketik kata sandi Anda.');pw.focus();return;}
+    if(!pw.value){show('Ketik kata sandi Anda.',pw);pw.focus();return;}
     button.disabled=true;
     const body={...payload,expectedRevision:target.revision,reason,password:pw.value};
     pw.value='';
@@ -220,12 +227,14 @@ function openSave(){
         d.close();toast('Peran disimpan · revisi '+data.revision+'.');
         // The user moved on while the save was in flight: keep their current screen and draft.
         if(location.hash!==from){catalog=[];return;}
+        // The saved values are the new baseline while the role reloads.
+        Object.assign(detail.role,payload);updateBar();filterPermissions(false);
         const target='#peran/'+encodeURIComponent(data.id);
         // A new role changes the hash (hashchange reloads); an edited role reloads here.
         if(location.hash!==target){catalog=[];location.hash=target;}else if(await loadList())await openRole(data.id);
         return;
       }
-      if(response.status===403&&data?.code==='reauth-failed'){show(data.error);pw.focus();return;}
+      if(response.status===403&&data?.code==='reauth-failed'){show(data.error,pw);pw.focus();return;}
       if([401,403].includes(response.status)){d.close();return denied();}
       show(data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.');
     }catch{show('Server tidak menjawab. Tidak ada yang berubah.');}
@@ -261,5 +270,15 @@ root.addEventListener('click',e=>{
   }
   if(act==='save')return openSave();
 });
-window.addEventListener('hashchange',()=>void route());
+// A visible save bar means unsaved changes; a page hidden by an ended session never blocks leaving.
+const unsaved=()=>Boolean(root.querySelector('.rol-savebar')?.getClientRects().length);
+window.addEventListener('hashchange',e=>{
+  if(unsaved()&&!confirm('Tinggalkan halaman ini? Perubahan yang belum disimpan akan hilang.')){
+    history.pushState(null,'',e.oldURL);
+    return;
+  }
+  void route();
+});
+window.addEventListener('beforeunload',e=>{if(unsaved())e.preventDefault();});
+window.addEventListener('msa-session-ended',()=>{const bar=root.querySelector('.rol-savebar');if(bar)bar.hidden=true;});
 void resumeMsaSession(()=>route(),{onDenied:()=>denied()});
