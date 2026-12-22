@@ -28,7 +28,7 @@
 .ui-hero__body{position:relative;padding:var(--space-5);width:100%;background:linear-gradient(to top,rgba(255,255,255,.92) 65%,rgba(255,255,255,0))}
 
 /* ---------- Tombol ---------- */
-.ui-btn{margin:0;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);min-width:var(--control);padding:0 var(--space-4);border:2px solid transparent;border-radius:var(--radius-pill);font:700 15px/20px var(--font-body);text-decoration:none;cursor:pointer;background:var(--surface-soft);color:var(--ink);transition:background-color .16s cubic-bezier(.23,1,.32,1),border-color .16s cubic-bezier(.23,1,.32,1),transform .16s cubic-bezier(.23,1,.32,1)}
+.ui-btn{margin:0;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);min-width:var(--control);padding:0 var(--space-4);border:2px solid transparent;border-radius:var(--radius-pill);font:var(--type-button);text-decoration:none;cursor:pointer;background:var(--surface-soft);color:var(--ink);transition:background-color .16s cubic-bezier(.23,1,.32,1),border-color .16s cubic-bezier(.23,1,.32,1),transform .16s cubic-bezier(.23,1,.32,1)}
 .ui-btn.ui-btn--lg{min-height:var(--control-primary);padding:0 var(--space-5);font:var(--type-button)}
 .ui-btn--block{display:flex;width:100%}
 .ui-btn.ui-btn--primary{min-height:var(--control-primary);padding:0 var(--space-5);font:var(--type-button);background:var(--primary);color:var(--on-primary)}

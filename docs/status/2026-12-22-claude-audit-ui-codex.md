@@ -11,6 +11,7 @@ Audit atas `f48d978`, `eedde03` dan `acd6b95`. Klaim yang diuji ulang terbukti. 
 - `msa-session.js`: sidebar desktop menggulir ke menu halaman aktif saat shell dipasang.
 - `msa-session.js` mengekspor `msaConfirm(title,text,action)` dari dialog Keluar yang sudah ada. Konfirmasi draft dan Urungkan di `msa-roles.js` memakainya sebagai pengganti `confirm()`, yang tombolnya tampil Cancel/OK di HP uji.
 - `msa-intake.css`: aturan `summary` dan `a` halaman Pemulihan akun dibatasi ke `main`, sehingga tombol Kelola tidak lagi 44 px.
+- `ui/msa-components.css`: font `.ui-btn` kembali ke `--type-button` (16 px), atas keputusan pengguna.
 - `tests/msa-roles-browser.mjs`: regression test untuk perubahan Peran dan sidebar.
 
 ## Kontrak yang berubah (mandatory, for other agents)
@@ -30,10 +31,11 @@ none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchan
 - HP BRP_NX1 lewat ADB: keyboard, dialog dan pencarian Kelola diperiksa sebelum perbaikan. Setelah perbaikan, tombol Back dengan draft meminta konfirmasi, draft tetap ada setelah dibatalkan, dan tombol Kelola di Pemulihan akun selebar 80,7 px.
 - Setelah dialog diganti: check 362 file, unit 470/470, `msa-roles-browser` 4 kali berturut-turut, fokus portal 2/2 dan `msa-portal-browser` bagian `auth` (termasuk Keluar) lulus. Di HP BRP_NX1: Back membuka dialog, Back kedua menutupnya tanpa menghapus draft, Batal pada Urungkan mempertahankan draft, dan Tinggalkan kembali ke daftar Peran.
 - Suite emulator, satu emulator terisolasi per file: API 59/59 file lulus; browser 23/26 file lulus. Gagal: `msa-stage9a-ui`, `msa-stage9b1-ui` (2 test) dan `msa-stage9b2-ui`, semuanya pada assertion font kontrol minimal 16 px. Dengan assertion itu diganti pencatatan di salinan sementara (sudah dihapus), ketiganya lulus sampai akhir.
+- Setelah font `.ui-btn` kembali 16 px: ketiga file test kalender lulus tanpa perubahan test; 9 file browser lain (worst-data, keuangan, kantor, laporan, inventaris, Volunteer, cerita, jenis konten, absensi Mentor), check 362 file, unit 470/470, `pil-browser` dan `msa-roles-browser` lulus. Mode Uji sebagai Superadmin, semua halaman MSA pada 360 dan 390 px (tampilan awal): tidak ada overflow horizontal, teks tombol terpotong atau error halaman.
 - Not tested: `local-demo-recovery` dan `stage3-startup` (tidak terkait perubahan UI ini), iOS, screen reader.
 
 ## Risks and open questions
-- `e0c2646` (Antigravity, 21 Desember) mengubah `.ui-btn` dari `--type-button` (16 px) menjadi 15 px di `ui/msa-components.css`. Ini bertentangan dengan `docs/ui-overhaul/BRIEF.md` baris 73 (tombol dan isian minimal 16 px) dan membuat tiga test kalender di atas gagal. Tinggi kontrol tetap minimal 48 px. Belum diperbaiki; menunggu keputusan pengguna.
+- `.ui-btn` sempat 15 px sejak `e0c2646` (Antigravity, 21 Desember), bertentangan dengan `docs/ui-overhaul/BRIEF.md` baris 73. Sudah diperbaiki. Beberapa aturan khusus halaman tetap 14 px pada layar sempit (Peran, Laporan, Mitra, Absen kantor); belum diubah.
 - Tab Chrome headless crash dua kali saat audit panjang, tidak terulang pada tiga percobaan terpisah. Penyebab belum pasti.
 - Konfirmasi reload atau menutup tab tetap memakai dialog browser; teksnya tidak bisa diatur aplikasi.
 
@@ -41,4 +43,4 @@ none untuk `id`, hash route, URL, endpoint dan payload. Perilaku baru: `hashchan
 - Task author and turn status: Claude, selesai.
 - Baseline commit: acd6b95; paths: file pada Changes dan laporan ini.
 - Local changes of other tasks that are kept: `.claude/launch.json`, `screenshots/`.
-- Remaining work: keputusan ukuran font `.ui-btn` (lihat Risks).
+- Remaining work: none.
