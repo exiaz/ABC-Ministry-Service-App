@@ -58,6 +58,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await noOverflow(a.page,'receipts');
     // Checker forwards and approves.
     await goto(b.page,'nota');
+    await b.page.locator('.fin-detail summary').first().click();assert.match(await b.page.locator('.fin-detail').first().innerText(),/Air mineral fiktif · 10 × Rp\s?3\.000/);
     await b.page.locator('[data-act=rc-forward]').click();await submit(b.page,'Nota lengkap');await waitText(b.page,/Menunggu persetujuan/);
     await b.page.locator('[data-act=rc-approve]').first().click();await submit(b.page,'Sesuai kebutuhan pelayanan');await waitText(b.page,/Disetujui/);
     // Checker creates a fund and pays the receipt from it.

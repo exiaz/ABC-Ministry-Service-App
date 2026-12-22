@@ -173,7 +173,7 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     assert.equal(await balance(store.id),5);
     // Loan: A requests 2 cables, B approves, releases and inspects the return.
     await goto(a.page,'pinjam');
-    await a.page.locator('[data-flow=loan-add]').click();await a.page.locator('dialog #ln-item').selectOption(cable.id);await a.page.locator('dialog #ln-loc').selectOption(store.id);await a.page.locator('dialog #ln-qty').fill('2');await a.page.locator('dialog #ln-due').fill('2027-01-10');
+    await a.page.locator('[data-flow=loan-add]').click();await a.page.locator('dialog #ln-item').selectOption(cable.id);await a.page.locator('dialog #ln-loc').selectOption(castle.id);await a.page.locator('dialog [role=status]',{hasText:/Tidak ada stok barang ini|Tersedia di lokasi ini: \d+ /}).waitFor();await a.page.locator('dialog #ln-loc').selectOption(store.id);await a.page.locator('dialog [role=status]',{hasText:/Tersedia di lokasi ini: [1-9]\d* /}).waitFor();await a.page.locator('dialog #ln-qty').fill('2');await a.page.locator('dialog #ln-due').fill('2027-01-10');
     await submit(a.page,'Pinjam untuk pelayanan fiktif');await waitText(a.page,/Diminta/);
     await noOverflow(a.page,'loan');
     await goto(b.page,'pinjam');

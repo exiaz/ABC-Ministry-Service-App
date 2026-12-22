@@ -5,7 +5,13 @@
    Kelas .ui-auth memberi cakupan agar komponen ui-* menang atas CSS lama. */
 
 :root{--auth-photo:max(240px,55vh)}
-body.ui-auth-page[data-auth-screen=login],body.ui-auth-page.msa-registration{--auth-photo:max(200px,30vh)}
+body.ui-auth-page.msa-registration{--auth-photo:max(200px,30vh)}
+/* Lower photo so the sign-in button is on screen without scrolling (376 x 715). */
+body.ui-auth-page[data-auth-screen=login]{--auth-photo:max(128px,18vh)}
+/* No room beside the logo there; the caption stays on the welcome screen. */
+@media(max-width:899px){body.ui-auth-page[data-auth-screen=login] .msa-visual::after{display:none!important}}
+/* Request received: only the message and the way back to sign-in stay. */
+body.ui-auth-page #registration.is-sent>:not(.auth-switch){display:none}
 body.mentor-account:has(#account-login:not([hidden])){--auth-photo:max(200px,34vh);background:transparent}
 body.ui-auth-page{background:var(--surface-200)}
 

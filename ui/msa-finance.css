@@ -34,3 +34,7 @@ body.msa-finance #msa-finance-page{max-width:960px}
 .msa-finance .fin-summary{background:var(--ink);color:var(--on-primary)}
 .msa-finance .fin-summary__label{color:var(--on-primary);opacity:.85}
 .msa-finance .fin-summary .ui-btn--gray{background:var(--surface-100);color:var(--ink)}
+.msa-finance .fin-detail{justify-self:stretch;font:var(--type-caption)}
+.msa-finance .fin-detail summary{min-height:var(--control);line-height:var(--control);cursor:pointer;font-weight:800;color:var(--accent-3-text)}
+.msa-finance .fin-detail ul{margin:0;padding-left:var(--space-5)}
+.msa-finance .fin-detail p{margin:var(--space-2) 0 0;overflow-wrap:anywhere}

@@ -128,11 +128,13 @@ const act=(name,id,label,primary)=>'<button type="button" class="ui-btn '+(prima
 function receiptCard(r){
   const actions={submitted:act('rc-forward',r.id,'Teruskan',true)+act('rc-request-info',r.id,'Minta kelengkapan')+act('rc-edit',r.id,'Ubah'),missing_info:act('rc-edit',r.id,'Ubah dan ajukan ulang',true),
     pending_verification:act('rc-approve',r.id,'Setujui',true)+act('rc-reject',r.id,'Tolak'),approved:act('rc-reconcile',r.id,'Cocokkan')}[r.status]??'';
+  // The checker decides on these lines, so they open in place.
+  const detail='<details class="fin-detail"><summary>Lihat barang dan catatan</summary><ul>'+r.lines.map(l=>'<li>'+uiEsc(l.description)+' · '+uiEsc(l.quantity)+' × '+rupiah(l.unitPrice)+'</li>').join('')+'</ul>'+(r.notes?'<p>Catatan: '+uiEsc(r.notes)+'</p>':'')+'</details>';
   // R7: vendor as title, then date · total · category, then status (icon + text).
   return '<li class="ui-card ptn-card fin-receipt'+(r.status==='missing_info'?' fin-receipt--fix':'')+'"><strong class="ptn-card__name">'+uiEsc(r.vendor)+'</strong>'
     +'<span class="ptn-card__meta">'+uiEsc([ENTITY[r.legalEntity]??'',dateText(r.purchaseDate),rupiah(r.total),r.category,r.lines.length+' baris',r.proof==='missing'?'nota fisik hilang':'',r.reconcileRef?'ref '+r.reconcileRef:''].filter(Boolean).join(' · '))+'</span>'
     +'<span class="fin-receipt__status">'+statusBadge(r.status)+'</span>'
-    +(r.status==='missing_info'?'<span class="ptn-card__meta">Pemeriksa meminta kelengkapan. Ubah nota sesuai alasan pemeriksa, lalu ajukan ulang.</span>':'')
+    +(r.status==='missing_info'?'<span class="ptn-card__meta">Pemeriksa meminta kelengkapan. Ubah nota sesuai alasan pemeriksa, lalu ajukan ulang.</span>':'')+detail
     +(actions?'<div class="ptn-actions">'+actions+'</div>':'')+'</li>';
 }
 function receiptsPanel(){

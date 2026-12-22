@@ -27,6 +27,14 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `msa-invitations.js`, `ui/msa-invitations.css`: alasan langkah rutin (buat, buka pesan, tandai dikirim, pengingat, jawaban) terisi dan bisa diubah; "Tandai gagal" tetap wajib ditulis. Ringkasan nol disembunyikan bila belum ada undangan; tombol dialog selalu terlihat.
 - `msa-office.js`, `msa-finance.js`, `msa-inventory.js`: pesan "Ajukan berhasil." → "Berhasil disimpan."
 
+### Tambahan: masuk, daftar, terbit, inventaris dan nota (sesudah bfa7dbe)
+- `ui/msa-auth.css`, `msa-registration-ui.js`: tombol "Masuk" terlihat tanpa scroll di 376×715; sesudah daftar hanya pesan hasil dan jalan ke "Masuk" yang tersisa.
+- `identity-review.html`, `msa-registration-ui.js`: "Tinjau akun" langsung menuju akun yang dipilih; pelayanan dan kelompok bisa dipilih dengan nama (ID terisi sendiri, isian manual tetap ada); konfirmasi menyebut nama, bukan ID; "Batal" tidak lagi merah.
+- `msa-users.js`: akun yang masih menunggu menampilkan tombol "Tinjau identitas".
+- `msa-events.js`: pada draf, tombol "Lihat di kalender" menjadi "Lanjut terbitkan" bila pengguna punya izin terbit. Tujuannya sama.
+- `msa-inventory.js`: pinjam dan transfer menampilkan stok di lokasi yang dipilih; penolakan karena orang yang sama menampilkan alasan dari server, bukan "tidak punya izin".
+- `msa-finance.js`, `ui/msa-finance.css`: "Lihat barang dan catatan" di kartu nota, supaya pemeriksa tidak perlu membuka "Ubah".
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -36,6 +44,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `data-act="change-candidate"` baru; `#vol-cand-q` tidak ada selama akun terpilih. Opsi `#device-visit` memakai tanggal Indonesia, `value` tetap.
 - Baru di Field: `data-jump`, `data-act="to-share"`. `.fld-item` kini `tabindex="-1"`.
 - Test, lama → baru: klik `#account-nav-attendance` setelah associate → tidak perlu, daftar siswa terbuka sendiri (4 file). Ekspor kalender dan filter Mitra/Volunteer → buka `summary` dulu.
+- ID baru di tinjauan identitas: `#scope-pick`, `#scope-pick-field`; daftar nama dibaca dari `GET /api/admin/pairing-context` yang sudah ada. Kelas baru `.fin-detail`, `#registration.is-sent`.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -54,6 +63,9 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - HP, tambahan: koreksi absensi sampai selesai ulang; tambah mitra, barang, peran dan cerita; form nota, kas kecil dan cuti; Volunteer dari cari akun sampai pratinjau undangan; perangkat; sisa modul dibuka per layar.
 - HP, putaran kedua (376×715, data fiktif): rundown dari tempelan sel → simpan → terbit → Field, termasuk penanda waktu dengan jam yang disimulasikan dan salin teks; Volunteer → undangan → jawaban "Bersedia"; Staf mengajukan izin → Supervisor menerima; Beranda, Absensi kantor, Keuangan dan Inventaris sebagai Staf.
 - Sesudah putaran kedua: `check` lulus; unit 477/477; `stage3` `--rundown`, `--invitations`, `--finance-ui`, `--workbook` lulus; Chrome inventaris 5/5; browser `msa-invitations` lulus.
+- Sesudah tambahan terakhir (23 Des): `check` lulus; `npm.cmd test` 477/477; `stage3` `--a1`, `--a2-2`, `--a2-3`, `--stage9a`, `--stage9b1`, `--stage9b2`, `--finance-ui` lulus; Chrome inventaris 5/5; browser `msa-portal-focus`, `auth-pilot`, `msa-portal` (auth) lulus.
+- `--finance-ui` gagal pada putaran pertama (`403` saat check-in manager di test API 4D-1), lalu lulus saat diulang tanpa perubahan kode. Dugaan, belum dibuktikan: `check()` di `backend/msa-http.mjs` menelan semua error verifikasi akun menjadi "ditolak", jadi gangguan sesaat emulator tampil sebagai `403`.
+- Putaran terakhir dicek di browser pane 376×715, bukan di HP (terkunci): daftar, tinjauan identitas, buat pelayanan sampai terbit, opname sampai pengajuan, pengajuan pinjaman, rincian nota, buku kas, Laporan, Rekap, Dasbor.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

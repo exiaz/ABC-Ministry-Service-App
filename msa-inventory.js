@@ -36,7 +36,7 @@ async function all(path,key){
   return rows;
 }
 function failText(response,data){
-  if(response.status===403)return 'Akun Anda tidak punya izin untuk tindakan ini.';
+  if(response.status===403)return data?.error&&/berbeda|Hanya/.test(data.error)?data.error:'Akun Anda tidak punya izin untuk tindakan ini.';
   if(response.status===503)return 'Fitur inventaris uji belum aktif di server ini.';
   return data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
 }
@@ -390,6 +390,18 @@ function batchPicker(form,location){
   };
   form.itemId.addEventListener('change',sync);form.sourceId?.addEventListener('change',sync);sync();
 }
+// Shows the stock at the chosen location, so a request is not sent for a place without the item.
+function stockHint(form,place){
+  const hint=document.createElement('p');hint.className='ui-field__hint';hint.setAttribute('role','status');form.quantity.closest('.ui-field').append(hint);let ask=0;
+  const sync=async()=>{
+    const i=items.find(x=>x.id===form.itemId.value),mine=++ask;hint.textContent='';
+    if(!i||i.tracking!=='quantity'||!place.value)return;
+    let text='Stok di lokasi ini tidak dapat dimuat.';
+    try{const {response,data}=await api(base('stock')+'?itemId='+encodeURIComponent(i.id)+'&locationId='+encodeURIComponent(place.value)+'&limit=1');if(response.ok)text=data.balance?'Tersedia di lokasi ini: '+data.balance+' '+i.unit+'.':'Tidak ada stok barang ini di lokasi yang dipilih.';}catch{/* Ditampilkan sebagai gagal muat. */}
+    if(mine===ask)hint.textContent=text;
+  };
+  form.itemId.addEventListener('change',sync);place.addEventListener('change',sync);
+}
 const batchText=b=>b?.batchCode??b?.code?' · batch '+(b.batchCode??b.code):'';
 const locationOptions=()=>[['','Pilih lokasi…'],...activeLocations().map(l=>[l.id,pathOf(l)])];
 const itemOptions=durable=>[['','Pilih barang…'],...plainItems(durable).map(i=>[i.id,i.name+' ('+i.unit+')'])];
@@ -457,7 +469,7 @@ function flowAction(kind,id){
   switch(kind){
     case 'transfer-add':return openSheet({title:'Minta transfer',label:'Kirim permintaan',send:v=>post(base('transfers'),{...v.meta,expectedRevision:0,itemId:v.itemId,sourceId:v.sourceId,destinationId:v.destinationId,quantity:Number(v.quantity),...(v.batchId?{batchId:v.batchId}:{})}),
       fields:field('Barang','tr-item',select('tr-item','itemId',itemOptions(false)))+field('Dari','tr-src',select('tr-src','sourceId',locationOptions()))+batchField('tr-batch')+field('Ke','tr-dst',select('tr-dst','destinationId',locationOptions()))+qty('tr-qty'),
-      text:'Barang ber-batch dipindah per batch. Aturan FEFO tidak berlaku untuk transfer.',setup:form=>batchPicker(form,()=>form.sourceId.value)});
+      text:'Barang ber-batch dipindah per batch. Aturan FEFO tidak berlaku untuk transfer.',setup:form=>{batchPicker(form,()=>form.sourceId.value);stockHint(form,form.sourceId);}});
     case 'dispatch':if(!t)return;return sheet('Kirim '+t.quantity+' '+(t.itemSnapshot?.name??''),'Kirim',step('transfers',t,'dispatch',none),'','Stok di lokasi asal berkurang sekarang dan barang tercatat dalam perjalanan.');
     case 'receive':if(!t)return;return sheet('Terima barang','Catat penerimaan',step('transfers',t,'receive',v=>({quantity:Number(v.quantity)})),qty('tr-rcv','quantity','Jumlah diterima'),'Sisa dalam perjalanan: '+(t.quantity-t.received)+'. Pengirim tidak dapat mencatat penerimaan.');
     case 'report':if(!t)return;return sheet('Laporkan selisih','Kirim laporan',step('transfers',t,'report',v=>({quantity:Number(v.quantity)})),qty('tr-rep','quantity','Jumlah belum ditemukan'),'Laporan dicatat di riwayat; stok tidak berubah dan sisa tetap dalam perjalanan.');
@@ -473,7 +485,7 @@ function flowAction(kind,id){
         const unitIds=items.find(x=>x.id===v.itemId)?.tracking==='individual'?checkedUnits():null;
         return post(base('loans'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:v.locationId,dueOn:v.dueOn,...(unitIds?{unitIds,quantity:unitIds.length}:{quantity:Number(v.quantity)})});},
       fields:field('Barang','ln-item',select('ln-item','itemId',loanItemOptions()))+field('Lokasi','ln-loc',select('ln-loc','locationId',locationOptions()))+qty('ln-qty')+'<div class="inv-units" hidden></div>'+field('Kembali paling lambat','ln-due','<input id="ln-due" name="dueOn" class="ui-input" type="date" required>'),
-      setup:unitPicker});
+      setup:form=>{unitPicker(form);stockHint(form,form.locationId);}});
     case 'loan-approve':if(!l)return;return sheet('Setujui pinjaman','Setujui',step('loans',l,'approve',none),'','Peminjam tidak dapat menyetujui pinjamannya sendiri.');
     case 'loan-reject':if(!l)return;return sheet('Tolak pinjaman','Tolak',step('loans',l,'reject',none));
     case 'loan-cancel':if(!l)return;return sheet('Batalkan pinjaman','Batalkan pinjaman',step('loans',l,'cancel',none),'','Hanya peminjam yang dapat membatalkan.');

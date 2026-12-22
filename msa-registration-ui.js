@@ -12,7 +12,9 @@ if($('registration'))void mountVisuals();
 let token='',busy=false,selected,pending,requestId=crypto.randomUUID(),inputKey='';
 const deviceRoot=$('review-devices'),devicesUI=deviceRoot?createAccountDevicesUI({root:deviceRoot,request:(path,body)=>request(path,body),base:()=>'/api/a2-4/accounts/'+selected.uid+'/devices'}):null;
 let deviceManagement=false;
-const feedback=(text,tone)=>{const el=$('feedback');el.textContent=text;if(tone)el.dataset.tone=tone;else delete el.dataset.tone;};
+const feedback=(text,tone)=>{const el=$('feedback');el.textContent=text;if(tone)el.dataset.tone=tone;else delete el.dataset.tone;
+  // The submit button is far below the message on a phone.
+  el.scrollIntoView({block:'center'});};
 const labels={pending:'Menunggu',active:'Disetujui',rejected:'Ditolak',suspended:'Ditangguhkan',disabled:'Nonaktif'};
 async function request(path,body){
   const response=await msaFetch(path,{method:body===undefined?'GET':'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -23,11 +25,22 @@ if($('registration')){
   $('registration').onsubmit=e=>{e.preventDefault();void action(async()=>{
     const value={fullName:$('full-name').value,phone:$('phone').value,username:$('username').value,password:$('password').value},key=JSON.stringify([value.fullName,value.phone,value.username]);
     if(key!==inputKey){requestId=crypto.randomUUID();inputKey=key;}
-    try{const result=await request('/api/a2-2/register',{...value,requestId});feedback(result.message);$('registration').reset();requestId=crypto.randomUUID();inputKey='';}finally{$('password').value='';}
+    try{const result=await request('/api/a2-2/register',{...value,requestId});$('registration').classList.add('is-sent');feedback(result.message);$('registration').reset();requestId=crypto.randomUUID();inputKey='';}finally{$('password').value='';}
   });};
 }else{
   void resumeMsaSession(async(_profile,marker)=>{token=marker;await action(async()=>{await load();$('review-login').hidden=true;});});
   const base=uid=>'/api/a2-2/accounts/'+uid;
+  // Names for the scope IDs. Optional: a reviewer without this permission still types the IDs.
+  let scopes=[];
+  const scopeKey=s=>JSON.stringify([s?.schoolId,s?.groupId,s?.serviceSessionId]),typedScope=()=>({schoolId:$('school').value,groupId:$('group').value,serviceSessionId:$('service').value});
+  const scopeLabel=s=>`${s.schoolName} · ${s.groupName} · ${new Date(s.serviceDate+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})}`;
+  const markScope=()=>{$('scope-pick').value=scopes.some(s=>scopeKey(s)===scopeKey(typedScope()))?scopeKey(typedScope()):'';};
+  async function loadScopes(){
+    try{const response=await msaFetch('/api/admin/pairing-context',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),headers:token?{Authorization:'Bearer '+token}:{}});scopes=response.ok?(await response.json()).contexts??[]:[];}catch{scopes=[];}
+    $('scope-pick').innerHTML='<option value="">Pilih, atau isi ID di bawah</option>'+scopes.map(s=>`<option value="${esc(scopeKey(s))}">${esc(scopeLabel(s))}</option>`).join('');$('scope-pick-field').hidden=!scopes.length;markScope();
+  }
+  $('scope-pick').onchange=()=>{const s=scopes.find(s=>scopeKey(s)===$('scope-pick').value);if(s){$('school').value=s.schoolId;$('group').value=s.groupId;$('service').value=s.serviceSessionId;}};
+  for(const field of ['school','group','service'])$(field).oninput=markScope;
   async function load(){const data=await request('/api/a2-2/queue');deviceManagement=!!data.deviceManagement;$('delegate-option').disabled=!data.superadmin;$('review-workspace').hidden=false;$('queue').innerHTML=data.accounts.map(a=>`<article><h3>${esc(a.fullName)}</h3><p>@${esc(a.username)} · <span class="review-state">${esc(labels[a.state])}</span></p><button class="ui-btn ui-btn--secondary" data-account="${esc(a.uid)}">Tinjau akun</button></article>`).join('')||'<p>Tidak ada akun dalam cakupan tinjauan Anda.</p>';}
   async function detail(uid){
     devicesUI?.reset();if(deviceRoot)deviceRoot.hidden=!deviceManagement;
@@ -36,6 +49,8 @@ if($('registration')){
     $('duplicate-warning').textContent=`Peringatan duplikat: ${data.warnings.sameName} nama serupa; ${data.warnings.samePhone} nomor sama. Perlu pemeriksaan independen.`;
     const scope=a.reviewAssignment?.scope??a.identity.scope??a.mentorLink?.scope;
     for(const [field,key] of [['school','schoolId'],['group','groupId'],['service','serviceSessionId']])$(field).value=scope?.[key]??'';
+    // Not awaited: the form below must be ready first. Reloaded per account, so another login never sees old names.
+    markScope();void loadScopes();
     $('history').innerHTML=data.events.map(e=>`<p>${esc(new Date(e.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · Pelaku ${esc(e.actorUid)} · Revisi ${e.revision}<br>${esc(e.reason)}</p>`).join('');
     $('defaults').textContent='';if(a.mentorLink){const r=await request(base(uid)+'/defaults');$('defaults').textContent=`Penugasan tetap yang cocok: ${r.assignments.length}. Akses absensi dan perangkat tetap memerlukan otorisasi terpisah.`;}
     $('reason').value='';$('evidence-reference').value='';$('evidence-confirmed').checked=false;$('operation').value='pending';operation();
@@ -43,7 +58,7 @@ if($('registration')){
   function operation(){const op=$('operation').value,proof=['approve','link'].includes(op);$('evidence-fields').hidden=!proof;$('evidence-reference').required=proof;$('evidence-confirmed').required=proof;$('mentor-field').hidden=op!=='link';$('mentor-id').required=op==='link';$('reviewer-field').hidden=op!=='delegate';$('reviewer-id').required=op==='delegate';}
   $('operation').onchange=operation;
   $('review-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const username=$('login-name').value,password=$('login-password').value;$('login-password').value='';const legacy=$('login-mode').value==='legacy',r=await request(legacy?'/api/admin/login':'/api/a1/login',legacy?{email:username,password}:{username,password});token=r.token;await load();$('review-login').hidden=true;feedback('Cakupan peninjau telah diperiksa oleh server.');});};
-  $('queue').onclick=e=>{const uid=e.target.closest('[data-account]')?.dataset.account;if(uid)void action(()=>detail(uid));};
+  $('queue').onclick=e=>{const uid=e.target.closest('[data-account]')?.dataset.account;if(uid)void action(async()=>{await detail(uid);const title=$('account-title');title.tabIndex=-1;title.focus({preventScroll:true});title.scrollIntoView({block:'center'});});};
   $('refresh').onclick=()=>void action(async()=>{await load();if(selected)await detail(selected.uid);});
   $('logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{token='';location.reload();}});
   $('review-form').onsubmit=e=>{
@@ -51,7 +66,7 @@ if($('registration')){
     if(['approve','link'].includes(op))value.evidence={method:$('evidence-method').value,reference:$('evidence-reference').value,confirmed:$('evidence-confirmed').checked};
     if(op==='link')value.mentorId=$('mentor-id').value;else if(op==='delegate')value.reviewerUid=$('reviewer-id').value;else value.decision=op;
     const key=JSON.stringify([selected.uid,value.expectedRevision,op,{...value,requestId:null}]);if(pending?.key!==key)pending={uid:selected.uid,value,op,key};
-    $('confirmation-copy').textContent=`${$('operation').selectedOptions[0].textContent}: ${selected.fullName}. Cakupan ${value.scope.schoolId} / ${value.scope.groupId} / ${value.scope.serviceSessionId}. Alasan: ${value.reason}`;$('confirmation').showModal();
+    const known=scopes.find(s=>scopeKey(s)===scopeKey(value.scope));$('confirmation-copy').textContent=`${$('operation').selectedOptions[0].textContent}: ${selected.fullName}. Cakupan ${known?scopeLabel(known):value.scope.schoolId+' / '+value.scope.groupId+' / '+value.scope.serviceSessionId}. Alasan: ${value.reason}`;$('confirmation').showModal();
   };
   $('cancel').onclick=()=>{$('confirmation').close();pending=undefined;};
   $('apply').onclick=()=>void action(async()=>{if(!pending)return;const p=pending;await request(base(p.uid)+'/'+(['link','delegate'].includes(p.op)?p.op:'review'),p.value);pending=undefined;$('confirmation').close();await load();await detail(p.uid);feedback('Tinjauan tersimpan. Tidak ada akses pelayanan yang diberikan otomatis.');});
