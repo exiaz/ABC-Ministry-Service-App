@@ -149,7 +149,7 @@ root.addEventListener('toggle',e=>{const title=e.target.querySelector?.('h2')?.t
 let unfolded=[];
 addEventListener('beforeprint',()=>{unfolded=[...root.querySelectorAll('.rp-card:not([open])')];for(const d of unfolded)d.open=true;});
 addEventListener('afterprint',()=>{for(const d of unfolded)d.open=false;unfolded=[];});
-root.addEventListener('click',e=>{if(e.target.closest('[data-act=retry]'))void load();else if(e.target.closest('[data-act=print]'))window.print();else if(e.target.closest('[data-act=xlsx]'))downloadXlsx();});
+root.addEventListener('click',e=>{if(e.target.closest('[data-act=retry]'))void load().then(()=>(root.querySelector('[data-act=retry]')??document.getElementById('ptn-h1')).focus({preventScroll:true}));else if(e.target.closest('[data-act=print]'))window.print();else if(e.target.closest('[data-act=xlsx]'))downloadXlsx();});
 void resumeMsaSession(async()=>{
   org=msaActiveOrganization()?.id??'';
   // Only listed, active organizations that show the Laporan module; the server still decides each request.

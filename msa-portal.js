@@ -105,7 +105,7 @@ async function show(profile){
       if(rows.length>2){const a=document.createElement('a');a.className='ui-btn ui-btn--text';a.href='/msa-events.html';a.textContent='Lihat semua '+rows.length+' pelayanan';section.append(a);}
       return section;
     }));
-  }catch(e){if(current===generation){setCreate(false);}if(current===generation){$('portal-service-state').textContent='Jadwal belum dapat dimuat. '+(e.name==='TimeoutError'||e instanceof TypeError?'Server tidak menjawab.':e.message);$('portal-schedule').innerHTML='<button id="portal-schedule-retry" class="ui-btn ui-btn--secondary" type="button">Coba lagi</button>';$('portal-schedule-retry').onclick=()=>$('portal-refresh').onclick();}}
+  }catch(e){if(current===generation){setCreate(false);}if(current===generation){$('portal-service-state').textContent='Jadwal belum dapat dimuat. '+(e.name==='TimeoutError'||e instanceof TypeError?'Server tidak menjawab.':e.message);$('portal-schedule').innerHTML='<button id="portal-schedule-retry" class="ui-btn ui-btn--secondary" type="button">Coba lagi</button>';$('portal-schedule-retry').onclick=()=>void action(async()=>{clear();await show(await request('session'));$('portal-services-title').focus();});}}
   finally{if(current===generation)$('portal-stats').removeAttribute('aria-busy');}
 }
 async function request(path,body){
