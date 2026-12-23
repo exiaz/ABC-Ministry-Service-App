@@ -77,6 +77,8 @@ body.ui-admin .ptn-card__link:not(.ui-btn){color:var(--ink)}
 .ptn-dialog h2{margin:0}
 .ptn-dups{margin:0}
 .ptn-err{margin:0}
+/* In a long form the message stays in view, right above the pinned actions. */
+.ptn-dialog .ptn-err:not([hidden]){position:sticky;bottom:65px;padding-block:var(--space-2);background:var(--surface-100)}
 @media (max-width:899px){
   dialog.ptn-dialog{width:100%;max-width:560px;max-height:90dvh;margin:auto auto 0;padding:var(--space-5) var(--space-5) calc(var(--space-5) + var(--safe-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0}
 }

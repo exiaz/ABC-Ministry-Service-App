@@ -124,7 +124,18 @@ function renderHome(state,offline){
   $('account-backup').hidden=!backups.length;
   $('account-backup').innerHTML=backups.map(g=>groupCard(g,{backup:true,cta:'<p class="ui-service-card__meta">Pilih di bagian Absensi.</p>'})).join('');
 }
-function render(){paint();applyScreen();if(heldFocus&&document.activeElement===document.body)$('account-attendance').querySelector(heldFocus)?.focus({preventScroll:true});}
+let lastAttendanceState='';
+function render(){
+  paint();applyScreen();
+  // A failed save is reported at the top; in a long class the Mentor is further down and would miss it.
+  const status=document.getElementById('attendance-status'),state=status?.dataset.state??'';
+  if(state!==lastAttendanceState&&['error','conflict'].includes(state)&&document.body.dataset.screen==='attendance')status.scrollIntoView({block:'center'});
+  lastAttendanceState=state;
+  if(!heldFocus||document.activeElement!==document.body)return;
+  // Once saving or loading is over, a control that no longer exists (such as the status buttons) hands focus to the screen itself.
+  const settled=['ready','saved','error','conflict'].includes(state);
+  ($('account-attendance').querySelector(heldFocus)??(settled?$('account-attendance'):null))?.focus({preventScroll:true});
+}
 function paint(){
   if(!token)devicesOpen=false;
   $('account-device-management').hidden=!token||!profile?.deviceManagement||!devicesOpen;

@@ -20,6 +20,11 @@ async function openOrganization(){
   $('core-organization').hidden=false;$('feedback').textContent='';
 }
 async function load(){
+  // clear() empties the token when access is gone; then the login form shows and a retry would not help.
+  $('core-retry').hidden=true;
+  try{await loadAll();}catch(e){$('core-retry').hidden=!token;throw e;}
+}
+async function loadAll(){
   const selected=$('core-org').value;clearOrganization();$('core-platform').hidden=true;$('core-platform-list').replaceChildren();const r=await request('/api/stage8/organizations');organizations=r.organizations;$('core-workspace').hidden=false;$('core-empty').hidden=!!organizations.length;$('core-login').hidden=true;
   $('core-org').innerHTML=organizations.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');if(organizations.some(o=>o.id===selected))$('core-org').value=selected;
   if($('core-org').value!==selected){pending=undefined;$('core-program-form').reset();}
@@ -27,7 +32,7 @@ async function load(){
 }
 $('core-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const password=$('core-password').value;$('core-password').value='';const r=await request('/api/a1/login',{username:$('core-username').value,password});token=r.token;await load();$('feedback').textContent='Izin organisasi diperiksa oleh server.';});};
 $('core-org').onchange=()=>{pending=undefined;$('core-program-form').reset();void action(openOrganization);};$('core-program').onchange=programInfo;
-$('core-refresh').onclick=()=>void action(load);$('core-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{clear();location.reload();}});
+$('core-refresh').onclick=$('core-retry').onclick=()=>void action(load);$('core-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{clear();location.reload();}});
 $('core-program-form').onsubmit=e=>{e.preventDefault();if(busy)return;const value={name:$('core-program-name').value,description:$('core-program-description').value,reason:$('core-reason').value,status:'active',expectedRevision:0,confirmed:true},key=JSON.stringify([$('core-org').value,value]);if(pending?.key!==key)pending={key,organizationId:$('core-org').value,id:'program-'+crypto.randomUUID(),value:{...value,requestId:crypto.randomUUID()}};$('core-confirm-copy').textContent='Program '+value.name+' untuk '+$('core-org').selectedOptions[0].textContent+'. '+value.reason;$('core-confirm').showModal();$('core-cancel').focus();};
 $('core-confirm').addEventListener('cancel',e=>{if(busy)e.preventDefault();else pending=undefined;});$('core-cancel').onclick=()=>{pending=undefined;$('core-confirm').close();$('core-program-form').querySelector('button').focus();};
 $('core-apply').onclick=()=>void action(async()=>{if(!pending)return;const p=pending;await request('/api/stage8/organizations/'+p.organizationId+'/programs/'+p.id,p.value);pending=undefined;$('core-confirm').close();$('core-program-form').reset();await openOrganization();$('feedback').textContent='Program tersimpan. Izin anggota dan data absensi tidak berubah.';});

@@ -70,6 +70,8 @@ body.msa-assignments dialog#asg-dialog::backdrop{background:rgba(35,31,32,.55)}
 body.msa-assignments #asg-form{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-5) var(--space-5) calc(var(--space-5) + var(--safe-bottom))}
 body.msa-assignments #asg-form .ui-sheet__actions{position:sticky;bottom:0;margin-top:var(--space-2);padding-block:var(--space-3) var(--space-2);background:var(--surface-100);border-top:1px solid var(--line);box-shadow:0 32px 0 var(--surface-100)}
 body.msa-assignments #asg-form .ui-field__error{padding-left:var(--space-4);margin:0}
+/* In a long form the message stays in view, right above the pinned actions; under a field it keeps its place. */
+body.msa-assignments #asg-form>.ui-field__error:not([hidden]){position:sticky;bottom:73px;padding-block:var(--space-2);background:var(--surface-100)}
 body.msa-assignments .asg-cand{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--student-row-min);padding:var(--space-2) var(--space-3);border:1.5px solid var(--control-border);border-radius:var(--radius-lg);background:var(--surface-100);color:var(--ink);text-align:left;font:var(--type-caption);cursor:pointer}
 body.msa-assignments .asg-cand .asg-row__body{flex:1}
 body.msa-assignments .asg-cand[aria-checked="true"]{border:3px solid var(--ink);background:var(--blue-pale)}

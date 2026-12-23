@@ -2,7 +2,7 @@ import {msaFetch,resumeMsaSession,uiIcon} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 import {usernameFields} from './username-login.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const stateHtml=(text,{alert=false,busy=false}={})=>`<div class="ui-state${alert?' ui-state--error':''}" role="${alert?'alert':'status'}">${busy?'<span class="ui-spinner" aria-hidden="true"></span>':`<span class="ui-state__icon">${uiIcon(alert?'circle-alert':'info')}</span>`}<p class="ui-state__text">${esc(text)}</p></div>`;
+const stateHtml=(text,{alert=false,busy=false}={})=>`<div class="ui-state${alert?' ui-state--error':''}" role="${alert?'alert':'status'}">${busy?'<span class="ui-spinner" aria-hidden="true"></span>':`<span class="ui-state__icon">${uiIcon(alert?'circle-alert':'info')}</span>`}<p class="ui-state__text">${esc(text)}</p>${alert?'<button type="button" class="ui-btn ui-btn--secondary" data-retry>Coba lagi</button>':''}</div>`;
 $('msa-brand').innerHTML=msaBrand();
 const legacyFields=$('msa-fields').innerHTML;
 $('msa-mode').onchange=()=>{$('msa-fields').innerHTML=$('msa-mode').value==='username'?usernameFields({nameId:'msa-name',passwordId:'msa-password'}):legacyFields;};
@@ -20,7 +20,7 @@ async function load(){
   const params=new URLSearchParams({search:$('msa-query').value,state:$('msa-state-filter').value,role:$('msa-role-filter').value});
   const active=['state','role'].filter(k=>params.get(k)).length;$('msa-filter-n').textContent=active?' · '+active+' aktif':'';
   $('msa-list').innerHTML=stateHtml('Memuat daftar pengguna…',{busy:true});
-  try{data=await request('/api/a1/accounts?'+params);}catch(e){$('msa-list').innerHTML=stateHtml('Daftar belum dapat dimuat. Periksa koneksi atau izin, lalu coba lagi.',{alert:true});$('msa-detail').replaceChildren();selected='';throw e;}$('msa-management').hidden=false;
+  try{data=await request('/api/a1/accounts?'+params);}catch(e){$('msa-list').innerHTML=stateHtml('Daftar belum dapat dimuat. Periksa koneksi atau izin, lalu coba lagi.',{alert:true});$('msa-detail').replaceChildren();selected='';if(![401,403].includes(e.status))$('msa-management').hidden=false;throw e;}$('msa-management').hidden=false;
   $('msa-list').innerHTML=data.accounts.map(a=>`<article class="account-card ui-card"><h3>${esc(a.fullName)}</h3><p>@${esc(a.username)} · <span class="msa-user-status ui-badge" data-state="${esc(a.state)}">${esc(labels[a.state]??a.state)}</span></p><p>Identitas: ${a.identity.state==='verified'?'Terverifikasi':'Belum terverifikasi'}</p><ul>${a.roles.filter(g=>g.status==='active').map(g=>`<li>${esc(labels[g.role])} · ${esc(scopeText(g.scope))}</li>`).join('')||'<li>Belum memiliki peran aktif</li>'}</ul><button class="ui-btn ui-btn--secondary" data-user="${esc(a.uid)}">Kelola ${esc(a.username)}</button></article>`).join('')||stateHtml('Tidak ada akun yang cocok.');
   if(selected)detail(selected);
 }
@@ -42,7 +42,7 @@ $('msa-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/log
 const wide=matchMedia('(min-width:721px)'),foldFilter=()=>{$('msa-filter-details').open=wide.matches;};
 foldFilter();wide.addEventListener('change',foldFilter);
 $('msa-search').onsubmit=e=>{e.preventDefault();void action(load);};
-$('msa-list').onclick=e=>{const id=e.target.closest('[data-user]')?.dataset.user;if(id)detail(id,true);};
+$('msa-list').onclick=e=>{if(e.target.closest('[data-retry]'))return void action(load);const id=e.target.closest('[data-user]')?.dataset.user;if(id)detail(id,true);};
 $('msa-detail').onchange=e=>{if(e.target.id==='msa-kind'){$('msa-role-fields').hidden=e.target.value==='state';$('msa-state-label').hidden=e.target.value!=='state';}if(['msa-role','msa-user-org'].includes(e.target.id))updateScopes();if(e.target.id==='msa-program')updateEvents();};
 $('msa-detail').onclick=e=>{const key=e.target.closest('[data-grant]')?.dataset.grant;if(!key)return;const a=data.accounts.find(a=>a.uid===selected),g=a.roles.find(g=>g.id===key);$('msa-kind').value='role';$('msa-role-fields').hidden=false;$('msa-state-label').hidden=true;$('msa-role').value=g.role;$('msa-user-org').value=g.scope.organizationId??'';updateScopes();$('msa-program').value=g.scope.programId??'';updateEvents();$('msa-event').value=g.scope.eventId??'';$('msa-grant-state').value='revoked';$('msa-reason').focus();};
 $('msa-detail').onsubmit=e=>{e.preventDefault();if(busy)return;const a=data.accounts.find(a=>a.uid===selected),scope=$('msa-role').value==='superadmin'?{organizationId:null}:{organizationId:$('msa-user-org').value,...($('msa-program').value?{programId:$('msa-program').value}:{}),...($('msa-event').value?{eventId:$('msa-event').value}:{})};

@@ -11,7 +11,7 @@ const num=n=>new Intl.NumberFormat('id-ID').format(n??0);
 const rupiah=n=>'Rp '+num(n);
 const monthText=m=>new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'}).format(new Date(m+'-15T00:00:00+07:00'));
 const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Laporan organisasi</h1><p>Ringkasan bulanan, hanya angka</p></div></header>';
-const stateHtml=(title,text,alert=false)=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p></div>';
+const stateHtml=(title,text,alert=false)=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p>'+(alert&&org?'<button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button>':'')+'</div>';
 const rows=list=>'<dl class="rp-list">'+list.filter(([,v])=>v!==null).map(([k,v])=>'<div class="rp-row"><dt>'+uiEsc(k)+'</dt><dd>'+uiEsc(v)+'</dd></div>').join('')+'</dl>';
 // On phones each section starts folded to its title and key figure, so the month fits one screen. Opened ones stay open for another month.
 const wide=matchMedia('(min-width:768px)'),opened=new Set();
@@ -149,7 +149,7 @@ root.addEventListener('toggle',e=>{const title=e.target.querySelector?.('h2')?.t
 let unfolded=[];
 addEventListener('beforeprint',()=>{unfolded=[...root.querySelectorAll('.rp-card:not([open])')];for(const d of unfolded)d.open=true;});
 addEventListener('afterprint',()=>{for(const d of unfolded)d.open=false;unfolded=[];});
-root.addEventListener('click',e=>{if(e.target.closest('[data-act=print]'))window.print();else if(e.target.closest('[data-act=xlsx]'))downloadXlsx();});
+root.addEventListener('click',e=>{if(e.target.closest('[data-act=retry]'))void load();else if(e.target.closest('[data-act=print]'))window.print();else if(e.target.closest('[data-act=xlsx]'))downloadXlsx();});
 void resumeMsaSession(async()=>{
   org=msaActiveOrganization()?.id??'';
   // Only listed, active organizations that show the Laporan module; the server still decides each request.

@@ -114,6 +114,13 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - "Lihat stok" untuk barang per unit dicoba di Mode Uji: jumlah unit per lokasi, buka lokasi, dan kembali lulus.
 - Struktur untuk pembaca layar diperiksa dengan skrip pada 32 tampilan portal dan 4 tampilan Mentor (nama kontrol, urutan judul, ID ganda, rujukan ARIA): satu perbaikan, nama tombol "Pekan ini" kini memuat teks yang terlihat. Pembaca layar sungguhan belum dicoba.
 
+### Tambahan: server gagal dan koneksi putus (sesudah 1575649)
+
+- 24 halaman dibuka dengan HTTP 500 dan koneksi putus. Beranda, Organisasi, Pengguna dan Laporan belum punya tombol ulang; sekarang ada "Coba lagi" di dekat pesannya. Beranda tidak lagi menampilkan "Failed to fetch".
+- `msa-registration-ui.js` (Tinjauan identitas): bila antrean gagal dimuat, orang yang sudah masuk tetap di ruang kerja dengan "Muat ulang antrean", bukan dikembalikan ke formulir login. 401/403 tetap menampilkan login.
+- `ui/msa-partners.css`, `ui/msa-assignments.css`: di formulir panjang (nota, barang, tag) pesan gagal simpan menempel di atas tombol; dulu di luar layar.
+- `mentor-account.js`: absensi yang gagal tersimpan menggulir ke pesannya, dan fokus keyboard kembali ke layar Absensi sesudah status disimpan.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -145,6 +152,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `lockControls` mengembalikan fokus ke tombol/select yang ditekan bila aksi tidak memindahkan fokus; isian teks sengaja tidak, agar keyboard HP tidak terbuka. Pesan "Nama divisi/tag wajib diisi." kini di bawah isian nama.
 
 - `mentor-account.html`: `#account-profile`, `#account-device`, `#account-attendance` mendapat `tabindex="-1"` dan `aria-label`; `#account-attendance` juga `role="region"`. ID dan hash tidak berubah. `aria-label` `#calendar-today`: "7 hari mulai hari ini" → "Pekan ini, 7 hari mulai hari ini".
+
+- Tombol baru: `#portal-schedule-retry` (Beranda), `#core-retry` (Organisasi), `[data-retry]` (Pengguna), `[data-act=retry]` (Laporan). Teks gagal Beranda: "Gunakan Periksa ulang izin untuk mencoba kembali." → tombol "Coba lagi"; `tests/msa-portal-browser.mjs` ikut diubah. `#portal-refresh` tetap ada di menu Akun.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -184,6 +193,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Stok per barang dan Laporan (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `msa-inventory-ui` (dengan langkah baru), `msa-reports-ui`, `msa-worst-data-ui` lulus. HP nyata: Lihat stok → lokasi → kembali lulus. Barang yang dilacak per unit belum dicoba di alur ini.
 - Fokus dan formulir (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--stage9a`, `--stage9b1`, `--stage9b2`, `--rundown`, `--recap`, `--a1`, `--a2-2`, `msa-reports-ui`, partners/assignments/stories/auth-pilot browser dan portal auth/owner/pic lulus. HP nyata: kalender, Beranda, dan formulir Tag kosong lulus.
 - Mentor (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--a2-3` (dengan asersi fokus baru), `--a2-4a`, `--a2-4b`, `--stage9b1`, `msa-session1a-ui` dan auth-pilot browser lulus. HP nyata: Beranda → Absensi → Muat ulang → Beranda lulus.
+- Server gagal dan koneksi putus (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--a2-3` (dengan asersi baru untuk simpan yang putus), `--a2-4a`, `--a1`, `--a2-2`, `--finance-ui`, `msa-reports-ui`, partners/assignments browser dan portal auth/owner/pic lulus. Portal auth sekali gagal saat berjalan bersama `--a2-4a` (Perangkat belum siap dalam 30 detik), lalu lulus dua kali sendirian; sebab lambatnya belum dilacak. Absensi di Mode Uji: catat, simpan putus, ulang, selesai, buka dialog koreksi. Koreksi tidak disimpan. HP nyata belum dicoba untuk bagian ini (HP terkunci).
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

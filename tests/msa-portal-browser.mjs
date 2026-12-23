@@ -50,8 +50,8 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
       const pattern='**/api/portal/dispatch/api/stage9b2/dashboard';
       await page.route(pattern,route=>route.fulfill({status:503,json:{error:'Koneksi uji tidak tersedia.'}}));
       await page.goto(origin+'/');await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.includes('Jadwal belum dapat dimuat'));
-      assert.equal(await page.locator('#portal-schedule article').count(),0);assert.match(await page.locator('#portal-service-state').textContent(),/Periksa ulang izin/);
-      await page.unroute(pattern);await page.locator('#msa-account > summary').click();await page.locator('#portal-refresh').click();await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.startsWith('Jadwal mendatang'));
+      assert.equal(await page.locator('#portal-schedule article').count(),0);// Old: the text named "Periksa ulang izin" inside the closed account menu. New: a retry button next to the message.
+      await page.unroute(pattern);await page.locator('#portal-schedule-retry').click();await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.startsWith('Jadwal mendatang'));
     };
     const serviceScreens=async role=>{
       await page.goto(origin+'/msa-events.html#kalender');await page.waitForFunction(()=>document.querySelector('#calendar-result').textContent.includes('pelayanan sesuai izin'));
