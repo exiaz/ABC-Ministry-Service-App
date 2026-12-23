@@ -164,7 +164,7 @@ function form(row=null){
 }
 async function detail(id,edit=false){
   $('event-detail').hidden=true;$('event-detail').replaceChildren();note('Memuat detail pelayanan…');const r=await request(base()+'/events/'+id),e=r.event;
-  if(edit){form(e);note('Versi terbaru dimuat. Silakan sunting kembali.');return;}
+  if(edit){form(e);note(edit==='reload'?'Versi terbaru dimuat. Silakan sunting kembali.':'');return;}
   // Publishing lives on the calendar detail; a draft names that next step.
   const toPublish=e.status==='draft'&&org().permissions.includes('events:publish');
   // The server sends the optional fields (partnerId) only to someone who may edit this service.
@@ -264,8 +264,8 @@ async function calendarDetail(organizationId,eventId,source){
     }
     void action(async()=>{
       await showCalendar();focusAfter='calendar-show';
-      // PIC or team of one service only: the agenda is empty for them, the dashboard lists their services.
-      if(schedulingAvailable&&!calendarOrganizations.some(o=>o.id===organizationId)){$('calendar-workspace').hidden=true;await showDashboard();focusAfter='dashboard-show';}
+      // An empty agenda is a dead end (a draft or another week); the dashboard still lists the service.
+      if(schedulingAvailable&&!calendarEvents.length){$('calendar-workspace').hidden=true;await showDashboard();focusAfter='dashboard-show';}
     });
   };
   $('calendar-detail').hidden=false;$('calendar-detail').focus();note('');
@@ -363,7 +363,7 @@ $('event-cancel').onclick=async()=>{if(!busy){
   if(!$('event-list').hasChildNodes())void action(list);
 }};
 $('event-filters').onsubmit=e=>{e.preventDefault();void action(list);};$('event-list').onclick=e=>{const button=e.target.closest('[data-event]');if(button)void action(()=>detail(button.dataset.event));};
-$('event-reload').onclick=()=>{if(editing)void action(()=>detail(editing.id,true));};
+$('event-reload').onclick=()=>{if(editing)void action(()=>detail(editing.id,'reload'));};
 $('event-form').onsubmit=e=>{e.preventDefault();if(!validateEventForm())return;void action(async()=>{
   if(schedulingAvailable&&!editing){await previewSeries();return;}
   const value={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,expectedRevision:editing?.revision??0,reason:editing?.status==='published'?'Perubahan rincian pelayanan terbit oleh pengguna berwenang':editing?'Penyuntingan draf pelayanan oleh pengguna berwenang':'Pembuatan draf pelayanan oleh pengguna berwenang',confirmed:true,...extPayload(),...contentPayload(),...(groupsBox()?{groupIds:[...groupsBox().querySelectorAll('input:checked')].map(i=>i.value)}:{})},key=JSON.stringify([$('event-org').value,editing?.id,value]);

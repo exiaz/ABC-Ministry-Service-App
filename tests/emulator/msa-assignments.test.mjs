@@ -39,13 +39,16 @@ test('2C HTTP: supervisor delegates PIC/team within expiry; recheck, isolation, 
   assert.equal((await mine(base(coreOrgA)+'/events/assigned-event')).status,200);assert.equal((await mine(base(coreOrgA)+'/events/other-event')).status,403);
   let opened=await calendarOf('assigned-event');assert.equal(opened.status,200);assert.deepEqual((await opened.json()).capabilities,{edit:true,publish:false,cancel:false});assert.equal((await calendarOf('other-event')).status,403);
   let board=await (await mine('/api/stage9b2/dashboard')).json();assert.deepEqual([board.assigned.map(e=>e.id),board.upcoming.map(e=>e.id)],[['assigned-event'],[]]);
+  const agenda=async(q='')=>{const r=await mine('/api/stage9b1/calendar?from='+day+'&to='+day+'&status=all'+q);return [r.status,(await r.json()).events?.map(e=>e.id)];};
+  assert.deepEqual(await agenda(),[200,['assigned-event']]);assert.deepEqual(await agenda('&organizationId='+coreOrgA),[200,['assigned-event']]);assert.equal((await agenda('&organizationId='+coreOrgB))[0],403);
+  assert.deepEqual((await (await mine('/api/stage9b1/catalog')).json()).organizations.map(o=>[o.id,o.programs,'scope' in o]),[[coreOrgA,[],false]]);
   assert.equal((await mine(base(coreOrgA)+'/events/other-event',change('Diubah'))).status,403);assert.equal((await mine(base(coreOrgA)+'/events/new-event',change('Baru',{expectedRevision:0}))).status,403);
   assert.equal((await mine('/api/stage9b1/organizations/'+coreOrgA+'/events/assigned-event/publish',control({expectedRevision:1}))).status,403);
   assert.equal((await mine(path+'/pic',control({...spec,expectedRevision:1,status:'revoked'}),)).status,403);
   await f.setStatus('msaAssignments','pic','revoked');
   opened=await calendarOf('assigned-event');assert.equal(opened.status,200,'still in the team');assert.equal((await opened.json()).capabilities.edit,false,'a team member cannot edit');assert.equal((await mine(base(coreOrgA)+'/events/assigned-event',change('Diubah'))).status,403);
   await f.setStatus('msaAssignments','pic','active');
-  await f.setStatus('msaRoleGrants','giver','revoked');assert.equal(await duties(),undefined);assert.equal((await calendarOf('assigned-event')).status,403);
+  await f.setStatus('msaRoleGrants','giver','revoked');assert.equal(await duties(),undefined);assert.equal((await calendarOf('assigned-event')).status,403);assert.deepEqual(await agenda(),[200,[]]);
   await f.putGrant('new-giver',giver.uid,'supervisor',f.orgScope(coreOrgA));
   const changed=await (await request(path+'?resourceType=event&resourceId=assigned-event')).json();
   assert.equal(changed.assignments.find(a=>a.id==='pic').statusLabel,'Perlu ditugaskan ulang');assert.equal(changed.teamSize,0);

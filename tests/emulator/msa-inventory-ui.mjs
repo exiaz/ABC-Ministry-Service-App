@@ -180,7 +180,11 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     await b.page.locator('[data-flow=loan-approve]').click();await submit(b.page,'Disetujui untuk pelayanan');await waitText(b.page,/Disetujui/);
     await b.page.locator('[data-flow=loan-checkout]').click();await submit(b.page,'Kabel dikeluarkan');await waitText(b.page,/Sedang dipinjam/);
     assert.equal(await balance(store.id),3);
-    await b.page.locator('[data-flow=loan-return]').click();await b.page.locator('dialog #ln-good').fill('1');await b.page.locator('dialog #ln-lost').fill('1');await submit(b.page,'Satu kabel hilang di lokasi');
+    await b.page.locator('[data-flow=loan-return]').click();
+    // A wrong amount keeps the sheet and what was typed; only stale data closes it.
+    await b.page.locator('dialog #ln-good').fill('9');await b.page.locator('dialog #inv-reason').fill('Satu kabel hilang di lokasi');await b.page.locator('dialog [type=submit]').click();
+    await b.page.locator('dialog .ptn-err',{hasText:'melebihi barang yang masih dipinjam'}).waitFor();assert.equal(await b.page.locator('dialog #inv-reason').inputValue(),'Satu kabel hilang di lokasi');
+    await b.page.locator('dialog #ln-good').fill('1');await b.page.locator('dialog #ln-lost').fill('1');await submit(b.page,'Satu kabel hilang di lokasi');
     await waitText(b.page,/Selesai/);
     assert.match(await text(b.page),/Kembali baik 1 · rusak 0 · hilang 1/);
     assert.equal(await balance(store.id),4);

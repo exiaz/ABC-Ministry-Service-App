@@ -94,6 +94,8 @@ function openSheet({title,text='',fields='',label,reason='',send,setup}){
       const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
       const {response,data}=await send({...values,meta:{requestId,confirmed:true,reason:values.reason}});
       if(response.ok){saving=false;d.close();toast('Berhasil disimpan.');await refresh();}
+      // Wrong entry, not stale data: keep the sheet open so the user corrects it without typing everything again.
+      else if(response.status===409&&/melebihi (barang|sisa)|tidak mencukupi|sudah dipakai|sudah berada|tidak berubah|kedaluwarsa/.test(data?.error??'')){err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});}
       // Stale revision or status: reload the data so the next attempt starts from the current state.
       else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
       else{err.textContent=failText(response,data);err.hidden=false;}

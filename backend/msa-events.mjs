@@ -103,6 +103,22 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     if(!programAuthz())return [];
     return [...new Set((await bounded(tx,col('msaAssignments').where('uid','==',actor.uid).where('status','==','active'))).filter(a=>dutyTypes.includes(a.type)&&a.resource?.type===(a.type==='program-pic'?'program':'event')&&id(a.resource.organizationId)).map(a=>a.resource.organizationId))];
   }
+  // The only row filter for a partial scope: list, calendar agenda and history recap share it.
+  async function dutyRows(tx,actor,org,scope,rows){
+    const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[],editable=new Set();
+    for(const r of rows){
+      if(!scope.programs.includes(r.programId)&&!scope.events.some(e=>e.row.id===r.id))continue;
+      const resource=await eventResource(tx,snap,org,{row:r},programs);
+      if(viaDuty(snap,resource,'events:read')){visible.push(r);if(viaDuty(snap,resource,'events:edit'))editable.add(r.id);}
+    }
+    return {visible,editable};
+  }
+  // Catalog entry of an organization reached only through duties. The permissions are the union over all duties, for the page only; every request is checked again for its own event.
+  async function dutyOrganization(tx,actor,org){
+    const scope=await readScope(tx,actor,org),views=[];
+    for(const ctx of scope===null?[undefined]:[...scope.programs.slice(0,1).map(programId=>({programId})),...scope.events.map(e=>({eventId:e.row.id}))])views.push(await access(tx,actor,org,'events:read',ctx));
+    return {id:org,name:views[0].o.name,permissions:[...new Set(views.flatMap(v=>v.g.permissions))].filter(p=>p!=='events:pic'),scope};
+  }
   // ctx ({eventId} | {programId} | {eventId,programId,create}) adds the duty path after the unchanged organization path denies.
   async function access(tx,actor,org,action,ctx){
     if(ctx&&programAuthz()){
@@ -171,14 +187,13 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     enabled,
     calendarEnabled,
     // Internal transaction helpers, never public permission-management routes.
-    authority:{access,eligible,view,heldEvents,dutyOrganizations},
+    authority:{access,eligible,view,heldEvents,readScope,dutyRows,dutyOrganizations,dutyOrganization},
     async catalog(actor){
       enabled();const catalog=await core.catalog(actor);const organizations=[];
       for(const o of catalog.organizations){try{const v=await db.runTransaction(tx=>access(tx,actor,o.id,'events:read'));organizations.push({id:o.id,name:o.name,permissions:v.g.permissions.filter(p=>p!=='events:pic')});}catch(e){if(e.status!==403)throw e;}}
       if(programAuthz()){
         const known=new Set(organizations.map(o=>o.id)),orgIds=await db.runTransaction(tx=>dutyOrganizations(tx,actor));
-        // The union over all duties, for the page only; every request is checked again for its own event.
-        for(const orgId of orgIds){if(known.has(orgId))continue;try{const views=await db.runTransaction(async tx=>{const scope=await readScope(tx,actor,orgId),found=[];for(const ctx of scope===null?[undefined]:[...scope.programs.slice(0,1).map(programId=>({programId})),...scope.events.map(e=>({eventId:e.row.id}))])found.push(await access(tx,actor,orgId,'events:read',ctx));return found;});organizations.push({id:orgId,name:views[0].o.name,permissions:[...new Set(views.flatMap(v=>v.g.permissions))].filter(p=>p!=='events:pic')});}catch(e){if(e.status!==403)throw e;}}
+        for(const orgId of orgIds){if(known.has(orgId))continue;try{const {id,name,permissions}=await db.runTransaction(tx=>dutyOrganization(tx,actor,orgId));organizations.push({id,name,permissions});}catch(e){if(e.status!==403)throw e;}}
       }
       enabled();if(!await actor.check())denied();return {organizations,policy:'provisional-fictional',publishAvailable:process.env.ABC_MSA_STAGE9B1==='1',schedulingAvailable:process.env.ABC_MSA_STAGE9B1==='1'&&process.env.ABC_MSA_STAGE9B2==='1'};
     },
@@ -198,8 +213,8 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
       return db.runTransaction(async tx=>{
         await readScope(tx,actor,org);if(filter.programId!==undefined)await selectedProgram(tx,org,filter.programId===''?null:filter.programId);
         let rows=await bounded(tx,events.where('organizationId','==',org));const scope=await readScope(tx,actor,org);
-        const editable=new Set();
-        if(scope!==null){const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[];for(const r of rows){if(!scope.programs.includes(r.programId)&&!scope.events.some(e=>e.row.id===r.id))continue;const resource=await eventResource(tx,snap,org,{row:r},programs);if(viaDuty(snap,resource,'events:read')){visible.push(r);if(viaDuty(snap,resource,'events:edit'))editable.add(r.id);}}rows=visible;}
+        let editable=new Set();
+        if(scope!==null)({visible:rows,editable}=await dutyRows(tx,actor,org,scope,rows));
         else if(await canEdit(tx,actor,org))rows.forEach(r=>editable.add(r.id));
         const sizes=editable.size?await teamSizes(tx,org):null,shown=rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)&&(filter.contentType===undefined||(r.contentType??'')===filter.contentType)).sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)),teams=groupsOn()?await teamStatuses(tx,shown):new Map();
         return {events:shown.map(r=>({...(editable.has(r.id)?editorView(r,teamOf(sizes,r.id)):view(r)),...(teams.has(r.id)?{teamStatus:teams.get(r.id)}:{})}))};
@@ -209,9 +224,7 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     // shows internal notes, so a duty on one event does not open it.
     async readableRows(tx,actor,org,rows){
       const scope=await readScope(tx,actor,org);if(scope===null)return rows;if(!scope.programs.length)denied();
-      const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[];
-      for(const r of rows){if(!scope.programs.includes(r.programId))continue;if(viaDuty(snap,await eventResource(tx,snap,org,{row:r},programs),'events:read'))visible.push(r);}
-      return visible;
+      return (await dutyRows(tx,actor,org,{programs:scope.programs,events:[]},rows)).visible;
     },
     async detail(actor,org,eventId){
       if(!id(eventId))fail(400,'ID pelayanan tidak valid.');return db.runTransaction(async tx=>{await access(tx,actor,org,'events:read',{eventId});const row=(await tx.get(events.doc(eventId))).data();if(!row||row.organizationId!==org)denied();const history=await bounded(tx,col('msaEventAudit').where('eventId','==',eventId));await access(tx,actor,org,'events:read',{eventId});

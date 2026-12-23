@@ -19,35 +19,48 @@ export function publicationTransition(status,operation){
   fail(409,'Perubahan status pelayanan tidak diizinkan. Muat ulang detail.');
 }
 export function createMsaCalendar({db,root,core,events,now=Date.now}){
-  const enabled=events.calendarEnabled,{access,eligible,view}=events.authority,{bounded,selectedProgram}=core.authority,col=n=>root.collection(n);
+  const enabled=events.calendarEnabled,{access,eligible,view,readScope,dutyRows,dutyOrganizations,dutyOrganization}=events.authority,{bounded,selectedProgram}=core.authority,col=n=>root.collection(n);
   async function catalogRows(tx,actor,candidates){
     const organizations=[];
     for(const o of candidates){try{const v=await access(tx,actor,o.id,readActions),programs=await bounded(tx,col('msaCorePrograms').where('organizationId','==',o.id));organizations.push({id:o.id,name:v.o.name,permissions:v.g.permissions.filter(p=>p!=='events:pic'),programs:programs.map(p=>({id:p.id,name:p.name,status:p.status}))});}catch(e){if(e.status!==403)throw e;}}
     return organizations;
   }
+  // Organizations reached only through a duty (PIC program, or PIC, team or division of one event); scope limits their rows.
+  async function dutyCatalog(tx,actor,known){
+    const found=[];
+    for(const orgId of await dutyOrganizations(tx,actor)){
+      if(known.some(o=>o.id===orgId))continue;
+      try{
+        const org=await dutyOrganization(tx,actor,orgId),programs=(await bounded(tx,col('msaCorePrograms').where('organizationId','==',orgId))).filter(p=>org.scope===null||org.scope.programs.includes(p.id)||org.scope.events.some(e=>e.row.programId===p.id));
+        found.push({...org,programs:programs.map(p=>({id:p.id,name:p.name,status:p.status}))});
+      }catch(e){if(e.status!==403)throw e;}
+    }
+    return found;
+  }
   async function candidates(actor){enabled();return (await core.catalog(actor)).organizations;}
   return {
     enabled,
     authority:{candidates,catalogRows},
-    async catalog(actor){const source=await candidates(actor);return db.runTransaction(async tx=>{enabled();const organizations=await catalogRows(tx,actor,source);if(!await actor.check())denied();enabled();return {organizations,policy:'provisional-fictional',limit:200,maxDays:93,...(contentTypesOn()?{contentTypes:[...CONTENT_TYPES]}:{})};});},
+    async catalog(actor){const source=await candidates(actor);return db.runTransaction(async tx=>{enabled();const readers=await catalogRows(tx,actor,source),organizations=[...readers,...(await dutyCatalog(tx,actor,readers)).map(({scope,...o})=>o)];if(!await actor.check())denied();enabled();return {organizations,policy:'provisional-fictional',limit:200,maxDays:93,...(contentTypesOn()?{contentTypes:[...CONTENT_TYPES]}:{})};});},
     async agenda(actor,value){
       enabled();const filter=calendarFilter(value),source=await candidates(actor);return db.runTransaction(async tx=>{
-        const organizations=await catalogRows(tx,actor,source);let selected=organizations;if(filter.organizationId){selected=organizations.filter(o=>o.id===filter.organizationId);if(!selected.length)denied();}
-        if(filter.programId){const p=(await tx.get(col('msaCorePrograms').doc(filter.programId))).data();if(!p||!selected.some(o=>o.id===p.organizationId))denied();selected=selected.filter(o=>o.id===p.organizationId);}
+        const readers=await catalogRows(tx,actor,source),organizations=[...readers,...await dutyCatalog(tx,actor,readers)],recheck=org=>org.scope?readScope(tx,actor,org.id):access(tx,actor,org.id,readActions);let selected=organizations;if(filter.organizationId){selected=organizations.filter(o=>o.id===filter.organizationId);if(!selected.length)denied();}
+        if(filter.programId){const p=(await tx.get(col('msaCorePrograms').doc(filter.programId))).data();if(!p||!selected.some(o=>o.id===p.organizationId&&(!o.scope||o.programs.some(x=>x.id===filter.programId))))denied();selected=selected.filter(o=>o.id===p.organizationId);}
         const result=[],names=new Map();
         for(const org of selected){
-          await access(tx,actor,org.id,readActions);const canDraft=org.permissions.includes('events:read'),visible=canDraft?['draft','published','cancelled']:['published','cancelled'],statuses=filter.status==='all'?visible:visible.filter(s=>s===filter.status);
+          await recheck(org);const canDraft=org.permissions.includes('events:read'),visible=canDraft?['draft','published','cancelled']:['published','cancelled'],statuses=filter.status==='all'?visible:visible.filter(s=>s===filter.status);
           if(!statuses.length)continue;
           let query=col('msaServiceEvents').where('organizationId','==',org.id).where('status','in',statuses).where('startDate','>=',filter.from).where('startDate','<=',filter.to);
           if(filter.programId!==undefined)query=query.where('programId','==',filter.programId||null);
           let rows;try{rows=await bounded(tx,query);}catch(e){if(e.status===409)fail(409,'Kalender melebihi 200 pelayanan. Sempitkan rentang tanggal atau pilih satu organisasi.');throw e;}
+          if(org.scope)rows=(await dutyRows(tx,actor,org.id,org.scope,rows)).visible;
           // Filtered in memory, not in the query: a Firestore where on contentType would need a new composite index.
           if(filter.contentType!==undefined)rows=rows.filter(r=>(r.contentType??'')===filter.contentType);
           for(const row of rows)if(!names.has(row.picMembershipId))names.set(row.picMembershipId,await picName(tx,root,row.picMembershipId));
           for(const row of rows)result.push({...view(row),organizationName:org.name,programName:row.programId===null?null:org.programs.find(p=>p.id===row.programId)?.name??'Program perlu ditinjau',picLabel:names.get(row.picMembershipId)});
           if(result.length>200)fail(409,'Kalender melebihi 200 pelayanan. Sempitkan rentang tanggal atau pilih satu organisasi.');
         }
-        for(const org of selected)await access(tx,actor,org.id,readActions);enabled();if(!await actor.check())denied();return {events:result.sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)),limit:200,truncated:false,dateBasis:'event-local-date'};
+        for(const org of selected)await recheck(org);enabled();if(!await actor.check())denied();return {events:result.sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)),limit:200,truncated:false,dateBasis:'event-local-date'};
       });
     },
     async detail(actor,org,eventId){

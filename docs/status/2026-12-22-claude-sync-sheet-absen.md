@@ -49,8 +49,13 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 ### Tambahan: PIC dan tim membuka pelayanannya (sesudah cc6e5b1, keputusan pengguna 23 Des 2026)
 - Keputusan: yang ditugaskan per pelayanan boleh membuka pelayanan itu saja. PIC melihat dan menyunting, tim dan divisi hanya melihat.
 - `backend/msa-events.mjs`: jalur PIC program diperluas ke `event-pic`, `event-team` dan `event-division`. Pelayanan lain (juga dalam program yang sama), buat, terbit, batal, penugasan dan rekap riwayat tetap ditolak. Tugas yang berakhir atau dicabut berlaku pada permintaan berikutnya.
-- `backend/msa-calendar.mjs`, `backend/msa-scheduling.mjs`: detail kalender menilai hak sunting per pelayanan; Beranda pelayanan memuat tugasnya di "Tanggung jawab Anda". Agenda kalender tetap hanya untuk yang punya izin baca organisasi.
+- `backend/msa-calendar.mjs`, `backend/msa-scheduling.mjs`: detail kalender menilai hak sunting per pelayanan; Beranda pelayanan memuat tugasnya di "Tanggung jawab Anda".
 - `backend/msa-access.mjs`, `msa-portal.js`, `msa-events.js`: menu Pelayanan terbuka selama tugasnya aktif, dan "Penugasan aktif" punya tombol "Lihat pelayanan". "Kembali ke agenda" menuju Beranda pelayanan bila agenda tidak tersedia.
+
+### Tambahan: kalender untuk yang ditugaskan dan isian inventaris (sesudah 9ff1bb1)
+- `backend/msa-calendar.mjs`: agenda dan katalog kalender kini memuat pelayanan yang ditugaskan (PIC program, PIC, tim, divisi). Sebelumnya tab Kalender bilang "Belum ada pelayanan" padahal tugasnya ada di pekan itu. `backend/msa-events.mjs`: daftar, agenda dan rekap memakai satu filter baris, `dutyRows`.
+- `msa-events.js`: "Kembali ke agenda" menuju Beranda pelayanan bila agendanya kosong. "Versi terbaru dimuat" hanya tampil sesudah muat ulang karena konflik, bukan setiap kali menyunting.
+- `msa-inventory.js`: isian yang salah (jumlah berlebih, stok kurang, tag terpakai) tidak lagi menutup formulir; pesan tampil di dalamnya dan isian tetap ada. Data yang sudah berubah tetap dimuat ulang.
 
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
@@ -69,6 +74,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Penugasan per pelayanan (23 Des): `GET /api/stage9a/organizations`, `.../options`, `.../events`, `.../events/{id}`, `/api/stage9b1/.../events/{id}` dan `/api/stage9b2/dashboard` kini juga menerima PIC, tim dan divisi yang ditugaskan, hanya untuk pelayanannya. `organizations[].permissions` di katalog adalah gabungan tugasnya; server tetap memeriksa tiap pelayanan. `options.pics` kosong untuk yang hanya melihat.
 - `GET /api/portal/session`: `assignments[]` pada pelayanan punya `href` tambahan, dan `modules` memuat `/msa-events.html` selama tugas itu aktif (sebelumnya `[]`). `events.authority` menambah `heldEvents` dan `dutyOrganizations`.
 - Test, lama → baru: `tests/msa-authz-store.test.mjs` "penugasan event-pic tidak melebar lewat jalur program" (`false`) → PIC pelayanan membaca pelayanannya (`true`), pelayanan lain di program yang sama tetap `false`. `tests/msa-access.test.mjs`: `assignments[0]` kini memuat `href`.
+
+- `GET /api/stage9b1/catalog` dan `/api/stage9b1/calendar` (23 Des): bentuk tetap, isinya bertambah organisasi dan pelayanan yang ditugaskan. `programs` di sana hanya program tugasnya. `events.authority` menambah `readScope`, `dutyRows`, `dutyOrganization`.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -95,6 +102,9 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Demo inventaris, tiga akun terpisah: pinjaman disetujui orang kedua, lalu dikeluarkan penjaga gudang. Formulir pengembalian dibuka tetapi tidak disimpan. Persetujuan opname oleh orang kedua tidak dicoba di layar.
 - Sesudah perbaikan backend penugasan: `check` lulus; `npm.cmd test` 479/479; `stage3` `--assignments`, `--program-pic`, `--inventory-counts`, `--authz`, `--a2-3` lulus; browser `msa-access`, `msa-assignments`, `msa-portal` (auth) lulus. `msa-portal` bagian owner dan pic belum dijalankan ulang (batch dihentikan). Mode Uji 376×715: Siti ditugaskan sebagai PIC lewat layar, lalu melihat tugasnya di Beranda.
 - Sesudah akses per pelayanan: `check` lulus; `npm.cmd test` 481/481; `stage3` `--assignments`, `--program-pic`, `--authz`, `--recap`, `--rundown`, `--a2-3`, `--stage9a`, `--stage9b1`, `--stage9b2` lulus; browser `msa-access`, `msa-assignments`, `msa-portal` (auth, owner, pic) lulus. Saat tiga suite berjalan bersamaan, `--stage9b2` melewati batas 295 detik dan `--stage9a` gagal di test dialog Windows (batas 3 detik); keduanya lulus saat diulang berdua. Mode Uji 376×715 di Chrome headless: Siti sebagai PIC (sunting dan simpan) dan sebagai tim (hanya lihat), pelayanan lain dan akun Budi `403`.
+- Sesudah kalender dan isian inventaris: `check` lulus; `npm.cmd test` 481/481; `stage3` `--assignments`, `--program-pic`, `--stage9b1`, `--stage9b2`, `--recap` lulus; Chrome inventaris 5/5; `msa-portal` (auth, pic) lulus.
+- HP, akun Volunteer yang hanya punya tugas: Beranda, detail tim dan PIC, Kembali ke agenda, Kelola pelayanan. HP lalu terkunci; kalender baru, simpan sebagai PIC, dan penolakan rundown untuk tim dicek di Chrome headless 376×715.
+- Demo inventaris, Chrome headless 376×715: keluarkan, terima kembali (rusak, hilang, jumlah berlebih), opname sampai disetujui orang kedua.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
