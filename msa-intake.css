@@ -114,9 +114,12 @@ body:not([data-msa-portal]) #event-pending{display:none}
 .msa-events .calendar-back{margin-left:calc(var(--space-3) * -1)}
 .msa-events #event-detail details{margin-top:var(--space-3)}
 @media(min-width:900px){
- .msa-events .event-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,2fr);gap:var(--space-5);align-items:start}
+ .msa-events .event-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,2fr);gap:var(--space-3) var(--space-5);align-items:start}
  .msa-events .event-inspector:not(:has(#event-form:not([hidden]),#event-detail:not([hidden]))){display:none}
- .msa-events .event-inspector:not(:has(#event-form:not([hidden]),#event-detail:not([hidden])))+#event-list{grid-column:1/-1}
+ .msa-events .event-inspector:not(:has(#event-form:not([hidden]),#event-detail:not([hidden])))~:is(#event-status,#event-list){grid-column:1/-1}
+ /* The status chips and the list share the second column beside the open detail or form. */
+ .msa-events .event-layout{grid-template-rows:auto 1fr}
+ .msa-events .event-inspector{grid-row:1/span 2}
 }
 @media(max-width:480px){
  .msa-events :is(#event-form,#event-login,#event-filters,#event-detail,#calendar-detail){padding:var(--space-4)}
@@ -226,7 +229,9 @@ body:not([data-msa-portal]) #event-pending{display:none}
 @media(max-width:899px){
  .msa-events #event-new{margin-top:var(--space-3)}
  .msa-events #event-organization:has(#event-form:not([hidden])) :is(#event-list-title,#event-filter-details,#event-status,#event-list),
- .msa-events #event-organization:has(#event-form:not([hidden]))>p{display:none}
+ .msa-events #event-organization:has(#event-form:not([hidden]))>p,
+ .msa-events #event-organization:has(#event-detail:not([hidden])) :is(#event-org-wrap,#event-new,#event-list-title,#event-filter-details,#event-status,#event-list),
+ .msa-events #event-organization:has(#event-detail:not([hidden]))>p{display:none}
  .msa-events #calendar-filter-details[open]::before{background:color-mix(in srgb,var(--ink) 55%,transparent)}
  .msa-events #calendar-filters{border:0;padding:24px 24px calc(24px + var(--safe-bottom))}
  .msa-events dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:560px;max-height:90dvh;border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding-bottom:calc(24px + var(--safe-bottom))}
@@ -246,4 +251,4 @@ body:not([data-msa-portal]) #event-pending{display:none}
 .msa-events .calendar-week{gap:2px;padding:0}
 .msa-events .calendar-week li{flex:1 1 0;min-width:44px}
 /* P7: di 900 px ke atas panel filter tampil sebaris, jadi kapsul ringkasannya tidak diulang. */
-@media(min-width:900px){.msa-events #calendar-chips{display:none}}
+@media(min-width:900px){.msa-events #calendar-chips,.msa-events .event-back{display:none}}

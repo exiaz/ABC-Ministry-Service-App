@@ -35,6 +35,8 @@ test('Paket 4 Chrome: content type in the service form, detail and list filter a
     await page.waitForFunction(()=>/Jenis materi\s*Kristen/.test(document.querySelector('#event-detail')?.innerText??''),null,{timeout:30000});
     const stored=(await f.root.collection('msaServiceEvents').where('name','==','Pelayanan Kristen Fiktif').get()).docs[0].data();
     assert.equal(stored.contentType,'kristen');
+    // On phones the detail replaces the list (23 Dec 2026; old: the filters stayed above it), so go back first.
+    assert.equal(await page.locator('#event-list').isVisible(),false);await page.locator('#event-back').click();assert.equal(await page.locator('#event-list').isVisible(),true);
     await filtersOpen();await page.locator('#filter-content').selectOption('umum');await page.locator('#event-filters button').click();await idle();
     await page.waitForFunction(()=>/Pelayanan Umum Fiktif/.test(document.querySelector('#event-list')?.innerText??''),null,{timeout:30000});
     assert.doesNotMatch(await page.locator('#event-list').innerText(),/Pelayanan Kristen Fiktif/);

@@ -46,6 +46,8 @@ test('P4 Chrome: pick Kelompok in the service form and see the team chip on the 
     // A new service has no content type yet: the Kristen filter hides it, the 'Belum dipilih' filter shows it.
     // The list filters are folded on phones (23 Dec 2026; old: always open above the list).
     const filtersOpen=async()=>{if(!await page.locator('#event-filter-details').evaluate(n=>n.open))await page.locator('#event-filter-details summary').click();};
+    // On phones the detail replaces the list (23 Dec 2026; old: the filters stayed above it), so go back first.
+    await page.locator('#event-back').click();
     await filtersOpen();await page.locator('#filter-content-wrap').waitFor({state:'visible'});
     await page.locator('#filter-content').selectOption('kristen');await page.locator('#event-filters button').click();await idle();
     assert.doesNotMatch(await page.locator('#event-list').innerText(),/Pelayanan Tim Fiktif/);
