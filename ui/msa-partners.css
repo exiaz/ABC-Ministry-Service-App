@@ -20,7 +20,7 @@
 .ptn-group{min-width:0}
 .ptn-group__label{margin:var(--space-2) 0 0;padding-left:var(--space-4);font:var(--type-caption);color:var(--ink-muted)}
 
-.ptn-filter>summary{display:flex;align-items:center;min-height:var(--control);cursor:pointer;font:var(--type-caption);font-weight:800}
+.ptn-filter>summary{display:flex;white-space:pre-wrap;align-items:center;min-height:var(--control);cursor:pointer;font:var(--type-caption);font-weight:800}
 .ptn-filter>summary::after{content:"";flex:none;width:8px;height:8px;margin-left:var(--space-3);border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .ptn-filter[open]>summary::after{transform:rotate(-135deg)}
 @media (max-width:767px){

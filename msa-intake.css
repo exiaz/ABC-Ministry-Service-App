@@ -90,7 +90,7 @@ body:not([data-msa-portal]) #event-pending{display:none}
 .msa-events #event-organization{margin-top:var(--space-4)}
 .msa-events #event-list-title{margin:var(--space-5) 0 0}
 .msa-events #event-filter-details{margin-bottom:var(--space-2)}
-.msa-events #event-filter-details>summary{display:flex;align-items:center;min-height:48px;cursor:pointer;font:var(--type-row);font-weight:800}
+.msa-events #event-filter-details>summary{display:flex;white-space:pre-wrap;align-items:center;min-height:48px;cursor:pointer;font:var(--type-row);font-weight:800}
 .msa-events #event-filter-details>summary::after{content:"";flex:none;width:8px;height:8px;margin-left:var(--space-3);border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .msa-events #event-filter-details[open]>summary::after{transform:rotate(-135deg)}
 .msa-events #event-list{display:flex;flex-direction:column;gap:var(--space-3)}
