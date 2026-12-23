@@ -14,7 +14,7 @@ const time=v=>Number.isSafeInteger(v)&&v>=0;
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const denied=()=>fail(403,'Akun atau cakupan penugasan tidak diizinkan.');
 const types=['event-pic','event-team','event-division','program-pic'];
-const labels={'events:read':'Melihat pelayanan ini','events:edit':'Menyunting pelayanan ini','team:read':'Melihat tim pelayanan ini','partner-contact:read':'Melihat kontak mitra pelayanan ini bila kategori akun memenuhi syarat','programs:read':'Melihat program ini'};
+const labels={'events:read':'Melihat pelayanan ini','events:edit':'Menyunting pelayanan ini','team:read':'Melihat tim pelayanan ini','partner-contact:read':'Melihat kontak mitra pelayanan ini bila kategori akun memenuhi syarat','programs:read':'Melihat program ini','rundown:read':'Melihat susunan acara pelayanan ini','rundown:edit':'Menyunting susunan acara pelayanan ini'};
 const view=a=>Object.fromEntries(['id','uid','type','divisionId','resource','validFrom','validUntil','status','revision'].filter(k=>a[k]!==undefined).map(k=>[k,a[k]]));
 
 export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=Date.now}){

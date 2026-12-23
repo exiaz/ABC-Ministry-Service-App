@@ -40,7 +40,11 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `msa-devices.js`: sesudah kode terbit, layar digulir ke kode yang hanya tampil sekali itu.
 - `admin-activation.js`: `dayText()` baru; tanggal pelayanan di Perangkat, jadwal, backup dan Akun Admin kini berbahasa Indonesia, bukan `2026-12-23`.
 - `msa-assignments.js`: tombol yang belum aktif berbunyi "Isi alasan dulu".
-- `msa-portal.js`: "Belum ada penugasan aktif." → "Belum ada tugas sebagai PIC pelayanan." Teks lama keliru untuk anggota tim (lihat Risks).
+
+### Tambahan: penugasan di Beranda dan label Dampak (sesudah 3c45fa6, backend atas permintaan pengguna)
+- `backend/msa-access.mjs`: "Penugasan aktif" kini memuat PIC, tim dan divisi per pelayanan, PIC program, dan penjaga gudang. Hanya tugas yang saat itu lolos `evaluate()`; satu baris per tugas dengan batas akhir terlama.
+- `backend/msa-assignments.mjs`: label `rundown:read` dan `rundown:edit` ditambahkan, jadi "Dampak" tidak lagi memuat butir kosong.
+- `msa-portal.js`: teks kosong kembali ke "Belum ada penugasan aktif.", karena sekarang benar.
 
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
@@ -53,6 +57,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Test, lama → baru: klik `#account-nav-attendance` setelah associate → tidak perlu, daftar siswa terbuka sendiri (4 file). Ekspor kalender dan filter Mitra/Volunteer → buka `summary` dulu.
 - ID baru di tinjauan identitas: `#scope-pick`, `#scope-pick-field`; daftar nama dibaca dari `GET /api/admin/pairing-context` yang sudah ada. Kelas baru `.fin-detail`, `#registration.is-sent`.
 - Perangkat: `#device-school` dan `#device-visit` bisa sudah terisi saat halaman dimuat. `admin-calendar.js`, `admin-backup.js` dan `admin-accounts.js` kini mengimpor `dayText` dari `admin-activation.js`.
+- `GET /api/portal/session`: bentuk `organizations[].assignments` tetap `{label, until}`, isinya bertambah. Akun tanpa izin apa pun tetapi punya tugas aktif (misalnya Volunteer) kini melihat organisasinya dengan `modules: []`; sebelumnya organisasi itu tidak muncul. Izin akses tidak berubah. Label "PIC Pelayanan Pelayanan X" diringkas menjadi "PIC Pelayanan X".
 - Test, lama → baru: `tests/msa-portal-browser.mjs` (pic) membuka link jadwal pertama → link `event=fictional-pic-upcoming`. Sebelum pukul 09.00 WIB dua pelayanan fiktif hari ini masih "mendatang" dan tampil lebih dulu, jadi test lama gagal di jam itu.
 
 ## Kebutuhan integrasi (for the integrator)
@@ -78,11 +83,12 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Sesudah tambahan perangkat dan Penugasan (23 Des): `check` lulus; `npm.cmd test` 478/478; `stage3 --a2-3`, browser `msa-assignments`, `msa-access`, `msa-portal` (auth, owner, pic) dan `msa-portal-focus` lulus. `msa-portal` (auth) gagal sekali di urutan fokus menu Modul (baris 192), lalu lulus dua kali tanpa perubahan kode; penyebabnya belum dibuktikan.
 - Pindaian otomatis di Chrome headless: 40 kombinasi halaman dan peran (Superadmin, Supervisor, Staf) pada lebar 360 dan 768 tanpa overflow horizontal, tombol di bawah 44 px, atau error JavaScript. Hanya tampilan awal tiap halaman, bukan dialognya.
 - Demo inventaris, tiga akun terpisah: pinjaman disetujui orang kedua, lalu dikeluarkan penjaga gudang. Formulir pengembalian dibuka tetapi tidak disimpan. Persetujuan opname oleh orang kedua tidak dicoba di layar.
+- Sesudah perbaikan backend penugasan: `check` lulus; `npm.cmd test` 479/479; `stage3` `--assignments`, `--program-pic`, `--inventory-counts`, `--authz`, `--a2-3` lulus; browser `msa-access`, `msa-assignments`, `msa-portal` (auth) lulus. `msa-portal` bagian owner dan pic belum dijalankan ulang (batch dihentikan). Mode Uji 376×715: Siti ditugaskan sebagai PIC lewat layar, lalu melihat tugasnya di Beranda.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
-- Belum diperbaiki, backend: "Penugasan aktif" di Beranda hanya memuat PIC pelayanan dari jalur lama (`backend/msa-access.mjs:165-174`). Orang yang ditambahkan lewat menu Penugasan tidak melihat tugasnya di sana.
-- Belum diperbaiki, backend: `labels` di `backend/msa-assignments.mjs:17` tidak punya `rundown:read` dan `rundown:edit`, jadi "Dampak" menampilkan butir kosong dan tidak menyebut izin menyunting susunan acara.
+- Belum diperbaiki, backend: PIC atau tim yang ditugaskan per pelayanan bisa membaca susunan acara, tetapi membuka pelayanannya ditolak (`403`). `access()` di `backend/msa-events.mjs:91` hanya memeriksa izin organisasi dan PIC program, sedangkan "Dampak" menulis "Melihat pelayanan ini". Dicek dengan akun Supervisor fiktif di Mode Uji. Perlu keputusan karena menyangkut otorisasi.
+- "Penugasan aktif" juga memuat tugas pada pelayanan yang dibatalkan, sama seperti status "Aktif" di Penugasan.
 - Sheet harus terbuka untuk siapa saja yang punya link, jadi nama tim di dalamnya juga terbaca mereka. Alternatifnya tempel isi sel.
 - Bila susunan kolom sheet berubah, impor ditolak dengan pesan. Nama tab MASTER dibaca dari halaman `/htmlview`; bila Google mengubahnya, isi FIELD yang dipakai.
 - Butir yang Approved di sheet dicatat disetujui oleh akun yang menjalankan sync.

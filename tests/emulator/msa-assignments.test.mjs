@@ -29,7 +29,9 @@ test('2C HTTP: supervisor delegates PIC/team within expiry; recheck, isolation, 
   assert.equal((await request(path+'/second',control({...spec,uid:giver.uid}),recipientSession.token)).status,403);
   assert.equal((await request(base(coreOrgB)+'/assignments/candidates?q=Fiktif')).status,403);
   assert.equal((await request(path+'/preview',{...spec,uid:'missing-user'})).status,403);
-  await f.setStatus('msaRoleGrants','giver','revoked');
+  const duties=async()=>(await f.portalLogin(recipient)).body.organizations.find(o=>o.id===coreOrgA)?.assignments.map(d=>d.label).sort();
+  assert.deepEqual(await duties(),['PIC Pelayanan fiktif','Tim Pelayanan fiktif'],'the portal profile lists the new assignments');
+  await f.setStatus('msaRoleGrants','giver','revoked');assert.equal(await duties(),undefined);
   await f.putGrant('new-giver',giver.uid,'supervisor',f.orgScope(coreOrgA));
   const changed=await (await request(path+'?resourceType=event&resourceId=assigned-event')).json();
   assert.equal(changed.assignments.find(a=>a.id==='pic').statusLabel,'Perlu ditugaskan ulang');assert.equal(changed.teamSize,0);

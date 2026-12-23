@@ -47,7 +47,7 @@ async function decision(f,uid,permission,key='event'){
 
 test('2C supervisor assigns bounded PIC/team; preview impact is server-owned; replay and stale revision',async t=>{
   const f=fixture(t),{api:a,actor:u}=f;
-  const p=await a.preview(u,'org-a',spec());assert.equal(p.maxValidUntil,NOW+500000);assert.match(p.limitText,/batas kewenangan/);assert.ok(p.impact.includes('Melihat tim pelayanan ini'));assert.ok(!JSON.stringify(p).includes('roleId'));
+  const p=await a.preview(u,'org-a',spec());assert.equal(p.maxValidUntil,NOW+500000);assert.match(p.limitText,/batas kewenangan/);assert.ok(p.impact.includes('Melihat tim pelayanan ini'));assert.ok(p.impact.includes('Menyunting susunan acara pelayanan ini'));assert.ok(p.impact.every(line=>typeof line==='string'&&line),'every permission has a label');assert.ok(!JSON.stringify(p).includes('roleId'));
   const v=control(spec());assert.equal((await a.save(u,'org-a','pic',v)).revision,1);assert.equal((await a.save(u,'org-a','pic',v)).revision,1);
   await rejects(()=>a.save(u,'org-a','another',v),409);await rejects(()=>a.save(u,'org-a','pic',control(spec())),409);
   await rejects(()=>a.save(u,'org-a','too-long',control(spec({validUntil:NOW+500001}))),403);
@@ -110,6 +110,24 @@ test('2C divisions require staff category AND live fulltimer; moves, archival, e
   await a.save(u,'org-a','team',control(spec({type:'event-division',divisionId:'stage',status:'ended',expectedRevision:2})));
   assert.equal((await a.list(u,'org-a',{resourceType:'event',resourceId:'event'})).assignments[0].statusLabel,'Berakhir');
   assert.equal([...f.data.values()].filter(v=>v.collection==='msaAssignments').length,3);
+});
+
+test('profile lists duties made in Penugasan while the server honors them, once per duty',async t=>{
+  const f=fixture(t),{api:a,actor:u}=f,me={uid:'recipient',revision:1,check:async()=>true};
+  const access=createMsaAccess({...f,now:()=>NOW,accounts:{authorizeManager:async()=>{throw Object.assign(Error('Ditolak'),{status:403});}}}),mine=async()=>(await access.profile(me)).organizations;
+  assert.deepEqual(await mine(),[],'a Volunteer role alone opens no organization');
+  await a.save(u,'org-a','team',control(spec({type:'event-team'})));
+  await a.save(u,'org-a','team-longer',control(spec({type:'event-team',validUntil:NOW+200000})));
+  const until=n=>new Date(NOW+n).toISOString();
+  let orgs=await mine();assert.deepEqual(orgs.map(o=>[o.id,o.modules]),[['org-a',[]]],'a duty adds no module');
+  assert.deepEqual(orgs[0].assignments,[{label:'Tim Pelayanan fiktif',until:until(200000)}]);
+  await a.save(u,'org-a','pic',control(spec({resourceId:'event-2'})));await a.save(u,'org-a','program',control(spec({type:'program-pic',resourceId:'program'})));
+  assert.deepEqual((await mine())[0].assignments.map(d=>d.label).sort(),['PIC Pelayanan fiktif','PIC Program fiktif','Tim Pelayanan fiktif']);
+  assert.deepEqual((await access.profile(u)).organizations[0].assignments,[],'duties of others stay out');
+  f.data.get('msaCorePrograms/program').status='inactive';assert.deepEqual(await mine(),[]);f.data.get('msaCorePrograms/program').status='active';
+  f.data.get('msaRoleGrants/giver').status='revoked';assert.deepEqual(await mine(),[],'the giver lost the authority');f.data.get('msaRoleGrants/giver').status='active';
+  process.env.ABC_MSA_AUTHZ_M3='0';assert.deepEqual(await mine(),[],'M3 switch off');process.env.ABC_MSA_AUTHZ_M3='1';
+  for(const key of ['team','team-longer','pic','program'])f.data.get('msaAssignments/'+key).validUntil=NOW;assert.deepEqual(await mine(),[],'expired');
 });
 
 test('2C type deadlines, independent Superadmin assignments, existing ADR rows and program-source recipients',async t=>{

@@ -113,6 +113,30 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
     const member=evaluate({...base.input,permission:'organization:read'}).allowed;
     return baseRows.map((row,i)=>row.code.startsWith('events:')?member?eventRows[i]:{...eventRows[i],decision:'denied',reasons:[{kind:'none',text:'Keanggotaan organisasi aktif diperlukan untuk membaca pelayanan.'}]}:row);
   }
+  // One row per duty; two sources of the same duty keep the later end. "PIC Pelayanan" + "Pelayanan X" reads "PIC Pelayanan X".
+  const keepDuty=(duties,title,key,name,until)=>{if(!(duties.get(title+key)?.until>=until))duties.set(title+key,{label:(title+name).replace(/(Pelayanan|Program) (?=\1\b)/i,''),until});};
+  // Assignments made in "Penugasan" (and warehouse custodians) that the server honors right now, one row per duty and resource.
+  // Same check as the "Aktif" label there: the assignment alone must still give read access.
+  async function activeDuties(tx,input,organizationId){
+    const duties=new Map(),organization=input.resource.organization,program=async key=>key?(await tx.get(col('msaCorePrograms').doc(key))).data():null;
+    for(const a of input.assignments){
+      if(a.resource?.organizationId!==organizationId||!id(a.resource.id))continue;
+      const {type,id:key}=a.resource,resource={type,id:key,organizationId,organization};
+      let title,row,permission='events:read';
+      if(type==='event'&&['event-pic','event-team','event-division'].includes(a.type)){
+        row=(await tx.get(col('msaServiceEvents').doc(key))).data();title=(a.type==='event-pic'?'PIC':'Tim')+' Pelayanan ';
+        Object.assign(resource,{event:row,programId:row?.programId,program:await program(row?.programId)});
+      }else if(type==='program'&&a.type==='program-pic'){
+        row=await program(key);title='PIC Program ';permission='programs:read';resource.program=row;
+      }else if(type==='location'&&a.type==='inventory-custodian'){
+        row=(await tx.get(col('msaCoreOrganizations').doc(organizationId).collection('inventoryLocations').doc(key))).data();title='Penjaga gudang ';permission='inventory:stock:read';
+        resource.location=row&&{id:key,organizationId,status:row.status,ancestorIds:[]};
+      }else continue;
+      if(!row||!evaluate({...input,resource,assignments:[a],grants:[],permission}).allowed)continue;
+      keepDuty(duties,title,key,row.name,a.validUntil);
+    }
+    return duties;
+  }
   async function organizations(tx,actor,at,isSuper,managesRoles=false){
     // Organizations are evaluated independently and in parallel; the result keeps the stored order.
     return (await Promise.all((await rows(tx,'msaCoreOrganizations')).map(async organization=>{
@@ -143,7 +167,9 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
         custodian=input.assignments.some(a=>a.type==='inventory-custodian'&&a.resource?.organizationId===organizationId&&id(a.resource.id)&&evaluate({...input,
           resource:{type:'location',id:a.resource.id,organizationId,organization:input.resource.organization,location:{id:a.resource.id,organizationId,status:'active',ancestorIds:[]}},permission:'inventory:stock:read'}).allowed);
       }
-      if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian)return null;
+      const duties=process.env.ABC_MSA_AUTHZ_M3==='1'?await activeDuties(tx,snap.base.input,organizationId):new Map();
+      // A Volunteer role holds no permission: an active duty alone also shows the organization, without any module.
+      if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian&&!duties.size)return null;
       const modules=[];
       if(events&&(allowed.includes('events:read')||programPic))modules.push(eventModule);
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
@@ -162,7 +188,6 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
       // R10: same absolute Superadmin check as the roles endpoints; A1 authority alone does not show it.
       if(managesRoles)modules.push(rolesModule);
       if(isSuper&&process.env.ABC_MSA_AUTHZ_M3==='1')modules.push({href:'/msa-partner-kinds.html',label:'Jenis mitra'});
-      const assignments=[];
       if(snap.event){
         const picEvents=(await tx.get(col('msaServiceEvents').where('organizationId','==',organizationId).limit(201)));
         if(picEvents.size>200)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');
@@ -171,10 +196,10 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
           const event=picEvents.docs.map(d=>d.data()).find(e=>e.id===a.resource.id);
           const resource={type:'event',id:event.id,organizationId,organization,event,programId:event.programId,program:event.programId?(await tx.get(col('msaCorePrograms').doc(event.programId))).data():undefined};
           const decision=evaluate({...snap.event.input,assignments:[a],resource,permission:'events:read'});
-          if(decision.allowed&&decision.reasons.includes('Penugasan: '+a.id))assignments.push({label:'PIC Pelayanan '+event.name,until:new Date(a.validUntil).toISOString()});
+          if(decision.allowed&&decision.reasons.includes('Penugasan: '+a.id))keepDuty(duties,'PIC Pelayanan ',event.id,event.name,a.validUntil);
         }
       }
-      return {id:organizationId,name,status,modules,assignments};
+      return {id:organizationId,name,status,modules,assignments:[...duties.values()].map(d=>({label:d.label,until:new Date(d.until).toISOString()}))};
     }))).filter(Boolean);
   }
   return {

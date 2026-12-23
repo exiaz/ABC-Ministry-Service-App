@@ -45,6 +45,7 @@ test('K19: custodian acts on its location subtree only, behind ABC_MSA_INVENTORY
   process.env.ABC_MSA_INVENTORY_CUSTODIAN='1';
   assert.equal((await ledger(roomA)).balance,10);
   await ledger(roomB,403);
+  assert.deepEqual((await f.portalLogin(keeper)).body.organizations.find(o=>o.id===coreOrgA).assignments.map(d=>d.label),['Penjaga gudang Gudang A Fiktif']);
   // K49 custody view: guarded subtree and catalog names only; managers without an assignment are refused.
   const view=await request({path:'?custody=1',token:custodian});
   assert.deepEqual(view.locations.map(l=>l.id).sort(),[rack,roomA].sort());
