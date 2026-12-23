@@ -94,6 +94,9 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
       for(const {agenda} of items){
         await agendaRows.filter({hasText:agenda}).waitFor({state:'visible',timeout:15000}).catch(async e=>{console.log('DEBUG master',viewport.width,agenda,page.url(),(await page.content()).slice(0,600));throw e;});
       }
+      // Wide table: badges stay on one line, and the agenda and actions stay in view after a sideways scroll.
+      if(viewport.width>=1100)assert.deepEqual(await master.locator('.rdn-scroll').evaluate(box=>{box.scrollLeft=9999;const r=box.getBoundingClientRect(),inside=s=>{const c=box.querySelector(s).getBoundingClientRect();return c.left>=r.left-1&&c.right<=r.right+1;};const v=[[...box.querySelectorAll('.rdn-chip')].every(c=>c.offsetHeight<=34),inside('th[scope="row"]'),inside('.rdn-actions')];box.scrollLeft=0;return v;}),[true,true,true]);
+      else assert.ok(await master.locator('.rdn-item .rdn-actions').first().evaluate(n=>n.offsetHeight<=56),'five actions on one row');
       await capture('master',viewport);
     }
 

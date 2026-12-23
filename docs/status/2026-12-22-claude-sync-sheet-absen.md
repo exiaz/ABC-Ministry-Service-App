@@ -90,6 +90,12 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Dasbor kehadiran: lebar batang grafik dibatasi 72 px, dan rentang satu tanggal ditulis satu kali.
 - Lupa kata sandi: panah kembali ke halaman masuk. "Kembali untuk masuk" di portal menuju `/#masuk`; sebelumnya ke `/msa-users.html`.
 
+### Tambahan: ukuran layar lain dan tabel susunan acara (sesudah b89688c)
+- 26 halaman Superadmin diukur pada 320×640, 768×1024, 1024×768 dan 715×376: tanpa overflow, teks tombol tidak terpotong, tanpa error JS.
+- Susunan acara di layar lebar: label Cek dan Status tidak lagi terjepit menjadi satu huruf per baris. Kolom Agenda dan Aksi tetap terlihat saat tabel digulir ke samping.
+- Susunan acara di HP: lima tombol tiap butir muat satu baris mulai 360 px (sebelumnya dua baris). "Batalkan setuju" masih turun ke baris kedua.
+- Ruang kosong di bawah halaman susunan acara dan Field dihilangkan; di layar lebar bilah simpan tidak lagi menutupi kartu organisasi.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -150,6 +156,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Rincian pelayanan, Pengguna, Organisasi (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; stage3 `--a1`, `--a2-2`, `--stage8`, `--stage9b2`, `--rundown`, `--invitations`, `--stories`, serta stage9a-ui, content-type-ui, groups-ui dan worst-data-ui lulus; `msa-portal-browser` auth/owner/pic dan `msa-stories-browser` lulus. HP nyata: ketiga halaman tanpa overflow dan tanpa error JS.
 - Keuangan, Volunteer, Mitra (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--finance-ui`, `--volunteers`, `msa-volunteers-browser`, `msa-stories-browser`, `msa-partners-browser`, `msa-inventory-ui` dan API stok inventaris lulus. `--inventory-ui` utuh melewati batas 280 detik, jadi bagian UI dan file stok yang terpotong dijalankan terpisah; file API sesudah stok (transfer, unit) tidak dijalankan. HP nyata (376 px, sentuhan nyata): filter nota, buka dan kembali di Volunteer, kartu dan rincian Mitra lulus tanpa overflow dan tanpa error JS.
 - Dasbor dan Lupa kata sandi (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `msa-portal-browser` auth/owner/pic, `auth-pilot-browser`, `msa-a2-4b-ui` dan `msa-worst-data-ui` lulus. HP nyata: dasbor dan halaman pemulihan (sebagai Superadmin) lulus.
+- Susunan acara (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--rundown` (dengan asersi baru untuk tabel dan baris tombol), `msa-workbook-ui` dan `msa-worst-data-ui` lulus. HP nyata (376 px): membuat susunan acara dan menambah dua butir lulus, lima tombol satu baris.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

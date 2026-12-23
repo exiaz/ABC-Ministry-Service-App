@@ -33,7 +33,10 @@ body.msa-rundown .rdn-tags{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 body.msa-rundown .rdn-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 body.msa-rundown .rdn-up .ui-icon{transform:rotate(180deg)}
 body.msa-rundown .rdn-move{width:48px;min-width:48px;padding:0}
-body.msa-rundown .rdn-item .rdn-actions .ui-btn:not(.rdn-move) .ui-icon{display:none}
+body.msa-rundown .rdn-actions .ui-btn:not(.rdn-move) .ui-icon{display:none}
+/* Five actions fit on one row, on cards from 360 px and in the table. */
+body.msa-rundown :is(.rdn-item,.rdn-table) .rdn-actions{gap:var(--space-1)}
+body.msa-rundown :is(.rdn-item,.rdn-table) .rdn-actions .ui-btn:not(.rdn-move){padding-inline:var(--space-2);font-size:14px}
 body.msa-rundown #rundown-root>.rdn-tags{margin-bottom:var(--space-3)}
 body.msa-rundown .rdn-chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:var(--surface-100);border:1.5px solid var(--control-border);font:var(--type-label)}
 body.msa-rundown .rdn-chip--warn{background:var(--accent-yellow);border-color:var(--ink)}
@@ -43,13 +46,20 @@ body.msa-rundown .rdn-chip--ok{background:var(--blue-pale);color:var(--accent-3-
 body.msa-rundown .rdn-scroll{position:relative;overflow-x:auto;max-width:100%;border-radius:var(--radius-lg);background:var(--surface-100);border:1px solid var(--line)}
 body.msa-rundown .rdn-scroll:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--surface-100)}
 body.msa-rundown .rdn-table{border-collapse:collapse;min-width:1280px;width:100%;font:var(--type-caption)}
-body.msa-rundown .rdn-table th,body.msa-rundown .rdn-table td{padding:var(--space-2) var(--space-3);text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+body.msa-rundown .rdn-table th,body.msa-rundown .rdn-table td{padding:var(--space-2) var(--space-3);text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:break-word}
 body.msa-rundown .rdn-table thead th{position:sticky;top:0;background:var(--surface-200);white-space:nowrap}
 body.msa-rundown .rdn-table th[data-field]{box-shadow:inset 0 -4px 0 var(--accent-yellow)}
 body.msa-rundown .rdn-table .rdn-fieldmark{display:block;font:var(--type-label);color:var(--ink-muted)}
 body.msa-rundown .rdn-table tr.rdn-blockrow th{background:var(--blue-pale);font:var(--type-title);color:var(--ink)}
 body.msa-rundown .rdn-table tr.is-skipped td{color:var(--ink-muted)}
-body.msa-rundown .rdn-table .rdn-actions{min-width:260px}
+body.msa-rundown .rdn-table .rdn-chip{white-space:nowrap}
+body.msa-rundown .rdn-table td:is(:nth-child(3),:nth-child(9)){min-width:160px}
+body.msa-rundown .rdn-table .rdn-actions{width:200px}
+/* The agenda and the actions stay in view while the wide table scrolls sideways. */
+body.msa-rundown .rdn-table :is(thead th:nth-child(2),th[scope=row]){position:sticky;left:0;z-index:1;background:var(--surface-100)}
+body.msa-rundown .rdn-table thead th:nth-child(2){background:var(--surface-200)}
+body.msa-rundown .rdn-table :is(thead th,td):last-child{position:sticky;right:0;background:var(--surface-100);border-left:1px solid var(--line)}
+body.msa-rundown .rdn-table thead th:last-child{background:var(--surface-200)}
 
 /* Panel tab B3 */
 body.msa-rundown .rdn-rows{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
@@ -73,17 +83,22 @@ body.msa-rundown .rdn-scroll--mini{overflow-x:auto;max-width:100%}
 body.msa-rundown .rdn-savebar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;padding:var(--space-3) var(--space-4) calc(var(--space-3) + var(--safe-bottom,0px));background:var(--surface-100);border-top:1px solid var(--line)}
 body.msa-rundown .rdn-savebar__state{display:inline-flex;align-items:center;gap:var(--space-2);flex:1 1 140px;min-width:0;font:var(--type-caption)}
 @media (max-width:1100px){
-  body[data-msa-portal].msa-shell-active.msa-rundown #rundown-root{padding-bottom:calc(var(--space-6) + 216px)}
+  body[data-msa-portal].msa-shell-active.msa-rundown #rundown-root{padding-bottom:0}
+  /* The save bar sits above the navigation, so the page end clears both. */
+  body[data-msa-portal].msa-shell-active.msa-rundown:has(.rdn-savebar){padding-bottom:calc(var(--nav-clearance) + var(--safe-bottom,0px) + 126px)}
   body[data-msa-portal].msa-shell-active.msa-rundown .rdn-savebar{left:16px;right:16px;bottom:calc(var(--nav-height) + 24px + var(--safe-bottom,0px));padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-float)}
   body[data-msa-portal].msa-shell-active.msa-rundown .rdn-savebar__state{flex:1 0 100%}
   body[data-msa-portal].msa-shell-active.msa-rundown .rdn-savebar .ui-btn{flex:1 1 0;min-width:0;padding-inline:var(--space-3)}
 }
 @media (min-width:1101px){
+  body[data-msa-portal].msa-shell-active.msa-rundown #rundown-root{padding-bottom:0}
+  body[data-msa-portal].msa-shell-active.msa-rundown:has(.rdn-savebar){padding-bottom:96px}
   body[data-msa-portal].msa-shell-active.msa-rundown .rdn-savebar{left:var(--sidebar-width,272px)}
 }
 body.msa-rundown .rdn-create{display:grid;gap:var(--space-4)}
 body.msa-rundown .rdn-create section{padding:var(--space-4)}
 body.msa-rundown .rdn-create h2{margin:0 0 var(--space-2);font:var(--type-title)}
+@media (max-width:599px){body.msa-rundown .rdn-item{padding-inline:var(--space-3)}}
 @media (prefers-reduced-motion:reduce){body.msa-rundown *{transition:none!important}}
 @media (min-width:600px){body.msa-rundown .rdn-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 body.msa-rundown .rdn-wb{display:grid;gap:var(--space-2);justify-items:start;margin:var(--space-3) 0}
