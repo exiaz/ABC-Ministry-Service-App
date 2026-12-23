@@ -46,6 +46,12 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `backend/msa-assignments.mjs`: label `rundown:read` dan `rundown:edit` ditambahkan, jadi "Dampak" tidak lagi memuat butir kosong.
 - `msa-portal.js`: teks kosong kembali ke "Belum ada penugasan aktif.", karena sekarang benar.
 
+### Tambahan: PIC dan tim membuka pelayanannya (sesudah cc6e5b1, keputusan pengguna 23 Des 2026)
+- Keputusan: yang ditugaskan per pelayanan boleh membuka pelayanan itu saja. PIC melihat dan menyunting, tim dan divisi hanya melihat.
+- `backend/msa-events.mjs`: jalur PIC program diperluas ke `event-pic`, `event-team` dan `event-division`. Pelayanan lain (juga dalam program yang sama), buat, terbit, batal, penugasan dan rekap riwayat tetap ditolak. Tugas yang berakhir atau dicabut berlaku pada permintaan berikutnya.
+- `backend/msa-calendar.mjs`, `backend/msa-scheduling.mjs`: detail kalender menilai hak sunting per pelayanan; Beranda pelayanan memuat tugasnya di "Tanggung jawab Anda". Agenda kalender tetap hanya untuk yang punya izin baca organisasi.
+- `backend/msa-access.mjs`, `msa-portal.js`, `msa-events.js`: menu Pelayanan terbuka selama tugasnya aktif, dan "Penugasan aktif" punya tombol "Lihat pelayanan". "Kembali ke agenda" menuju Beranda pelayanan bila agenda tidak tersedia.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -59,6 +65,10 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Perangkat: `#device-school` dan `#device-visit` bisa sudah terisi saat halaman dimuat. `admin-calendar.js`, `admin-backup.js` dan `admin-accounts.js` kini mengimpor `dayText` dari `admin-activation.js`.
 - `GET /api/portal/session`: bentuk `organizations[].assignments` tetap `{label, until}`, isinya bertambah. Akun tanpa izin apa pun tetapi punya tugas aktif (misalnya Volunteer) kini melihat organisasinya dengan `modules: []`; sebelumnya organisasi itu tidak muncul. Izin akses tidak berubah. Label "PIC Pelayanan Pelayanan X" diringkas menjadi "PIC Pelayanan X".
 - Test, lama → baru: `tests/msa-portal-browser.mjs` (pic) membuka link jadwal pertama → link `event=fictional-pic-upcoming`. Sebelum pukul 09.00 WIB dua pelayanan fiktif hari ini masih "mendatang" dan tampil lebih dulu, jadi test lama gagal di jam itu.
+
+- Penugasan per pelayanan (23 Des): `GET /api/stage9a/organizations`, `.../options`, `.../events`, `.../events/{id}`, `/api/stage9b1/.../events/{id}` dan `/api/stage9b2/dashboard` kini juga menerima PIC, tim dan divisi yang ditugaskan, hanya untuk pelayanannya. `organizations[].permissions` di katalog adalah gabungan tugasnya; server tetap memeriksa tiap pelayanan. `options.pics` kosong untuk yang hanya melihat.
+- `GET /api/portal/session`: `assignments[]` pada pelayanan punya `href` tambahan, dan `modules` memuat `/msa-events.html` selama tugas itu aktif (sebelumnya `[]`). `events.authority` menambah `heldEvents` dan `dutyOrganizations`.
+- Test, lama → baru: `tests/msa-authz-store.test.mjs` "penugasan event-pic tidak melebar lewat jalur program" (`false`) → PIC pelayanan membaca pelayanannya (`true`), pelayanan lain di program yang sama tetap `false`. `tests/msa-access.test.mjs`: `assignments[0]` kini memuat `href`.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -84,10 +94,11 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Pindaian otomatis di Chrome headless: 40 kombinasi halaman dan peran (Superadmin, Supervisor, Staf) pada lebar 360 dan 768 tanpa overflow horizontal, tombol di bawah 44 px, atau error JavaScript. Hanya tampilan awal tiap halaman, bukan dialognya.
 - Demo inventaris, tiga akun terpisah: pinjaman disetujui orang kedua, lalu dikeluarkan penjaga gudang. Formulir pengembalian dibuka tetapi tidak disimpan. Persetujuan opname oleh orang kedua tidak dicoba di layar.
 - Sesudah perbaikan backend penugasan: `check` lulus; `npm.cmd test` 479/479; `stage3` `--assignments`, `--program-pic`, `--inventory-counts`, `--authz`, `--a2-3` lulus; browser `msa-access`, `msa-assignments`, `msa-portal` (auth) lulus. `msa-portal` bagian owner dan pic belum dijalankan ulang (batch dihentikan). Mode Uji 376×715: Siti ditugaskan sebagai PIC lewat layar, lalu melihat tugasnya di Beranda.
+- Sesudah akses per pelayanan: `check` lulus; `npm.cmd test` 481/481; `stage3` `--assignments`, `--program-pic`, `--authz`, `--recap`, `--rundown`, `--a2-3`, `--stage9a`, `--stage9b1`, `--stage9b2` lulus; browser `msa-access`, `msa-assignments`, `msa-portal` (auth, owner, pic) lulus. Saat tiga suite berjalan bersamaan, `--stage9b2` melewati batas 295 detik dan `--stage9a` gagal di test dialog Windows (batas 3 detik); keduanya lulus saat diulang berdua. Mode Uji 376×715 di Chrome headless: Siti sebagai PIC (sunting dan simpan) dan sebagai tim (hanya lihat), pelayanan lain dan akun Budi `403`.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
-- Belum diperbaiki, backend: PIC atau tim yang ditugaskan per pelayanan bisa membaca susunan acara, tetapi membuka pelayanannya ditolak (`403`). `access()` di `backend/msa-events.mjs:91` hanya memeriksa izin organisasi dan PIC program, sedangkan "Dampak" menulis "Melihat pelayanan ini". Dicek dengan akun Supervisor fiktif di Mode Uji. Perlu keputusan karena menyangkut otorisasi.
+- PIC pelayanan yang ditugaskan bisa menyunting draf, tetapi tidak pelayanan terbit, karena itu juga perlu izin terbit (aturan lama, sama untuk PIC program).
 - "Penugasan aktif" juga memuat tugas pada pelayanan yang dibatalkan, sama seperti status "Aktif" di Penugasan.
 - Sheet harus terbuka untuk siapa saja yang punya link, jadi nama tim di dalamnya juga terbaca mereka. Alternatifnya tempel isi sel.
 - Bila susunan kolom sheet berubah, impor ditolak dengan pesan. Nama tab MASTER dibaca dari halaman `/htmlview`; bila Google mengubahnya, isi FIELD yang dipakai.

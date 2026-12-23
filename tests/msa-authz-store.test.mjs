@@ -394,7 +394,8 @@ test('2E access: expiry, revocation, other organization, missing assignment, ina
   r.rows.get('msaServiceEvents/event-a').organizationId=r.org;assert.equal(await read(),true);
   r.rows.delete('msaAssignments/pic');assert.equal(await read(),false,'tanpa penugasan');
   put(r,'msaAssignments','pic',picRow(r,{type:'event-pic',resource:{type:'event',id:'event-a',organizationId:r.org},scope:{type:'resource',resourceType:'event',id:'event-a',organizationId:r.org}}));
-  assert.equal(await read(),false,'penugasan event-pic tidak melebar lewat jalur program');
+  assert.equal(await read(),true,'PIC pelayanan membaca pelayanannya');r.rows.get('msaServiceEvents/event-b').programId='program-a';
+  assert.equal(await ok('events:read',{eventId:'event-b'}),false,'penugasan event-pic tidak melebar ke pelayanan lain di program yang sama');
   put(r,'msaAssignments','pic',picRow(r));assert.equal(await read(),true);
   delete process.env.ABC_MSA_AUTHZ_M3;assert.equal(await read(),false,'saklar M3 mati');
 });
@@ -412,6 +413,34 @@ test('2E list, options, catalog and detail show a program PIC only its own progr
   assert.deepEqual((await r.events.catalog(r.actor)).organizations,[]);
 });
 
+// User decision 23 Dec 2026: PIC, team and division of one event open that event; only the PIC edits it.
+const eventRow=(r,type,eventId='event-a',patch={})=>picRow(r,{type,resource:{type:'event',id:eventId,organizationId:r.org},scope:{type:'resource',resourceType:'event',id:eventId,organizationId:r.org},...patch});
+test('event duties: PIC reads and edits, team and division only read, and only the assigned event',async t=>{
+  for(const type of ['event-pic','event-team','event-division']){
+    const r=picRuntime(t),ok=r.allowed,pic=type==='event-pic';put(r,'msaAssignments','pic',eventRow(r,type));r.rows.get('msaServiceEvents/event-b').programId='program-a';
+    assert.equal(await ok('events:read',{eventId:'event-a'}),true,type);assert.equal(await ok(['events:read','events:calendar:read'],{eventId:'event-a'}),true,type);
+    assert.equal(await ok('events:edit',{eventId:'event-a'}),pic,type);
+    for(const eventId of ['event-b','event-none','ghost'])for(const action of ['events:read','events:edit'])assert.equal(await ok(action,{eventId}),false,type+eventId);
+    for(const action of ['events:publish','events:cancel','events:create','assignments:manage','events:pic'])assert.equal(await ok(action,{eventId:'event-a'}),false,type+action);
+    for(const ctx of [undefined,{programId:'program-a'},{programId:null},{eventId:'new',programId:'program-a',create:true}])assert.equal(await ok('events:edit',ctx),false,type+JSON.stringify(ctx));
+    const list=(await r.events.list(r.actor,r.org,{})).events;assert.deepEqual(list.map(e=>e.id),['event-a']);assert.equal('partnerId' in list[0],pic,'editor fields only for the PIC');
+    const detail=await r.events.detail(r.actor,r.org,'event-a');assert.equal('partnerId' in detail.event,pic);await assert.rejects(()=>r.events.detail(r.actor,r.org,'event-b'),e=>e.status===403);
+    assert.deepEqual((await r.events.catalog(r.actor)).organizations.map(o=>[o.id,o.permissions]),[[r.org,pic?['events:read','events:edit']:['events:read']]]);
+    const options=await r.events.options(r.actor,r.org);assert.deepEqual(options.programs.map(p=>p.id),['program-a']);
+    await assert.rejects(()=>r.events.readableRows(r.tx,r.actor,r.org,[]),e=>e.status===403,'the history recap stays closed');
+    for(const patch of [{validUntil:NOW},{status:'revoked'},{accountRevision:1}]){put(r,'msaAssignments','pic',eventRow(r,type,'event-a',patch));assert.equal(await ok('events:read',{eventId:'event-a'}),false,JSON.stringify(patch));await assert.rejects(()=>r.events.list(r.actor,r.org,{}),e=>e.status===403);}
+  }
+});
+
+test('event duties: names of possible PICs go to an editor only; mixed duties keep their own rights',async t=>{
+  const r=picRuntime(t),member={id:'someone'};put(r,'msaCoreMemberships','someone',{...member,organizationId:r.org,uid:'other'});
+  let reads=0;const get=r.tx.get;r.tx.get=async ref=>{if(ref.path==='msaCoreMemberships/someone')reads++;return get(ref);};
+  put(r,'msaAssignments','pic',eventRow(r,'event-team'));await r.events.options(r.actor,r.org);assert.equal(reads,0);
+  put(r,'msaAssignments','pic-b',{...eventRow(r,'event-pic','event-b'),id:'pic-b'});await r.events.options(r.actor,r.org);assert.ok(reads>0);
+  assert.equal(await r.allowed('events:edit',{eventId:'event-a'}),false);assert.equal(await r.allowed('events:edit',{eventId:'event-b'}),true);
+  assert.deepEqual((await r.events.list(r.actor,r.org,{})).events.map(e=>[e.id,'partnerId' in e]),[['event-a',false],['event-b',true]]);
+});
+
 test('2E profile shows the events module for an active program PIC only',async t=>{
   m3env(t);const r=accessRuntime(),access=createMsaAccess({db:{runTransaction:async fn=>fn(r.tx)},root:r.root,auth:{getUser:async uid=>({uid,disabled:false})},core:r.core,accounts:{authorizeManager:async()=>{throw Object.assign(Error('Ditolak'),{status:403});}},now:()=>NOW,events:true,calendar:true});
   r.rows.delete('msaCoreMemberships/'+r.key);r.rows.delete('msaEventGrants/'+r.key);
@@ -419,5 +448,8 @@ test('2E profile shows the events module for an active program PIC only',async t
   assert.deepEqual((await access.profile(r.actor)).organizations,[]);
   put(r,'msaAssignments','pic',picRow(r));
   assert.deepEqual((await access.profile(r.actor)).organizations.map(o=>[o.id,o.modules.map(m=>m.href)]),[[r.org,['/msa-events.html','/msa-recap.html']]]);
+  put(r,'msaServiceEvents','event-a',{id:'event-a',organizationId:r.org,programId:'program-a',name:'Pelayanan A',startAt:NOW,status:'published'});put(r,'msaAssignments','pic',eventRow(r,'event-team'));
+  const [own]=(await access.profile(r.actor)).organizations;assert.deepEqual(own.modules.map(m=>m.href),['/msa-events.html'],'a team member gets no recap');
+  assert.deepEqual(own.assignments.map(a=>[a.label,a.href]),[['Tim Pelayanan A','/msa-events.html#organization='+r.org+'&event=event-a']]);
   r.rows.get('msaAssignments/pic').validUntil=NOW;assert.deepEqual((await access.profile(r.actor)).organizations,[]);
 });

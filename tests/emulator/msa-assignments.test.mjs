@@ -10,6 +10,7 @@ const control=(patch={})=>({requestId:randomUUID(),expectedRevision:0,reason:'Pe
 const base=org=>'/api/stage9a/organizations/'+org;
 
 test('2C HTTP: supervisor delegates PIC/team within expiry; recheck, isolation, revisions, idempotency and server preview',async t=>{
+  for(const key of ['ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1','ABC_MSA_STAGE9B2']){const prior=process.env[key];process.env[key]='1';t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});}
   const f=await authzFixture(t),giver=await f.account(),recipient=await f.account();
   const session=await f.signIn(giver),recipientSession=await f.signIn(recipient),until=Date.now()+600000;
   await f.root.collection('msaAccounts').doc(giver.uid).update({category:'supervisor'});
@@ -31,7 +32,20 @@ test('2C HTTP: supervisor delegates PIC/team within expiry; recheck, isolation, 
   assert.equal((await request(path+'/preview',{...spec,uid:'missing-user'})).status,403);
   const duties=async()=>(await f.portalLogin(recipient)).body.organizations.find(o=>o.id===coreOrgA)?.assignments.map(d=>d.label).sort();
   assert.deepEqual(await duties(),['PIC Pelayanan fiktif','Tim Pelayanan fiktif'],'the portal profile lists the new assignments');
-  await f.setStatus('msaRoleGrants','giver','revoked');assert.equal(await duties(),undefined);
+  // The recipient holds a Volunteer role only: the duty opens this event in the page, calendar and dashboard, nothing else.
+  const mine=(path,v)=>request(path,v,recipientSession.token),day=new Date(Date.now()+7*3600000+86400000).toISOString().slice(0,10),startAt=Date.parse(day+'T02:00:00Z'),event={organizationId:coreOrgA,programId:null,startDate:day,startTime:'09:00',timezone:'Asia/Jakarta',startAt,venue:'Aula fiktif',picMembershipId:'fictional-pic',revision:1};
+  await f.root.collection('msaServiceEvents').doc('assigned-event').set({id:'assigned-event',name:'Pelayanan fiktif',status:'draft',...event});await f.root.collection('msaServiceEvents').doc('other-event').set({id:'other-event',name:'Pelayanan lain',status:'published',...event});
+  const calendarOf=id=>mine('/api/stage9b1/organizations/'+coreOrgA+'/events/'+id),change=(name,patch)=>control({name,startDate:day,startTime:'09:00',timezone:'Asia/Jakarta',venue:'Aula fiktif',picMembershipId:'a'.repeat(64),programId:null,expectedRevision:1,...patch});
+  assert.equal((await mine(base(coreOrgA)+'/events/assigned-event')).status,200);assert.equal((await mine(base(coreOrgA)+'/events/other-event')).status,403);
+  let opened=await calendarOf('assigned-event');assert.equal(opened.status,200);assert.deepEqual((await opened.json()).capabilities,{edit:true,publish:false,cancel:false});assert.equal((await calendarOf('other-event')).status,403);
+  let board=await (await mine('/api/stage9b2/dashboard')).json();assert.deepEqual([board.assigned.map(e=>e.id),board.upcoming.map(e=>e.id)],[['assigned-event'],[]]);
+  assert.equal((await mine(base(coreOrgA)+'/events/other-event',change('Diubah'))).status,403);assert.equal((await mine(base(coreOrgA)+'/events/new-event',change('Baru',{expectedRevision:0}))).status,403);
+  assert.equal((await mine('/api/stage9b1/organizations/'+coreOrgA+'/events/assigned-event/publish',control({expectedRevision:1}))).status,403);
+  assert.equal((await mine(path+'/pic',control({...spec,expectedRevision:1,status:'revoked'}),)).status,403);
+  await f.setStatus('msaAssignments','pic','revoked');
+  opened=await calendarOf('assigned-event');assert.equal(opened.status,200,'still in the team');assert.equal((await opened.json()).capabilities.edit,false,'a team member cannot edit');assert.equal((await mine(base(coreOrgA)+'/events/assigned-event',change('Diubah'))).status,403);
+  await f.setStatus('msaAssignments','pic','active');
+  await f.setStatus('msaRoleGrants','giver','revoked');assert.equal(await duties(),undefined);assert.equal((await calendarOf('assigned-event')).status,403);
   await f.putGrant('new-giver',giver.uid,'supervisor',f.orgScope(coreOrgA));
   const changed=await (await request(path+'?resourceType=event&resourceId=assigned-event')).json();
   assert.equal(changed.assignments.find(a=>a.id==='pic').statusLabel,'Perlu ditugaskan ulang');assert.equal(changed.teamSize,0);

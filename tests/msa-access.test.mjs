@@ -69,7 +69,7 @@ test('profile isolates organizations and assignments, hides role, and includes i
   environment(t);const r=runtime(),profile=await r.access.profile(r.actor);
   assert.equal(Object.hasOwn(profile,'role'),false);assert.equal(JSON.stringify(profile).includes('permissions'),false);
   assert.deepEqual(profile.organizations.map(o=>o.id),['fictional-org']);
-  assert.deepEqual(profile.organizations[0].assignments,[{label:'PIC Pelayanan Natal Fiktif',until:new Date(NOW+7*86400000).toISOString()}]);
+  assert.deepEqual(profile.organizations[0].assignments,[{label:'PIC Pelayanan Natal Fiktif',until:new Date(NOW+7*86400000).toISOString(),href:'/msa-events.html#organization=fictional-org&event=fictional-event'}]);
   assert.deepEqual(profile.organizations[0].modules.map(m=>m.href),['/msa-events.html','/msa-core.html']);
   assert.equal(r.ticks(),1);assert.equal(r.transactions(),1);
   const owner=await r.access.profile(r.owner);assert.equal(owner.role,'superadmin');assert.deepEqual(owner.organizations.map(o=>o.id),['fictional-org','outside','inactive']);

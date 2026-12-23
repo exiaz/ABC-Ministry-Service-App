@@ -50,7 +50,7 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
   const col=n=>root.collection(n),events=col('msaServiceEvents'),grants=col('msaEventGrants'),{member,bound,bounded,selectedProgram}=core.authority;
   const enabled=()=>{core.enabled();if(process.env.ABC_MSA_STAGE9A!=='1'||!root.id.startsWith('test-'))fail(503,'Draf pelayanan uji tidak aktif.');};
   const calendarEnabled=()=>{enabled();if(process.env.ABC_MSA_STAGE9B1!=='1')fail(503,'Kalender pelayanan uji tidak aktif.');};
-  // 2E: PIC program (assignment type program-pic) reaches events only through an event-shaped resource; flags AUTHZ+M3 and a test-* namespace only.
+  // Duties made in "Penugasan" (PIC program, and PIC, team or division of one event) reach events only through an event-shaped resource; flags AUTHZ+M3 and a test-* namespace only.
   const programAuthz=()=>process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_MSA_AUTHZ_M3==='1'&&root.id.startsWith('test-');
   const PENDING='_pending'; // reserved authz id: never a valid event id, so it cannot match a real event assignment
   async function authzSnapshot(tx,actor,org){
@@ -66,32 +66,48 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     const event=row??{id:PENDING,organizationId:org,programId:pid};
     return {type:'event',id:event.id,organizationId:org,organization:snap.o,event,programId:pid,program:pid===null?undefined:programs.get(pid)};
   }
-  // Only a program-pic assignment may widen access here (no organization:read needed); event-level or other sources stay on the old path.
-  const viaProgramPic=(snap,resource,permission)=>{const d=snap.evaluate({...snap.input,resource,permission});return d.allowed&&d.reasons.some(r=>r.startsWith('Penugasan: ')&&snap.input.assignments.some(a=>a.id===r.slice(11)&&a.type==='program-pic'));};
-  async function programAccess(tx,actor,org,action,ctx){
+  // Only these assignment types may widen access here (no organization:read needed); other sources stay on the old path.
+  const eventDuties=['event-pic','event-team','event-division'],dutyTypes=['program-pic',...eventDuties];
+  const viaDuty=(snap,resource,permission)=>{const d=snap.evaluate({...snap.input,resource,permission});return d.allowed&&d.reasons.some(r=>r.startsWith('Penugasan: ')&&snap.input.assignments.some(a=>a.id===r.slice(11)&&dutyTypes.includes(a.type)));};
+  async function dutyAccess(tx,actor,org,action,ctx){
     const snap=await authzSnapshot(tx,actor,org),actions=Array.isArray(action)?action:[action];let row;
     if(ctx.eventId!==undefined){if(!id(ctx.eventId))denied();row=(await tx.get(events.doc(ctx.eventId))).data();if(row&&(row.id!==ctx.eventId||row.organizationId!==org))denied();}
     if(!row&&!(ctx.programId!==undefined&&(ctx.create===true||ctx.eventId===undefined)))denied();
-    const resource=await eventResource(tx,snap,org,row?{row}:{programId:ctx.programId}),granted=p=>p!=='events:pic'&&viaProgramPic(snap,resource,p);
+    const resource=await eventResource(tx,snap,org,row?{row}:{programId:ctx.programId}),granted=p=>p!=='events:pic'&&viaDuty(snap,resource,p);
     if(!actions.some(granted))denied();
     return {s:snap.s,o:snap.o,m:snap.m??{role:null,permissions:[]},g:{permissions:[...eventPermissions,...(process.env.ABC_MSA_STAGE9B1==='1'?calendarPermissions:[])].filter(granted)}};
   }
   async function heldPrograms(tx,actor,org){
     if(!programAuthz())return [];
     const snap=await authzSnapshot(tx,actor,org),programs=new Map(),held=[];
-    for(const programId of new Set(snap.input.assignments.filter(a=>a.type==='program-pic'&&a.resource?.type==='program'&&a.resource.organizationId===org).map(a=>a.resource.id)))if(viaProgramPic(snap,await eventResource(tx,snap,org,{programId},programs),'events:read'))held.push(programId);
+    for(const programId of new Set(snap.input.assignments.filter(a=>a.type==='program-pic'&&a.resource?.type==='program'&&a.resource.organizationId===org).map(a=>a.resource.id)))if(viaDuty(snap,await eventResource(tx,snap,org,{programId},programs),'events:read'))held.push(programId);
     return held;
   }
-  // null = whole organization may be read; array = only those programs (program PIC); otherwise 403.
+  // Stored events this account is PIC, team or division of, while the server honors that duty.
+  async function heldEvents(tx,actor,org){
+    if(!programAuthz())return [];
+    const snap=await authzSnapshot(tx,actor,org),programs=new Map(),held=[];
+    for(const eventId of new Set(snap.input.assignments.filter(a=>eventDuties.includes(a.type)&&a.resource?.type==='event'&&a.resource.organizationId===org&&id(a.resource.id)).map(a=>a.resource.id))){
+      const row=(await tx.get(events.doc(eventId))).data();if(row?.id!==eventId||row.organizationId!==org)continue;
+      const resource=await eventResource(tx,snap,org,{row},programs);if(viaDuty(snap,resource,'events:read'))held.push({row,program:resource.program,organization:snap.o,edit:viaDuty(snap,resource,'events:edit')});
+    }
+    return held;
+  }
+  // null = whole organization may be read; otherwise only those programs (program PIC) and events (PIC, team, division); 403 without any.
   async function readScope(tx,actor,org){
     try{await access(tx,actor,org,'events:read');return null;}
-    catch(e){if(e.status!==403)throw e;const held=await heldPrograms(tx,actor,org);if(!held.length)throw e;return held;}
+    catch(e){if(e.status!==403)throw e;const scope={programs:await heldPrograms(tx,actor,org),events:await heldEvents(tx,actor,org)};if(!scope.programs.length&&!scope.events.length)throw e;return scope;}
   }
-  // ctx ({eventId} | {programId} | {eventId,programId,create}) adds the program PIC path after the unchanged organization path denies.
+  // Organizations where this account holds an active duty; every duty is still evaluated afterwards.
+  async function dutyOrganizations(tx,actor){
+    if(!programAuthz())return [];
+    return [...new Set((await bounded(tx,col('msaAssignments').where('uid','==',actor.uid).where('status','==','active'))).filter(a=>dutyTypes.includes(a.type)&&a.resource?.type===(a.type==='program-pic'?'program':'event')&&id(a.resource.organizationId)).map(a=>a.resource.organizationId))];
+  }
+  // ctx ({eventId} | {programId} | {eventId,programId,create}) adds the duty path after the unchanged organization path denies.
   async function access(tx,actor,org,action,ctx){
     if(ctx&&programAuthz()){
       try{return await access(tx,actor,org,action);}catch(e){if(e.status!==403)throw e;}
-      return programAccess(tx,actor,org,action,ctx);
+      return dutyAccess(tx,actor,org,action,ctx);
     }
     if(process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-')){
       enabled();const v=await member(tx,actor,org,'organization:read');
@@ -155,22 +171,24 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     enabled,
     calendarEnabled,
     // Internal transaction helpers, never public permission-management routes.
-    authority:{access,eligible,view},
+    authority:{access,eligible,view,heldEvents,dutyOrganizations},
     async catalog(actor){
       enabled();const catalog=await core.catalog(actor);const organizations=[];
       for(const o of catalog.organizations){try{const v=await db.runTransaction(tx=>access(tx,actor,o.id,'events:read'));organizations.push({id:o.id,name:o.name,permissions:v.g.permissions.filter(p=>p!=='events:pic')});}catch(e){if(e.status!==403)throw e;}}
       if(programAuthz()){
-        const known=new Set(organizations.map(o=>o.id)),orgIds=await db.runTransaction(async tx=>[...new Set((await bounded(tx,col('msaAssignments').where('uid','==',actor.uid).where('status','==','active'))).filter(a=>a.type==='program-pic'&&a.resource?.type==='program'&&id(a.resource.organizationId)).map(a=>a.resource.organizationId))]);
-        for(const orgId of orgIds){if(known.has(orgId))continue;try{const v=await db.runTransaction(async tx=>{const held=await heldPrograms(tx,actor,orgId);if(!held.length)denied();return access(tx,actor,orgId,'events:read',{programId:held[0]});});organizations.push({id:orgId,name:v.o.name,permissions:v.g.permissions.filter(p=>p!=='events:pic')});}catch(e){if(e.status!==403)throw e;}}
+        const known=new Set(organizations.map(o=>o.id)),orgIds=await db.runTransaction(tx=>dutyOrganizations(tx,actor));
+        // The union over all duties, for the page only; every request is checked again for its own event.
+        for(const orgId of orgIds){if(known.has(orgId))continue;try{const views=await db.runTransaction(async tx=>{const scope=await readScope(tx,actor,orgId),found=[];for(const ctx of scope===null?[undefined]:[...scope.programs.slice(0,1).map(programId=>({programId})),...scope.events.map(e=>({eventId:e.row.id}))])found.push(await access(tx,actor,orgId,'events:read',ctx));return found;});organizations.push({id:orgId,name:views[0].o.name,permissions:[...new Set(views.flatMap(v=>v.g.permissions))].filter(p=>p!=='events:pic')});}catch(e){if(e.status!==403)throw e;}}
       }
       enabled();if(!await actor.check())denied();return {organizations,policy:'provisional-fictional',publishAvailable:process.env.ABC_MSA_STAGE9B1==='1',schedulingAvailable:process.env.ABC_MSA_STAGE9B1==='1'&&process.env.ABC_MSA_STAGE9B2==='1'};
     },
     async options(actor,org){return db.runTransaction(async tx=>{
       const scope=await readScope(tx,actor,org),programs=await bounded(tx,col('msaCorePrograms').where('organizationId','==',org)),members=await bounded(tx,col('msaCoreMemberships').where('organizationId','==',org)),pics=[];
-      for(const m of members){try{await eligible(tx,org,m.id);pics.push({id:m.id,label:await picName(tx,root,m.id)+(m.uid===actor.uid?' (Anda)':'')});}catch(e){if(e.status!==403)throw e;}}
+      // Names of possible PICs only for people who may edit; a team member just reads.
+      if(scope===null||scope.programs.length||scope.events.some(e=>e.edit))for(const m of members){try{await eligible(tx,org,m.id);pics.push({id:m.id,label:await picName(tx,root,m.id)+(m.uid===actor.uid?' (Anda)':'')});}catch(e){if(e.status!==403)throw e;}}
       await readScope(tx,actor,org);const groups=[];
       if(groupsOn())for(const gid of new Set((await sourceScopes(tx,org)??[]).map(s=>s.groupId))){const g=(await tx.get(col('groups').doc(gid))).data();if(g)groups.push({id:gid,name:String(g.name??gid)});}
-      return {programs:programs.filter(p=>p.status==='active'&&(scope===null||scope.includes(p.id))).map(p=>({id:p.id,name:p.name})),pics,...(groupsOn()?{groups:groups.sort((a,b)=>a.name.localeCompare(b.name,'id'))}:{}),...(contentTypesOn()?{contentTypes:[...CONTENT_TYPES]}:{})};
+      return {programs:programs.filter(p=>p.status==='active'&&(scope===null||scope.programs.includes(p.id)||scope.events.some(e=>e.row.programId===p.id))).map(p=>({id:p.id,name:p.name})),pics,...(groupsOn()?{groups:groups.sort((a,b)=>a.name.localeCompare(b.name,'id'))}:{}),...(contentTypesOn()?{contentTypes:[...CONTENT_TYPES]}:{})};
     });},
     async list(actor,org,filter={}){
       if(!filter||Object.keys(filter).some(k=>!['programId','from','to','contentType'].includes(k)))fail(400,'Filter pelayanan tidak valid.');
@@ -181,17 +199,18 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
         await readScope(tx,actor,org);if(filter.programId!==undefined)await selectedProgram(tx,org,filter.programId===''?null:filter.programId);
         let rows=await bounded(tx,events.where('organizationId','==',org));const scope=await readScope(tx,actor,org);
         const editable=new Set();
-        if(scope!==null){const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[];for(const r of rows){if(!scope.includes(r.programId))continue;const resource=await eventResource(tx,snap,org,{row:r},programs);if(viaProgramPic(snap,resource,'events:read')){visible.push(r);if(viaProgramPic(snap,resource,'events:edit'))editable.add(r.id);}}rows=visible;}
+        if(scope!==null){const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[];for(const r of rows){if(!scope.programs.includes(r.programId)&&!scope.events.some(e=>e.row.id===r.id))continue;const resource=await eventResource(tx,snap,org,{row:r},programs);if(viaDuty(snap,resource,'events:read')){visible.push(r);if(viaDuty(snap,resource,'events:edit'))editable.add(r.id);}}rows=visible;}
         else if(await canEdit(tx,actor,org))rows.forEach(r=>editable.add(r.id));
         const sizes=editable.size?await teamSizes(tx,org):null,shown=rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)&&(filter.contentType===undefined||(r.contentType??'')===filter.contentType)).sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)),teams=groupsOn()?await teamStatuses(tx,shown):new Map();
         return {events:shown.map(r=>({...(editable.has(r.id)?editorView(r,teamOf(sizes,r.id)):view(r)),...(teams.has(r.id)?{teamStatus:teams.get(r.id)}:{})}))};
       });
     },
-    // Same read scope as list: whole organization, or only rows of held programs (program PIC). Used by the history recap, which reads unbounded rows itself.
+    // Whole organization, or only rows of held programs (program PIC). Used by the history recap, which reads unbounded rows itself and
+    // shows internal notes, so a duty on one event does not open it.
     async readableRows(tx,actor,org,rows){
-      const scope=await readScope(tx,actor,org);if(scope===null)return rows;
+      const scope=await readScope(tx,actor,org);if(scope===null)return rows;if(!scope.programs.length)denied();
       const snap=await authzSnapshot(tx,actor,org),programs=new Map(),visible=[];
-      for(const r of rows){if(!scope.includes(r.programId))continue;if(viaProgramPic(snap,await eventResource(tx,snap,org,{row:r},programs),'events:read'))visible.push(r);}
+      for(const r of rows){if(!scope.programs.includes(r.programId))continue;if(viaDuty(snap,await eventResource(tx,snap,org,{row:r},programs),'events:read'))visible.push(r);}
       return visible;
     },
     async detail(actor,org,eventId){

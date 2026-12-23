@@ -114,7 +114,8 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
     return baseRows.map((row,i)=>row.code.startsWith('events:')?member?eventRows[i]:{...eventRows[i],decision:'denied',reasons:[{kind:'none',text:'Keanggotaan organisasi aktif diperlukan untuk membaca pelayanan.'}]}:row);
   }
   // One row per duty; two sources of the same duty keep the later end. "PIC Pelayanan" + "Pelayanan X" reads "PIC Pelayanan X".
-  const keepDuty=(duties,title,key,name,until)=>{if(!(duties.get(title+key)?.until>=until))duties.set(title+key,{label:(title+name).replace(/(Pelayanan|Program) (?=\1\b)/i,''),until});};
+  const keepDuty=(duties,title,key,name,until,href)=>{if(!(duties.get(title+key)?.until>=until))duties.set(title+key,{label:(title+name).replace(/(Pelayanan|Program) (?=\1\b)/i,''),until,...(href?{href}:{})});};
+  const eventHref=(organization,event)=>events?'/msa-events.html#'+new URLSearchParams({organization,event}):undefined;
   // Assignments made in "Penugasan" (and warehouse custodians) that the server honors right now, one row per duty and resource.
   // Same check as the "Aktif" label there: the assignment alone must still give read access.
   async function activeDuties(tx,input,organizationId){
@@ -133,7 +134,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
         resource.location=row&&{id:key,organizationId,status:row.status,ancestorIds:[]};
       }else continue;
       if(!row||!evaluate({...input,resource,assignments:[a],grants:[],permission}).allowed)continue;
-      keepDuty(duties,title,key,row.name,a.validUntil);
+      keepDuty(duties,title,key,row.name,a.validUntil,type==='event'?eventHref(organizationId,key):undefined);
     }
     return duties;
   }
@@ -168,10 +169,10 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
           resource:{type:'location',id:a.resource.id,organizationId,organization:input.resource.organization,location:{id:a.resource.id,organizationId,status:'active',ancestorIds:[]}},permission:'inventory:stock:read'}).allowed);
       }
       const duties=process.env.ABC_MSA_AUTHZ_M3==='1'?await activeDuties(tx,snap.base.input,organizationId):new Map();
-      // A Volunteer role holds no permission: an active duty alone also shows the organization, without any module.
+      // A Volunteer role holds no permission: an active duty alone also shows the organization, with at most the events module.
       if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian&&!duties.size)return null;
       const modules=[];
-      if(events&&(allowed.includes('events:read')||programPic))modules.push(eventModule);
+      if(events&&(allowed.includes('events:read')||programPic||[...duties.values()].some(d=>d.href)))modules.push(eventModule);
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('stories:read'))modules.push({href:'/msa-stories.html',label:'Cerita'});
       if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('volunteers:read'))modules.push({href:'/msa-volunteers.html',label:'Volunteer'});
@@ -196,10 +197,10 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
           const event=picEvents.docs.map(d=>d.data()).find(e=>e.id===a.resource.id);
           const resource={type:'event',id:event.id,organizationId,organization,event,programId:event.programId,program:event.programId?(await tx.get(col('msaCorePrograms').doc(event.programId))).data():undefined};
           const decision=evaluate({...snap.event.input,assignments:[a],resource,permission:'events:read'});
-          if(decision.allowed&&decision.reasons.includes('Penugasan: '+a.id))keepDuty(duties,'PIC Pelayanan ',event.id,event.name,a.validUntil);
+          if(decision.allowed&&decision.reasons.includes('Penugasan: '+a.id))keepDuty(duties,'PIC Pelayanan ',event.id,event.name,a.validUntil,eventHref(organizationId,event.id));
         }
       }
-      return {id:organizationId,name,status,modules,assignments:[...duties.values()].map(d=>({label:d.label,until:new Date(d.until).toISOString()}))};
+      return {id:organizationId,name,status,modules,assignments:[...duties.values()].map(d=>({...d,until:new Date(d.until).toISOString()}))};
     }))).filter(Boolean);
   }
   return {

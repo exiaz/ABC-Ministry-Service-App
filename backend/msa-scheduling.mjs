@@ -20,7 +20,7 @@ export function recurrencePlan(value){
 }
 
 export function createMsaScheduling({db,root,core,events,calendar,now=Date.now}){
-  const col=n=>root.collection(n),{access,eligible,view}=events.authority,{bounded,selectedProgram}=core.authority;
+  const col=n=>root.collection(n),{access,eligible,view,heldEvents,dutyOrganizations}=events.authority,{bounded,selectedProgram}=core.authority;
   const enabled=()=>{calendar.enabled();if(process.env.ABC_MSA_STAGE9B2!=='1'||!root.id.startsWith('test-'))fail(503,'Jadwal berulang dan beranda uji tidak aktif.');};
   async function validate(tx,actor,org,plan){
     const a=await access(tx,actor,org,'events:create');await selectedProgram(tx,org,plan.fields.programId);const pic=await eligible(tx,org,plan.fields.picMembershipId),program=plan.fields.programId===null?null:(await tx.get(col('msaCorePrograms').doc(plan.fields.programId))).data();
@@ -64,6 +64,13 @@ export function createMsaScheduling({db,root,core,events,calendar,now=Date.now})
             unique.add(row.id);if(unique.size>200)fail(409,'Beranda melebihi 200 pelayanan. Gunakan kalender dengan rentang atau organisasi yang lebih sempit.');
             if(row.status==='published')upcoming.push(e);if(row.picMembershipId===ownPic&&(row.status==='published'||row.startAt>=at&&row.startAt<=at+90*86400000))assigned.push(e);if(row.status==='draft'&&attention&&(!row.seriesId||row.startAt>at))drafts.push(e);
           }
+        }
+        // Events assigned in "Penugasan" count as assigned, also without read access to the whole organization.
+        for(const orgId of await dutyOrganizations(tx,actor))for(const {row,program,organization} of await heldEvents(tx,actor,orgId)){
+          if(!['draft','published'].includes(row.status)||row.startAt<at||row.startAt>at+90*86400000)continue;
+          unique.add(row.id);if(unique.size>200)fail(409,'Beranda melebihi 200 pelayanan. Gunakan kalender dengan rentang atau organisasi yang lebih sempit.');
+          const e={...view(row),organizationName:organization.name,programName:row.programId===null?null:program?.name??'Program perlu ditinjau'};
+          for(const list of row.status==='published'?[upcoming,assigned]:[assigned])if(!list.some(x=>x.id===row.id))list.push(e);
         }
         for(const org of organizations)await access(tx,actor,org.id,['events:read','events:calendar:read']);enabled();if(!await actor.check())denied();
         const sort=rows=>rows.sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id));return {upcoming:sort(upcoming),assigned:sort(assigned),drafts:sort(drafts),organizations:organizations.map(o=>({id:o.id,name:o.name,canCreate:o.permissions.includes('events:read')&&o.permissions.includes('events:create')})),limit:200,truncated:false,horizonDays:90,asOf:at};

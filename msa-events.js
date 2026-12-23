@@ -167,7 +167,8 @@ async function detail(id,edit=false){
   if(edit){form(e);note('Versi terbaru dimuat. Silakan sunting kembali.');return;}
   // Publishing lives on the calendar detail; a draft names that next step.
   const toPublish=e.status==='draft'&&org().permissions.includes('events:publish');
-  closeForm();const extra='partnerId' in e?await extDetail(e):'',canEdit=!(e.seriesId&&e.startAt<=Date.now())&&org().permissions.includes('events:edit')&&e.status!=='cancelled'&&(e.status==='draft'||calendarAvailable&&org().permissions.includes('events:publish'));$('event-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(org().name)}</dd><dt>Program</dt><dd>${esc(programName(e.programId))}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd>${esc(picDetail(picName(e.picMembershipId)))}</dd></dl>${canEdit?'<button class="ui-btn ui-btn--secondary" id="event-edit">'+(e.status==='draft'?'Sunting draf':'Sunting pelayanan')+'</button>':''}${calendarAvailable?'<button class="ui-btn ui-btn--'+(toPublish?'primary':'tertiary')+'" id="event-calendar-open">'+(toPublish?'Lanjut terbitkan':'Lihat di kalender')+'</button>':''}${extra}<section id="event-rundown" data-id="${esc(e.id)}" aria-label="Susunan acara"></section><section id="event-invitations" data-id="${esc(e.id)}" aria-label="Undangan Volunteer"></section><p>ID pelayanan: ${esc(e.id)}</p><details><summary>Riwayat perubahan (${r.history.length})</summary>${r.history.map(h=>`<p>Revisi ${h.revision} · ${esc(new Date(h.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · Akun ${esc(h.actorReference)} · ${esc(statuses[h.next.status])}<br>${esc(when(h.next))}</p>`).join('')}</details>`;
+  // The server sends the optional fields (partnerId) only to someone who may edit this service.
+  closeForm();const extra='partnerId' in e?await extDetail(e):'',canEdit=!(e.seriesId&&e.startAt<=Date.now())&&'partnerId' in e&&e.status!=='cancelled'&&(e.status==='draft'||calendarAvailable&&org().permissions.includes('events:publish'));$('event-detail').innerHTML=`${statusBadge(e.status,' · Revisi '+e.revision)}<h2 class="ui-h-title">${esc(e.name)}</h2><dl><dt>Penyelenggara</dt><dd>${esc(org().name)}</dd><dt>Program</dt><dd>${esc(programName(e.programId))}</dd><dt>Mulai</dt><dd>${esc(when(e))}</dd><dt>Tempat</dt><dd>${esc(e.venue)}</dd><dt>Penanggung Jawab Pelayanan</dt><dd>${esc(picDetail(picName(e.picMembershipId)))}</dd></dl>${canEdit?'<button class="ui-btn ui-btn--secondary" id="event-edit">'+(e.status==='draft'?'Sunting draf':'Sunting pelayanan')+'</button>':''}${calendarAvailable?'<button class="ui-btn ui-btn--'+(toPublish?'primary':'tertiary')+'" id="event-calendar-open">'+(toPublish?'Lanjut terbitkan':'Lihat di kalender')+'</button>':''}${extra}<section id="event-rundown" data-id="${esc(e.id)}" aria-label="Susunan acara"></section><section id="event-invitations" data-id="${esc(e.id)}" aria-label="Undangan Volunteer"></section><p>ID pelayanan: ${esc(e.id)}</p><details><summary>Riwayat perubahan (${r.history.length})</summary>${r.history.map(h=>`<p>Revisi ${h.revision} · ${esc(new Date(h.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · Akun ${esc(h.actorReference)} · ${esc(statuses[h.next.status])}<br>${esc(when(h.next))}</p>`).join('')}</details>`;
   $('event-detail').hidden=false;$('event-detail').focus();if($('event-edit'))$('event-edit').onclick=()=>void action(()=>detail(id,true));note('');
   if($('event-calendar-open'))$('event-calendar-open').onclick=()=>void action(async()=>{await showCalendar();await calendarDetail(e.organizationId,e.id);});
   void rundownCard(e);
@@ -261,7 +262,11 @@ async function calendarDetail(organizationId,eventId,source){
       source.focus({preventScroll:true});source.scrollIntoView({block:'center'});
       return;
     }
-    void action(async()=>{await showCalendar();focusAfter='calendar-show';});
+    void action(async()=>{
+      await showCalendar();focusAfter='calendar-show';
+      // PIC or team of one service only: the agenda is empty for them, the dashboard lists their services.
+      if(schedulingAvailable&&!calendarOrganizations.some(o=>o.id===organizationId)){$('calendar-workspace').hidden=true;await showDashboard();focusAfter='dashboard-show';}
+    });
   };
   $('calendar-detail').hidden=false;$('calendar-detail').focus();note('');
   if(e.status==='published'){

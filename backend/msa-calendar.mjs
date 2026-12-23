@@ -52,10 +52,13 @@ export function createMsaCalendar({db,root,core,events,now=Date.now}){
     },
     async detail(actor,org,eventId){
       enabled();if(!id(eventId))fail(400,'ID pelayanan tidak valid.');return db.runTransaction(async tx=>{
-        const v=await access(tx,actor,org,readActions,{eventId}),row=(await tx.get(col('msaServiceEvents').doc(eventId))).data();if(!row||row.organizationId!==org||!['draft','published','cancelled'].includes(row.status)||row.status==='draft'&&!v.g.permissions.includes('events:read'))denied();
+        const v=await access(tx,actor,org,readActions,{eventId}),row=(await tx.get(col('msaServiceEvents').doc(eventId))).data();
+        // An organization reader may also be the PIC of this event: ask again for the event itself.
+        const can=async p=>{if(v.g.permissions.includes(p))return true;try{await access(tx,actor,org,p,{eventId});return true;}catch(e){if(e.status!==403)throw e;return false;}};
+        if(!row||row.organizationId!==org||!['draft','published','cancelled'].includes(row.status))denied();const reads=await can('events:read');if(row.status==='draft'&&!reads)denied();
         const program=row.programId===null?null:(await tx.get(col('msaCorePrograms').doc(row.programId))).data();await access(tx,actor,org,readActions,{eventId});enabled();
         // Calendar-only readers never receive previous draft versions or actors.
-        return {event:{...view(row),organizationName:v.o.name,programName:program?.organizationId===org?program.name:null,picLabel:await picName(tx,root,row.picMembershipId)},capabilities:{edit:!(row.seriesId&&row.startAt<=now())&&v.g.permissions.includes('events:read')&&v.g.permissions.includes('events:edit')&&row.status!=='cancelled'&&(row.status==='draft'||v.g.permissions.includes('events:publish')),publish:!(row.seriesId&&row.startAt<=now())&&row.status==='draft'&&v.g.permissions.includes('events:publish'),cancel:!(row.seriesId&&row.startAt<=now())&&row.status==='published'&&v.g.permissions.includes('events:cancel')}};
+        return {event:{...view(row),organizationName:v.o.name,programName:program?.organizationId===org?program.name:null,picLabel:await picName(tx,root,row.picMembershipId)},capabilities:{edit:!(row.seriesId&&row.startAt<=now())&&reads&&row.status!=='cancelled'&&(row.status==='draft'||v.g.permissions.includes('events:publish'))&&await can('events:edit'),publish:!(row.seriesId&&row.startAt<=now())&&row.status==='draft'&&v.g.permissions.includes('events:publish'),cancel:!(row.seriesId&&row.startAt<=now())&&row.status==='published'&&v.g.permissions.includes('events:cancel')}};
       });
     },
     async exportEvent(actor,org,eventId,value){
