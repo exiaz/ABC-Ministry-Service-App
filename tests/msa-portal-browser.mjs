@@ -153,6 +153,8 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     await page.goto(origin+'/msa-devices.html');await page.waitForURL(origin+'/');await page.waitForSelector('#portal-personal:not([hidden])');assert.equal(await page.locator('#msa-navigation a[href="/msa-devices.html"]').count(),0);
     assert.equal((await api('/api/portal/logout',{})).status,200);await page.reload();await login(PILOT_USERNAME,password);
     await page.goto(origin+'/msa-accounts.html');await page.waitForSelector('#admin-accounts[data-state=ready]');await capture('msa-accounts');
+    // The account list comes first; the create form opens on request (23 Dec 2026; old: the form was always open above the list).
+    assert.equal(await page.locator('#account-form').count(),0);await page.locator('[data-account=new]').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'account-form-title');await capture('msa-accounts-form');await page.locator('[data-account=cancel]').click();assert.equal(await page.locator('#account-form').count(),0);
     // Mutate a separate fictional Admin so later PIC navigation retains its permissions.
     const createdAdmin=await api('/api/admin/accounts',{email:'test-p8b-'+randomUUID()+'@example.invalid',password:randomBytes(24).toString('base64url'),actions:['pairing:read'],grants:[{schoolId:'s1',groupId:'g1',serviceSessionId:'fictional-a23-current'}]});assert.equal(createdAdmin.status,201);
     const adminUid=createdAdmin.body.uid,otherAdmins=(await root.collection('adminAccounts').get()).docs.filter(d=>d.id!==adminUid).map(d=>[d.id,d.data()]);assert.ok(adminUid);assert.ok(otherAdmins.length>0);

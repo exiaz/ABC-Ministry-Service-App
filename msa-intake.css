@@ -88,6 +88,11 @@ body:not([data-msa-portal]) #event-pending{display:none}
 
 /* Daftar, detail dan form (jalur Kelola pelayanan) */
 .msa-events #event-organization{margin-top:var(--space-4)}
+.msa-events #event-list-title{margin:var(--space-5) 0 0}
+.msa-events #event-filter-details{margin-bottom:var(--space-2)}
+.msa-events #event-filter-details>summary{display:flex;align-items:center;min-height:48px;cursor:pointer;font:var(--type-row);font-weight:800}
+.msa-events #event-filter-details>summary::after{content:"";flex:none;width:8px;height:8px;margin-left:var(--space-3);border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.msa-events #event-filter-details[open]>summary::after{transform:rotate(-135deg)}
 .msa-events #event-list{display:flex;flex-direction:column;gap:var(--space-3)}
 .msa-events :is(#event-detail,#calendar-detail){padding:var(--space-5);background:var(--surface-100);border-radius:var(--radius-xl);box-shadow:var(--shadow-card);margin:var(--space-4) 0}
 .msa-events :is(#event-detail,#calendar-detail) h2{margin:var(--space-3) 0 var(--space-4)}
@@ -220,7 +225,7 @@ body:not([data-msa-portal]) #event-pending{display:none}
 .msa-events #calendar-workspace:has(#calendar-detail:not([hidden]))>:not(#calendar-detail){display:none}
 @media(max-width:899px){
  .msa-events #event-new{margin-top:var(--space-3)}
- .msa-events #event-organization:has(#event-form:not([hidden])) :is(#event-filters,#event-status,#event-list),
+ .msa-events #event-organization:has(#event-form:not([hidden])) :is(#event-list-title,#event-filter-details,#event-status,#event-list),
  .msa-events #event-organization:has(#event-form:not([hidden]))>p{display:none}
  .msa-events #calendar-filter-details[open]::before{background:color-mix(in srgb,var(--ink) 55%,transparent)}
  .msa-events #calendar-filters{border:0;padding:24px 24px calc(24px + var(--safe-bottom))}

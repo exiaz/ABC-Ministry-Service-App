@@ -195,6 +195,10 @@ body.ui-admin.ui-admin.ui-admin :is(form,article,fieldset,section.panel) button:
 
 /* P5-C: Panel Akun Admin (body.msa-accounts) */
 body.msa-accounts .account-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-4)}
+/* The panel title is visually hidden, so its empty box must not push the buttons to the right. */
+body.msa-accounts .account-section-head:has(#account-panel-title){justify-content:flex-start}
+body.msa-accounts .account-section-head>div:has(>#account-panel-title){position:absolute}
+body.msa-accounts #account-form-title{scroll-margin-top:var(--space-6)}
 body.msa-accounts .account-section-head>div>h2{font:var(--type-title);margin:0 0 var(--space-1)}
 body.msa-accounts legend,body.msa-accounts .account-form-heading h3{font:var(--type-title);font-weight:700;margin:0 0 var(--space-3);padding:0}
 body.msa-accounts .account-form-heading{margin-bottom:var(--space-4)}

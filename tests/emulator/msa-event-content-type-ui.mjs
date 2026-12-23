@@ -21,7 +21,9 @@ test('Paket 4 Chrome: content type in the service form, detail and list filter a
     await page.locator('#event-username').fill('stage8.owner');await page.locator('#event-password').fill(f.password);await page.locator('#event-login button').click();
     await page.waitForSelector('#event-organization:not([hidden])');await idle();
     await page.locator('#event-org').selectOption(coreOrgA);await idle();
-    await page.locator('#filter-content-wrap').waitFor({state:'visible'});
+    // The list filters are folded on phones (23 Dec 2026; old: always open above the list).
+    const filtersOpen=async()=>{if(!await page.locator('#event-filter-details').evaluate(n=>n.open))await page.locator('#event-filter-details summary').click();};
+    await filtersOpen();await page.locator('#filter-content-wrap').waitFor({state:'visible'});
     await page.locator('#event-new').click();
     const select=page.locator('#draft-content');await select.waitFor({state:'visible'});
     assert.ok((await select.boundingBox()).height>=44,'content type select is a touch target');
@@ -33,7 +35,7 @@ test('Paket 4 Chrome: content type in the service form, detail and list filter a
     await page.waitForFunction(()=>/Jenis materi\s*Kristen/.test(document.querySelector('#event-detail')?.innerText??''),null,{timeout:30000});
     const stored=(await f.root.collection('msaServiceEvents').where('name','==','Pelayanan Kristen Fiktif').get()).docs[0].data();
     assert.equal(stored.contentType,'kristen');
-    await page.locator('#filter-content').selectOption('umum');await page.locator('#event-filters button').click();await idle();
+    await filtersOpen();await page.locator('#filter-content').selectOption('umum');await page.locator('#event-filters button').click();await idle();
     await page.waitForFunction(()=>/Pelayanan Umum Fiktif/.test(document.querySelector('#event-list')?.innerText??''),null,{timeout:30000});
     assert.doesNotMatch(await page.locator('#event-list').innerText(),/Pelayanan Kristen Fiktif/);
     // The card names the content type as text (not by colour only).

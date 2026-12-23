@@ -102,11 +102,14 @@ try{
   assert.equal(await page.locator('.recap-table thead th').count(),17);
   await page.setViewportSize({width:360,height:800});
 
+  // The filters are folded on phones (23 Dec 2026; old: always open above the list).
+  assert.equal(await page.getByLabel('Tahun',{exact:true}).isVisible(),false);await page.locator('.ptn-filter summary').click();
   await page.getByLabel('Tahun',{exact:true}).selectOption('2026');
   await page.getByLabel('Program',{exact:true}).selectOption('__none');
   await page.getByLabel('Periode',{exact:true}).selectOption('Natal 2026');
   await page.waitForTimeout(200);
   assert.equal(requests.at(-1),base+'?year=2026&programId=&period=Natal+2026');
+  assert.match(await page.locator('.ptn-filter summary').innerText(),/Filter\s*· 3 aktif/);
   await page.getByLabel('Program',{exact:true}).selectOption('program-uji');
   await page.getByLabel('Tahun',{exact:true}).selectOption('');
   await page.waitForTimeout(200);
@@ -129,6 +132,7 @@ try{
   contacts=false;empty=true;
   await page.reload();
   await page.getByText('Belum ada riwayat pelayanan').waitFor();
+  await page.locator('.ptn-filter summary').click();
   await page.getByLabel('Tahun',{exact:true}).selectOption('2026');
   await page.getByText('Tidak ada pelayanan yang cocok dengan filter.').waitFor();
 

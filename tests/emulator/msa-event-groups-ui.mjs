@@ -44,10 +44,13 @@ test('P4 Chrome: pick Kelompok in the service form and see the team chip on the 
     assert.deepEqual(stored.groupIds,['test-grp-a','test-grp-b']);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'service list overflows at 360 px');
     // A new service has no content type yet: the Kristen filter hides it, the 'Belum dipilih' filter shows it.
-    await page.locator('#filter-content-wrap').waitFor({state:'visible'});
+    // The list filters are folded on phones (23 Dec 2026; old: always open above the list).
+    const filtersOpen=async()=>{if(!await page.locator('#event-filter-details').evaluate(n=>n.open))await page.locator('#event-filter-details summary').click();};
+    await filtersOpen();await page.locator('#filter-content-wrap').waitFor({state:'visible'});
     await page.locator('#filter-content').selectOption('kristen');await page.locator('#event-filters button').click();await idle();
     assert.doesNotMatch(await page.locator('#event-list').innerText(),/Pelayanan Tim Fiktif/);
-    await page.locator('#filter-content').selectOption('');await page.locator('#event-filters button').click();await idle();
+    assert.equal(await page.locator('#event-filter-details').evaluate(n=>n.open),false);assert.match(await page.locator('#event-filter-details summary').innerText(),/Filter\s*· 1 aktif/);
+    await filtersOpen();await page.locator('#filter-content').selectOption('');await page.locator('#event-filters button').click();await idle();
     await page.waitForFunction(()=>/Pelayanan Tim Fiktif/.test(document.querySelector('#event-list')?.innerText??''),null,{timeout:30000});
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}

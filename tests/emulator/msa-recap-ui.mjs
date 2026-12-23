@@ -56,7 +56,8 @@ test('2H-c Chrome 360/768/1365 px: nav, totals, imported badge, blanks, filters,
     assert.equal(await page.locator('.recap-card:has-text("Live UI Kosong") [aria-hidden="true"]:has-text("—")').count()>=1,true);
     await noOverflow(page,'Rekap 360');
 
-    // Filter reload.
+    // Filter reload. The filters are folded on phones (23 Dec 2026; old: always open above the list).
+    await page.locator('.ptn-filter summary').click();
     const reload=page.waitForResponse(res=>res.url().includes('/recap?')&&res.url().includes('year=2025'));
     await page.getByLabel('Tahun',{exact:true}).selectOption('2025');await reload;
     await page.locator('.recap-totals dd',{hasText:'1'}).first().waitFor();

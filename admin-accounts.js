@@ -6,23 +6,23 @@ const states={active:'Aktif',disabled:'Nonaktif',revoked:'Dicabut','setup-pendin
 const validEmail=value=>typeof value==='string'&&/^[-a-zA-Z0-9_.+]+@(?:[a-zA-Z0-9-]+\.)*(?:test|example\.invalid)$/.test(value)&&value.length<=254;
 export function createAccountPanel(client,notify){
   const errorMessage=error=>Number.isInteger(error.status)?error.message:'Server belum dapat dihubungi. Muat ulang setelah koneksi pulih.';
-  let rows=[],contexts=[],editing=null,phase='idle',message='',generation=0;
-  const reset=()=>{generation++;rows=[];contexts=[];editing=null;phase='idle';message='';};
+  let rows=[],contexts=[],editing=null,adding=false,phase='idle',message='',generation=0;
+  const reset=()=>{generation++;rows=[];contexts=[];editing=null;adding=false;phase='idle';message='';};
   const load=async(success='')=>{
     const g=++generation;phase='loading';message='Memuat akun dan cakupan…';notify();
-    try{const a=await client.readAccounts(),c=await client.readPairingContext().catch(error=>{if(error.status===403)return {contexts:[]};throw error;});if(g!==generation)return;if(!Array.isArray(a.accounts)||!Array.isArray(c.contexts))throw Error();rows=a.accounts;contexts=c.contexts;phase='ready';message=success||(contexts.length?'Pilih izin hanya sesuai tanggung jawab Admin.':'Izin pairing pemilik tidak tersedia. Anda tetap dapat menonaktifkan atau mencabut akun Admin.');}
+    try{const a=await client.readAccounts(),c=await client.readPairingContext().catch(error=>{if(error.status===403)return {contexts:[]};throw error;});if(g!==generation)return;if(!Array.isArray(a.accounts)||!Array.isArray(c.contexts))throw Error();rows=a.accounts;contexts=c.contexts;phase='ready';message=success||(contexts.length?'':'Izin pairing pemilik tidak tersedia. Anda tetap dapat menonaktifkan atau mencabut akun Admin.');}
     catch(error){if(g!==generation)return;rows=[];contexts=[];phase='error';message=errorMessage(error);}notify();
   };
   return {
     reset,load,get phase(){return phase;},
     view(){
-      const selected=rows.find(r=>r.uid===editing),busy=['loading','saving'].includes(phase);
+      const selected=rows.find(r=>r.uid===editing),busy=['loading','saving'].includes(phase),form=phase==='ready'&&(adding||Boolean(selected)||!rows.length);
       const scopeGroups=new Map();contexts.forEach((s,i)=>{const k=JSON.stringify([s.schoolId,s.serviceSessionId]);if(!scopeGroups.has(k))scopeGroups.set(k,{...s,items:[]});scopeGroups.get(k).items.push({...s,index:i});});
       return `<section id="admin-accounts" class="account-workspace" data-state="${phase}" aria-labelledby="account-panel-title">
-        <header class="account-section-head"><div><h2 id="account-panel-title">Akun Admin</h2><p>Kelola akun dan izin sesuai tanggung jawab pelayanan.</p></div><button class="btn small" data-account="reload" ${busy?'disabled':''}>Muat ulang akun</button></header>
+        <header class="account-section-head"><div><h2 id="account-panel-title">Akun Admin</h2></div>${phase==='ready'&&!form?'<button class="btn primary" type="button" data-account="new">Buat akun Admin</button>':''}<button class="btn small" data-account="reload" ${busy?'disabled':''}>Muat ulang akun</button></header>
         <div id="account-feedback" class="account-feedback ${phase==='error'?'account-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite" tabindex="-1">${esc(message)}</div>
-        ${phase==='ready'?`<form id="account-form" aria-labelledby="account-form-title">
-          <div class="account-form-heading"><h3 id="account-form-title">${selected?'Ubah izin Admin':'Buat akun Admin'}</h3><p>Login saat ini menggunakan email akun dan kata sandi.</p></div>
+        ${form?`<form id="account-form" aria-labelledby="account-form-title">
+          <div class="account-form-heading"><h3 id="account-form-title" tabindex="-1">${selected?'Ubah izin Admin':'Buat akun Admin'}</h3><p>${selected?'':'Login saat ini menggunakan email akun dan kata sandi. '}Pilih izin hanya sesuai tanggung jawab Admin.</p></div>
           <div class="account-form-grid">
             <fieldset class="account-card"><legend>Detail akun</legend>
               ${selected?`<p class="account-identity">${esc(selected.email)}</p><div class="form-row"><label for="account-state">Status akun Admin</label><select id="account-state" name="state" aria-describedby="account-state-help">${['active','disabled','revoked'].map(state=>`<option value="${state}" ${selected.state===state?'selected':''}>${states[state]}</option>`).join('')}</select><p class="account-help" id="account-state-help">Nonaktif/Dicabut menutup sesi Admin dan mempertahankan cakupan tersimpan. Pencabutan perangkat dikelola melalui Perangkat Mentor.</p></div>`:`
@@ -31,16 +31,21 @@ export function createAccountPanel(client,notify){
             </fieldset>
             <fieldset id="account-actions" class="account-card" aria-describedby="account-actions-help account-actions-error"><legend>Tindakan yang diizinkan</legend><p id="account-actions-help" class="account-help">Pilih tindakan yang diperlukan Admin.</p><p id="account-actions-error" class="account-field-error" hidden></p><div class="account-options">${Object.entries(labels).map(([action,label],i)=>`<label class="account-option" for="account-action-${i}"><input id="account-action-${i}" type="checkbox" name="action" value="${action}" ${selected?selected.actions.includes(action)?'checked':'':action==='pairing:read'?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
             <fieldset id="account-scopes" class="account-card account-scopes" aria-describedby="account-scopes-help account-scopes-error"><legend>Sekolah, sesi dan kelompok</legend><p id="account-scopes-help" class="account-help">Pilih kelompok pada sesi yang menjadi tanggung jawab Admin.</p><p id="account-scopes-error" class="account-field-error" hidden></p><div class="account-scope-list">${[...scopeGroups.values()].map(group=>`<fieldset class="account-scope-set"><legend>${esc(group.schoolName)} · ${esc(dayText(group.serviceDate))}</legend><p class="account-help">Sesi: ${esc(group.serviceSessionId)}</p><div class="account-scope-options">${group.items.map(s=>`<label class="account-option" for="account-scope-${s.index}"><input id="account-scope-${s.index}" type="checkbox" name="scope" value="${s.index}" ${selected?.grants.some(g=>key(g)===key(s))?'checked':''}><span><strong>${esc(s.groupName)}</strong><small>${esc(s.mentorName)}</small></span></label>`).join('')}</div></fieldset>`).join('')||'<p class="account-help">Cakupan belum tersedia. Muat ulang atau hubungi operator; akun terdaftar tetap dapat dinonaktifkan.</p>'}</div></fieldset>
-          </div><div class="account-form-actions"><button class="btn primary" type="submit">${selected?'Simpan perubahan':'Buat Admin'}</button>${selected?'<button class="btn" type="button" data-account="cancel">Batal mengubah</button>':''}</div>
+          </div><div class="account-form-actions"><button class="btn primary" type="submit">${selected?'Simpan perubahan':'Buat Admin'}</button>${rows.length?`<button class="btn" type="button" data-account="cancel">${selected?'Batal mengubah':'Batal'}</button>`:''}</div>
         </form>`:''}
         <section class="account-list" aria-labelledby="account-list-title"><header class="account-section-head"><h3 id="account-list-title">Akun terdaftar</h3><span class="account-help">${rows.length} akun Admin</span></header><div class="account-list-grid">${rows.map(r=>`<article class="device-card account-row"><div><strong class="account-identity">${esc(r.email)}</strong><p><span class="account-state">${esc(states[r.state]??r.state)}</span> · ${r.grants.length} cakupan</p></div>${['active','disabled','revoked'].includes(r.state)?`<button class="btn small" data-account="edit" data-uid="${esc(r.uid)}" aria-label="Ubah izin atau status ${esc(r.email)}" ${busy?'disabled':''}>Ubah izin / status</button>`:'<p class="account-help">Setup belum lengkap. Minta operator memeriksa; akun belum dapat digunakan.</p>'}</article>`).join('')||'<p class="account-help">Belum ada akun Admin yang dimuat.</p>'}</div></section></section>`;
     },
     click(button){
       if(button.dataset.account==='reload')return load();
       if(phase!=='ready')return;
-      if(button.dataset.account==='edit')editing=button.dataset.uid;
-      if(button.dataset.account==='cancel')editing=null;
-      notify();
+      const from=editing;
+      if(button.dataset.account==='new'){adding=true;editing=null;}
+      if(button.dataset.account==='edit'){editing=button.dataset.uid;adding=false;}
+      if(button.dataset.account==='cancel'){editing=null;adding=false;}
+      message='';notify();
+      // The form opens above the list, so move there; after cancelling, return to the row or the create button.
+      const target=document.getElementById('account-form-title')??[...document.querySelectorAll('[data-account=edit]')].find(b=>b.dataset.uid===from)??document.querySelector('[data-account=new]');
+      target?.focus({preventScroll:true});target?.scrollIntoView({block:target.id?'start':'center'});
     },
     input(target){if(target.name==='email'){target.setCustomValidity('');target.removeAttribute('aria-invalid');}},
     async submit(form){
@@ -55,7 +60,7 @@ export function createAccountPanel(client,notify){
       const body=selected?{actions,grants,state:data.get('state'),expectedRevision:selected.revision}:{actions,grants,email:data.get('email'),password:data.get('password')};
       if(form.elements.password)form.elements.password.value='';
       const g=++generation;phase='saving';message='Menyimpan akun…';notify();
-      try{if(selected)await client.updateAccount(selected.uid,body);else await client.createAccount(body);if(g!==generation)return;editing=null;await load('Akun Admin tersimpan. Login memakai email dan kata sandi Admin sendiri.');}
+      try{if(selected)await client.updateAccount(selected.uid,body);else await client.createAccount(body);if(g!==generation)return;editing=null;adding=false;await load('Akun Admin tersimpan. Login memakai email dan kata sandi Admin sendiri.');}
       catch(error){if(g===generation){phase='error';message=errorMessage(error);notify();}}
       finally{if('password' in body)body.password='';}
     }

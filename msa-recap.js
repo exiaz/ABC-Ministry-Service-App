@@ -92,10 +92,11 @@ function select(key,label,id,options){
   return `<div class="ui-field"><label class="ui-field__label" for="recap-${id}">${label}</label><select class="ui-select" id="recap-${id}" name="${key}"><option value="">Semua</option>${[...extra,...options].map(([v,l])=>`<option value="${uiEsc(v)}"${String(v)===value?' selected':''}>${uiEsc(l)}</option>`).join('')}</select></div>`;
 }
 
+const filterCount=()=>{const n=FIELDS.filter(([key])=>filters[key]!==ALL).length;return n?` · ${n} aktif`:'';};
 function formHtml(f){
   const opts={year:f.years.map(v=>[String(v),v]),programId:f.programs.map(p=>[p.id,p.name]),period:f.periods.map(v=>[v,v]),partner:f.partners.map(v=>[v,v]),organization:f.organizations.map(v=>[v,v]),contentType:(f.contentTypes??[]).map(v=>[v,{kristen:'Kristen',umum:'Umum'}[v]??v])};
   // Paket 4: the content type filter only exists when the server offers it (flag on).
-  return `<form class="recap-filters" aria-label="Filter rekap">${FIELDS.filter(([key])=>key!=='contentType'||f.contentTypes).map(([key,label,id])=>select(key,label,id,opts[key])).join('')}</form>`;
+  return `<details class="ptn-filter"${matchMedia('(min-width:768px)').matches?' open':''}><summary>Filter<span id="recap-filter-n">${filterCount()}</span></summary><form class="recap-filters" aria-label="Filter rekap">${FIELDS.filter(([key])=>key!=='contentType'||f.contentTypes).map(([key,label,id])=>select(key,label,id,opts[key])).join('')}</form></details>`;
 }
 
 function exportBar(){
@@ -172,6 +173,7 @@ root.addEventListener('change',event=>{
   const input=event.target;
   if(!(input.name in filters))return;
   filters[input.name]=input.value;
+  root.querySelector('#recap-filter-n').textContent=filterCount();
   void loadRows();
 });
 

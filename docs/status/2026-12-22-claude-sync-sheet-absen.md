@@ -57,6 +57,13 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `msa-events.js`: "Kembali ke agenda" menuju Beranda pelayanan bila agendanya kosong. "Versi terbaru dimuat" hanya tampil sesudah muat ulang karena konflik, bukan setiap kali menyunting.
 - `msa-inventory.js`: isian yang salah (jumlah berlebih, stok kurang, tag terpakai) tidak lagi menutup formulir; pesan tampil di dalamnya dan isian tetap ada. Data yang sudah berubah tetap dimuat ulang.
 
+### Tambahan: daftar naik ke layar pertama (sesudah c8f84a6)
+- Semua halaman Superadmin difoto pada 376×715. Yang diperbaiki: halaman dengan isi terkubur di bawah filter atau formulir.
+- Kelola pelayanan: filter daftar dilipat di bawah 900 px, dengan jumlah filter aktif. Kartu pertama naik dari 1006 px ke 480 px. Pilihan organisasi (juga di filter Kalender) hanya tampil bila akun punya lebih dari satu organisasi. Penjelasan Program pindah ke bagian Program di formulir.
+- Rekap riwayat: filter dilipat di bawah 768 px, dengan jumlah filter aktif. Total langsung terlihat.
+- Akun Admin: daftar akun tampil dulu, baris pertama naik dari 1969 px ke 444 px. Formulir terbuka lewat "Buat akun Admin" atau "Ubah izin / status"; bila belum ada akun, formulir langsung terbuka. Batal mengembalikan fokus ke baris atau tombol asal.
+- Belum disentuh: Laporan organisasi (2848 px) dan Perangkat (2832 px) masih panjang.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -76,6 +83,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Test, lama → baru: `tests/msa-authz-store.test.mjs` "penugasan event-pic tidak melebar lewat jalur program" (`false`) → PIC pelayanan membaca pelayanannya (`true`), pelayanan lain di program yang sama tetap `false`. `tests/msa-access.test.mjs`: `assignments[0]` kini memuat `href`.
 
 - `GET /api/stage9b1/catalog` dan `/api/stage9b1/calendar` (23 Des): bentuk tetap, isinya bertambah organisasi dan pelayanan yang ditugaskan. `programs` di sana hanya program tugasnya. `events.authority` menambah `readScope`, `dutyRows`, `dutyOrganization`.
+
+- `#event-filters` kini di dalam `<details id="event-filter-details">`, form Rekap di dalam `<details class="ptn-filter">`. Di HP, buka dulu sebelum mengisi. `#event-org-wrap` dan `#calendar-org-wrap` disembunyikan untuk akun satu organisasi. `#account-form` tidak ada sampai tombol `[data-account=new]` atau `[data-account=edit]` ditekan. Test old → new: `msa-event-content-type-ui`, `msa-event-groups-ui`, `msa-recap-ui`, `msa-recap-browser` membuka filter dulu; `msa-portal-browser` memeriksa daftar akun tampil sebelum formulir.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -105,6 +114,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Sesudah kalender dan isian inventaris: `check` lulus; `npm.cmd test` 481/481; `stage3` `--assignments`, `--program-pic`, `--stage9b1`, `--stage9b2`, `--recap` lulus; Chrome inventaris 5/5; `msa-portal` (auth, pic) lulus.
 - HP, akun Volunteer yang hanya punya tugas: Beranda, detail tim dan PIC, Kembali ke agenda, Kelola pelayanan. Sesudah c19c1c9 dicek lagi di HP: agenda memuat pelayanan yang ditugaskan, simpan sebagai PIC, dan stok keluar berlebih (formulir tetap terbuka, lalu tersimpan setelah dikoreksi). Penolakan rundown untuk tim hanya dicek di Chrome headless 376×715.
 - Demo inventaris, Chrome headless 376×715: keluarkan, terima kembali (rusak, hilang, jumlah berlebih), opname sampai disetujui orang kedua.
+- Sesudah daftar naik ke layar pertama: `check` lulus; `npm.cmd test` 481/481; `stage3` `--stage9a`, `--stage9b1`, `--stage9b2`, `--recap` lulus; Chrome `msa-event-content-type-ui` dan `msa-event-groups-ui` 2/2 lewat salinan sementara runner; browser `msa-recap-browser` dan `msa-portal` (auth, owner, pic) lulus. Tampilan dicek di Chrome headless 376×715, belum di HP.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
