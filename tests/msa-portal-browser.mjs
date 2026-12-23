@@ -128,7 +128,11 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     await page.goto(origin+'/msa-devices.html');await page.waitForSelector('#admin-devices[data-state=ready]');await capture('msa-devices');await page.setViewportSize({width:390,height:900});
     await page.locator('#device-school').selectOption('s1');await page.locator('#device-visit').selectOption('fictional-a23-current');await page.locator('[data-device-field=group][value=g1]').check();
     const issuance=page.waitForResponse(r=>r.url().endsWith('/api/admin/activation-codes')&&r.request().method()==='POST');
-    await page.locator('[data-activation=issue]').click();assert.equal((await issuance).status(),201);await page.waitForSelector('[data-activation-code]');
+    assert.equal(await page.locator('[data-activation=issue]').count(),0);assert.equal(await page.locator('#admin-service-form').isVisible(),false);await page.locator('#fold-schedule').click();await page.locator('#admin-service-form').waitFor();
+    await page.locator('[data-calendar=edit]').first().click();assert.deepEqual(await page.evaluate(()=>[document.activeElement.id,document.activeElement.getBoundingClientRect().top<innerHeight]),['service-date',true],'editing a schedule moves to the form');
+    await page.locator('[data-calendar=cancel]').click();assert.equal(await page.evaluate(()=>document.activeElement.dataset.calendar),'edit');await page.locator('#fold-schedule').click();
+    // One issue button (23 Dec 2026; old: a second [data-activation=issue] below the form); schedule and backup are folded on phones.
+    await page.locator('#device-issue-form button[type=submit]').click();assert.equal((await issuance).status(),201);await page.waitForSelector('[data-activation-code]');
     const code=await page.locator('[data-activation-code]').textContent();assert.match(code,/^[A-Za-z0-9_-]{22}$/);
     assert.equal(await page.locator('[data-activation-code]').evaluate(n=>{const r=n.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),true,'the one-time code is scrolled into view');
     const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKey=keys.publicKey.export({type:'spki',format:'der'}).toString('base64url');

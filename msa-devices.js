@@ -4,7 +4,10 @@ import {createAdminDevices} from './admin-devices.js';
 import {createBackupPanel} from './admin-backup.js';
 import {createAdminCalendar} from './admin-calendar.js';
 const $=id=>document.getElementById(id),root=$('devices-root'),dialog=$('admin-device-dialog'),note=$('devices-status');
-let devicePanel,backupPanel,calendarPanel,trigger='';
+let devicePanel,backupPanel,calendarPanel,trigger='',editedService='';
+// Schedule and backup start folded on phones; the choice survives a redraw, and a failed panel is never hidden.
+const openFolds=new Set(matchMedia('(min-width:900px)').matches?['schedule','backup']:[]);
+const fold=(id,title,panel)=>`<details class="dev-fold" data-fold="${id}"${openFolds.has(id)||panel.phase==='error'?' open':''}><summary id="fold-${id}"><h2>${title}</h2></summary>${panel.view()}</details>`;
 // Fokus kembali ke kontrol yang sama setelah panel menggambar ulang.
 const focusKey=el=>el?.id?'#'+el.id:(el?.dataset?.deviceField||el?.dataset?.backupField)?`[data-${el.dataset.deviceField?'device':'backup'}-field="${el.dataset.deviceField||el.dataset.backupField}"][value="${el.value}"]`:'';
 const stateHtml=(text,{alert=false,actions=''}={})=>`<div class="ui-state${alert?' ui-state--error':''}" role="${alert?'alert':'status'}"><span class="ui-state__icon">${uiIcon(alert?'circle-alert':'info')}</span><p class="ui-state__text">${uiEsc(text)}</p>${actions}</div>`;
@@ -18,7 +21,7 @@ function render(state){
   const codes='#pairing-code-once,[data-activation-code]',hadCode=!!root.querySelector(codes);
   const key=root.contains(document.activeElement)?focusKey(document.activeElement):'';
   // Jadwal pelayanan di antara perangkat dan cadangan: jadwal menentukan cakupan kode aktivasi.
-  root.innerHTML=devicePanel.view()+'<h2>Jadwal pelayanan</h2>'+calendarPanel.view()+backupPanel.view();
+  root.innerHTML=devicePanel.view()+fold('schedule','Jadwal pelayanan',calendarPanel)+fold('backup','Backup Mentor / Gabung Kelompok Sementara',backupPanel);
   if(navigator.clipboard?.writeText)root.querySelectorAll(codes).forEach(code=>{const b=document.createElement('button');b.type='button';b.className='ui-btn ui-btn--secondary';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
   if(key)root.querySelector(key)?.focus();
   // The code is shown once and sits below the form: bring it into view.
@@ -61,9 +64,13 @@ root.addEventListener('click',e=>{
   if(client.state.phase!=='active')return;
   const backup=e.target.closest('[data-backup]');if(backup){void backupPanel.click(backup);return;}
   const cal=e.target.closest('[data-calendar]')?.dataset.calendar;
-  if(cal){const id=e.target.closest('[data-calendar]').dataset.serviceId;if(cal==='reload')void calendarPanel.load();if(cal==='retry')void calendarPanel.retry();if(cal==='edit')calendarPanel.edit(id);if(cal==='cancel')calendarPanel.cancel();return;}
+  if(cal){const id=e.target.closest('[data-calendar]').dataset.serviceId;if(cal==='reload')void calendarPanel.load();if(cal==='retry')void calendarPanel.retry();
+    // The form sits above the list: go there when editing starts, and back to the row after cancelling.
+    if(cal==='edit'){calendarPanel.edit(id);editedService=id;root.querySelector('#admin-service-form')?.scrollIntoView({block:'start'});root.querySelector('#service-date')?.focus({preventScroll:true});}
+    if(cal==='cancel'){calendarPanel.cancel();const row=[...root.querySelectorAll('[data-calendar=edit]')].find(b=>b.dataset.serviceId===editedService);row?.focus({preventScroll:true});row?.scrollIntoView({block:'center'});}
+    return;}
   const act=e.target.closest('[data-activation]')?.dataset;
-  if(act){if(act.activation==='issue')void devicePanel.issueActivation();if(act.activation==='retry')void devicePanel.activation.retry();if(act.activation==='hide')devicePanel.activation.hide();if(act.activation==='revoke')confirmActivation(act.pairingId);return;}
+  if(act){if(act.activation==='retry')void devicePanel.activation.retry();if(act.activation==='hide')devicePanel.activation.hide();if(act.activation==='revoke')confirmActivation(act.pairingId);return;}
   const dev=e.target.closest('[data-device]')?.dataset;
   if(dev){if(dev.device==='reload')void devicePanel.load();if(dev.device==='retry-issue')void devicePanel.retryIssue();if(dev.device==='hide-code')devicePanel.hideCode();if(['revoke','cancel-code'].includes(dev.device))confirmDevice(dev.device,dev.deviceId);}
 });
@@ -73,6 +80,7 @@ root.addEventListener('change',e=>{
   else if(e.target.dataset.calendarField)calendarPanel.choose(e.target.dataset.calendarField,e.target.value,e.target.checked);
   else if(e.target.dataset.deviceField)devicePanel.choose(e.target.dataset.deviceField,e.target.value,e.target.checked);
 });
+root.addEventListener('toggle',e=>{const id=e.target.dataset?.fold;if(id)openFolds[e.target.open?'add':'delete'](id);},true);
 setInterval(()=>devicePanel.expireCode(),1000);
 for(const ev of ['focus','online','offline'])window.addEventListener(ev,()=>void client.verify());
 setInterval(()=>{if(!document.hidden)void client.verify();},45000);

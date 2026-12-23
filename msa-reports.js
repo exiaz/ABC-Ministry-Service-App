@@ -13,34 +13,38 @@ const monthText=m=>new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric',
 const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Laporan organisasi</h1><p>Ringkasan bulanan, hanya angka</p></div></header>';
 const stateHtml=(title,text,alert=false)=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p></div>';
 const rows=list=>'<dl class="rp-list">'+list.filter(([,v])=>v!==null).map(([k,v])=>'<div class="rp-row"><dt>'+uiEsc(k)+'</dt><dd>'+uiEsc(v)+'</dd></div>').join('')+'</dl>';
-const cardHtml=(id,title,body)=>'<section class="ptn-section rp-card" aria-labelledby="rp-h-'+id+'" data-section="'+id+'"><h2 id="rp-h-'+id+'">'+uiEsc(title)+'</h2>'+body+'</section>';
+// On phones each section starts folded to its title and key figure, so the month fits one screen. Opened ones stay open for another month.
+const wide=matchMedia('(min-width:768px)'),opened=new Set();
+const cardHtml=(id,title,key,body)=>'<details class="ptn-section rp-card" aria-labelledby="rp-h-'+id+'" data-section="'+id+'"'+(wide.matches||opened.has(title)?' open':'')+'><summary><h2 id="rp-h-'+id+'">'+uiEsc(title)+'</h2><span class="rp-key">'+uiEsc(key)+'</span></summary>'+body+'</details>';
 // Blank is not zero (2H-c): show how many services have no count yet.
 const served=c=>num(c.total)+(c.blank?' ('+num(c.blank)+' pelayanan belum diisi)':'');
 // Paket 2: finance per legal entity, each under its own heading; entities are never added together.
 const ENTITY={'abc-movement':'ABC Movement','yayasan-abc':'Yayasan ABC',unrecorded:'Badan hukum belum dicatat'};
 const perEntity=(byEntity,list)=>Object.entries(byEntity??{}).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>'<h3 class="rp-sub">'+uiEsc(ENTITY[k]??k)+'</h3>'+rows(list(v))).join('');
+// The key figure of a finance section names one legal entity's amount, or how many entities there are; never a sum.
+const entityKey=(x,text)=>{const list=x.byEntity?Object.values(x.byEntity):[x];return list.length===1?text(list[0]):list.length?num(list.length)+' badan hukum':'Belum ada';};
 const receiptRows=n=>[['Disetujui',num(n.approved)],['Total disetujui',rupiah(n.approvedTotal)],['Masih diproses',num(n.waiting)],['Ditolak',num(n.rejected)]];
 const cashRows=c=>[['Jumlah dana',num(c.funds)],['Uang masuk',rupiah(c.in)],['Uang keluar',rupiah(c.out)]];
 
 function sections(r,label=''){
-  const out=[],card=(id,title,body)=>cardHtml(id,label?title+' · '+label:title,body);
+  const out=[],card=(id,title,key,body)=>cardHtml(id,label?title+' · '+label:title,key,body);
   if(r.services){const s=r.services;
-    out.push(card('services','Pelayanan',rows([['Jumlah pelayanan',num(s.count)],['Dari impor riwayat',s.imported?num(s.imported):null],['Anak terlayani',served(s.children)],['Dewasa terlayani',served(s.adults)]])
+    out.push(card('services','Pelayanan',num(s.count)+' pelayanan',rows([['Jumlah pelayanan',num(s.count)],['Dari impor riwayat',s.imported?num(s.imported):null],['Anak terlayani',served(s.children)],['Dewasa terlayani',served(s.adults)]])
       +(s.byProgram.length?'<h3 class="rp-sub">Per program</h3>'+rows(s.byProgram.map(p=>[p.name??'Tanpa program',num(p.count)])):'')
       // Paket 4: services per content type (Kristen/umum).
       +(s.byContentType&&Object.keys(s.byContentType).length?'<h3 class="rp-sub">Per jenis materi</h3>'+rows(Object.entries(s.byContentType).map(([k,n])=>[{kristen:'Kristen',umum:'Umum',unrecorded:'Belum dipilih'}[k]??k,num(n)])):'')));}
   if(r.volunteers){const v=r.volunteers;
-    out.push(card('volunteers','Volunteer',rows([['Volunteer yang melayani',num(v.distinct)],['Tugas tim terisi',num(v.slots)],['Pelayanan dengan tim',num(v.events)]])
+    out.push(card('volunteers','Volunteer',num(v.distinct)+' melayani',rows([['Volunteer yang melayani',num(v.distinct)],['Tugas tim terisi',num(v.slots)],['Pelayanan dengan tim',num(v.events)]])
       +'<p class="ptn-text">Hanya jumlah; nama Volunteer ada di halaman Volunteer.</p>'));}
   if(r.office){const o=r.office,trio=x=>num(x.review)+' ditinjau · '+num(x.accepted)+' diterima · '+num(x.rejected)+' ditolak';
-    out.push(card('office','Absensi kantor',rows([['Hari dengan check-in',num(o.daysWithCheckIn)],['Check-in',num(o.checkIns)],['Hadir tanpa catatan',num(o.present)],
+    out.push(card('office','Absensi kantor',num(o.checkIns)+' check-in',rows([['Hari dengan check-in',num(o.daysWithCheckIn)],['Check-in',num(o.checkIns)],['Hadir tanpa catatan',num(o.present)],
       ['Perlu ditinjau',trio(o.review)],['Koreksi',trio(o.corrections)],['Izin, sakit, cuti',trio(o.leave)]])
       +'<p class="ptn-text">Hanya jumlah; tanpa nama staf dan tanpa lokasi.</p>'));}
   if(r.receipts){const n=r.receipts;
-    out.push(card('receipts','Nota pembelian',(n.byEntity?perEntity(n.byEntity,receiptRows):rows(receiptRows(n)))
+    out.push(card('receipts','Nota pembelian',entityKey(n,x=>rupiah(x.approvedTotal)+' disetujui'),(n.byEntity?perEntity(n.byEntity,receiptRows):rows(receiptRows(n)))
       +'<p class="ptn-text">Hanya nota yang disetujui yang dihitung sebagai pengeluaran.</p>'));}
   if(r.cash){const c=r.cash;
-    out.push(card('cash','Kas kecil',c.byEntity?perEntity(c.byEntity,cashRows):rows(cashRows(c))));}
+    out.push(card('cash','Kas kecil',entityKey(c,x=>rupiah(x.out)+' keluar'),c.byEntity?perEntity(c.byEntity,cashRows):rows(cashRows(c))));}
   if(r.inventory){const v=r.inventory;
     const units=v.byUnit.map(u=>'<h3 class="rp-sub">'+uiEsc('Satuan '+u.unit)+'</h3>'+rows([
       ['Masuk: dibeli',num(u.received.purchased)],['Masuk: donasi',num(u.received.donated)],['Masuk: transfer',num(u.received.transferred)],['Masuk: lainnya',u.received.other?num(u.received.other):null],
@@ -49,7 +53,7 @@ function sections(r,label=''){
       ...Object.entries(u.funding??{}).map(([k,n])=>['Dibeli dengan '+(FUNDING[k]??k),num(n)]),
       ...Object.entries(u.grants??{}).sort(([a],[b])=>a.localeCompare(b,'id')).map(([k,n])=>['Hibah '+k,num(n)]),
       ['Kembali dari pinjaman',num(u.loanReturns)],['Penyesuaian opname (+/−)',num(u.adjustments.in)+' / '+num(u.adjustments.out)]])).join('');
-    out.push(card('inventory','Inventaris',rows([['Pergerakan',num(v.movements)]])+(units||'<p class="ptn-text">Tidak ada pergerakan barang bulan ini.</p>')
+    out.push(card('inventory','Inventaris',num(v.movements)+' pergerakan',rows([['Pergerakan',num(v.movements)]])+(units||'<p class="ptn-text">Tidak ada pergerakan barang bulan ini.</p>')
       +'<p class="ptn-text">Jumlah dijumlahkan per satuan; satuan yang berbeda tidak digabung.</p>'));}
   return out;
 }
@@ -140,6 +144,11 @@ root.addEventListener('submit',e=>{
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return;
   month=value;if(e.target.scope)scope=e.target.scope.value;void load();
 });
+root.addEventListener('toggle',e=>{const title=e.target.querySelector?.('h2')?.textContent;if(title)opened[e.target.open?'add':'delete'](title);},true);
+// Paper shows every section; the folds return afterwards.
+let unfolded=[];
+addEventListener('beforeprint',()=>{unfolded=[...root.querySelectorAll('.rp-card:not([open])')];for(const d of unfolded)d.open=true;});
+addEventListener('afterprint',()=>{for(const d of unfolded)d.open=false;unfolded=[];});
 root.addEventListener('click',e=>{if(e.target.closest('[data-act=print]'))window.print();else if(e.target.closest('[data-act=xlsx]'))downloadXlsx();});
 void resumeMsaSession(async()=>{
   org=msaActiveOrganization()?.id??'';

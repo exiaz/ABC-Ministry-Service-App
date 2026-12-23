@@ -48,6 +48,12 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     // org-manager has no events:read and receipts are off: only cash and inventory come back.
     // D2: org-manager also holds volunteers:read (old: ['cash','inventory'] → new: with 'volunteers').
     assert.deepEqual(await page.locator('[data-section]').evaluateAll(n=>n.map(x=>x.dataset.section)),['volunteers','office','cash','inventory']);
+    // Sections are folded to a key figure on phones (23 Dec 2026; old: always open).
+    const unfold=p=>p.evaluate(()=>document.querySelectorAll('.rp-card').forEach(d=>{d.open=true;}));
+    assert.equal(await page.locator('.rp-card[open]').count(),0);assert.match(await page.locator('[data-section=inventory] summary').innerText(),/1 pergerakan/);
+    await page.evaluate(()=>dispatchEvent(new Event('beforeprint')));assert.equal(await page.locator('.rp-card:not([open])').count(),0,'paper shows every section');
+    await page.evaluate(()=>dispatchEvent(new Event('afterprint')));assert.equal(await page.locator('.rp-card[open]').count(),0);
+    await unfold(page);
     const text=await page.locator('#rp-body').innerText();
     assert.match(text,/Uang masuk\s*Rp\s?150\.000/);
     assert.match(text,/Satuan kg[\s\S]*Masuk: donasi\s*25/);
@@ -82,6 +88,7 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     await leaderPage.locator('[data-section]').first().waitFor({timeout:30000});
     const shown=await leaderPage.locator('[data-section]').evaluateAll(n=>n.map(x=>x.dataset.section));
     assert.ok(shown.includes('cash')&&shown.includes('inventory'),JSON.stringify(shown));
+    await unfold(leaderPage);
     const leaderText=await leaderPage.locator('#rp-body').innerText();
     assert.match(leaderText,/Uang masuk\s*Rp\s?150\.000/);
     assert.doesNotMatch(leaderText,/Gudang Fiktif|Beras Fiktif|Kas Kecil Fiktif/);
@@ -91,6 +98,7 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     await leaderPage.locator('#rp-scope').selectOption('__all__');
     await leaderPage.locator('#rp-form [type=submit]').click();
     await leaderPage.waitForFunction(()=>/gabungan 2 organisasi/.test(document.querySelector('#rp-body')?.innerText??''),null,{timeout:30000});
+    await unfold(leaderPage);
     const all=await leaderPage.locator('#rp-body').innerText();
     assert.match(all,/Satuan kg[\s\S]*Masuk: donasi\s*30/);
     assert.match(all,/Rp\s?150\.000/);assert.match(all,/Rp\s?50\.000/);

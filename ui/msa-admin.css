@@ -193,6 +193,13 @@ body.msa-devices #admin-device-dialog .modal-actions button:not([type=submit]){b
 /* Tombol nonaktif di dalam kartu abu: --disabled-bg sama dengan latar kartu, jadi tombol tampak seperti teks biasa. */
 body.ui-admin.ui-admin.ui-admin :is(form,article,fieldset,section.panel) button:disabled:not(.ui-btn,[data-locked]){background:var(--line)}
 
+/* Folded panels: one row per panel on phones */
+body.msa-devices .dev-fold{border-top:1px solid var(--line)}
+body.msa-devices .dev-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--control);padding:var(--space-2) 0;cursor:pointer}
+body.msa-devices .dev-fold>summary h2{margin:0;color:var(--ink)}
+body.msa-devices .dev-fold>summary::after{content:"";flex:none;width:10px;height:10px;margin:0 var(--space-2);border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+body.msa-devices .dev-fold[open]>summary::after{transform:rotate(-135deg)}
+
 /* P5-C: Panel Akun Admin (body.msa-accounts) */
 body.msa-accounts .account-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-4)}
 /* The panel title is visually hidden, so its empty box must not push the buttons to the right. */

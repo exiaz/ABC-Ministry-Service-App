@@ -14,7 +14,18 @@ body.msa-reports .ptn-tools.rp-tools{display:flex;flex-wrap:wrap;align-items:fle
 .msa-reports .rp-row dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .msa-reports .rp-sub{margin:var(--space-3) 0 var(--space-1);font:var(--type-label)}
 .msa-reports .rp-period{font-weight:700}
+.msa-reports .rp-card>summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 var(--space-3);min-height:var(--control);padding-right:var(--space-6);position:relative;cursor:pointer}
+.msa-reports .rp-card>summary h2{margin:0;color:var(--ink)}
+.msa-reports .rp-key{font:var(--type-caption);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.msa-reports .rp-card>summary::after{content:"";position:absolute;right:4px;top:50%;width:8px;height:8px;margin-top:-6px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.msa-reports .rp-card[open]>summary::after{margin-top:-2px;transform:rotate(-135deg)}
+@media(max-width:767px){
+  .msa-reports .rp-grid{gap:0}
+  .msa-reports .rp-card{margin:0;border-bottom:1px solid var(--line)}
+  .msa-reports .rp-card[open]{padding-bottom:var(--space-4)}
+}
 @media print{
+  .msa-reports .rp-card>summary::after{display:none}
   body.msa-reports .ptn-tools.rp-tools,.msa-reports .ptn-head a,.msa-reports nav,.msa-reports .msa-nav-menu,.msa-reports header.msa-topbar,#msa-navigation,#msa-org,#msa-pilot-banner,#msa-skip{display:none!important}
   .msa-reports .rp-grid{grid-template-columns:1fr 1fr}
   .msa-reports .rp-card{break-inside:avoid}

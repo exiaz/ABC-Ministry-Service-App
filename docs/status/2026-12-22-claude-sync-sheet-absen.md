@@ -62,7 +62,12 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Kelola pelayanan: filter daftar dilipat di bawah 900 px, dengan jumlah filter aktif. Kartu pertama naik dari 1006 px ke 480 px. Pilihan organisasi (juga di filter Kalender) hanya tampil bila akun punya lebih dari satu organisasi. Penjelasan Program pindah ke bagian Program di formulir.
 - Rekap riwayat: filter dilipat di bawah 768 px, dengan jumlah filter aktif. Total langsung terlihat.
 - Akun Admin: daftar akun tampil dulu, baris pertama naik dari 1969 px ke 444 px. Formulir terbuka lewat "Buat akun Admin" atau "Ubah izin / status"; bila belum ada akun, formulir langsung terbuka. Batal mengembalikan fokus ke baris atau tombol asal.
-- Belum disentuh: Laporan organisasi (2848 px) dan Perangkat (2832 px) masih panjang.
+- Laporan organisasi dan Perangkat dikerjakan sesudahnya, lihat bagian berikut.
+
+### Tambahan: Laporan organisasi dan Perangkat (sesudah 6a5fc7e)
+- Laporan organisasi: di bawah 768 px tiap bagian dilipat menjadi judul dan satu angka utama, jadi satu bulan terbaca hampir satu layar (2848 px menjadi 846 px). Bagian yang dibuka tetap terbuka saat bulan diganti. Cetak membuka semua bagian; XLSX tetap memuat semua baris. Angka utama nota dan kas hanya muncul bila ada satu badan hukum; bila lebih, yang tampil jumlah badan hukum, bukan penjumlahan uang.
+- Perangkat: Jadwal pelayanan dan Backup Mentor dilipat di bawah 900 px (4122 px menjadi 2052 px dengan data yang sama), dan terbuka sendiri bila gagal dimuat. Tombol terbit kode yang ganda tinggal satu, di formulir.
+- "Ubah jadwal" kini memindahkan layar dan fokus ke formulir; sebelumnya formulir terbuka di luar layar. Batal mengembalikan fokus ke baris asal.
 
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
@@ -85,6 +90,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `GET /api/stage9b1/catalog` dan `/api/stage9b1/calendar` (23 Des): bentuk tetap, isinya bertambah organisasi dan pelayanan yang ditugaskan. `programs` di sana hanya program tugasnya. `events.authority` menambah `readScope`, `dutyRows`, `dutyOrganization`.
 
 - `#event-filters` kini di dalam `<details id="event-filter-details">`, form Rekap di dalam `<details class="ptn-filter">`. Di HP, buka dulu sebelum mengisi. `#event-org-wrap` dan `#calendar-org-wrap` disembunyikan untuk akun satu organisasi. `#account-form` tidak ada sampai tombol `[data-account=new]` atau `[data-account=edit]` ditekan. Test old → new: `msa-event-content-type-ui`, `msa-event-groups-ui`, `msa-recap-ui`, `msa-recap-browser` membuka filter dulu; `msa-portal-browser` memeriksa daftar akun tampil sebelum formulir.
+- Laporan: `[data-section]` kini `<details>`, judul di `<summary>`, tertutup di HP. Perangkat: `<details data-fold="schedule|backup">`; tombol `[data-activation=issue]` dihapus, pakai tombol submit `#device-issue-form`. Judul Backup Mentor pindah dari `admin-backup.js` ke `msa-devices.js`. Test old → new: `msa-reports-ui` membuka bagian dulu; `msa-portal-browser` menerbitkan kode lewat formulir dan memeriksa lipatan serta fokus Ubah jadwal.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -115,9 +121,11 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - HP, akun Volunteer yang hanya punya tugas: Beranda, detail tim dan PIC, Kembali ke agenda, Kelola pelayanan. Sesudah c19c1c9 dicek lagi di HP: agenda memuat pelayanan yang ditugaskan, simpan sebagai PIC, dan stok keluar berlebih (formulir tetap terbuka, lalu tersimpan setelah dikoreksi). Penolakan rundown untuk tim hanya dicek di Chrome headless 376×715.
 - Demo inventaris, Chrome headless 376×715: keluarkan, terima kembali (rusak, hilang, jumlah berlebih), opname sampai disetujui orang kedua.
 - Sesudah daftar naik ke layar pertama: `check` lulus; `npm.cmd test` 481/481; `stage3` `--stage9a`, `--stage9b1`, `--stage9b2`, `--recap` lulus; Chrome `msa-event-content-type-ui` dan `msa-event-groups-ui` 2/2 lewat salinan sementara runner; browser `msa-recap-browser` dan `msa-portal` (auth, owner, pic) lulus. Tampilan dicek di Chrome headless 376×715, belum di HP.
+- Sesudah Laporan dan Perangkat: `check` lulus; `npm.cmd test` 481/481; Chrome `msa-reports-ui` 1/1 lewat salinan sementara runner; browser `msa-portal` (auth, owner, pic) lulus. Tampilan dicek di Chrome headless 376×715 dan 1365 px, belum di HP. Cetak diuji lewat event `beforeprint`, bukan kertas atau PDF.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
+- Perangkat dibuka di tiga tab atau lebih sekaligus di Mode Uji: permintaan admin serentak memakan 6–9 detik dan sebagian melewati batas 8 detik. Satu atau dua tab normal. Terlihat di emulator; penyebab di server belum dicari dan Firestore asli belum diuji.
 - PIC pelayanan yang ditugaskan bisa menyunting draf, tetapi tidak pelayanan terbit, karena itu juga perlu izin terbit (aturan lama, sama untuk PIC program).
 - "Penugasan aktif" juga memuat tugas pada pelayanan yang dibatalkan, sama seperti status "Aktif" di Penugasan.
 - Sheet harus terbuka untuk siapa saja yang punya link, jadi nama tim di dalamnya juga terbaca mereka. Alternatifnya tempel isi sel.
