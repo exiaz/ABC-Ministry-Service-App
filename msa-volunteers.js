@@ -37,7 +37,7 @@ const base=()=>'/api/stage9a/organizations/'+encodeURIComponent(org)+'/volunteer
 const badge=(label,icon,style)=>`<span class="ui-badge ui-badge--${style}">${uiIcon(icon)}${uiEsc(label)}</span>`;
 const stateHtml=(title,text='',error=false)=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}"><span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><h2 class="ui-state__title">${uiEsc(title)}</h2>${text?`<p class="ui-state__text">${uiEsc(text)}</p>`:''}</div>`;
 const loading=(text='Memuat data Volunteer…')=>`<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">${uiEsc(text)}</p></div>`;
-const head=()=>`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a><div class="ptn-title"><h1>Volunteer</h1><p>Direktori Volunteer organisasi ini.</p></div></header>`;
+const head=inner=>`<header class="ptn-head">${inner?`<button type="button" class="ui-btn ui-btn--icon" data-act="back-list" aria-label="Kembali ke daftar">${uiIcon('arrow-left')}</button>`:`<a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a>`}<div class="ptn-title"><h1>Volunteer</h1><p>Direktori Volunteer organisasi ini.</p></div></header>`;
 const failText=error=>error instanceof TypeError||error.name==='TimeoutError'?NETWORK_ERROR:error.message;
 
 function formatDate(ms,withTime=false){
@@ -161,14 +161,14 @@ function listResultsHtml(){
   if(!listData.volunteers.length){
     return hasFilter()
       ?stateHtml('Tidak ada Volunteer yang cocok dengan filter.')
-      :stateHtml('Belum ada Volunteer di organisasi ini.');
+      :stateHtml('Belum ada Volunteer di organisasi ini.',canWrite?'Tambahkan akun terverifikasi yang sudah punya akses di organisasi ini.':'');
   }
   return `<ul class="vol-list">${listData.volunteers.map(cardHtml).join('')}</ul>`;
 }
 
 function renderList(){
   root.removeAttribute('aria-busy');
-  const addBtn=canWrite?`<button type="button" class="ui-btn ui-btn--primary" data-act="open-add">Tambah Volunteer</button>`:'';
+  const addBtn=canWrite?`<button type="button" class="ui-btn ui-btn--primary" data-act="open-add">${uiIcon('plus')}Tambah Volunteer</button>`:'';
   root.innerHTML=head()
     +`<div class="vol-toolbar"><p class="vol-summary"><strong>${uiEsc(listData.activeCount??0)}</strong> Volunteer aktif</p>${addBtn}</div>`
     +filtersHtml()
@@ -302,11 +302,10 @@ function renderDetail(focusId=''){
   root.removeAttribute('aria-busy');
   const {volunteer:v,assignments,invitations}=detailData;
   const statusInfo=STATUS_BADGE[v.status]??STATUS_BADGE.inactive;
-  root.innerHTML=head()
-    +`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="back-list">Kembali ke daftar</button></div>`
+  root.innerHTML=head(true)
     +`<section class="vol-section" aria-labelledby="vol-detail-name">
       <div class="vol-panel">
-        <div class="ptn-card__top"><h2 id="vol-detail-name">${uiEsc(v.displayName||v.uid)}</h2>${badge(...statusInfo)}</div>
+        <div class="ptn-card__top"><h2 id="vol-detail-name" tabindex="-1">${uiEsc(v.displayName||v.uid)}</h2>${badge(...statusInfo)}</div>
         <dl class="vol-facts">
           <div><dt>Kanal pilihan</dt><dd>${uiEsc(CHANNEL_LABELS[v.preferredChannel]??v.preferredChannel??'—')}</dd></div>
           <div><dt>Persetujuan kontak</dt><dd>${contactAllowedHtml(v.contactAllowed)}</dd></div>
@@ -345,8 +344,7 @@ function renderAdd(){
         </li>`).join('')}</ul>`
       :stateHtml('Tidak ada akun yang cocok.','Yang muncul hanya akun terverifikasi yang sudah punya akses di organisasi ini dan belum terdaftar sebagai Volunteer.');
   }
-  root.innerHTML=head()
-    +`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="back-list">Kembali ke daftar</button></div>`
+  root.innerHTML=head(true)
     +`<section class="vol-section" aria-labelledby="vol-add-heading">
       <h2 id="vol-add-heading" tabindex="-1">Tambah Volunteer</h2>
       ${addState.selected?`<div class="ptn-card__top"><p>Akun dipilih: <strong>${uiEsc(addState.selected.displayName)}</strong></p><button type="button" class="ui-btn ui-btn--gray" data-act="change-candidate">Ganti akun</button></div>`
@@ -414,8 +412,7 @@ async function openDetail(uid,{keepFeedback=false,focusId=''}={}){
     if(mine!==seq)return;
     if(error.denied)return denied();
     root.removeAttribute('aria-busy');
-    root.innerHTML=head()
-      +`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="back-list">Kembali ke daftar</button></div>`
+    root.innerHTML=head(true)
       +stateHtml('Detail Volunteer gagal dimuat',failText(error),true)
       +`<div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="reload-detail">Coba lagi</button></div>`;
   }
@@ -608,10 +605,12 @@ root.addEventListener('click',event=>{
   if(!control||saving)return;
   const act=control.dataset.act;
   if(act==='detail'){
-    void openDetail(control.dataset.uid);
+    void openDetail(control.dataset.uid,{focusId:'vol-detail-name'});
   }else if(act==='back-list'){
+    const from=selectedUid;
     setHashUid(null);
-    void loadList();
+    // Focus returns to the control that opened the view.
+    void loadList().then(()=>{if(view==='list')([...root.querySelectorAll('[data-act="detail"]')].find(b=>b.dataset.uid===from)??root.querySelector('[data-act="open-add"]'))?.focus();});
   }else if(act==='retry-list'){
     void loadList();
   }else if(act==='reload-detail'&&selectedUid){
@@ -639,7 +638,7 @@ function openAdd(){
   saveFeedback=null;
   addState={query:'',accounts:null,loading:false,error:'',selected:null};
   requestIds.profile=crypto.randomUUID();
-  renderAdd();
+  renderAdd();root.querySelector('#vol-add-heading').focus();
 }
 
 window.addEventListener('hashchange',()=>{

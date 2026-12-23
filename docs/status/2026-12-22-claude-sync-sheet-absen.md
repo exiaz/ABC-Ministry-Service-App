@@ -77,6 +77,13 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Organisasi: formulir Tambah program dilipat; tinggi halaman 2260 menjadi 1912 px.
 - Belum disentuh: kapsul status Keuangan memakai tiga baris di HP; Kesiapan migrasi sangat panjang (5496 px) tetapi jarang dipakai.
 
+### Tambahan: Keuangan, Volunteer dan Mitra (sesudah 784ad2c)
+- Diaudit pada 376×715 dan 1365×900: 13 halaman Superadmin, 3 Supervisor, 2 Staf, beranda Mentor, ditambah 18 formulir dan tab. Tidak ada overflow, tombol di bawah 44 px, atau kolom tanpa label. Tidak ada error JS.
+- Keuangan: tujuh kapsul status dilipat dalam "Filter" di bawah 768 px, dengan jumlah filter aktif. Pilihan buka/tutup bertahan setelah memilih.
+- Volunteer: panah di kepala halaman menjadi "Kembali ke daftar" di rincian dan formulir (dulu ada dua tombol kembali). Keadaan kosong menjelaskan siapa yang dapat ditambahkan. Fokus pindah ke judul saat membuka dan kembali ke tombol asal.
+- Mitra: kartu di HP selebar halaman. Sebelumnya padding ganda membuatnya menjorok.
+- Supervisor tidak punya menu Kalender; alamat `#kalender` yang diketik langsung dialihkan ke Beranda tanpa pesan. Belum diubah.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -100,6 +107,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `#event-filters` kini di dalam `<details id="event-filter-details">`, form Rekap di dalam `<details class="ptn-filter">`. Di HP, buka dulu sebelum mengisi. `#event-org-wrap` dan `#calendar-org-wrap` disembunyikan untuk akun satu organisasi. `#account-form` tidak ada sampai tombol `[data-account=new]` atau `[data-account=edit]` ditekan. Test old → new: `msa-event-content-type-ui`, `msa-event-groups-ui`, `msa-recap-ui`, `msa-recap-browser` membuka filter dulu; `msa-portal-browser` memeriksa daftar akun tampil sebelum formulir.
 - Laporan: `[data-section]` kini `<details>`, judul di `<summary>`, tertutup di HP. Perangkat: `<details data-fold="schedule|backup">`; tombol `[data-activation=issue]` dihapus, pakai tombol submit `#device-issue-form`. Judul Backup Mentor pindah dari `admin-backup.js` ke `msa-devices.js`. Test old → new: `msa-reports-ui` membuka bagian dulu; `msa-portal-browser` menerbitkan kode lewat formulir dan memeriksa lipatan serta fokus Ubah jadwal.
 - `#event-back` di rincian pelayanan (HP saja); `#msa-state-filter` dan `#msa-role-filter` kini di dalam `<details id="msa-filter-details">`; isi `#core-program-form` di dalam `<details id="core-program-add">`. Test old → new: `msa-event-content-type-ui` dan `msa-event-groups-ui` kembali ke daftar dulu; `msa-a1-ui`, `msa-a2-2-ui`, `msa-stage8-ui` dan `msa-portal-browser` membuka lipatan dulu.
+- `#rc-filter` membungkus kapsul status nota; `data-filter` tetap. Tombol `data-act="back-list"` di Volunteer pindah ke kepala halaman dengan nama yang sama. Test `msa-finance-ui` dan `msa-volunteers-browser` mendapat asersi baru, tanpa asersi yang dilonggarkan.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -133,6 +141,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Sesudah Laporan dan Perangkat: `check` lulus; `npm.cmd test` 481/481; Chrome `msa-reports-ui` 1/1 lewat salinan sementara runner; browser `msa-portal` (auth, owner, pic) lulus. Tampilan dicek di Chrome headless 376×715 dan 1365 px. Cetak diuji lewat event `beforeprint`, bukan kertas atau PDF.
 - HP Android lewat ADB sesudah 45a465e (376×715, sentuhan asli, data fiktif): filter Kelola pelayanan dan Rekap, Kalender, Akun Admin (ubah, batal, buat; tanpa menyimpan), Laporan, lalu Perangkat (lipatan, Ubah jadwal, Batal, terbit kode 48 jam). Tanpa overflow dan error JavaScript. Ditemukan dan dibetulkan: spasi hilang pada "Filter · 1 aktif", juga di Mitra.
 - Rincian pelayanan, Pengguna, Organisasi (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; stage3 `--a1`, `--a2-2`, `--stage8`, `--stage9b2`, `--rundown`, `--invitations`, `--stories`, serta stage9a-ui, content-type-ui, groups-ui dan worst-data-ui lulus; `msa-portal-browser` auth/owner/pic dan `msa-stories-browser` lulus. HP nyata: ketiga halaman tanpa overflow dan tanpa error JS.
+- Keuangan, Volunteer, Mitra (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--finance-ui`, `--volunteers`, `msa-volunteers-browser`, `msa-stories-browser`, `msa-partners-browser`, `msa-inventory-ui` dan API stok inventaris lulus. `--inventory-ui` utuh melewati batas 280 detik, jadi bagian UI dan file stok yang terpotong dijalankan terpisah; file API sesudah stok (transfer, unit) tidak dijalankan. Belum dicek di HP nyata karena HP terkunci.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

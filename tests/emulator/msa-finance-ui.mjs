@@ -42,6 +42,10 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await a.page.locator('#modul > summary').click();await link.first().waitFor({state:'visible'});
     await Promise.all([a.page.waitForURL('**/msa-finance.html'),link.first().click()]);
     await a.page.waitForSelector('[data-act=rc-add]',{timeout:30000});
+    // On phones the status chips are folded, stay open after a choice, and the count shows the active filter.
+    assert.equal(await a.page.locator('#rc-filter').evaluate(n=>n.open),false);await a.page.locator('#rc-filter summary').click();
+    await a.page.locator('#rc-filter [data-filter=approved]').click();assert.match(await a.page.locator('#rc-filter summary').innerText(),/1 aktif/);
+    assert.equal(await a.page.locator('#rc-filter').evaluate(n=>n.open),true);await a.page.locator('#rc-filter [data-filter=""]').click();
     await a.page.locator('[data-act=rc-add]').click();
     await a.page.locator('dialog #rc-entity').selectOption('abc-movement');
     await a.page.locator('dialog #rc-vendor').fill('Toko Fiktif UI');await a.page.locator('dialog #rc-cat').fill('Konsumsi');

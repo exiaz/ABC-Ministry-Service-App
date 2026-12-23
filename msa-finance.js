@@ -142,7 +142,9 @@ function receiptsPanel(){
   if(receipts.error)return stateHtml('Nota tidak dapat ditampilkan',receipts.error,{alert:true,retry:true});
   const f=receipts.followUp??{};
   const open=FOLLOW.filter(([k])=>f[k]>0),stats=open.length?'<ul class="fin-follow" aria-label="Tindak lanjut nota">'+open.map(([k,l,s])=>{const text='<span class="fin-follow__n">'+f[k]+'</span><span>'+l+'</span>';return '<li class="ui-card">'+(s?'<button type="button" class="ui-btn ui-btn--gray" data-filter="'+s+'" aria-pressed="'+(s===status)+'">'+text+uiIcon('chevron-right')+'</button>':text)+'</li>';}).join('')+'</ul>':'';
-  const chips='<div class="ptn-group"><p class="ptn-group__label" id="rc-g">Status</p><div class="ui-chip-row" role="group" aria-labelledby="rc-g">'+[['','Semua'],...Object.entries(STATUS).map(([k,[l]])=>[k,l])].map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+v+'" aria-pressed="'+(v===status)+'">'+l+'</button>').join('')+'</div></div>';
+  // Folded on phones because seven chips take three rows; a re-render keeps what the user opened.
+  const unfold=root.querySelector('#rc-filter')?.open??(status!==''||matchMedia('(min-width:768px)').matches);
+  const chips='<details id="rc-filter" class="ptn-filter"'+(unfold?' open':'')+'><summary>Filter'+(status?' · 1 aktif':'')+'</summary><div class="ptn-group"><p class="ptn-group__label" id="rc-g">Status</p><div class="ui-chip-row" role="group" aria-labelledby="rc-g">'+[['','Semua'],...Object.entries(STATUS).map(([k,[l]])=>[k,l])].map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+v+'" aria-pressed="'+(v===status)+'">'+l+'</button>').join('')+'</div></div></details>';
   // Notes to complete come first; then newest change first.
   const rows=receipts.rows.filter(r=>!status||r.status===status).sort((a,b)=>(b.status==='missing_info')-(a.status==='missing_info')||(b.updatedAt??0)-(a.updatedAt??0));
   return '<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="rc-add">'+uiIcon('plus')+'Catat nota</button></div>'+stats+chips

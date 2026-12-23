@@ -168,7 +168,7 @@ try{
 
   await page.getByRole('button',{name:'Kembali ke daftar',exact:true}).click();
   // Browser Back leaves the add view, not the page.
-  await page.getByRole('button',{name:'Tambah Volunteer',exact:true}).click();await page.locator('#vol-cand-hint').waitFor();await page.goBack();
+  await page.getByRole('button',{name:'Tambah Volunteer',exact:true}).click();await page.locator('#vol-cand-hint').waitFor();assert.equal(await page.evaluate(()=>document.activeElement.id),'vol-add-heading');await page.goBack();
   await page.getByRole('button',{name:'Tambah Volunteer',exact:true}).click();
   await page.getByLabel('Cari akun Volunteer',{exact:true}).fill('Andi');
   await page.getByRole('button',{name:'Cari akun',exact:true}).click();
