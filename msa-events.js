@@ -403,7 +403,8 @@ async function showDashboard(early){
     $('dashboard-content').innerHTML=[['Mendatang',r.upcoming,'Belum ada pelayanan terbit mendatang.'],['Tanggung jawab Anda',r.assigned,'Belum ada pelayanan mendatang yang menugaskan Anda sebagai penanggung jawab.'],['Draf perlu ditinjau',r.drafts,'Tidak ada draf yang memerlukan tindakan sesuai izin Anda.']].map(([title,rows,empty])=>`<section><h3 class="ui-h-title">${title}</h3>${rows.length?dashboardCards(rows.slice(0,3))+(rows.length>3?'<details><summary>Lihat '+(rows.length-3)+' pelayanan lainnya</summary>'+dashboardCards(rows.slice(3))+'</details>':''):'<p class="msa-empty">'+empty+'</p>'}</section>`).join('');note('');
   }catch(e){$('dashboard-result').textContent='Beranda belum dapat dimuat. Periksa koneksi atau izin, lalu muat ulang. Kalender tetap tersedia untuk mempersempit hasil.';throw e;}
 }
-$('dashboard-show').onclick=()=>void action(()=>showDashboard());$('dashboard-retry').onclick=()=>void action(()=>showDashboard());
+// This button hides itself with the dashboard open; the title takes focus, and a reload stays on the dashboard.
+$('dashboard-show').onclick=()=>void action(async()=>{if(location.hash==='#kalender')history.replaceState(null,'',location.pathname+location.search);await showDashboard();focusAfter='dashboard-title';});$('dashboard-retry').onclick=()=>void action(()=>showDashboard());
 $('dashboard-new').onclick=()=>void action(async()=>{clearDashboard();clearCalendar();$('calendar-workspace').hidden=true;const first=organizations.find(o=>o.permissions.includes('events:create'));if(!first)return;$('event-org').value=first.id;await openOrganization({creating:true});note('Pastikan organisasi penyelenggara sesuai sebelum menyimpan.');});
 $('dashboard-content').onclick=e=>{const b=e.target.closest('[data-dashboard-event]');if(b)void action(async()=>{clearDashboard();$('calendar-workspace').hidden=false;await calendarDetail(b.dataset.dashboardOrg,b.dataset.dashboardEvent);});};
 

@@ -116,6 +116,7 @@ test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{tim
     assert.match(await page.locator('#ptn-list').innerText(),/Tidak ada mitra yang cocok/);
     await page.locator('[data-act=clear]').click();await page.waitForSelector('.ptn-card');
     await page.locator('#ptn-filter:not([open]) summary').click();await page.locator('[data-filter=status][data-value=archived]').click();await page.waitForSelector('#ptn-list [data-act=clear]');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.value),'archived','the redraw keeps focus on the chosen chip');
     await page.locator('[data-act=clear]').click();await page.waitForSelector('.ptn-card');
     await page.locator('[data-filter=area]').first().waitFor();
 

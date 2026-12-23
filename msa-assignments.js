@@ -268,8 +268,11 @@ function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}
   const form=$('asg-form'),btn=$('asg-submit');
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(btn.disabled)return;
+    // Fields are checked from top to bottom, so the first empty one gets the message.
+    const label=$('asg-label');label?.removeAttribute('aria-invalid');
+    if(label&&!label.value.trim()){label.setAttribute('aria-invalid','true');dialogMsg(form.querySelector('label[for=asg-label]').textContent+' wajib diisi.',label);label.focus();return;}
     const reason=$('asg-reason');
-    if(reason&&reason.value.trim().length<5){reason.setAttribute('aria-invalid','true');reason.focus();dialogMsg('Alasan wajib diisi, minimal 5 huruf.');return;}
+    if(reason&&reason.value.trim().length<5){reason.setAttribute('aria-invalid','true');reason.focus();dialogMsg('Alasan wajib diisi, minimal 5 huruf.');return;}reason?.removeAttribute('aria-invalid');
     btn.disabled=true;dialogMsg('');
     const out=await onSubmit();
     if(out.error){btn.disabled=false;dialogMsg(out.error);return;}
@@ -277,7 +280,8 @@ function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}
   });
   dlg.showModal();onOpen?.();$('asg-dialog-title').focus();
 }
-function dialogMsg(text){const m=$('asg-form-msg');if(!m)return;m.textContent=text;m.hidden=!text;}
+// near: show the message under the field it is about; otherwise it stays above the actions.
+function dialogMsg(text,near){const m=$('asg-form-msg');if(!m)return;if(near)near.closest('.ui-field').append(m);else $('asg-form').querySelector('.ui-sheet__actions').before(m);m.textContent=text;m.hidden=!text;}
 
 // Dialog tugaskan (M3B): kandidat, pratinjau dan batas dari server; klien tidak menyusun teks batas atau dampak.
 function assignDialog({type,resourceType,resources,resourceId,title,divisions=[],after}){
@@ -351,7 +355,7 @@ function divisionDialog(d){
     onOpen:wireOrder,
     async onSubmit(){
       const label=$('asg-label').value.trim(),order=Number($('asg-order').value);
-      if(!label)return {error:'Nama divisi wajib diisi.'};if(!Number.isSafeInteger(order)||order<0)return {error:'Urutan harus bilangan bulat 0 atau lebih.'};
+      if(!Number.isSafeInteger(order)||order<0)return {error:'Urutan harus bilangan bulat 0 atau lebih.'};
       const res=await call('/divisions/'+enc(d?.id??crypto.randomUUID()),{method:'POST',body:mutation($('asg-reason').value,d?.revision??0,{programId:d?d.programId:($('asg-prog').value||null),label,order,status:d?$('asg-status').value:'active'})});
       return res.ok?{done:'Divisi disimpan.',reload:()=>tabDivisi($('asg-panel'),++seq)}:{error:errText(res)};
     }});
@@ -368,7 +372,7 @@ function tagDialog(t){
     onOpen(){wireOrder();$('asg-colors').addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(!b)return;color=b.dataset.color;$('asg-colors').querySelectorAll('[data-color]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));});},
     async onSubmit(){
       const label=$('asg-label').value.trim(),order=Number($('asg-order').value);
-      if(!label)return {error:'Nama tag wajib diisi.'};if(!Number.isSafeInteger(order)||order<0)return {error:'Urutan harus bilangan bulat 0 atau lebih.'};
+      if(!Number.isSafeInteger(order)||order<0)return {error:'Urutan harus bilangan bulat 0 atau lebih.'};
       const res=await call('/tags/'+enc(t?.id??crypto.randomUUID()),{method:'POST',body:mutation($('asg-reason').value,t?.revision??0,{label,color,description:$('asg-desc').value.trim(),assignableBy:$('asg-level').value,order,status:$('asg-status').value})});
       return res.ok?{done:'Tag disimpan.',reload:()=>tabTag($('asg-panel'),++seq)}:{error:errText(res)};
     }});

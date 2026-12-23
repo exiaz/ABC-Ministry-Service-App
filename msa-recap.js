@@ -166,6 +166,7 @@ async function exportXlsx(button){
   }finally{
     exporting=false;
     button.disabled=false;
+    if(document.activeElement===document.body)button.focus();
   }
 }
 

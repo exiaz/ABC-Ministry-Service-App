@@ -259,6 +259,8 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     // 9. Tag: tambah katalog (Superadmin), pasang tag, diri sendiri tidak dapat dipilih, penolakan server.
     await open('#tag');await page.waitForSelector('#asg-h-tags');
     await page.getByRole('button',{name:'Tambah tag'}).click();await dialog.waitFor({state:'visible'});
+    // An empty name is reported under its own field, before the reason.
+    await page.locator('#asg-submit').click();assert.equal(await page.locator('.ui-field:has(#asg-label) [role=alert]').innerText(),'Nama tag wajib diisi.');assert.equal(await page.evaluate(()=>document.activeElement.id),'asg-label');
     await page.locator('#asg-label').fill('Pelatih');await page.locator('[data-color=yellow]').click();await page.locator('#asg-level').selectOption('manager');await page.locator('#asg-reason').fill('Tag baru.');
     assert.equal(await page.locator('#asg-order').inputValue(),'1');await page.locator('#asg-form [data-order="1"]').click();assert.equal(await page.locator('#asg-order').inputValue(),'2');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
     assert.equal(lastPost('/tags/').color,'yellow');assert.equal(lastPost('/tags/').order,2);assert.equal(lastPost('/tags/').assignableBy,'manager');

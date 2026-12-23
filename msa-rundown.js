@@ -451,7 +451,7 @@ const find=key=>doc.items.findIndex(x=>x.key===key);
 function move(key,by){const i=find(key),j=i+by;if(i<0||j<0||j>=doc.items.length)return;const [it]=doc.items.splice(i,1);doc.items.splice(j,0,it);dirty=true;focusKey=(by<0?'up:':'down:')+key;render();}
 root.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||!doc&&!['retry','blank','use-template','sheet'].includes(t.dataset.act))return;
-  if(t.dataset.tab){tab=t.dataset.tab;return render();}
+  if(t.dataset.tab){tab=t.dataset.tab;render();$('rdn-tab-'+tab)?.focus();return;}
   const a=t.dataset.act,key=t.dataset.key,it=key?doc?.items[find(key)]:null;
   if(a==='retry')return void load();
   if(a==='reload')return void reload();
@@ -465,8 +465,8 @@ root.addEventListener('click',e=>{
   if(a==='blank')return void createFrom({type:'blank'});
   if(a==='use-template')return void createFrom({type:'template',id:t.dataset.id});
   if(a==='add')return openItem({agenda:'',minutes:null,pics:[],approval:'pending',briefAuto:false},doc.items.length);
-  if(a==='list-add'){doc[t.dataset.list].push({});dirty=true;return render();}
-  if(a==='list-del'){doc[t.dataset.list].splice(Number(t.dataset.i),1);dirty=true;return render();}
+  if(a==='list-add'){const name=t.dataset.list;doc[name].push({});dirty=true;render();root.querySelector('[data-list="'+name+'"][data-i="'+(doc[name].length-1)+'"]')?.focus();return;}
+  if(a==='list-del'){const name=t.dataset.list;doc[name].splice(Number(t.dataset.i),1);dirty=true;render();root.querySelector('[data-act=list-add][data-list="'+name+'"]')?.focus();return;}
   if(!it)return;
   if(a==='up')return move(key,-1);
   if(a==='down')return move(key,1);

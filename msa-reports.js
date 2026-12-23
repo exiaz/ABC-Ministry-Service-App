@@ -142,7 +142,7 @@ root.addEventListener('submit',e=>{
   e.preventDefault();
   const value=e.target.month.value;
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return;
-  month=value;if(e.target.scope)scope=e.target.scope.value;void load();
+  month=value;if(e.target.scope)scope=e.target.scope.value;void load().then(()=>{if(document.activeElement===document.body)root.querySelector('#rp-form [type=submit]')?.focus();});
 });
 root.addEventListener('toggle',e=>{const title=e.target.querySelector?.('h2')?.textContent;if(title)opened[e.target.open?'add':'delete'](title);},true);
 // Paper shows every section; the folds return afterwards.

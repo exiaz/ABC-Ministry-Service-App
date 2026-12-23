@@ -129,8 +129,10 @@ function showList(){
 const chipGroup=(group,label,list,current)=>'<div class="ptn-group"><p class="ptn-group__label" id="ptn-g-'+group+'">'+label+'</p><div class="ui-chip-row" role="group" aria-labelledby="ptn-g-'+group+'">'+list.map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+group+'" data-value="'+uiEsc(v)+'" aria-pressed="'+(v===current)+'">'+uiEsc(l)+'</button>').join('')+'</div></div>';
 function renderChips(){
   const host=$('ptn-chips');if(!host)return;
+  const held=host.contains(document.activeElement)?{...document.activeElement.dataset}:null;
   const k=kinds.filter(x=>x.status==='active').map(x=>[x.id,x.label]);
   host.innerHTML=(k.length?chipGroup('kind','Jenis',[['','Semua'],...k],filters.kind):'')+(areas.size?chipGroup('area','Area',[['','Semua'],...[...areas].sort().map(a=>[a,a])],filters.area):'')+chipGroup('status','Status',STATUS,filters.status);
+  if(held)[...host.querySelectorAll('[data-filter]')].find(n=>n.dataset.filter===held.filter&&n.dataset.value===held.value)?.focus();
   const n=['kind','area','status'].filter(g=>filters[g]).length;$('ptn-filter-n').textContent=n?' · '+n+' aktif':'';
 }
 const filtered=()=>Object.values(filters).some(Boolean);

@@ -102,6 +102,13 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Batas: satu permintaan API per lokasi (enam sekaligus). Perlu filter di server bila lokasi sudah ratusan.
 - Laporan: di bawah 360 px nilai panjang turun ke baris berikutnya, tidak lagi menjepit labelnya.
 
+### Tambahan: tombol, formulir kosong dan fokus keyboard (sesudah 0bee65f)
+- Sekitar 100 tombol di 24 halaman Superadmin ditekan satu per satu pada 376 px, lalu 20 formulir dikirim kosong. Tidak ada tombol mati.
+- Fokus keyboard hilang ke awal halaman pada lebih dari sepuluh tombol. Penyebab utama: `lockControls` (`msa-session.js`) menonaktifkan tombol yang sedang fokus tanpa mengembalikannya. Diperbaiki di sana, dan di tab susunan acara, filter Mitra/Cerita, Laporan, Rekap, serta urutan jenis mitra.
+- Susunan acara: "Tambah" di Kelompok/Barang/Evaluasi langsung menaruh kursor di baris baru.
+- Kalender: tombol Beranda memindahkan fokus ke judul dan menghapus `#kalender` dari alamat, jadi muat ulang tetap di Beranda.
+- Formulir Divisi dan Tag: nama kosong ditegur lebih dulu, tepat di bawah isiannya (sebelumnya hanya "Alasan" yang ditegur).
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -129,6 +136,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `#recovery-home` baru di `account-recovery.html`. `msa-portal-browser` mendapat asersi baru untuk panah itu dan pemilihan sekolah di dasbor.
 
 - `msa-inventory.js`: `data-act="place-open"` baru (buka lokasi tanpa melepas barang); `item-stock` kini mengosongkan pilihan lokasi dan menambah satu entri riwayat browser. API tidak berubah.
+
+- `lockControls` mengembalikan fokus ke tombol/select yang ditekan bila aksi tidak memindahkan fokus; isian teks sengaja tidak, agar keyboard HP tidak terbuka. Pesan "Nama divisi/tag wajib diisi." kini di bawah isian nama.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -166,6 +175,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Dasbor dan Lupa kata sandi (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `msa-portal-browser` auth/owner/pic, `auth-pilot-browser`, `msa-a2-4b-ui` dan `msa-worst-data-ui` lulus. HP nyata: dasbor dan halaman pemulihan (sebagai Superadmin) lulus.
 - Susunan acara (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--rundown` (dengan asersi baru untuk tabel dan baris tombol), `msa-workbook-ui` dan `msa-worst-data-ui` lulus. HP nyata (376 px): membuat susunan acara dan menambah dua butir lulus, lima tombol satu baris.
 - Stok per barang dan Laporan (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `msa-inventory-ui` (dengan langkah baru), `msa-reports-ui`, `msa-worst-data-ui` lulus. HP nyata: Lihat stok → lokasi → kembali lulus. Barang yang dilacak per unit belum dicoba di alur ini.
+- Fokus dan formulir (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--stage9a`, `--stage9b1`, `--stage9b2`, `--rundown`, `--recap`, `--a1`, `--a2-2`, `msa-reports-ui`, partners/assignments/stories/auth-pilot browser dan portal auth/owner/pic lulus. HP nyata: kalender, Beranda, dan formulir Tag kosong lulus.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

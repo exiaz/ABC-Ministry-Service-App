@@ -127,8 +127,10 @@ function ensureUiStyles(){
 // Shell controls stay usable. The returned function unlocks only what this call locked.
 export function lockControls(selector){
   const nodes=[...document.querySelectorAll(selector)].filter(n=>!n.disabled&&!n.closest('#msa-navigation,#msa-pilot-banner,#msa-org'));
+  // Disabling the pressed button drops keyboard focus; give it back unless the action moved focus. Text inputs are left out so a phone keyboard stays closed.
+  const pressed=nodes.find(n=>n===document.activeElement&&n.matches('button,select'));
   for(const n of nodes){n.disabled=true;n.dataset.locked='';}
-  return ()=>{for(const n of nodes){n.disabled=false;delete n.dataset.locked;}};
+  return ()=>{for(const n of nodes){n.disabled=false;delete n.dataset.locked;}if(pressed?.isConnected&&[document.body,null].includes(document.activeElement))pressed.focus({preventScroll:true});};
 }
 function removeShell(){
   shellCleanup?.();shellCleanup=undefined;

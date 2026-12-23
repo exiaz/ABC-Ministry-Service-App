@@ -89,6 +89,9 @@ async function move(id,dir){
     if(!response.ok){toast(failText(response,data));break;}
   }
   await load();
+  // Keep the moved row in hand; at either end only the opposite arrow is enabled.
+  const arrows=[...root.querySelectorAll('.ptn-kind')].find(n=>n.dataset.kind===id);
+  (arrows?.querySelector('[data-act='+(dir<0?'up':'down')+']:not([disabled])')??arrows?.querySelector('[data-act=up]:not([disabled]),[data-act=down]:not([disabled])'))?.focus();
 }
 root.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;

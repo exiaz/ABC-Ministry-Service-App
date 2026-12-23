@@ -118,7 +118,7 @@ async function load(){
 }
 root.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
-  if(t.hasAttribute('data-filter')){status=t.dataset.filter;render();return;}
+  if(t.hasAttribute('data-filter')){status=t.dataset.filter;render();root.querySelector('[data-filter="'+status+'"]')?.focus();return;}
   const s=stories.find(x=>x.id===t.dataset.id);
   if(t.dataset.act==='add')return storySheet({revision:0,status:'active',language:'id'});
   if(t.dataset.act==='retry')return void load();
