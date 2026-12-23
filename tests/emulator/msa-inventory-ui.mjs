@@ -53,6 +53,13 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     // Browser Back returns to the building before it leaves the page.
     await page.goBack();await milkRow.waitFor({timeout:30000});
     await page.locator('.inv-crumb [data-act=loc-open][data-id=""]').click();await page.waitForSelector('[data-act=loc-open][data-id="'+castle.id+'"]');
+    // "Lihat stok" on an item lists where it is kept; a place opens that balance, and Back returns to the list, then to the items.
+    await page.locator('#inv-tab-barang').click();const seeStock=page.locator('[data-act=item-stock][data-id="'+milk.id+'"]');await seeStock.click();
+    const place=page.locator('[data-act=place-open][data-id="'+castle.id+'"]');await place.waitFor({timeout:30000});
+    assert.match(await place.innerText(),/35\s*dus/);assert.equal(await page.evaluate(()=>document.activeElement.id),'inv-h-sebar');await noOverflow(page,'spread');
+    await place.click();await page.waitForSelector('#inv-h-batch');
+    await page.goBack();await place.waitFor({timeout:30000});await page.goBack();await seeStock.waitFor({timeout:30000});
+    await page.locator('#inv-tab-stok').click();await page.waitForSelector('[data-act=loc-open][data-id="'+castle.id+'"]');
     await page.locator('#pick-loc').selectOption(castle.id);await page.locator('#pick-item').selectOption(milk.id);
     await page.waitForSelector('#inv-h-batch');
     const batches=await page.locator('#partners-root').innerText();

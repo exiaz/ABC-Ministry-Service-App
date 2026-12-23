@@ -16,7 +16,7 @@ const TABS=[['stok','Lokasi'],['barang','Barang'],['transfer','Transfer'],['opna
 // Bagian alur kerja (3I-b): sumber API, kunci daftar dan izin baca yang dibutuhkan.
 const FLOWS={transfer:['transfers','transfers'],opname:['counts','counts'],pinjam:['loans','loans']};
 // custody: K49 view for a location custodian without organization inventory permissions.
-let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,here=null,flows={},seq=0,report=null;
+let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,here=null,spread=null,flows={},seq=0,report=null;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/inventory-'+resource;
 const dateText=value=>value?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(typeof value==='string'?new Date(value+'T00:00:00+07:00'):value):'';
 
@@ -187,6 +187,27 @@ async function loadHere(mine=seq){
   if(mine!==seq||pick.locationId!==locationId)return;
   here=response.ok&&Array.isArray(data?.items)?{locationId,items:data.items,units:unitRows,incoming:incoming??[],funding:data.fundingSources===true}:{locationId,error:failText(response,data)};
 }
+// Where one item is kept, while an item is picked without a location.
+async function loadSpread(mine=seq){
+  const i=item();
+  if(!i||pick.locationId){spread=null;return;}
+  const places=activeLocations(),id=encodeURIComponent(i.id);let next;
+  try{
+    const rows=[];
+    if(i.tracking==='individual'){
+      const units=(await all(base('units')+'?itemId='+id,'units')).filter(u=>u.status==='active');
+      rows.push(...places.map(l=>({place:l,balance:units.filter(u=>u.locationId===l.id).length})));
+    }
+    // shortcut: one request per location, six at a time; add an item filter on the server when an organization has hundreds of locations.
+    else for(let n=0;n<places.length&&mine===seq;n+=6)rows.push(...await Promise.all(places.slice(n,n+6).map(async place=>{
+      const {response,data}=await api(base('stock')+'?itemId='+id+'&locationId='+encodeURIComponent(place.id)+'&limit=1');
+      if(!response.ok)throw Error(failText(response,data));
+      return {place,balance:data.balance};
+    })));
+    next={itemId:i.id,rows:rows.filter(r=>r.balance>0)};
+  }catch(error){next={itemId:i.id,error:error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':error.name==='TimeoutError'||error instanceof TypeError?'Server tidak menjawab. Tidak ada yang berubah.':error.message};}
+  if(mine===seq&&pick.itemId===i.id&&!pick.locationId)spread=next;
+}
 // 3J-1: units at a location; null hides the section (registry switched off or not permitted), so the UI implies nothing the API refuses.
 async function loadUnits(locationId,filter='locationId'){
   try{const {response,data}=await api(base('units')+'?'+filter+'='+encodeURIComponent(locationId)+'&limit=100');return response.ok&&Array.isArray(data?.units)?data.units:null;}
@@ -247,7 +268,7 @@ function unitAction(kind,id){
   if(kind==='unit-cond')return openSheet({title:'Kondisi '+u.tag,label:'Simpan kondisi',send:step('condition',v=>({condition:v.condition})),fields:conditionField});
   if(kind==='unit-retire')return openSheet({title:'Pensiunkan '+u.tag,label:'Pensiunkan',send:step('retire',()=>({})),text:'Unit tidak dapat diubah lagi. Tag tetap tercatat dan tidak dapat dipakai unit lain.'});
 }
-const loadStock=mine=>Promise.all([loadLedger(false,mine),loadHere(mine)]);
+const loadStock=mine=>Promise.all([loadLedger(false,mine),loadHere(mine),loadSpread(mine)]);
 function inSheet(){
   const i=item(),exp=i.expiryTracked;
   openSheet({title:'Catat barang masuk',text:i.name+' di '+pathOf(locations.find(l=>l.id===pick.locationId)),label:'Catat masuk',setup:fundingSetup,
@@ -313,7 +334,7 @@ function stockPanel(){
   const activeLocations=locations.filter(l=>l.status==='active'),activeItems=items.filter(i=>i.status==='active'&&i.tracking==='quantity');
   const picker='<div class="inv-pick">'+field('Lokasi','pick-loc',select('pick-loc','locationId',[['','Pilih lokasi…'],...activeLocations.map(l=>[l.id,pathOf(l)])],pick.locationId,' data-pick="locationId"'))
     +field('Barang','pick-item',select('pick-item','itemId',[['','Pilih barang…'],...activeItems.map(i=>[i.id,i.name+' ('+i.unit+')'])],pick.itemId,' data-pick="itemId"'))+'</div>';
-  if(!pick.locationId)return picker+browseView();
+  if(!pick.locationId)return item()?crumbView()+picker+spreadView():picker+browseView();
   if(!pick.itemId)return crumbView()+picker+browseView();
   if(!ledger)return picker+'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat stok…</p></div>';
   if(ledger.error)return picker+stateHtml('Stok gagal dimuat',ledger.error,{alert:true,retry:true});
@@ -339,6 +360,14 @@ function crumbView(){
 function locationRows(rows){
   return '<ul class="ui-item-list">'+rows.map(l=>{const kids=locations.filter(c=>c.parentId===l.id&&c.status==='active').length;
     return '<li class="ui-item-row"><button type="button" class="inv-row" data-act="loc-open" data-id="'+uiEsc(l.id)+'"><span class="ui-disc ui-disc--sm ui-disc--yellow">'+uiIcon('map-pin')+'</span><span class="ui-item-row__body"><span class="ui-item-row__title">'+uiEsc(l.name)+'</span><span class="ui-item-row__meta">'+uiEsc(LEVEL[l.type]+(kids?' · '+kids+' di dalamnya':''))+'</span></span>'+uiIcon('chevron-right')+'</button></li>';}).join('')+'</ul>';
+}
+function spreadView(){
+  const i=item(),unit=i.tracking==='individual'?'unit':i.unit,ready=spread?.itemId===i.id;
+  const body=!ready?'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat stok…</p></div>'
+    :spread.error?stateHtml('Stok gagal dimuat',spread.error,{alert:true,retry:true})
+    :spread.rows.length?'<p class="ptn-text">Total '+spread.rows.reduce((n,r)=>n+r.balance,0)+' '+uiEsc(unit)+' di '+spread.rows.length+' lokasi.</p><ul class="ui-item-list">'+spread.rows.map(({place:l,balance})=>'<li class="ui-item-row"><button type="button" class="inv-row" data-act="'+(i.tracking==='individual'?'loc-open':'place-open')+'" data-id="'+uiEsc(l.id)+'"><span class="ui-item-row__body"><span class="ui-item-row__title">'+uiEsc(l.name)+'</span><span class="ui-item-row__meta">'+uiEsc(l.parentId?pathOf(l):LEVEL[l.type])+'</span></span><span class="ui-item-row__qty">'+balance+'<small>'+uiEsc(unit)+'</small></span></button></li>').join('')+'</ul>'
+    :'<p class="ptn-text">Belum ada stok di lokasi mana pun. '+(i.tracking==='individual'?'Buka lokasinya untuk mendaftarkan unit.':'Pilih lokasi di atas untuk mencatat barang masuk.')+'</p>';
+  return '<section class="ptn-section" aria-labelledby="inv-h-sebar"><h2 id="inv-h-sebar" tabindex="-1">Stok '+uiEsc(i.name)+'</h2>'+body+'</section>';
 }
 function browseView(){
   const active=locations.filter(l=>l.status==='active');
@@ -555,8 +584,8 @@ root.addEventListener('click',async e=>{
   if(t.dataset.flow)return flowAction(t.dataset.flow,t.dataset.id);
   const act=t.dataset.act,byId=list=>list.find(x=>x.id===t.dataset.id);
   if(act==='retry')return void load();
-  if(act==='loc-open'||act==='item-open'){
-    const mine=++seq;if(act==='loc-open'){pick.locationId=t.dataset.id;pick.itemId='';}else pick.itemId=t.dataset.id;
+  if(act==='loc-open'||act==='item-open'||act==='place-open'){
+    const mine=++seq;if(act==='item-open')pick.itemId=t.dataset.id;else{pick.locationId=t.dataset.id;if(act==='loc-open')pick.itemId='';}
     history.pushState({pick:{...pick}},'');
     ledger=null;here=null;render();await loadStock(mine);if(mine!==seq)return;render();
     (pick.itemId?document.getElementById('pick-item'):root.querySelector('.inv-crumb [aria-current],.inv-crumb button'))?.focus();return;}
@@ -565,7 +594,7 @@ root.addEventListener('click',async e=>{
   if(act==='loc-archive'){const l=byId(locations);if(l)return archiveLocation(l);return;}
   if(act==='item-add')return itemSheet();
   if(act==='item-archive'){const i=byId(items);if(i)return archiveItem(i);return;}
-  if(act==='item-stock'){const mine=++seq;pick.itemId=t.dataset.id;ledger=null;here=null;tab='stok';history.replaceState(null,'','#stok');render();await loadStock(mine);if(mine===seq)render();return;}
+  if(act==='item-stock'){const mine=++seq;pick={itemId:t.dataset.id,locationId:''};ledger=null;here=null;spread=null;tab='stok';history.pushState({pick:{...pick}},'','#stok');render();await loadStock(mine);if(mine!==seq)return;render();const title=document.getElementById('inv-h-sebar');title?.focus();title?.scrollIntoView({block:'start'});return;}
   if(act?.startsWith('unit-'))return unitAction(act,t.dataset.id);
   if(act==='stock-report')return loadReport();
   if(act==='stock-in')return inSheet();

@@ -96,6 +96,12 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Susunan acara di HP: lima tombol tiap butir muat satu baris mulai 360 px (sebelumnya dua baris). "Batalkan setuju" masih turun ke baris kedua.
 - Ruang kosong di bawah halaman susunan acara dan Field dihilangkan; di layar lebar bilah simpan tidak lagi menutupi kartu organisasi.
 
+### Tambahan: stok satu barang dan peran lain (sesudah 9169eaa)
+- Supervisor dan Staf (17 halaman, lima ukuran layar), Mentor (dua layar, empat ukuran), dan 30 dialog/tab dalam Superadmin (tiga ukuran): tanpa overflow, teks terpotong, atau tombol di bawah 44 px.
+- Inventaris: "Lihat stok" sebelumnya hanya membuka daftar lokasi, dan pilihan barang hilang saat lokasi diketuk. Sekarang tampil total dan jumlah barang itu di tiap lokasi; mengetuk lokasi membuka saldonya; tombol kembali balik ke daftar itu, lalu ke Barang.
+- Batas: satu permintaan API per lokasi (enam sekaligus). Perlu filter di server bila lokasi sudah ratusan.
+- Laporan: di bawah 360 px nilai panjang turun ke baris berikutnya, tidak lagi menjepit labelnya.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -121,6 +127,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `#event-back` di rincian pelayanan (HP saja); `#msa-state-filter` dan `#msa-role-filter` kini di dalam `<details id="msa-filter-details">`; isi `#core-program-form` di dalam `<details id="core-program-add">`. Test old → new: `msa-event-content-type-ui` dan `msa-event-groups-ui` kembali ke daftar dulu; `msa-a1-ui`, `msa-a2-2-ui`, `msa-stage8-ui` dan `msa-portal-browser` membuka lipatan dulu.
 - `#rc-filter` membungkus kapsul status nota; `data-filter` tetap. Tombol `data-act="back-list"` di Volunteer pindah ke kepala halaman dengan nama yang sama. Test `msa-finance-ui` dan `msa-volunteers-browser` mendapat asersi baru, tanpa asersi yang dilonggarkan.
 - `#recovery-home` baru di `account-recovery.html`. `msa-portal-browser` mendapat asersi baru untuk panah itu dan pemilihan sekolah di dasbor.
+
+- `msa-inventory.js`: `data-act="place-open"` baru (buka lokasi tanpa melepas barang); `item-stock` kini mengosongkan pilihan lokasi dan menambah satu entri riwayat browser. API tidak berubah.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -157,6 +165,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Keuangan, Volunteer, Mitra (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--finance-ui`, `--volunteers`, `msa-volunteers-browser`, `msa-stories-browser`, `msa-partners-browser`, `msa-inventory-ui` dan API stok inventaris lulus. `--inventory-ui` utuh melewati batas 280 detik, jadi bagian UI dan file stok yang terpotong dijalankan terpisah; file API sesudah stok (transfer, unit) tidak dijalankan. HP nyata (376 px, sentuhan nyata): filter nota, buka dan kembali di Volunteer, kartu dan rincian Mitra lulus tanpa overflow dan tanpa error JS.
 - Dasbor dan Lupa kata sandi (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `msa-portal-browser` auth/owner/pic, `auth-pilot-browser`, `msa-a2-4b-ui` dan `msa-worst-data-ui` lulus. HP nyata: dasbor dan halaman pemulihan (sebagai Superadmin) lulus.
 - Susunan acara (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--rundown` (dengan asersi baru untuk tabel dan baris tombol), `msa-workbook-ui` dan `msa-worst-data-ui` lulus. HP nyata (376 px): membuat susunan acara dan menambah dua butir lulus, lima tombol satu baris.
+- Stok per barang dan Laporan (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `msa-inventory-ui` (dengan langkah baru), `msa-reports-ui`, `msa-worst-data-ui` lulus. HP nyata: Lihat stok → lokasi → kembali lulus. Barang yang dilacak per unit belum dicoba di alur ini.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

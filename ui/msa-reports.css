@@ -12,6 +12,8 @@ body.msa-reports .ptn-tools.rp-tools{display:flex;flex-wrap:wrap;align-items:fle
 .msa-reports .rp-row{display:flex;justify-content:space-between;gap:var(--space-3);padding-block:var(--space-1);border-bottom:1px solid var(--line)}
 .msa-reports .rp-row dt{min-width:0;overflow-wrap:anywhere}
 .msa-reports .rp-row dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Below 360 px a long value moves under its label instead of squeezing it. */
+@media (max-width:359px){.msa-reports .rp-row{flex-wrap:wrap}.msa-reports .rp-row dd{margin-left:auto}}
 .msa-reports .rp-sub{margin:var(--space-3) 0 var(--space-1);font:var(--type-label)}
 .msa-reports .rp-period{font-weight:700}
 .msa-reports .rp-card>summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 var(--space-3);min-height:var(--control);padding-right:var(--space-6);position:relative;cursor:pointer}
