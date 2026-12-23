@@ -23,7 +23,7 @@ export function createMentorAttendance(client,onChange){
     const forbidden=e.status===403;
     state={...state,phase:e.status===409?'conflict':loading||forbidden?'load-error':'error',errorStatus:e.status,
       ...(forbidden?{data:null,students:[],pending:null}:{}),
-      message:e.status===409?'Data atau ketentuan absensi berubah. Muat ulang data server; perubahan lama tidak dikirim ulang otomatis.':forbidden?'Cakupan pelayanan tidak diizinkan. Hubungi admin.':loading?'Daftar siswa dan absensi belum dapat dimuat. Tidak menggunakan data lokal.':'Hasil penyimpanan belum dapat dipastikan. Coba lagi dengan permintaan yang sama atau muat ulang data server.'};emit();
+      message:e.status===409?'Data atau ketentuan absensi berubah. Muat ulang data server; perubahan lama tidak dikirim ulang otomatis.':forbidden?'Cakupan pelayanan tidak diizinkan. Hubungi admin.':loading?'Daftar siswa dan absensi belum dapat dimuat. Tidak menggunakan data lokal.':'Belum pasti tersimpan. Tekan Coba simpan lagi, atau muat ulang untuk melihat data di server.'};emit();
   };
   async function read(scope){
     const roster=await client.readRoster(scope),data=attendanceFrom(await client.readAttendance(scope),scope);

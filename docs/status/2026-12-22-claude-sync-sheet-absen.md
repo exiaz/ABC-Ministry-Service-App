@@ -153,6 +153,15 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Label navigasi bawah utuh pada 250 dan 320 px (dulu "Pelayanan" terpotong di keduanya).
 - Nama sepanjang batas isian (kata tanpa spasi) di mitra, jenis, cerita, nota, kas, barang, lokasi, tag dan program: 28 halaman pada 360 px tanpa overflow. Judul pelayanan panjang belum dicoba.
 
+### Tambahan: tombol Kembali dan sinyal hilang di Mentor (sesudah c8bf9c1)
+
+- Pelayanan (`msa-events.js`): Kembali (browser atau HP) dulu langsung keluar ke Beranda saat rincian pelayanan terbuka. Sekarang menutup rincian atau formulir sunting dulu; bila ada isian, "Buang isian?" tetap muncul. Rincian yang dibuka lewat tautan dari halaman lain tetap kembali ke halaman asal.
+- Mentor: bila koneksi atau sesi terputus saat ada absensi yang belum dipastikan, tanda itu hilang dari memori (aturan lama, tidak diubah). Dulu tanpa pemberitahuan; sekarang daftar yang dimuat ulang menampilkan peringatan sampai simpan berikutnya berhasil. Kirim ulang otomatis tidak dibuat karena mengubah aturan data Absensi.
+- Mentor: Keluar bertanya dulu bila ada absensi yang belum pasti tersimpan.
+- Teks, lama ke baru: "Hasil penyimpanan belum dapat dipastikan. Coba lagi dengan permintaan yang sama atau muat ulang data server." menjadi "Belum pasti tersimpan. Tekan Coba simpan lagi, atau muat ulang untuk melihat data di server." (tidak dipakai asersi test).
+- Judul pelayanan sepanjang batas isian: Beranda, Pelayanan, Rekap dan dialog tinjau pada 360 px tanpa overflow.
+- Belum: Kembali dari profil di Pengguna, buku kas, Akses dan Tinjauan identitas masih keluar ke halaman sebelumnya, karena rinciannya berada di halaman yang sama dengan daftar.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -194,6 +203,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `msa-session.js`: ekspor baru `msaStaleText`; atribut baru `form[data-guard]`. Halaman yang keluar sendiri harus mengirim event `msa-session-ended` lebih dulu agar tidak ditahan. Teks 409 "… sudah berubah. Muat ulang sebelum mencoba lagi." di empat modul di atas diganti `msaStaleText`; teks 409 lain tetap dari server.
 
 - `msa-session.js`: dialog yang memuat `form[aria-busy="true"]` tidak dapat ditutup lewat Escape, tepi atau `[data-close]`. Modul harus melepas `aria-busy` di `finally`.
+
+- `msa-events.js` memakai `history.state.msaStep`; `secure-mentor.js`: `reset(signedOut)`, `unsent()` dan `#attendance-lost` baru.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -240,6 +251,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - HP (sesudah 42edc89): Chrome bertanya saat halaman ditinggalkan dengan isian dan isian utuh bila dibatalkan; tidak bertanya sesudah simpan atau Keluar. Bentrok HP lawan PC di Mitra dan Jenis mitra: buka lagi memuat versi terbaru dan simpan berhasil. Peran dan Beranda pada lebar 250 px (diemulasikan di tab HP) tanpa overflow; label navigasi bawah di sana terpotong ("Bera…", "Pela…"). Konfirmasi Keluar belum menyebut bahwa isian yang belum disimpan akan hilang.
 - Jaringan lambat dan nama panjang (sesudah bc53b1e): check ok, npm test 483/483; --stage8, --a1, --a2-2, --a2-3, --a2-4a, --a2-4b, --finance-ui, partners (assertion baru: kunci saat menyimpan), auth-pilot (assertion baru: absensi gagal kirim, tanya, kirim ulang), assignments, stories, access dan portal auth/owner/pic lulus. Dicek di Chrome headless.
 - HP (sesudah b4c51f4): dengan jaringan ditunda 4 detik, ketuk ganda Simpan mitra menghasilkan satu mitra, tombol berbunyi "Menyimpan…", dan tombol Kembali Android tidak menutup lembar. Dialog Keluar menyebut isian yang hilang; label navigasi utuh. Mentor: absensi yang gagal terkirim tetap ada, muat ulang bertanya dulu, "Coba simpan lagi" menyimpannya, dan sesudah itu tidak bertanya lagi. Belum diubah: teks "Coba lagi dengan permintaan yang sama" di pesan gagal Mentor terlalu teknis.
+- Tombol Kembali dan sinyal hilang (sesudah c8bf9c1): check ok, npm test 483/483; --a2-2, --a2-3, --a2-4a, --stage9a, --stage9b1, msa-stage9b2-ui, auth-pilot (assertion baru: peringatan sesudah koneksi putus, Keluar), portal auth/owner/pic (assertion baru: Kembali di kalender), stories, partners dan invitations lulus. Belum dicek di HP (tidak tersambung).
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

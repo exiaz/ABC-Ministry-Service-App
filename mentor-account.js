@@ -49,7 +49,8 @@ const client=createPairingClient(api,state=>{
   if(persistentMode&&state.phase==='revoked'&&!deniedCheckPending){deniedCheckPending=true;setTimeout(checkDeniedAccount,0);}
   render();
 },{personalSession:()=>token});
-const secure=createSecureMentor({client,render,icon,personal:true,steps:()=>'',art:()=>'',closeModal,openModal:(title,body,buttons,handler)=>{$('account-modal-title').textContent=title;$('account-modal-form').innerHTML=body+'<div class="modal-actions">'+buttons+'</div>';modalHandler=handler;$('account-modal').showModal();}});
+const openModal=(title,body,buttons,handler)=>{$('account-modal-title').textContent=title;$('account-modal-form').innerHTML=body+'<div class="modal-actions">'+buttons+'</div>';modalHandler=handler;$('account-modal').showModal();};
+const secure=createSecureMentor({client,render,icon,personal:true,steps:()=>'',art:()=>'',closeModal,openModal});
 const feedback=(text,tone)=>{const el=$('account-feedback');el.textContent=text;if(text&&tone)el.setAttribute('data-tone',tone);else el.removeAttribute?.('data-tone');};
 function reset(text,tone='error'){infoTone=tone==='info';generation++;clearTimeout(renewTimer);clearTimeout(expirationTimer);token='';profile=null;accessExpiresAt=0;sessionExpiresAt=0;wasActive=false;secure.reset();client.resetAccount();message=text;render();}
 function unavailable(text){checking=true;checkMessage=text;reset('');$('account-session-retry').hidden=false;}
@@ -170,7 +171,11 @@ $('account-login-form').onsubmit=e=>{e.preventDefault();void action(async()=>{
   try{const p=persistentMode?await sessionRequest('login',{username,password,persistent:$('account-remember').checked}):await request('login',{username,password});if(current!==generation)return;if(persistentMode)await acceptSession(p,current);else{if(!validProfile(p)||!/^[-\w]{43}$/.test(p.token??''))throw Error('Respons akun belum dapat diperiksa.');profile=p;token=p.token;message='';render();await client.restore();}}
   finally{submit.disabled=false;submit.textContent='Masuk';$('account-login-form').removeAttribute('aria-busy');}
 });};
-$('account-logout').onclick=()=>void action(async()=>{if(persistentMode)await logoutSession();else{await request('logout',{});reset('Anda telah keluar. Izin perangkat tetap memerlukan login akun yang sah.','info');}});
+const logout=()=>action(async()=>{if(persistentMode){secure.reset(true);await logoutSession();}else{await request('logout',{});secure.reset(true);reset('Anda telah keluar. Izin perangkat tetap memerlukan login akun yang sah.','info');}});
+$('account-logout').onclick=()=>{
+  if(!secure.unsent())return void logout();
+  openModal('Keluar sekarang?','<p class="modal-copy">Ada absensi yang belum pasti tersimpan. Bila Anda keluar, absensi itu tidak dikirim ulang.</p>','<button class="btn" type="button" data-action="close-modal">Batal</button><button class="btn primary" type="submit">Keluar</button>',()=>{closeModal();void logout();});
+};
 $('account-session-retry').onclick=()=>void action(logoutPending?logoutSession:restoreSession);
 $('account-manage-devices').onclick=()=>{devicesOpen=!devicesOpen;render();if(devicesOpen)void devicesUI.load().then(()=>$('account-device-management').scrollIntoView({block:'start'}));};
 // The Mentor confirms a device in order to record attendance, so continue there.

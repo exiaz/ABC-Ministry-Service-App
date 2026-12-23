@@ -58,8 +58,12 @@ test('Interactive pilot real lifecycle, onboarding, review/link, username login,
     // A mark that could not be sent stays available for a retry, and leaving the page asks first.
     const leaveAsks=()=>page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;});
     const drop=r=>['PUT','POST'].includes(r.request().method())&&/attendance/i.test(r.request().url())?r.abort():r.fallback();await page.route('**/api/**',drop);assert.equal(await leaveAsks(),false);
-    await page.locator('[data-action=roster-pick][data-id=fictional-1]').click();await page.locator('[data-action=roster-mark][data-id=present]').click();await page.waitForSelector('#attendance-status[data-state=error]');assert.equal(await leaveAsks(),true);
-    await page.unroute('**/api/**',drop);await page.locator('[data-action=attendance-retry]').click();await page.waitForSelector('#attendance-status[data-state=saved]');assert.equal(await leaveAsks(),false);
+    const markPresent=async()=>{await page.locator('[data-action=roster-pick][data-id=fictional-1]').click();await page.locator('[data-action=roster-mark][data-id=present]').click();await page.waitForSelector('#attendance-status[data-state=error]');};
+    await markPresent();assert.equal(await leaveAsks(),true);assert.equal(await page.locator('#attendance-lost').count(),0);
+    // A lost connection drops the unsent mark; the reloaded list says so until the next confirmed save.
+    await page.evaluate(()=>window.dispatchEvent(new Event('offline')));await page.waitForSelector('#secure-roster-rows',{state:'detached'});await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForSelector('#attendance-lost');
+    await markPresent();await page.locator('#account-logout').evaluate(n=>n.click());await page.locator('#account-modal[open]').filter({hasText:'belum pasti tersimpan'}).waitFor();await page.locator('#account-modal [data-action=close-modal]').click();
+    await page.unroute('**/api/**',drop);await page.locator('[data-action=attendance-retry]').click();await page.waitForSelector('#attendance-status[data-state=saved]');assert.equal(await leaveAsks(),false);assert.equal(await page.locator('#attendance-lost').count(),0);
     // Backup Stage 6 untuk perangkat yang terasosiasi pribadi ini.
     const deviceId=(await f.context.root.collection('msaDeviceAssociations').get()).docs[0].id;
     const backupResult=await adminApi('/api/admin/backup-assignments',{deviceId,grants:[{schoolId:'s1',groupId:'g2',serviceSessionId:'fictional-a23-current'}],reason:'Backup fiktif pada pilot interaktif',idempotencyKey:randomUUID()});assert.equal(backupResult.status,201);

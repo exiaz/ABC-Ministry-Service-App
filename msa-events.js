@@ -343,7 +343,7 @@ document.addEventListener('keydown',e=>{
   if(!$('calendar-filters').contains(document.activeElement)||(e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){e.preventDefault();(e.shiftKey?last:first).focus();}
 });
 $('calendar-week').onclick=e=>{const b=e.target.closest('[data-week-date]'),day=b&&$('calendar-list').querySelector('[data-day="'+b.dataset.weekDate+'"] h3');if(day){day.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});day.focus({preventScroll:true});}};
-$('calendar-list').onclick=e=>{if(e.target.closest('[data-calendar-reset]')){e.preventDefault();$('calendar-filters').reset();queueMicrotask(()=>void action(calendarList));return;}if(e.target.closest('#calendar-retry')){void action(calendarList);return;}const b=e.target.closest('[data-calendar-event]');if(b)void action(()=>calendarDetail(b.dataset.calendarOrg,b.dataset.calendarEvent,b));};
+$('calendar-list').onclick=e=>{if(e.target.closest('[data-calendar-reset]')){e.preventDefault();$('calendar-filters').reset();queueMicrotask(()=>void action(calendarList));return;}if(e.target.closest('#calendar-retry')){void action(calendarList);return;}const b=e.target.closest('[data-calendar-event]');if(b)void action(async()=>{await calendarDetail(b.dataset.calendarOrg,b.dataset.calendarEvent,b);backStep();});};
 $('calendar-dismiss').onclick=()=>{if(!busy&&!calendarPending?.sent){calendarPending=undefined;$('calendar-confirm').close();$('calendar-detail').focus();}};
 $('calendar-confirm').addEventListener('cancel',e=>{if(busy||calendarPending?.sent)e.preventDefault();else calendarPending=undefined;});
 $('calendar-confirm-form').onsubmit=e=>{e.preventDefault();void action(async()=>{
@@ -371,7 +371,7 @@ $('event-cancel').onclick=async()=>{if(!busy){
   closeForm();$('event-new').focus();
   if(!$('event-list').hasChildNodes())void action(list);
 }};
-$('event-filters').onsubmit=e=>{e.preventDefault();void action(async()=>{await list();if(!calendarWide.matches){$('event-filter-details').open=false;$('event-filter-details').querySelector('summary').focus();}});};$('event-list').onclick=e=>{const button=e.target.closest('[data-event]');if(button)void action(()=>detail(button.dataset.event));};
+$('event-filters').onsubmit=e=>{e.preventDefault();void action(async()=>{await list();if(!calendarWide.matches){$('event-filter-details').open=false;$('event-filter-details').querySelector('summary').focus();}});};$('event-list').onclick=e=>{const button=e.target.closest('[data-event]');if(button)void action(async()=>{await detail(button.dataset.event);backStep();});};
 $('event-reload').onclick=()=>{if(editing)void action(()=>detail(editing.id,'reload'));};
 $('event-form').onsubmit=e=>{e.preventDefault();if(!validateEventForm())return;void action(async()=>{
   if(schedulingAvailable&&!editing){await previewSeries();return;}
@@ -407,7 +407,20 @@ async function showDashboard(early){
 // This button hides itself with the dashboard open; the title takes focus, and a reload stays on the dashboard.
 $('dashboard-show').onclick=()=>void action(async()=>{if(location.hash==='#kalender')history.replaceState(null,'',location.pathname+location.search);await showDashboard();focusAfter='dashboard-title';});$('dashboard-retry').onclick=()=>void action(()=>showDashboard());
 $('dashboard-new').onclick=()=>void action(async()=>{clearDashboard();clearCalendar();$('calendar-workspace').hidden=true;const first=organizations.find(o=>o.permissions.includes('events:create'));if(!first)return;$('event-org').value=first.id;await openOrganization({creating:true});note('Pastikan organisasi penyelenggara sesuai sebelum menyimpan.');});
-$('dashboard-content').onclick=e=>{const b=e.target.closest('[data-dashboard-event]');if(b)void action(async()=>{clearDashboard();$('calendar-workspace').hidden=false;await calendarDetail(b.dataset.dashboardOrg,b.dataset.dashboardEvent);});};
+$('dashboard-content').onclick=e=>{const b=e.target.closest('[data-dashboard-event]');if(b)void action(async()=>{clearDashboard();$('calendar-workspace').hidden=false;await calendarDetail(b.dataset.dashboardOrg,b.dataset.dashboardEvent);backStep();});};
+
+// A service opened from a list has no address of its own. One history step lets Back (browser or phone) press the page's own
+// back or cancel button, unsaved-input question included, instead of leaving the module.
+let stepUrl=history.state?.msaStep?location.href:'';
+const backControl=()=>['event-cancel','event-back','calendar-back'].map($).find(b=>b?.getClientRects().length);
+function backStep(){if(history.state?.msaStep)return;history.pushState({msaStep:true},'');stepUrl=location.href;}
+window.addEventListener('popstate',e=>{
+  if(!stepUrl||e.state?.msaStep||location.href!==stepUrl)return;
+  stepUrl='';const control=backControl();
+  // The detail was already closed on the page itself: this step is spent, so go on to where the user wants to go.
+  if(!control)return void history.back();
+  control.click();if(backControl())backStep();
+});
 
 async function portalDestination(){
   destinationPending=false;

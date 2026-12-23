@@ -21,20 +21,22 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
   let contexts=[],phase='loading-context',schoolId='',selectedDate='',month='',calendarOpen=false,selected=null,students=[],query='',tab='all',error='',epoch=0;
   // R4 (personal page only): students picked for one batch save. In memory only; cleared on every roster load.
   const picked=new Set();
+  // A reset (lost connection or session) dropped marks the server had not confirmed: say so until the next confirmed save.
+  let lost=false;
   const notify=()=>render();
   // Marks that the server has not confirmed live only in this page; closing or reloading it would drop them.
   if(typeof window!=='undefined')window.addEventListener('beforeunload',e=>{if(attendance.state.pending)e.preventDefault();});
   const attendance=createMentorAttendance(client,()=>{
     const s=attendance.state;
     if(!selected||!s.scope||scopeKey(selected)!==scopeKey(s.scope))return;
-    students=s.students;error=s.message;
+    students=s.students;error=s.message;if(s.phase==='saved')lost=false;
     phase=s.phase==='loading'?'loading-roster':s.phase==='load-error'?'roster-error':'ready';
     if(s.errorStatus===403){contexts=[];selected=null;schoolId='';phase='context-error';}
     notify();
   });
   const schoolRows=()=>[...new Map(contexts.map(c=>[c.schoolId,c])).values()];
   const dates=()=>[...new Set(contexts.filter(c=>c.schoolId===schoolId).map(c=>c.serviceDate))].sort();
-  const reset=()=>{epoch++;picked.clear();attendance.reset();contexts=[];students=[];selected=null;schoolId='';query='';tab='all';phase='loading-context';closeModal?.();};
+  const reset=(signedOut=false)=>{lost=!signedOut&&(lost||!!attendance.state.pending);epoch++;picked.clear();attendance.reset();contexts=[];students=[];selected=null;schoolId='';query='';tab='all';phase='loading-context';closeModal?.();};
   async function loadRoster(scope){
     epoch++;selected=scope;students=[];query='';tab='all';picked.clear();await attendance.load(scope);
   }
@@ -67,6 +69,7 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
     }else if(selected){
       const s=attendance.state,done=s.data?.state==='completed',editable=['ready','saved'].includes(s.phase),counts=Object.fromEntries(Object.keys(statuses).map(k=>[k,students.filter(r=>r.status===k).length]));
       html=`${client.state.assignment?'<p class="calendar-hint">Penugasan dipilih oleh server dari kode aktivasi.</p>':`<button class="back-btn" data-action="back-groups">${icon('back')} Pilih kelompok lain</button>`}<div class="heading${personal?' mentor-attend-head':''}">${personal?`<a class="ui-btn ui-btn--icon mentor-back" href="#account-profile" aria-label="Kembali ke Beranda">${icon('back')}</a>`:''}<div><h1>Catat kehadiran</h1><p>${personal?`<strong>${esc(selected.groupName)}</strong> · ${esc(selected.schoolName)}<br>${selected.accessKind==='backup'?esc(selected.mentorName)+' · ':''}${longDate(selected.serviceDate)}`:`${esc(selected.schoolName)} · ${esc(selected.groupName)}<br>${esc(selected.mentorName)} · ${longDate(selected.serviceDate)}`}</p></div><span class="badge ${done?'present':'excused'}">${done?'Selesai':'Draf'}</span></div>${steps(4)}${phase==='loading-roster'?message('Memuat daftar siswa dan absensi…'):phase==='roster-error'?message(error,true):`
+      ${lost?'<div id="attendance-lost" class="info-box warning-box" role="status">Koneksi atau sesi terputus sebelum absensi terakhir dipastikan. Periksa daftar ini, lalu tandai lagi siswa yang belum tercatat.</div>':''}
       <div id="attendance-status" data-state="${s.phase}" data-done="${done}" class="info-box ${['error','conflict'].includes(s.phase)?'warning-box':''}" role="${['error','conflict'].includes(s.phase)?'alert':'status'}" aria-live="polite">${esc(s.message)}${s.phase==='error'&&s.pending?'<button class="btn small" data-action="attendance-retry">Coba simpan lagi</button>':''}${s.phase!=='saving'?`<button class="btn small" data-action="attendance-reload">${personal&&!['error','conflict'].includes(s.phase)?'Muat ulang':'Muat ulang data server'}</button>`:''}</div>
       ${done&&editable?`<div class="success-panel" role="status"><div class="success-mark">${icon('check')}</div><div><h2>Absensi selesai. Terima kasih, Kak!</h2><p>Hasil dimuat dari server. Koreksi akan membuka draf baru.</p></div><button class="btn small" data-action="secure-correct">${icon('edit')} Koreksi absensi</button>${personal?'<a class="ui-btn ui-btn--primary" href="#account-profile">Kembali ke Beranda</a>':''}</div>`:''}
       ${personal?personalRoster(s,done,editable,counts):`<div class="roster-layout"><section class="panel"><div class="panel-head"><div><h2>Daftar siswa · ${students.length}</h2><p>${done?'Hasil absensi dari server':'Ketuk Hadir. Gunakan ⋯ untuk mengubah status.'}</p></div>${icon('users')}</div>${students.length?`<div class="roster-toolbar"><div class="search">${icon('search')}<input id="secure-student-search" aria-label="Cari siswa" placeholder="Cari nama siswa…" value="${esc(query)}" autocomplete="off"></div></div><div class="roster-label"><span>NAMA SISWA</span><span>KEHADIRAN</span></div><div id="secure-roster-rows">${rowsView()}</div>`:message('Belum ada siswa pada kelompok dan pelayanan ini.')}</section><aside class="roster-aside"><div class="panel summary-card"><h3>Ringkasan absensi</h3><p>${students.length-counts.unmarked} dari ${students.length} siswa dicatat</p><div class="summary-stats">${Object.entries(statuses).map(([key,label])=>`<div class="summary-stat"><span><i class="status-dot ${key}"></i>${label}</span><strong>${counts[key]}</strong></div>`).join('')}</div>${!done?`<button class="btn primary" data-action="secure-review" ${editable&&students.length?'':'disabled'}>Tinjau & selesaikan ${icon('arrow')}</button>`:''}<p class="summary-note">Belum Diabsen tetap terpisah dari Tidak Hadir. Setiap perubahan harus dikonfirmasi server.</p>${selected.serviceDate>jakartaToday()?'<p class="calendar-hint">Absensi dapat diselesaikan mulai tanggal pelayanan (WIB).</p>':''}</div></aside></div>`}`}`;
@@ -180,5 +183,5 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
   const backupGroups=()=>contexts.filter(c=>c.accessKind==='backup').map(({groupName,mentorName,schoolName,serviceDate})=>({groupName,mentorName,schoolName,serviceDate}));
   // Read-only, for the home card of group g: can select-group open it, is another group selected, is switching blocked by a save/conflict.
   const selection=g=>({other:!!selected&&scopeKey(selected)!==scopeKey(g),canOpen:!contexts.length||(g.schoolId===schoolId&&g.serviceDate===selectedDate&&contexts.some(c=>scopeKey(c)===scopeKey(g))),locked:attendance.state.phase==='saving'||!!attendance.state.pending||attendance.state.phase==='conflict'});
-  return {view,action,input,refresh,reset,backupGroups,selection};
+  return {view,action,input,refresh,reset,backupGroups,selection,unsent:()=>!!attendance.state.pending};
 }
