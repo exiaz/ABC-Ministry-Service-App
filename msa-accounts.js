@@ -25,7 +25,7 @@ const client=createAdminClient(state=>{
 accountPanel=createAccountPanel(client,()=>render(client.state));render(client.state);
 root.addEventListener('submit',e=>{if(e.target.id==='account-form'){e.preventDefault();void accountPanel.submit(e.target);}});
 root.addEventListener('click',e=>{
-  if(e.target.closest('[data-admin="verify"]')){void client.verify();return;}
+  if(e.target.closest('[data-admin="verify"]')){void client.verify().then(()=>root.focus({preventScroll:true}));return;}
   const act=e.target.closest('[data-account]');
   if(act&&client.state.phase==='active'&&client.state.role==='superadmin')void accountPanel.click(act);
 });

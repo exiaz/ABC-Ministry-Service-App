@@ -60,7 +60,7 @@ root.addEventListener('submit',e=>{
 root.addEventListener('click',e=>{
   const copy=e.target.closest('[data-copy]');
   if(copy){navigator.clipboard.writeText(copy.previousElementSibling.querySelector('output').textContent).then(()=>{note.textContent='Kode disalin. Bagikan secara privat.';},()=>{note.textContent='Kode belum dapat disalin. Pilih kode lalu salin manual.';});return;}
-  if(e.target.closest('[data-admin="verify"]')){void client.verify();return;}
+  if(e.target.closest('[data-admin="verify"]')){void client.verify().then(()=>root.focus({preventScroll:true}));return;}
   if(client.state.phase!=='active')return;
   const backup=e.target.closest('[data-backup]');if(backup){void backupPanel.click(backup);return;}
   const cal=e.target.closest('[data-calendar]')?.dataset.calendar;

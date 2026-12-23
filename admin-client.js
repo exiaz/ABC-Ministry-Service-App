@@ -63,7 +63,8 @@ export function createAdminClient(onChange,{request=msaFetch}={}){
     async resumePortal(pending){
       const g=++generation;token='portal-session';
       try{const identity=await session(token,g,pending);if(g===generation&&identity)publish({phase:'active',message:'Identitas dan izin admin diverifikasi server.',...identity});}
-      catch{denied();}
+      // Only 401/403 ends the session (see session()). A slow or unreachable server stays closed but can be checked again.
+      catch{if(g===generation)publish({phase:'error',canVerify:true,message:'Izin belum dapat diperiksa. Halaman ini tertutup sampai server menjawab.'});}
     },
     async login(email,password,{username=false}={}){
       if(['loading','checking','signing-out'].includes(state.phase)||token||logoutToken)return;

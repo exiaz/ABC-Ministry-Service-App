@@ -21,6 +21,17 @@ test('Invalid credentials, unauthorized UID, expired/revoked session and API fai
   for(const status of [401,403]){const f=fixture();await f.client.login('fictional@example.invalid','fictional-password');f.setHandler(async()=>response(status));await f.client.verify();assert.equal(f.client.state.phase,'expired');assert.equal(f.client.state.uid,undefined);}
   const f=fixture();await f.client.login('fictional@example.invalid','fictional-password');f.setHandler(async()=>{throw Error('API gagal');});await f.client.verify();assert.equal(f.client.state.phase,'error');assert.equal(f.client.state.uid,undefined);
 });
+test('A portal page opened on a slow server stays closed but can be checked again; only 401/403 ends its session',async()=>{
+  const slow=async()=>{throw new DOMException('timeout','TimeoutError');};
+  for(const failure of [slow,async()=>response(503)]){
+    const f=fixture();f.setHandler(failure);await f.client.resumePortal();
+    assert.equal(f.client.state.phase,'error');assert.equal(f.client.state.canVerify,true);assert.equal(f.client.state.uid,undefined);
+    const length=f.calls.length;await assert.rejects(async()=>f.client.readDevices());assert.equal(f.calls.length,length);
+    f.setHandler(async()=>response(200,f.identity));await f.client.verify();assert.equal(f.client.state.phase,'active');
+  }
+  for(const status of [401,403]){const f=fixture();f.setHandler(async()=>response(status));await f.client.resumePortal();assert.equal(f.client.state.phase,'expired');assert.equal(f.client.state.canVerify,undefined);const length=f.calls.length;await f.client.verify();assert.equal(f.calls.length,length);}
+  const g=fixture();g.setHandler(slow);await g.client.resumePortal();g.setHandler(async()=>response(403));await g.client.verify();assert.equal(g.client.state.phase,'expired');
+});
 test('Login distinguishes credentials from setup/network failures without exposing raw backend errors',async()=>{
   for(const status of [401,403,503,500,429]){
     const f=fixture();f.setHandler(async()=>response(status,{error:'UPSTREAM_PRIVATE'}));await f.client.login('fictional@example.invalid','fictional-password');
