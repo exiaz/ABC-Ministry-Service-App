@@ -109,6 +109,11 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Kalender: tombol Beranda memindahkan fokus ke judul dan menghapus `#kalender` dari alamat, jadi muat ulang tetap di Beranda.
 - Formulir Divisi dan Tag: nama kosong ditegur lebih dulu, tepat di bawah isiannya (sebelumnya hanya "Alasan" yang ditegur).
 
+### Tambahan: aplikasi Mentor dan struktur halaman (sesudah 8bfb74b)
+- Mentor: pindah layar (Beranda, Absensi, Perangkat) dulu menghilangkan fokus keyboard; sekarang fokus pindah ke layar baru, dan Beranda/Perangkat selalu terbuka dari atas. "Muat ulang" di Absensi mengembalikan fokus setelah data dimuat.
+- "Lihat stok" untuk barang per unit dicoba di Mode Uji: jumlah unit per lokasi, buka lokasi, dan kembali lulus.
+- Struktur untuk pembaca layar diperiksa dengan skrip pada 32 tampilan portal dan 4 tampilan Mentor (nama kontrol, urutan judul, ID ganda, rujukan ARIA): satu perbaikan, nama tombol "Pekan ini" kini memuat teks yang terlihat. Pembaca layar sungguhan belum dicoba.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -138,6 +143,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `msa-inventory.js`: `data-act="place-open"` baru (buka lokasi tanpa melepas barang); `item-stock` kini mengosongkan pilihan lokasi dan menambah satu entri riwayat browser. API tidak berubah.
 
 - `lockControls` mengembalikan fokus ke tombol/select yang ditekan bila aksi tidak memindahkan fokus; isian teks sengaja tidak, agar keyboard HP tidak terbuka. Pesan "Nama divisi/tag wajib diisi." kini di bawah isian nama.
+
+- `mentor-account.html`: `#account-profile`, `#account-device`, `#account-attendance` mendapat `tabindex="-1"` dan `aria-label`; `#account-attendance` juga `role="region"`. ID dan hash tidak berubah. `aria-label` `#calendar-today`: "7 hari mulai hari ini" → "Pekan ini, 7 hari mulai hari ini".
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -176,6 +183,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Susunan acara (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--rundown` (dengan asersi baru untuk tabel dan baris tombol), `msa-workbook-ui` dan `msa-worst-data-ui` lulus. HP nyata (376 px): membuat susunan acara dan menambah dua butir lulus, lima tombol satu baris.
 - Stok per barang dan Laporan (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `msa-inventory-ui` (dengan langkah baru), `msa-reports-ui`, `msa-worst-data-ui` lulus. HP nyata: Lihat stok → lokasi → kembali lulus. Barang yang dilacak per unit belum dicoba di alur ini.
 - Fokus dan formulir (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--stage9a`, `--stage9b1`, `--stage9b2`, `--rundown`, `--recap`, `--a1`, `--a2-2`, `msa-reports-ui`, partners/assignments/stories/auth-pilot browser dan portal auth/owner/pic lulus. HP nyata: kalender, Beranda, dan formulir Tag kosong lulus.
+- Mentor (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--a2-3` (dengan asersi fokus baru), `--a2-4a`, `--a2-4b`, `--stage9b1`, `msa-session1a-ui` dan auth-pilot browser lulus. HP nyata: Beranda → Absensi → Muat ulang → Beranda lulus.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

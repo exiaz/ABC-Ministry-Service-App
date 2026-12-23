@@ -33,7 +33,14 @@ $('account-navigation').addEventListener('click',e=>{const link=e.target.closest
 function applyScreen(){const hash=location.hash;document.body.dataset.screen=hash==='#account-device'?'device':hash==='#account-attendance'&&!$('account-attendance').hidden?'attendance':'home';}
 window.addEventListener('hashchange',()=>{if($('account-modal').open)closeModal();markNavigation();if(devicesOpen&&location.hash!=='#account-device'){devicesOpen=false;render();}else applyScreen();
   // The target was hidden when the browser tried to jump to it, so the page would keep the old scroll position.
-  if(document.body.dataset.screen==='attendance')$('account-attendance').scrollIntoView({block:'start'});});
+  const screen=document.body.dataset.screen,target=$(screen==='attendance'?'account-attendance':screen==='device'?'account-device':'account-profile');
+  if(screen==='attendance')target.scrollIntoView({block:'start'});else window.scrollTo(0,0);
+  // The tapped link is gone or hidden now: continue from the new screen, not from the top of the document.
+  if(token)target.focus({preventScroll:true});});
+// The attendance view is redrawn as a whole. Remember the focused control there, so a redraw (also one with a loading step in between) can give focus back. Text inputs are left out: a phone keyboard must not open by itself.
+let heldFocus='';
+document.addEventListener('focusin',({target})=>{if(target.closest('dialog'))return;const {action,id}=target.dataset;
+  heldFocus=action&&target.matches('button,select,a')&&$('account-attendance').contains(target)?'[data-action="'+CSS.escape(action)+'"]'+(id===undefined?':not([data-id])':'[data-id="'+CSS.escape(id)+'"]'):'';});
 const icon=name=>{const paths={check:'m5 12 4 4L19 6',back:'m14 6-6 6 6 6M8 12h13',arrow:'m10 6 6 6-6 6M3 12h13',more:'M5 12h1m5 0h1m5 0h1',search:'m16 16 5 5M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14',edit:'m4 16 12-12 4 4-12 12H4z',calendar:'M4 5h16v15H4zM4 10h16M8 2v6m8-6v6',users:'M6 21v-4h12v4M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0',pin:'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',phone:'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2',off:'m2 2 20 20M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5-2.7M12 20h.01',wait:'M12 6v6l4 2M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0'};return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]??paths.arrow}"/></svg>`;};
 const client=createPairingClient(api,state=>{
   if(!token)return;
@@ -117,7 +124,7 @@ function renderHome(state,offline){
   $('account-backup').hidden=!backups.length;
   $('account-backup').innerHTML=backups.map(g=>groupCard(g,{backup:true,cta:'<p class="ui-service-card__meta">Pilih di bagian Absensi.</p>'})).join('');
 }
-function render(){paint();applyScreen();}
+function render(){paint();applyScreen();if(heldFocus&&document.activeElement===document.body)$('account-attendance').querySelector(heldFocus)?.focus({preventScroll:true});}
 function paint(){
   if(!token)devicesOpen=false;
   $('account-device-management').hidden=!token||!profile?.deviceManagement||!devicesOpen;

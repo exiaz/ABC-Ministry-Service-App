@@ -168,6 +168,8 @@
 .mentor-account .btn.danger:not(.ui-btn){background:var(--primary);color:var(--on-primary)}
 .mentor-account .ui-mentor .panel{margin:var(--space-4) 0}
 
+/* Screens take focus from script only; the ring belongs to controls. */
+.mentor-account :is(#account-profile,#account-device,#account-attendance):focus{outline:none}
 /* P2b: satu layar per hash (body[data-screen] diatur render di mentor-account.js; tanpa atribut = Beranda). */
 body[data-screen=home] :is(#account-attendance,#account-manage-devices,#account-device-management,#account-device:has(.account-verified)),
 body[data-screen=device] :is(#account-profile,#account-attendance),
