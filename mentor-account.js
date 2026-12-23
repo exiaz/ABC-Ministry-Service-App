@@ -124,13 +124,14 @@ function renderHome(state,offline){
   $('account-backup').hidden=!backups.length;
   $('account-backup').innerHTML=backups.map(g=>groupCard(g,{backup:true,cta:'<p class="ui-service-card__meta">Pilih di bagian Absensi.</p>'})).join('');
 }
-let lastAttendanceState='';
+let lastAttendanceState='',lastDone='';
 function render(){
   paint();applyScreen();
-  // A failed save is reported at the top; in a long class the Mentor is further down and would miss it.
-  const status=document.getElementById('attendance-status'),state=status?.dataset.state??'';
-  if(state!==lastAttendanceState&&['error','conflict'].includes(state)&&document.body.dataset.screen==='attendance')status.scrollIntoView({block:'center'});
-  lastAttendanceState=state;
+  // A failed save, a finished attendance and a reopened draft are reported at the top; in a long class the Mentor is further down and would miss it.
+  const status=document.getElementById('attendance-status'),state=status?.dataset.state??'',done=status?.dataset.done??'';
+  const failed=state!==lastAttendanceState&&['error','conflict'].includes(state),switched=lastAttendanceState==='saving'&&state==='saved'&&done!==lastDone;
+  if((failed||switched)&&document.body.dataset.screen==='attendance')(document.querySelector('#account-attendance .success-panel')??status).scrollIntoView({block:'center'});
+  lastAttendanceState=state;lastDone=done;
   if(!heldFocus||document.activeElement!==document.body)return;
   // Once saving or loading is over, a control that no longer exists (such as the status buttons) hands focus to the screen itself.
   const settled=['ready','saved','error','conflict'].includes(state);

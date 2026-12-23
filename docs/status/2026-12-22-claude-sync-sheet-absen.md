@@ -122,6 +122,15 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `mentor-account.js`: absensi yang gagal tersimpan menggulir ke pesannya, dan fokus keyboard kembali ke layar Absensi sesudah status disimpan.
 - Sesudah "Coba lagi" berhasil, fokus keyboard pindah ke isi yang dimuat (judul di Beranda, Organisasi dan Laporan; akun pertama di Pengguna). Dicek di Chrome komputer dan HP nyata. Sesudahnya `npm.cmd test` 481/481, `--a1`, `--stage8`, `msa-reports-ui` dan portal auth/owner/pic lulus.
 
+### Tambahan: menyelesaikan absensi dan pesan di dalam dialog (sesudah 954aed8)
+
+- **Bug absensi:** "Ya, selesaikan absensi" tidak melakukan apa pun bila masih ada siswa Belum Diabsen, tanpa pesan. Sebabnya penjaga lama di `mentor-attendance.js` yang tertinggal dari sebelum ATT-2; server dan teks dialog sudah mencatat mereka Tidak Hadir. Penjaga itu dihapus. Backend tidak diubah.
+- `secure-mentor.js`: bila belum ada satu siswa pun ditandai, dialog menjelaskan langkahnya dan tombol selesai mati (server memang menolak).
+- Sesudah koreksi, status mengingatkan bahwa absensi harus diselesaikan lagi. Sesudah selesai atau koreksi, layar bergulir ke hasilnya.
+- Organisasi, Tinjauan identitas, Tinjauan pemulihan akun: pesan gagal simpan kini di dalam dialog konfirmasi; dulu tertutup dialog.
+- `msa-events.js`: "Koneksi terputus" hilang begitu pengajuan ulang berhasil. Jumlah tanggal pindah ke judul dialog, tidak lagi berbingkai seperti galat.
+- **Belum dibetulkan (alur sesi, perlu izin):** `admin-client.js` `resumePortal()` menganggap setiap kegagalan, termasuk server yang lebih lambat dari 8 detik, sebagai "Sesi berakhir atau izin dicabut", tanpa tombol ulang. Terbukti dengan jeda 9 detik di Perangkat. Ini kemungkinan sebab portal auth pernah gagal saat beban tinggi.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -155,6 +164,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `mentor-account.html`: `#account-profile`, `#account-device`, `#account-attendance` mendapat `tabindex="-1"` dan `aria-label`; `#account-attendance` juga `role="region"`. ID dan hash tidak berubah. `aria-label` `#calendar-today`: "7 hari mulai hari ini" → "Pekan ini, 7 hari mulai hari ini".
 
 - Tombol baru: `#portal-schedule-retry` (Beranda), `#core-retry` (Organisasi), `[data-retry]` (Pengguna), `[data-act=retry]` (Laporan). Teks gagal Beranda: "Gunakan Periksa ulang izin untuk mencoba kembali." → tombol "Coba lagi"; `tests/msa-portal-browser.mjs` ikut diubah. `#portal-refresh` tetap ada di menu Akun.
+
+- `mentor-attendance.js`: `mutate('finalize')` kini mengirim permintaan walau ada siswa `unmarked` (dulu diabaikan); `state` `not-started` tetap diabaikan. `#attendance-status` mendapat `data-done`. ID baru: `#core-confirm-feedback`, `#confirmation-feedback`, `#recovery-confirm-feedback`. Teks lama `#recurrence-feedback` "N tanggal. Periksa semuanya sebelum mengonfirmasi." → judul "Tinjau N tanggal pelayanan".
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -194,7 +205,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Stok per barang dan Laporan (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `msa-inventory-ui` (dengan langkah baru), `msa-reports-ui`, `msa-worst-data-ui` lulus. HP nyata: Lihat stok → lokasi → kembali lulus. Barang yang dilacak per unit belum dicoba di alur ini.
 - Fokus dan formulir (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--stage9a`, `--stage9b1`, `--stage9b2`, `--rundown`, `--recap`, `--a1`, `--a2-2`, `msa-reports-ui`, partners/assignments/stories/auth-pilot browser dan portal auth/owner/pic lulus. HP nyata: kalender, Beranda, dan formulir Tag kosong lulus.
 - Mentor (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--a2-3` (dengan asersi fokus baru), `--a2-4a`, `--a2-4b`, `--stage9b1`, `msa-session1a-ui` dan auth-pilot browser lulus. HP nyata: Beranda → Absensi → Muat ulang → Beranda lulus.
-- Server gagal dan koneksi putus (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--a2-3` (dengan asersi baru untuk simpan yang putus), `--a2-4a`, `--a1`, `--a2-2`, `--finance-ui`, `msa-reports-ui`, partners/assignments browser dan portal auth/owner/pic lulus. Portal auth sekali gagal saat berjalan bersama `--a2-4a` (Perangkat belum siap dalam 30 detik), lalu lulus dua kali sendirian; sebab lambatnya belum dilacak. Absensi di Mode Uji: catat, simpan putus, ulang, selesai, buka dialog koreksi. Koreksi tidak disimpan. HP nyata (376 px): absensi yang gagal tersimpan lalu diulang, "Coba lagi" di Beranda, dan pesan gagal di formulir nota lulus tanpa overflow dan tanpa error JS.
+- Server gagal dan koneksi putus (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--a2-3` (dengan asersi baru untuk simpan yang putus), `--a2-4a`, `--a1`, `--a2-2`, `--finance-ui`, `msa-reports-ui`, partners/assignments browser dan portal auth/owner/pic lulus. Portal auth sekali gagal saat berjalan bersama `--a2-4a` (Perangkat belum siap dalam 30 detik), lalu lulus dua kali sendirian; sebab lambatnya belum dilacak. Absensi di Mode Uji: catat, simpan putus, ulang, selesai, buka dialog koreksi. Koreksi disimpan di ronde berikutnya, lihat bawah. HP nyata (376 px): absensi yang gagal tersimpan lalu diulang, "Coba lagi" di Beranda, dan pesan gagal di formulir nota lulus tanpa overflow dan tanpa error JS.
+- Selesaikan absensi dan dialog (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 482/482 (satu test baru); `--a2-2`, `--a2-3`, `--a2-4a`, `--a2-4b`, `--stage8`, `mentor-attendance-72`, `msa-stage9b2-ui`, auth-pilot browser dan portal auth/owner/pic lulus. `--stage9b2` utuh melewati batas 280 detik; 22 test server-nya lulus dan bagian layarnya dijalankan terpisah. Assertion pindah: `--stage8` dan `--a2-4b` dulu membaca "Koneksi" di `#feedback`, kini di dalam dialog yang terbuka. HP nyata: siswa belum ditandai → selesai → Tidak Hadir → koreksi → selesai lagi lulus, hasilnya terlihat tanpa menggulir. Dialog Organisasi, Tinjauan identitas dan pengajuan ulang Pelayanan dicek di Chrome komputer, tidak di HP.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

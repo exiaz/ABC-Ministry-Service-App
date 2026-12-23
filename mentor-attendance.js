@@ -55,13 +55,13 @@ export function createMentorAttendance(client,onChange){
       const result=await read(command.scope);
       if(!current(g))return;
       if(result.data.revision<receipt.revision||result.data.batchId!==receipt.batchId)invalid();
-      state={...state,...result,phase:'saved',pending:null,message:'Tersimpan di server. Data terbaru telah dimuat.'};emit();
+      state={...state,...result,phase:'saved',pending:null,message:command.method==='correctAttendance'?'Koreksi tersimpan sebagai draf. Tekan Tinjau & selesaikan agar absensi selesai lagi.':'Tersimpan di server. Data terbaru telah dimuat.'};emit();
     }catch(e){if(current(g))fail(e);}
   }
   function mutate(action,values={},expectedRevision=state.data?.revision){
     if(!['ready','saved'].includes(state.phase)||state.pending||!state.data)return;
     if(expectedRevision!==state.data.revision){fail({status:409});return;}
-    if(action==='finalize'&&(state.data.state!=='draft'||!state.students.length||state.students.some(s=>s.status==='unmarked')))return;
+    if(action==='finalize'&&(state.data.state!=='draft'||!state.students.length))return;
     if(action==='save'&&state.data.state==='completed'||action==='correct'&&state.data.state!=='completed')return;
     const methods={save:'saveAttendance',finalize:'finalizeAttendance',correct:'correctAttendance'};
     if(!methods[action])return;

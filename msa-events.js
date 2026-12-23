@@ -383,10 +383,11 @@ function clearRecurrence(){seriesPending=undefined;$('recurrence-confirm').close
 $('recurrence-frequency').onchange=()=>{const weekly=$('recurrence-frequency').value==='weekly';$('recurrence-weekly').hidden=!weekly;$('recurrence-weekday').required=weekly;$('recurrence-end').required=weekly;};
 const schedulingPath=()=>'/api/stage9b2/organizations/'+$('event-org').value;
 async function previewSeries(){
+  note('');
   const weekly=$('recurrence-frequency').value==='weekly',schedule={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,...contentPayload(),frequency:weekly?'weekly':'once',weekday:weekly?Number($('recurrence-weekday').value):new Date($('draft-date').value+'T00:00:00Z').getUTCDay(),endDate:weekly?$('recurrence-end').value:$('draft-date').value};
   const r=await request(schedulingPath()+'/preview',schedule);seriesPending={path:schedulingPath()+'/series/series-'+crypto.randomUUID(),value:{requestId:crypto.randomUUID(),expectedRevision:0,reason:'Pembuatan seri draf setelah pratinjau dan konfirmasi pengguna',confirmed:true,schedule,previewToken:r.previewToken}};
   $('recurrence-copy').textContent=schedule.name+' · '+org().name+' · '+schedule.startTime+' · '+r.timezone+' · '+schedule.venue;
-  $('recurrence-dates').innerHTML=r.dates.map(date=>'<li>'+esc(new Date(date+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</li>').join('');$('recurrence-feedback').textContent=r.dates.length+' tanggal. Periksa semuanya sebelum mengonfirmasi.';$('recurrence-back').disabled=false;$('recurrence-confirm').showModal();focusAfter='recurrence-back';
+  $('recurrence-dates').innerHTML=r.dates.map(date=>'<li>'+esc(new Date(date+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</li>').join('');$('recurrence-title').textContent='Tinjau '+r.dates.length+' tanggal pelayanan';$('recurrence-feedback').textContent='';$('recurrence-back').disabled=false;$('recurrence-confirm').showModal();focusAfter='recurrence-back';
 }
 $('recurrence-back').onclick=()=>{if(!busy&&!seriesPending?.sent){clearRecurrence();$('event-save').focus();}};
 $('recurrence-confirm').addEventListener('cancel',e=>{if(busy||seriesPending?.sent)e.preventDefault();else{clearRecurrence();$('event-save').focus();}});

@@ -18,7 +18,7 @@ test('Attendance projection rejects mismatches, duplicate IDs, malformed states/
   const source=value();assert.deepEqual(attendanceFrom({...source,guardianName:'PRIVAT',records:[{...source.records[0],privateProfile:'PRIVAT'}]},scope),source);
   for(const patch of [{schoolId:'s2'},{revision:-1},{updatedAt:{secret:'PRIVAT'}},{state:'done'},{records:[...source.records,...source.records]},{records:[{...source.records[0],status:'missing'}]},{batchId:'../private'}])assert.throws(()=>attendanceFrom({...source,...patch},scope));
 });
-test('Saving is serialized with no optimistic success or automatic absence; finalization and correction obey state',async()=>{
+test('Saving is serialized with no optimistic success; nothing is finalized before the first save; finalization and correction obey state',async()=>{
   const f=fixture();await f.store.load(scope);assert.equal(f.store.state.students[0].status,'unmarked');
   await f.store.mutate('finalize',{confirm:true});assert.equal(f.calls.length,0);
   let resume;const save=f.client.saveAttendance;
@@ -30,6 +30,12 @@ test('Saving is serialized with no optimistic success or automatic absence; fina
   await f.store.mutate('finalize',{confirm:true});assert.equal(f.store.state.data.state,'completed');
   await f.store.mutate('save',{records:[{studentId:'fictional-1',status:'absent'}]});assert.equal(f.calls.length,2);
   await f.store.mutate('correct',{records:[{studentId:'fictional-1',status:'excused'}],reason:'Koreksi fiktif'});assert.equal(f.store.state.data.state,'draft');assert.equal(f.store.state.students[0].status,'excused');
+});
+// Old: the client dropped the request without a message while the dialog promised "dicatat Tidak Hadir" (ATT-2). New: the server records them.
+test('A draft with unmarked students can be finalized; a correction says it must be finished again',async()=>{
+  const f=fixture();Object.assign(f.data.get(scope.serviceSessionId),{state:'draft',batchId:'fictional-batch-'+scope.serviceSessionId,revision:1,updatedAt:new Date().toISOString()});await f.store.load(scope);
+  await f.store.mutate('finalize',{confirm:true});assert.deepEqual(f.calls.map(c=>c.action),['finalize']);assert.equal(f.store.state.data.state,'completed');
+  await f.store.mutate('correct',{records:[{studentId:'fictional-1',status:'present'}],reason:'Koreksi fiktif'});assert.match(f.store.state.message,/selesai lagi/);
 });
 test('Lost responses retain the exact command for explicit retry, then read the latest revision instead of stale receipt',async()=>{
   const f=fixture();await f.store.load(scope);const save=f.client.saveAttendance;let receipt;
