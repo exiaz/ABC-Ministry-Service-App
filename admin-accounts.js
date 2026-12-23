@@ -21,7 +21,7 @@ export function createAccountPanel(client,notify){
       return `<section id="admin-accounts" class="account-workspace" data-state="${phase}" aria-labelledby="account-panel-title">
         <header class="account-section-head"><div><h2 id="account-panel-title">Akun Admin</h2></div>${phase==='ready'&&!form?'<button class="btn primary" type="button" data-account="new">Buat akun Admin</button>':''}<button class="btn small" data-account="reload" ${busy?'disabled':''}>Muat ulang akun</button></header>
         <div id="account-feedback" class="account-feedback ${phase==='error'?'account-error':''}" role="${phase==='error'?'alert':'status'}" aria-live="polite" tabindex="-1">${esc(message)}</div>
-        ${form?`<form id="account-form" aria-labelledby="account-form-title">
+        ${form?`<form id="account-form" data-guard aria-labelledby="account-form-title">
           <div class="account-form-heading"><h3 id="account-form-title" tabindex="-1">${selected?'Ubah izin Admin':'Buat akun Admin'}</h3><p>${selected?'':'Login saat ini menggunakan email akun dan kata sandi. '}Pilih izin hanya sesuai tanggung jawab Admin.</p></div>
           <div class="account-form-grid">
             <fieldset class="account-card"><legend>Detail akun</legend>

@@ -371,3 +371,5 @@ dialog.msa-confirm .msa-confirm-actions .ui-btn{flex:1}
   #msa-navigation,#msa-org,#msa-pilot-banner,#msa-skip{display:none!important}
   body[data-msa-portal].msa-shell-active{padding:0!important;background:#fff!important}
 }
+/* Phones with enlarged text: three tiles no longer fit side by side. */
+@media(max-width:300px){.msa-portal .portal-stats{grid-template-columns:1fr}.msa-portal .portal-stats .ui-stat{min-height:0}}

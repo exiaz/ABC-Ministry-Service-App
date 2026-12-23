@@ -108,3 +108,10 @@ body.msa-roles dialog.rol-dialog{padding:0;overflow:hidden}
 }
 .rol-toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-clearance) + var(--safe-bottom) + var(--space-3));z-index:40;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--ink);color:var(--surface-100);font:var(--type-caption);box-shadow:var(--shadow-float)}
 @media (min-width:1101px){.rol-toast{left:auto;right:var(--space-5);bottom:var(--space-5);max-width:420px}}
+/* Phones with enlarged text: the name gets the full width, tags go below it. */
+@media (max-width:300px){
+  body.msa-roles .rol-tools{flex-wrap:wrap}
+  body.msa-roles label.rol-search{flex-basis:100%}
+  body.msa-roles .rol-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+  body.msa-roles .rol-row__tags{grid-column:2;grid-row:2;max-width:none;justify-content:flex-start}
+}

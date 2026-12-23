@@ -136,6 +136,14 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `admin-client.js` `resumePortal()` dulu menganggap setiap kegagalan, termasuk server yang lebih lambat dari 8 detik, sebagai "Sesi berakhir atau izin dicabut", tanpa jalan ulang. Sekarang hanya 401/403 yang mengakhiri sesi. Kegagalan lain menjadi `phase:'error'` dengan `canVerify`, sama seperti `verify()`: isi halaman tetap tertutup, tidak ada data yang diminta, dan ada tombol "Periksa kembali sesi".
 - Berlaku di Perangkat dan Akun Admin. Backend, cookie dan pemeriksaan izin tidak berubah. Sesudah cek ulang, fokus keyboard pindah ke isi halaman.
 
+### Tambahan: isian yang hilang, dua penyunting dan teks besar (sesudah 5c3170a)
+
+- `msa-session.js`: memuat ulang atau meninggalkan halaman kini bertanya dulu bila lembar dialog berisi isian yang belum disimpan, juga untuk formulir halaman bertanda `data-guard` (Tambah program, ubah Pengguna, Tinjauan identitas, Tinjauan pemulihan, Akun Admin). Sesi berakhir, Keluar yang sudah dikonfirmasi dan ganti organisasi tidak pernah ditahan.
+- Mitra, Jenis mitra, Cerita, Penugasan: bila data sudah diubah orang lain, daftar di belakang lembar ikut dimuat ulang. Dulu lembar yang dibuka lagi tetap memakai versi lama dan terus ditolak sampai halaman dimuat ulang.
+- **Regresi dari 8a6b30d dibetulkan:** aturan pesan di dialog konfirmasi membuat latar pesan gagal di lembar panjang transparan, sehingga menimpa teks di bawahnya. Aturan itu kini hanya mengenai `[id$="feedback"]`.
+- Teks diperbesar sekitar 150% (lebar 250 px) diukur di 28 halaman: tanpa overflow. Baris Peran dan ubin Beranda yang terjepit diberi susunan sendiri di bawah 300 px.
+- Belum: Peran masih meminta muat ulang halaman bila diubah orang lain, karena perubahan yang belum disimpan ada di halaman itu sendiri.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -173,6 +181,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `mentor-attendance.js`: `mutate('finalize')` kini mengirim permintaan walau ada siswa `unmarked` (dulu diabaikan); `state` `not-started` tetap diabaikan. `#attendance-status` mendapat `data-done`. ID baru: `#core-confirm-feedback`, `#confirmation-feedback`, `#recovery-confirm-feedback`. Teks lama `#recurrence-feedback` "N tanggal. Periksa semuanya sebelum mengonfirmasi." → judul "Tinjau N tanggal pelayanan".
 
 - `createAdminClient().resumePortal()`: galat selain 401/403 kini `phase:'error', canVerify:true` (dulu `expired`).
+
+- `msa-session.js`: ekspor baru `msaStaleText`; atribut baru `form[data-guard]`. Halaman yang keluar sendiri harus mengirim event `msa-session-ended` lebih dulu agar tidak ditahan. Teks 409 "… sudah berubah. Muat ulang sebelum mencoba lagi." di empat modul di atas diganti `msaStaleText`; teks 409 lain tetap dari server.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -215,6 +225,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Server gagal dan koneksi putus (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 481/481; `--a2-3` (dengan asersi baru untuk simpan yang putus), `--a2-4a`, `--a1`, `--a2-2`, `--finance-ui`, `msa-reports-ui`, partners/assignments browser dan portal auth/owner/pic lulus. Portal auth sekali gagal saat berjalan bersama `--a2-4a` (Perangkat belum siap dalam 30 detik), lalu lulus dua kali sendirian; sebab lambatnya belum dilacak. Absensi di Mode Uji: catat, simpan putus, ulang, selesai, buka dialog koreksi. Koreksi disimpan di ronde berikutnya, lihat bawah. HP nyata (376 px): absensi yang gagal tersimpan lalu diulang, "Coba lagi" di Beranda, dan pesan gagal di formulir nota lulus tanpa overflow dan tanpa error JS.
 - Selesaikan absensi dan dialog (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 482/482 (satu test baru); `--a2-2`, `--a2-3`, `--a2-4a`, `--a2-4b`, `--stage8`, `mentor-attendance-72`, `msa-stage9b2-ui`, auth-pilot browser dan portal auth/owner/pic lulus. `--stage9b2` utuh melewati batas 280 detik; 22 test server-nya lulus dan bagian layarnya dijalankan terpisah. Assertion pindah: `--stage8` dan `--a2-4b` dulu membaca "Koneksi" di `#feedback`, kini di dalam dialog yang terbuka. HP nyata: siswa belum ditandai → selesai → Tidak Hadir → koreksi → selesai lagi lulus, hasilnya terlihat tanpa menggulir. Dialog Organisasi dicek di HP nyata; Tinjauan identitas dan pengajuan ulang Pelayanan hanya di Chrome komputer.
 - Sesi admin (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 483/483 (satu test baru: lambat, 503, 401, 403, lalu cek ulang); `--a2-4a`, `--a1`, portal auth/owner/pic dan auth-pilot browser lulus. Chrome komputer 376 px: server lambat dan 503 pulih lewat tombol, 403 tetap menutup sesi tanpa tombol. HP nyata (376 px, koneksi sesi diblokir): Perangkat dan Akun Admin menampilkan pesan baru dan pulih lewat "Periksa kembali sesi".
+- Isian yang hilang, dua penyunting, teks besar (sesudah 5c3170a): check ok, npm test 483/483; --stage8, --a1, --a2-2, --a2-4a, --a2-4b, auth-pilot, portal auth/owner/pic, partners (assertion baru: bentrok, latar pesan, penjaga), roles dan assignments browser lulus pada kode akhir. Access, stories, --finance-ui dan --recap lulus sebelum satu baris terakhir di `msa-session.js` (penjaga aktif lagi saat ada isian baru). Kelima formulir `data-guard` dicek langsung di Mode Uji; form pemulihan dibuka paksa karena belum ada permintaan. Bentrok dicek langsung di Mitra dan Tag; Cerita dan Jenis mitra memakai pola yang sama tetapi belum dicoba. Belum dicek di HP (terkunci).
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

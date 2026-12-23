@@ -213,6 +213,8 @@ function renderCreate(){
   panel.className='msa-nav-panel';tiles.className='ui-tiles';tiles.append(...actionList.map(a=>menuTile(a,'yellow')));panel.append(tiles);menu.append(summary,panel);nav.append(menu);
   createCleanup=sheetBehavior(menu,true);
 }
+// Shown inside a form sheet when the server refuses an outdated revision; the page behind it is reloaded, so reopening shows the current data.
+export const msaStaleText='Data ini sudah berubah sejak lembar dibuka. Tutup lembar ini, lalu buka lagi untuk melihat versi terbaru.';
 // Shared confirmation dialog. Resolves true only for the action button; Batal, Escape and an outside tap resolve false.
 export function msaConfirm(title,text,action){
   return new Promise(resolve=>{
@@ -226,7 +228,11 @@ export function msaConfirm(title,text,action){
 // Form sheets: Android Back, Batal and an outside tap ask first when the sheet holds unsaved input.
 // Marks live on the controls, so a sheet that re-renders after saving is clean again. A saving sheet keeps its own rules.
 const unsavedSheet=d=>d?.localName==='dialog'&&d.querySelector('[data-close]')&&!d.querySelector('[aria-busy="true"]')&&[...d.querySelectorAll('[data-edited]')].some(n=>n.value.trim()!==''&&n.value!==n.defaultValue);
-const markEdited=e=>{const n=e.target;if(n.matches?.('dialog :is(input:not([type=search],[type=checkbox],[type=radio]),textarea,select)'))n.dataset.edited='';};
+const markEdited=e=>{const n=e.target;if(n.matches?.(':is(dialog,form[data-guard]) :is(input:not([type=search],[type=checkbox],[type=radio]),textarea,select)')){n.dataset.edited='';leaving=false;}};
+// Reloading or leaving the page asks as well, also for page forms marked data-guard. Selects in those keep their value after a reset, so typed text decides.
+const unsavedForm=f=>[...f.querySelectorAll(':is(input,textarea)[data-edited]')].some(n=>n.getClientRects().length&&n.value.trim()!==''&&n.value!==n.defaultValue);
+// Exits the app itself makes (session ended, confirmed sign-out, organization switch) are never held up.
+let leaving=false;
 const askDiscard=(d,e)=>{e.preventDefault();e.stopImmediatePropagation();void msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian').then(ok=>{if(ok)d.close();});};
 // The browser writes its own validation bubbles in the phone's language; the app is Indonesian.
 function invalidText(n){
@@ -243,6 +249,8 @@ const clearInvalid=n=>{if(n?.dataset?.invalidText!==undefined){delete n.dataset.
 if(typeof document!=='undefined'){
   document.addEventListener('input',e=>{markEdited(e);clearInvalid(e.target);},true);
   document.addEventListener('change',e=>{markEdited(e);clearInvalid(e.target);},true);
+  window.addEventListener('msa-session-ended',()=>{leaving=true;});
+  window.addEventListener('beforeunload',e=>{if(!leaving&&([...document.querySelectorAll('dialog[open]')].some(unsavedSheet)||[...document.querySelectorAll('form[data-guard]')].some(unsavedForm)))e.preventDefault();});
   document.addEventListener('cancel',e=>{if(unsavedSheet(e.target))askDiscard(e.target,e);},true);
   document.addEventListener('invalid',e=>{const n=e.target;if(n.validity.customError)return;n.dataset.invalidText='';n.setCustomValidity(invalidText(n));},true);
   document.addEventListener('click',e=>{
@@ -260,7 +268,7 @@ if(typeof window!=='undefined')window.addEventListener('pageshow',e=>{if(e.persi
 if(typeof document!=='undefined')document.addEventListener('click',e=>{
   const b=e.target.closest?.('button[id$="logout"]');if(!b||!isMsaPortal()||b.dataset.msaConfirmed)return;
   e.preventDefault();e.stopImmediatePropagation();
-  void confirmLogout().then(ok=>{if(!ok)return;b.dataset.msaConfirmed='1';b.click();delete b.dataset.msaConfirmed;});
+  void confirmLogout().then(ok=>{if(!ok)return;leaving=true;b.dataset.msaConfirmed='1';b.click();delete b.dataset.msaConfirmed;});
 },true);
 function accountActions(options){
   if(options.accountActions)return options.accountActions;
@@ -339,7 +347,7 @@ function orgSwitcher(profile,media,main){
   function choose(o){
     if(o.id===activeOrg){close();return;}
     try{sessionStorage.setItem(orgKey(profile.uid),o.id);}catch{/* Hanya petunjuk tampilan. */}
-    locked=false;document.body.style.overflow='';location.reload();
+    locked=false;document.body.style.overflow='';leaving=true;location.reload();
   }
   const key=e=>{
     if(sheetEl.hidden)return;

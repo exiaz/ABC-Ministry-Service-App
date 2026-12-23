@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon,msaStaleText} from './msa-session.js';
 
 // Halaman Penugasan (2C): PIC, tim, divisi, tag. Semua keputusan izin, batas akhir, dampak dan label status datang dari server;
 // menyembunyikan tombol bukan kontrol akses, server tetap menolak (403) dan pesannya ditampilkan apa adanya.
@@ -27,7 +27,7 @@ async function call(path,{method='GET',body}={}){
   }catch{return {ok:false,status:0,data:null};}
 }
 const mutation=(reason,expectedRevision,extra)=>({requestId:crypto.randomUUID(),expectedRevision,reason:reason.trim(),confirmed:true,...extra});
-const errText=res=>res.data?.error??DOWN;
+const errText=res=>res.status===409&&/sudah berubah/.test(res.data?.error??'')?msaStaleText:res.data?.error??DOWN;
 
 function stateBox(host,{title,text,icon='info',alert=false,retry,home=false}){
   host.removeAttribute('aria-busy');
@@ -259,7 +259,7 @@ function wireOrder(){
   $('asg-form').querySelectorAll('[data-order]').forEach(b=>b.addEventListener('click',()=>{const i=$('asg-order'),n=Number(i.value);i.value=Math.max(0,(Number.isSafeInteger(n)?n:0)+Number(b.dataset.order));}));
 }
 function closeDialog(){if(dlg.open)dlg.close();}
-dlg.addEventListener('close',()=>{opener?.focus?.();opener=undefined;});
+dlg.addEventListener('close',()=>{(opener?.isConnected?opener:$('asg-panel'))?.focus();opener=undefined;});
 dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))closeDialog();});
 function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}){
   opener=document.activeElement;
@@ -275,7 +275,7 @@ function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}
     if(reason&&reason.value.trim().length<5){reason.setAttribute('aria-invalid','true');reason.focus();dialogMsg('Alasan wajib diisi, minimal 5 huruf.');return;}reason?.removeAttribute('aria-invalid');
     btn.disabled=true;dialogMsg('');
     const out=await onSubmit();
-    if(out.error){btn.disabled=false;dialogMsg(out.error);return;}
+    if(out.error){btn.disabled=false;dialogMsg(out.error);if(out.error===msaStaleText)void loaders[tab]($('asg-panel'),++seq);return;}
     closeDialog();toast(out.done);await out.reload?.();
   });
   dlg.showModal();onOpen?.();$('asg-dialog-title').focus();

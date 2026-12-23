@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon,msaStaleText} from './msa-session.js';
 
 // Jenis mitra (khusus Superadmin). Menyembunyikan halaman bagi non-Superadmin bukan kontrol akses; server tetap menolak dengan 403.
 // Jenis tidak punya DELETE: hanya diarsipkan, sehingga mitra lama tetap merujuk jenisnya.
@@ -16,7 +16,7 @@ async function api(path,options={}){
 const send=(k,fields,reason)=>api(kindUrl(k.id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...meta(k.revision??0,reason),...fields})});
 function failText(response,data){
   if(response.status===403)return 'Akun Anda tidak punya izin untuk tindakan ini.';
-  if(response.status===409)return data?.error??'Data sudah berubah. Tutup lembar ini, muat ulang halaman, lalu coba lagi.';
+  if(response.status===409)return /sudah berubah/.test(data?.error??'sudah berubah')?msaStaleText:data.error;
   return data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
 }
 const badge=active=>'<span class="ui-badge ui-badge--'+(active?'published':'cancelled')+'">'+uiIcon(active?'circle-check':'ban')+(active?'Aktif':'Diarsipkan')+'</span>';
@@ -38,7 +38,7 @@ function openSheet({title,text='',fields='',label,run,done}){
     +field('Alasan perubahan','ptn-reason','<textarea id="ptn-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="ptn-reason-hint"></textarea>','Minimal 5 huruf. Alasan dicatat di jejak perubahan.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
   d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
+  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();});
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.currentTarget,err=f.querySelector('.ptn-err'),button=f.querySelector('[type=submit]');
@@ -47,7 +47,7 @@ function openSheet({title,text='',fields='',label,run,done}){
       const values=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,String(v).trim()]));
       const {response,data}=await run(values);
       if(response.ok){d.close();toast(done);await load();}
-      else{err.textContent=failText(response,data);err.hidden=false;}
+      else{err.textContent=failText(response,data);err.hidden=false;if(response.status===409)void load();}
     }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
     finally{button.disabled=false;}
   });

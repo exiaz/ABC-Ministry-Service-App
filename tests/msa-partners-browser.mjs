@@ -92,6 +92,19 @@ test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{tim
     await page.waitForSelector('.ptn-contact .ui-badge:has-text("Kontak utama")');
     await capture('mitra-detail');
 
+    // 3b. Two people edit the same partner: the later save is refused, its input stays, and reopening the sheet shows the current data and saves.
+    const other=await context.newPage();await other.goto(page.url());await other.waitForSelector('[data-act=edit]');
+    const edit=async(p,area)=>{await p.locator('[data-act=edit]').click();await p.locator('dialog #ptn-area').fill(area);await p.locator('dialog #ptn-reason').fill('Perubahan area fiktif');};
+    const leaveAsks=()=>page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;});
+    assert.equal(await leaveAsks(),false);await edit(page,'Wilayah Kedua');assert.equal(await leaveAsks(),true);
+    await edit(other,'Wilayah Pertama');await other.locator('dialog [type=submit]').click();await other.locator('dialog').waitFor({state:'detached'});await other.close();
+    await page.locator('dialog [type=submit]').click();await page.locator('dialog .ptn-err').filter({hasText:'buka lagi'}).waitFor();
+    assert.equal(await page.locator('dialog #ptn-area').inputValue(),'Wilayah Kedua');assert.notEqual(await page.locator('dialog .ptn-err').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
+    await page.waitForFunction(()=>document.querySelector('#partners-root').innerText.includes('Wilayah Pertama'));
+    await page.locator('dialog [data-close]').first().click();await page.getByRole('button',{name:'Buang isian'}).click();await page.waitForFunction(()=>!document.querySelector('dialog'));
+    assert.equal(await leaveAsks(),false);await page.locator('[data-act=edit]').click();assert.equal(await page.locator('dialog #ptn-area').inputValue(),'Wilayah Pertama');
+    await page.locator('dialog #ptn-area').fill('Wilayah Uji');await page.locator('dialog #ptn-reason').fill('Perubahan area fiktif');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached'});
+
     // 4. Tanpa izin kontak (403 dari rute kontak): kartu gembok, tidak ada kontak maupun tautan.
     const contactsRoute=/\/api\/stage9a\/organizations\/[^/]+\/partners\/[^/]+\/contacts(\?.*)?$/;
     await page.route(contactsRoute,r=>r.fulfill({status:403,json:{error:'Tidak ada izin.'}}));
