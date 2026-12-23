@@ -7,7 +7,7 @@ const day=iso=>new Date(iso+'T12:00:00Z');
 const fmt=(iso,o)=>day(iso).toLocaleDateString('id-ID',{timeZone:'UTC',...o});
 const short=iso=>fmt(iso,{day:'numeric',month:'short'});
 const pct=(a,b)=>b>0?Math.round(a/b*100):0;
-let seq=0,weeks=6,schoolId='',content;
+let seq=0,weeks=6,schoolId='',picked=false,content;
 // Pemilih sekolah hanya muncul bila server melaporkan lebih dari satu sekolah dalam cakupan.
 function schoolPicker(list){
   const wrap=document.getElementById('dash-school-wrap'),select=document.getElementById('dash-school');
@@ -21,7 +21,7 @@ function shell(){
     +WEEKS.map(w=>'<option value="'+w+'"'+(w===weeks?' selected':'')+'>'+w+' pekan</option>').join('')+'</select></div></header><div id="dash-content" aria-live="polite"></div>';
   content=document.getElementById('dash-content');
   document.getElementById('dash-weeks').addEventListener('change',e=>{weeks=Number(e.target.value);void load();});
-  document.getElementById('dash-school').addEventListener('change',e=>{schoolId=e.target.value;void load();});
+  document.getElementById('dash-school').addEventListener('change',e=>{schoolId=e.target.value;picked=true;void load();});
 }
 const loading=()=>{content.setAttribute('aria-busy','true');content.innerHTML='<div class="dash-skel ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><span class="ui-state__text">Memuat dasbor…</span></div>';};
 const message=(text,{alert=false,retry=false}={})=>{content.removeAttribute('aria-busy');content.innerHTML='<div class="dash-state ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" id="dash-retry" class="ui-btn ui-btn--secondary">Coba lagi</button>':'')+'</div>';
@@ -39,6 +39,12 @@ async function load(){
   if(!res.ok||!data||!Array.isArray(data.groups))return message('Dasbor belum dapat dimuat. Coba lagi.',{alert:true,retry:true});
   // Several schools and none chosen yet: open the first one, the picker stays above it.
   if(!schoolId&&!data.groups.length&&data.schools?.length>1){schoolId=data.schools[0].id;return load();}
+  // Until the user picks a school, pass over schools without attendance.
+  // shortcut: tries 5 schools, one request each; let the server name the school if more are needed.
+  const at=picked?-1:data.schools?.findIndex(s=>s.id===schoolId)??-1,empty=!data.sessionsCounted&&!data.groups.some(g=>g.latest);
+  if(at>=0&&empty&&at<Math.min(5,data.schools.length)-1){schoolId=data.schools[at+1].id;return load();}
+  if(at>0&&empty){picked=true;schoolId=data.schools[0].id;return load();}
+  picked||=at>=0;
   schoolPicker(data.schools);
   if(data.notice&&!data.groups.length)return message(data.notice);
   render(data);
@@ -50,7 +56,7 @@ function render({groups,sessionsCounted,schools}){
   const byDate=new Map();
   for(const t of trend){const d=byDate.get(t.date)??{present:0,total:0};d.present+=t.present;d.total+=t.total;byDate.set(t.date,d);}
   const dates=[...byDate.keys()].sort(),sumP=trend.reduce((s,t)=>s+t.present,0),sumT=trend.reduce((s,t)=>s+t.total,0);
-  const range=dates.length?(()=>{const a=dates[0],b=dates.at(-1),sameYear=a.slice(0,4)===b.slice(0,4);return (sameYear?short(a):fmt(a,{day:'numeric',month:'short',year:'numeric'}))+'–'+fmt(b,{day:'numeric',month:'short',year:'numeric'});})():'';
+  const range=dates.length?(()=>{const a=dates[0],b=dates.at(-1),sameYear=a.slice(0,4)===b.slice(0,4);return (a===b?'':sameYear?short(a):fmt(a,{day:'numeric',month:'short',year:'numeric'}))+(a===b?'':'–')+fmt(b,{day:'numeric',month:'short',year:'numeric'});})():'';
   const latests=groups.filter(g=>g.latest).map(g=>g.latest);
   const hidden=latests.some(l=>l.excused===undefined||l.absent===undefined||l.unmarked===undefined);
   const sum=k=>latests.reduce((s,l)=>s+(l[k]??0),0),tot=sum('total');
