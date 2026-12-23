@@ -228,9 +228,12 @@ export function msaConfirm(title,text,action){
 // Form sheets: Android Back, Batal and an outside tap ask first when the sheet holds unsaved input.
 // Marks live on the controls, so a sheet that re-renders after saving is clean again. A saving sheet keeps its own rules.
 const unsavedSheet=d=>d?.localName==='dialog'&&d.querySelector('[data-close]')&&!d.querySelector('[aria-busy="true"]')&&[...d.querySelectorAll('[data-edited]')].some(n=>n.value.trim()!==''&&n.value!==n.defaultValue);
+// A save on its way cannot be taken back, so its sheet stays open until the server answers.
+const savingSheet=d=>d?.localName==='dialog'&&!!d.querySelector('form[aria-busy="true"]');
 const markEdited=e=>{const n=e.target;if(n.matches?.(':is(dialog,form[data-guard]) :is(input:not([type=search],[type=checkbox],[type=radio]),textarea,select)')){n.dataset.edited='';leaving=false;}};
 // Reloading or leaving the page asks as well, also for page forms marked data-guard. Selects in those keep their value after a reset, so typed text decides.
 const unsavedForm=f=>[...f.querySelectorAll(':is(input,textarea)[data-edited]')].some(n=>n.getClientRects().length&&n.value.trim()!==''&&n.value!==n.defaultValue);
+const hasUnsaved=()=>[...document.querySelectorAll('dialog[open]')].some(unsavedSheet)||[...document.querySelectorAll('form[data-guard]')].some(unsavedForm);
 // Exits the app itself makes (session ended, confirmed sign-out, organization switch) are never held up.
 let leaving=false;
 const askDiscard=(d,e)=>{e.preventDefault();e.stopImmediatePropagation();void msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian').then(ok=>{if(ok)d.close();});};
@@ -250,19 +253,20 @@ if(typeof document!=='undefined'){
   document.addEventListener('input',e=>{markEdited(e);clearInvalid(e.target);},true);
   document.addEventListener('change',e=>{markEdited(e);clearInvalid(e.target);},true);
   window.addEventListener('msa-session-ended',()=>{leaving=true;});
-  window.addEventListener('beforeunload',e=>{if(!leaving&&([...document.querySelectorAll('dialog[open]')].some(unsavedSheet)||[...document.querySelectorAll('form[data-guard]')].some(unsavedForm)))e.preventDefault();});
-  document.addEventListener('cancel',e=>{if(unsavedSheet(e.target))askDiscard(e.target,e);},true);
+  window.addEventListener('beforeunload',e=>{if(!leaving&&hasUnsaved())e.preventDefault();});
+  document.addEventListener('cancel',e=>{if(savingSheet(e.target)){e.preventDefault();e.stopImmediatePropagation();}else if(unsavedSheet(e.target))askDiscard(e.target,e);},true);
   document.addEventListener('invalid',e=>{const n=e.target;if(n.validity.customError)return;n.dataset.invalidText='';n.setCustomValidity(invalidText(n));},true);
   document.addEventListener('click',e=>{
     const t=e.target;if(!t.closest)return;
     // Our message must not block the next submit after the value was changed by script.
     t.closest('button,input[type=submit]')?.form?.querySelectorAll('[data-invalid-text]').forEach(clearInvalid);
-    const d=t.closest('dialog');if((t===d||t.closest('[data-close]'))&&unsavedSheet(d))askDiscard(d,e);
+    const d=t.closest('dialog');if(!d||t!==d&&!t.closest('[data-close]'))return;
+    if(savingSheet(d)){e.preventDefault();e.stopImmediatePropagation();}else if(unsavedSheet(d))askDiscard(d,e);
   },true);
 }
 // Konfirmasi Keluar (hanya portal): satu penangkap fase capture untuk semua tombol Keluar halaman (id berakhiran "logout").
 // Mencegah keluar tak sengaja, misalnya ketukan saat gestur kembali di ponsel. Batal, Escape atau ketuk luar = tetap masuk.
-const confirmLogout=()=>msaConfirm('Keluar dari MSA?','Anda perlu masuk lagi untuk melanjutkan.','Keluar');
+const confirmLogout=()=>msaConfirm('Keluar dari MSA?',(hasUnsaved()?'Isian yang belum disimpan akan hilang. ':'')+'Anda perlu masuk lagi untuk melanjutkan.','Keluar');
 // Back-forward cache memulihkan snapshot lama (mis. layar masuk sebelum login) tanpa menjalankan skrip: muat ulang agar sesi diperiksa lagi.
 if(typeof window!=='undefined')window.addEventListener('pageshow',e=>{if(e.persisted&&isMsaPortal())location.reload();});
 if(typeof document!=='undefined')document.addEventListener('click',e=>{

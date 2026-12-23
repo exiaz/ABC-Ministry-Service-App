@@ -54,7 +54,12 @@ test('Interactive pilot real lifecycle, onboarding, review/link, username login,
     const adminToken=(await (await fetch(adminOrigin+'/api/a1/login',{method:'POST',headers:{Origin:adminOrigin,'Content-Type':'application/json'},body:JSON.stringify({username:PILOT_USERNAME,password})})).json()).token;assert.ok(adminToken);const adminApi=(route,body)=>fetch(adminOrigin+route,{method:'POST',headers:{Origin:adminOrigin,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},body:JSON.stringify(body)});
     const issued=await adminApi('/api/admin/activation-codes',{grants:[{schoolId:'s1',groupId:'g1',serviceSessionId:'fictional-a23-current'}],idempotencyKey:randomUUID()});assert.equal(issued.status,201);const code=(await issued.json()).codes[0].code;
     await page.locator('#account-code').fill(code);await page.locator('#account-activation button').click();await page.waitForSelector('[data-account-action=associate]');assert.equal(await page.locator('#account-attendance').isVisible(),false);await page.locator('[data-account-action=associate]').click();await page.waitForSelector('#secure-roster-rows .student-row');
-    await page.locator('[data-action=roster-pick][data-id=fictional-1]').click();await page.locator('[data-action=roster-mark][data-id=present]').click();await page.waitForSelector('#attendance-status[data-state=saved]');
+    
+    // A mark that could not be sent stays available for a retry, and leaving the page asks first.
+    const leaveAsks=()=>page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;});
+    const drop=r=>['PUT','POST'].includes(r.request().method())&&/attendance/i.test(r.request().url())?r.abort():r.fallback();await page.route('**/api/**',drop);assert.equal(await leaveAsks(),false);
+    await page.locator('[data-action=roster-pick][data-id=fictional-1]').click();await page.locator('[data-action=roster-mark][data-id=present]').click();await page.waitForSelector('#attendance-status[data-state=error]');assert.equal(await leaveAsks(),true);
+    await page.unroute('**/api/**',drop);await page.locator('[data-action=attendance-retry]').click();await page.waitForSelector('#attendance-status[data-state=saved]');assert.equal(await leaveAsks(),false);
     // Backup Stage 6 untuk perangkat yang terasosiasi pribadi ini.
     const deviceId=(await f.context.root.collection('msaDeviceAssociations').get()).docs[0].id;
     const backupResult=await adminApi('/api/admin/backup-assignments',{deviceId,grants:[{schoolId:'s1',groupId:'g2',serviceSessionId:'fictional-a23-current'}],reason:'Backup fiktif pada pilot interaktif',idempotencyKey:randomUUID()});assert.equal(backupResult.status,201);

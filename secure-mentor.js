@@ -22,6 +22,8 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
   // R4 (personal page only): students picked for one batch save. In memory only; cleared on every roster load.
   const picked=new Set();
   const notify=()=>render();
+  // Marks that the server has not confirmed live only in this page; closing or reloading it would drop them.
+  if(typeof window!=='undefined')window.addEventListener('beforeunload',e=>{if(attendance.state.pending)e.preventDefault();});
   const attendance=createMentorAttendance(client,()=>{
     const s=attendance.state;
     if(!selected||!s.scope||scopeKey(selected)!==scopeKey(s.scope))return;

@@ -144,6 +144,15 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Teks diperbesar sekitar 150% (lebar 250 px) diukur di 28 halaman: tanpa overflow. Baris Peran dan ubin Beranda yang terjepit diberi susunan sendiri di bawah 300 px.
 - Belum: Peran masih meminta muat ulang halaman bila diubah orang lain, karena perubahan yang belum disimpan ada di halaman itu sendiri.
 
+### Tambahan: jaringan lambat dan nama panjang (sesudah bc53b1e)
+
+- Ketuk Simpan dua kali dengan server ditunda 2,2 detik: 11 lembar dan formulir Pelayanan hanya mengirim satu kali. Tambah program tidak masuk ukuran ini karena kirimannya baru terjadi di dialog konfirmasi.
+- Mitra, Jenis mitra, Cerita, Penugasan: tombol kini berbunyi "Menyimpan…" dan lembar tidak bisa ditutup selama kiriman berjalan. Dulu Escape menawarkan "Buang isian?" padahal data tetap tersimpan.
+- Mentor (`secure-mentor.js`): menutup atau memuat ulang halaman saat ada absensi yang belum dipastikan server kini bertanya dulu. Keluar dari aplikasi Mentor belum memperingatkan hal ini.
+- Dialog Keluar portal menyebut "Isian yang belum disimpan akan hilang." bila memang ada isian.
+- Label navigasi bawah utuh pada 250 dan 320 px (dulu "Pelayanan" terpotong di keduanya).
+- Nama sepanjang batas isian (kata tanpa spasi) di mitra, jenis, cerita, nota, kas, barang, lokasi, tag dan program: 28 halaman pada 360 px tanpa overflow. Judul pelayanan panjang belum dicoba.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -183,6 +192,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - `createAdminClient().resumePortal()`: galat selain 401/403 kini `phase:'error', canVerify:true` (dulu `expired`).
 
 - `msa-session.js`: ekspor baru `msaStaleText`; atribut baru `form[data-guard]`. Halaman yang keluar sendiri harus mengirim event `msa-session-ended` lebih dulu agar tidak ditahan. Teks 409 "… sudah berubah. Muat ulang sebelum mencoba lagi." di empat modul di atas diganti `msaStaleText`; teks 409 lain tetap dari server.
+
+- `msa-session.js`: dialog yang memuat `form[aria-busy="true"]` tidak dapat ditutup lewat Escape, tepi atau `[data-close]`. Modul harus melepas `aria-busy` di `finally`.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -227,6 +238,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Sesi admin (23 Desember 2026): `npm.cmd run check` ok, `npm.cmd test` 483/483 (satu test baru: lambat, 503, 401, 403, lalu cek ulang); `--a2-4a`, `--a1`, portal auth/owner/pic dan auth-pilot browser lulus. Chrome komputer 376 px: server lambat dan 503 pulih lewat tombol, 403 tetap menutup sesi tanpa tombol. HP nyata (376 px, koneksi sesi diblokir): Perangkat dan Akun Admin menampilkan pesan baru dan pulih lewat "Periksa kembali sesi".
 - Isian yang hilang, dua penyunting, teks besar (sesudah 5c3170a): check ok, npm test 483/483; --stage8, --a1, --a2-2, --a2-4a, --a2-4b, auth-pilot, portal auth/owner/pic, partners (assertion baru: bentrok, latar pesan, penjaga), roles dan assignments browser lulus pada kode akhir. Access, stories, --finance-ui dan --recap lulus sebelum satu baris terakhir di `msa-session.js` (penjaga aktif lagi saat ada isian baru). Kelima formulir `data-guard` dicek langsung di Mode Uji; form pemulihan dibuka paksa karena belum ada permintaan. Bentrok dicek langsung di Mitra, Tag, Jenis mitra dan Cerita.
 - HP (sesudah 42edc89): Chrome bertanya saat halaman ditinggalkan dengan isian dan isian utuh bila dibatalkan; tidak bertanya sesudah simpan atau Keluar. Bentrok HP lawan PC di Mitra dan Jenis mitra: buka lagi memuat versi terbaru dan simpan berhasil. Peran dan Beranda pada lebar 250 px (diemulasikan di tab HP) tanpa overflow; label navigasi bawah di sana terpotong ("Bera…", "Pela…"). Konfirmasi Keluar belum menyebut bahwa isian yang belum disimpan akan hilang.
+- Jaringan lambat dan nama panjang (sesudah bc53b1e): check ok, npm test 483/483; --stage8, --a1, --a2-2, --a2-3, --a2-4a, --a2-4b, --finance-ui, partners (assertion baru: kunci saat menyimpan), auth-pilot (assertion baru: absensi gagal kirim, tanya, kirim ulang), assignments, stories, access dan portal auth/owner/pic lulus. Dicek di Chrome headless; belum di HP (terkunci).
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

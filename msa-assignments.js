@@ -273,8 +273,8 @@ function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}
     if(label&&!label.value.trim()){label.setAttribute('aria-invalid','true');dialogMsg(form.querySelector('label[for=asg-label]').textContent+' wajib diisi.',label);label.focus();return;}
     const reason=$('asg-reason');
     if(reason&&reason.value.trim().length<5){reason.setAttribute('aria-invalid','true');reason.focus();dialogMsg('Alasan wajib diisi, minimal 5 huruf.');return;}reason?.removeAttribute('aria-invalid');
-    btn.disabled=true;dialogMsg('');
-    const out=await onSubmit();
+    const text=btn.textContent;btn.disabled=true;btn.textContent='Menyimpan…';form.setAttribute('aria-busy','true');dialogMsg('');
+    let out;try{out=await onSubmit();}finally{btn.textContent=text;form.removeAttribute('aria-busy');}
     if(out.error){btn.disabled=false;dialogMsg(out.error);if(out.error===msaStaleText)void loaders[tab]($('asg-panel'),++seq);return;}
     closeDialog();toast(out.done);await out.reload?.();
   });

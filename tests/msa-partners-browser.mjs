@@ -103,7 +103,11 @@ test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{tim
     await page.waitForFunction(()=>document.querySelector('#partners-root').innerText.includes('Wilayah Pertama'));
     await page.locator('dialog [data-close]').first().click();await page.getByRole('button',{name:'Buang isian'}).click();await page.waitForFunction(()=>!document.querySelector('dialog'));
     assert.equal(await leaveAsks(),false);await page.locator('[data-act=edit]').click();assert.equal(await page.locator('dialog #ptn-area').inputValue(),'Wilayah Pertama');
-    await page.locator('dialog #ptn-area').fill('Wilayah Uji');await page.locator('dialog #ptn-reason').fill('Perubahan area fiktif');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached'});
+    await page.locator('dialog #ptn-area').fill('Wilayah Uji');await page.locator('dialog #ptn-reason').fill('Perubahan area fiktif');
+    // While a save is on its way the sheet says so and cannot be closed.
+    let release;const held=new Promise(ok=>{release=ok;}),hold=async r=>{if(r.request().method()==='POST')await held;return r.fallback();};await page.route('**/api/stage9a/**',hold);
+    await page.locator('dialog [type=submit]').click();await page.locator('dialog [type=submit]').filter({hasText:'Menyimpan…'}).waitFor();await page.keyboard.press('Escape');await page.locator('dialog [data-close]').first().click();
+    assert.equal(await page.locator('dialog[open]').count(),1);release();await page.locator('dialog').waitFor({state:'detached'});await page.unroute('**/api/stage9a/**',hold);
 
     // 4. Tanpa izin kontak (403 dari rute kontak): kartu gembok, tidak ada kontak maupun tautan.
     const contactsRoute=/\/api\/stage9a\/organizations\/[^/]+\/partners\/[^/]+\/contacts(\?.*)?$/;

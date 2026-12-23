@@ -371,5 +371,7 @@ dialog.msa-confirm .msa-confirm-actions .ui-btn{flex:1}
   #msa-navigation,#msa-org,#msa-pilot-banner,#msa-skip{display:none!important}
   body[data-msa-portal].msa-shell-active{padding:0!important;background:#fff!important}
 }
-/* Phones with enlarged text: three tiles no longer fit side by side. */
+/* Small phones and enlarged text: menu labels get the width of their own text. */
+@media(max-width:340px){body[data-msa-portal] #msa-navigation.ui-nav{left:4px;right:4px;width:auto;max-width:none;padding-inline:4px;gap:0}body[data-msa-portal] #msa-navigation :is(.msa-nav-primary>.ui-nav__item:not(.ui-nav__item--fab),.msa-nav-menu>summary:not(.ui-nav__item--fab),#msa-account>summary){flex:1 0 auto;padding-inline:0}body[data-msa-portal] #msa-navigation :is(.msa-nav-menu:not([data-msa-center]),#msa-account){flex:1 0 auto}body[data-msa-portal] #msa-navigation [data-msa-center]{flex-basis:48px}}
+/* Three tiles no longer fit side by side. */
 @media(max-width:300px){.msa-portal .portal-stats{grid-template-columns:1fr}.msa-portal .portal-stats .ui-stat{min-height:0}}

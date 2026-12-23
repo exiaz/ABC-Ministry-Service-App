@@ -59,14 +59,14 @@ function openSheet({title,text='',fields='',label,reason='',send,after}){
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.currentTarget,err=f.querySelector('.ptn-err'),button=f.querySelector('[type=submit]');
-    err.hidden=true;button.disabled=true;
+    err.hidden=true;button.disabled=true;button.textContent='Menyimpan…';f.setAttribute('aria-busy','true');
     try{
       const values=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,String(v).trim()]));
       const {response,data}=await send(values);
       if(response.ok){if(!(await after(data,d)))d.close();}
       else{err.textContent=failText(response,data);err.hidden=false;if(response.status===409)void reload();}
     }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
-    finally{button.disabled=false;}
+    finally{button.disabled=false;button.textContent=label;f.removeAttribute('aria-busy');}
   });
   document.body.append(d);d.showModal();return d;
 }
