@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {historyStep,msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Keuangan Fase 4 (4C): nota pembelian (4A) dan kas kecil (4B). Server menegakkan izin, pemisahan tugas dan status;
 // tombol yang tampil bukan jaminan izin, jawaban 403/409 ditampilkan sebagai teks. Gaya: ptn-* (msa-partners.css) dan inv-* (msa-inventory.css).
@@ -172,9 +172,13 @@ function fundsPanel(){
     +(fund.entries.length?'<ul class="ptn-history">'+fund.entries.map(e=>'<li class="ptn-history__item"><div><strong>'+uiEsc(KIND[e.kind]??e.kind)+(e.amount?' · '+(e.direction==='in'?'+':'−')+rupiah(e.amount):'')+'</strong><span>'+uiEsc(e.reason)+'</span></div><div class="ptn-history__side"><span>'+uiEsc(dateText(e.at)+(e.receiptId?' · nota':''))+'</span><span class="ui-badge ui-badge--published">Saldo '+rupiah(e.balance)+'</span></div></li>').join('')+'</ul>':'')
     +'</section>';
 }
+const fundStep=historyStep(()=>{
+  if(tab!=='kas'||!fund)return null;
+  const id=fund.fund.id;fund=null;render();root.querySelector('[data-act=fund-open][data-id="'+CSS.escape(id)+'"]')?.focus();return false;
+});
 async function openFund(id,mine=seq){
   const {response,data}=await api(base('cash')+'?fundId='+encodeURIComponent(id)+'&limit=50');
-  if(mine!==seq)return;
+  if(mine!==seq||!fund)return;
   fund=response.ok?data:{fund:{id},error:failText(response,data)};
 }
 async function payoutSheet(x){
@@ -224,7 +228,7 @@ root.addEventListener('click',async e=>{
   if(a?.startsWith('rc-')){if(r)return receiptAction(r,a.slice(3));return;}
   if(a==='fund-add')return openSheet({title:'Buat dana kas',label:'Buat dana',fields:(funds?.legalEntities?entityField('fd-entity'):'')+field('Nama dana','fd-name','<input id="fd-name" name="name" class="ui-input" required maxlength="120" autocomplete="off">','Misalnya Kas Kantor.')+money('fd-open','openingBalance','Saldo awal',0),
     send:(v,meta)=>({path:base('cash'),value:{...meta,expectedRevision:0,name:v.name,openingBalance:Number(v.openingBalance),...(v.legalEntity?{legalEntity:v.legalEntity}:{})}})});
-  if(a==='fund-open'){const mine=++seq;fund={fund:{id:t.dataset.id},loading:true};render();await openFund(t.dataset.id,mine);if(mine!==seq)return;render();document.getElementById('fin-h-buku')?.focus();return;}
+  if(a==='fund-open'){const mine=++seq;fund={fund:{id:t.dataset.id},loading:true};render();fundStep();await openFund(t.dataset.id,mine);if(mine!==seq||!fund)return;render();document.getElementById('fin-h-buku')?.focus();return;}
   if(a==='cash-replenish'){if(!x)return;return openSheet({title:'Isi ulang '+x.name,label:'Isi ulang',fields:money('cs-amt','amount','Jumlah'),send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'replenish',amount:Number(v.amount)}})});}
   if(a==='cash-count'){if(!x)return;return openSheet({title:'Hitung kas '+x.name,label:'Simpan hitungan',text:'Hitung uang fisik. Bila berbeda dari buku ('+rupiah(x.balance)+'), dana terkunci sampai orang lain memutuskan selisihnya.',fields:money('cs-n','counted','Uang terhitung',0),
     send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'count',counted:Number(v.counted)}})});}

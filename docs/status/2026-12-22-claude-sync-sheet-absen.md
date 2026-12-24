@@ -162,6 +162,14 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Judul pelayanan sepanjang batas isian: Beranda, Pelayanan, Rekap dan dialog tinjau pada 360 px tanpa overflow.
 - Belum: Kembali dari profil di Pengguna, buku kas, Akses dan Tinjauan identitas masih keluar ke halaman sebelumnya, karena rinciannya berada di halaman yang sama dengan daftar.
 
+### Tambahan: peringatan sesi berakhir dan Kembali di Pengguna/buku kas (sesudah e6445ee)
+
+- Sesi berakhir: dulu halaman portal pindah ke halaman depan tanpa penjelasan dan isian hilang. Sekarang peringatan kuning muncul 3 menit sebelumnya, juga di atas lembar yang terbuka, dengan jam berakhirnya. Lama sesi tidak diubah dan isian yang belum disimpan tetap hilang saat sesi habis.
+- Saat sesi habis, halaman depan membuka form masuk dengan pesan "Sesi berakhir. Masuk kembali.". `#portal-feedback` pindah ke atas form (dulu di bawah tombol Masuk, di luar layar 360x700); pesan kata sandi salah ikut pindah.
+- Kembali menutup profil di Pengguna (bertanya bila alasan sudah diisi) dan buku kas di Keuangan, bukan keluar dari halaman.
+- Pencarian tanpa hasil dicek di Pengguna, Mitra, Peran, Akses, Tag dan Tambah Volunteer: ada penjelasan. Daftar Volunteer belum dicek (kotak carinya tidak terjangkau skrip).
+- Belum: Kembali di Akses dan Tinjauan identitas. Aplikasi Mentor tidak memakai peringatan ini.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -204,7 +212,8 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 
 - `msa-session.js`: dialog yang memuat `form[aria-busy="true"]` tidak dapat ditutup lewat Escape, tepi atau `[data-close]`. Modul harus melepas `aria-busy` di `finally`.
 
-- `msa-events.js` memakai `history.state.msaStep`; `secure-mentor.js`: `reset(signedOut)`, `unsent()` dan `#attendance-lost` baru.
+- `msa-session.js`: `historyStep(close)` baru (dipakai `msa-events.js`, `msa-users.js`, `msa-finance.js`), `takeSessionEnded()` dan `#msa-session-warning` baru; kunci sessionStorage `msa-session-over`.
+- `history.state.msaStep` menandai langkah Kembali; `secure-mentor.js`: `reset(signedOut)`, `unsent()` dan `#attendance-lost` baru.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -252,6 +261,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Jaringan lambat dan nama panjang (sesudah bc53b1e): check ok, npm test 483/483; --stage8, --a1, --a2-2, --a2-3, --a2-4a, --a2-4b, --finance-ui, partners (assertion baru: kunci saat menyimpan), auth-pilot (assertion baru: absensi gagal kirim, tanya, kirim ulang), assignments, stories, access dan portal auth/owner/pic lulus. Dicek di Chrome headless.
 - HP (sesudah b4c51f4): dengan jaringan ditunda 4 detik, ketuk ganda Simpan mitra menghasilkan satu mitra, tombol berbunyi "Menyimpan…", dan tombol Kembali Android tidak menutup lembar. Dialog Keluar menyebut isian yang hilang; label navigasi utuh. Mentor: absensi yang gagal terkirim tetap ada, muat ulang bertanya dulu, "Coba simpan lagi" menyimpannya, dan sesudah itu tidak bertanya lagi. Belum diubah: teks "Coba lagi dengan permintaan yang sama" di pesan gagal Mentor terlalu teknis.
 - Tombol Kembali dan sinyal hilang (sesudah c8bf9c1): check ok, npm test 483/483; --a2-2, --a2-3, --a2-4a, --stage9a, --stage9b1, msa-stage9b2-ui, auth-pilot (assertion baru: peringatan sesudah koneksi putus, Keluar), portal auth/owner/pic (assertion baru: Kembali di kalender), stories, partners dan invitations lulus. Belum dicek di HP (tidak tersambung).
+- Peringatan sesi dan Kembali (sesudah e6445ee): check ok, npm test 483/483; --stage8, --finance-ui, --a2-4a, --a2-4b, --stage9a, --stage9b1, --invitations, --volunteers, msa-stage9b2-ui, partners (assertion baru: peringatan dan pesan masuk), portal auth/owner/pic (assertion baru: Kembali di Pengguna), access, assignments, stories, roles dan auth-pilot lulus. Kembali di buku kas dicek dengan skrip saja, tanpa test tetap. `tests/msa-portal-focus.test.mjs` hanya mendapat stub `takeSessionEnded`. Belum dicek di HP (tidak tersambung).
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

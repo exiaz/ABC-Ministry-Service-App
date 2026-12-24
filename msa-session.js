@@ -94,9 +94,10 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
     // The page's own "Periksa ulang izin" and "Keluar" buttons move into the Akun menu instead of being shown twice.
     await Promise.all([ready(profile,portalMarker),mountMsaShell(profile,{accountActions:document.querySelector('.event-account-actions,.core-account-actions')??undefined})]);
     const hideMain=()=>{const m=document.getElementById('admin-root')??document.querySelector('main');if(m)m.hidden=true;};
-    if(Number.isFinite(profile.expiresAt))setTimeout(()=>{window.dispatchEvent(new Event('msa-session-ended'));clearMsaShell();hideMain();location.replace('/');},Math.max(0,profile.expiresAt-Date.now()));
+    warnSessionEnd(profile.expiresAt);
+    if(Number.isFinite(profile.expiresAt))setTimeout(()=>{stored(endedKey,true);window.dispatchEvent(new Event('msa-session-ended'));clearMsaShell();hideMain();location.replace('/');},Math.max(0,profile.expiresAt-Date.now()));
     const verify=async()=>{
-      try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});const allowed=r.ok&&profilePaths(await r.json()).includes(location.pathname);if(r.status===401||r.status===403||r.ok&&!allowed){window.dispatchEvent(new Event('msa-session-ended'));hideMain();location.replace('/');}}catch{/* Existing page requests still fail closed on connectivity loss. */}
+      try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});const allowed=r.ok&&profilePaths(await r.json()).includes(location.pathname);if(r.status===401||r.status===403||r.ok&&!allowed){if(r.status===401)stored(endedKey,true);window.dispatchEvent(new Event('msa-session-ended'));hideMain();location.replace('/');}}catch{/* Existing page requests still fail closed on connectivity loss. */}
     };
     window.addEventListener('focus',verify);
     window.addEventListener('pageshow',e=>{if(e.persisted){hideMain();location.reload();}});
@@ -114,6 +115,24 @@ const spriteHref='/assets/icons/ui-sprite.svg#ui-i-',createKey='msa-can-create',
 const navIcons={'/':'house','/msa-roles.html':'key','/msa-events.html':'handshake','/msa-events.html#kalender':'calendar-days','/msa-partners.html':'school','/msa-stories.html':'book-open','/msa-recap.html':'chart-column','/msa-core.html':'layers','/msa-dashboard.html':'layout-dashboard','/msa-volunteers.html':'users','/msa-assignments.html':'arrow-left-right','/msa-inventory.html':'package','/msa-finance.html':'banknote','/msa-office.html':'map-pin','/msa-reports.html':'chart-column','/msa-users.html':'shield','/msa-devices.html':'phone','/msa-accounts.html':'key','/msa-access.html':'lock','/msa-partner-kinds.html':'list-checks','/msa-import.html':'upload','/identity-review.html':'eye','/account-recovery.html':'history','/migration-readiness.html':'clipboard-check','/visual-studio.html':'file-pen'};
 let navigationMedia,navigationMediaChange,shellCleanup,createCleanup,shellToken=0,actionList=[];
 const stored=(key,value)=>{try{if(value===undefined)return sessionStorage.getItem(key)==='1';value?sessionStorage.setItem(key,'1'):sessionStorage.removeItem(key);}catch{/* Hanya petunjuk tampilan; server tetap memeriksa izin. */}return false;};
+// Display only: the server sets the end of the session. The home page reads the note once to explain why it shows the sign-in form.
+const endedKey='msa-session-over',WARN_MS=180000;
+export const takeSessionEnded=()=>{const ended=stored(endedKey);stored(endedKey,false);return ended;};
+function warnSessionEnd(expiresAt){
+  if(!Number.isFinite(expiresAt))return;
+  setTimeout(()=>{
+    const box=document.createElement('div'),text=document.createElement('p'),close=document.createElement('button');
+    box.id='msa-session-warning';box.setAttribute('role','alert');box.popover='manual';
+    text.textContent='Sesi berakhir pukul '+new Date(expiresAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'. Simpan isian Anda sekarang, lalu masuk kembali.';
+    close.type='button';close.className='ui-btn ui-btn--secondary';close.textContent='Mengerti';close.onclick=()=>box.remove();box.append(text,close);
+    // Everything outside an open dialog is inert, so the message goes inside it and moves back out when the dialog closes.
+    const show=()=>{
+      const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);(dialog??document.body).append(box);box.showPopover?.();
+      dialog?.addEventListener('close',()=>{if(box.parentNode===dialog)show();},{once:true});
+    };
+    show();
+  },Math.max(0,expiresAt-Date.now()-WARN_MS));
+}
 function icon(name,small){
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
   svg.setAttribute('class','ui-icon'+(small?' ui-icon--sm':''));svg.setAttribute('aria-hidden','true');use.setAttribute('href',spriteHref+name);svg.append(use);return svg;
@@ -224,6 +243,21 @@ export function msaConfirm(title,text,action){
     d.addEventListener('close',()=>{d.remove();resolve(d.returnValue==='1');});
     document.body.append(d);d.showModal();d.querySelector('button').focus();
   });
+}
+// Something opened inside a page has no address of its own. One history step lets Back (browser or phone) close it instead of
+// leaving the module. close() returns null when nothing is open, true when it stays open (the user is asked first), false when closed.
+export function historyStep(close){
+  let url=history.state?.msaStep?location.href:'';
+  const open=()=>{if(history.state?.msaStep)return;history.pushState({msaStep:true},'');url=location.href;};
+  window.addEventListener('popstate',e=>{
+    if(!url||e.state?.msaStep||location.href!==url)return;
+    url='';const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
+    if(dialog){open();dialog.requestClose?.();return;}
+    const stays=close();
+    // Already closed on the page itself: this step is spent, so go on to where the user wants to go.
+    if(stays===null)history.back();else if(stays)open();
+  });
+  return open;
 }
 // Form sheets: Android Back, Batal and an outside tap ask first when the sheet holds unsaved input.
 // Marks live on the controls, so a sheet that re-renders after saving is clean again. A saving sheet keeps its own rules.

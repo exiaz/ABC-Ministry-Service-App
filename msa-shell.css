@@ -375,3 +375,9 @@ dialog.msa-confirm .msa-confirm-actions .ui-btn{flex:1}
 @media(max-width:340px){body[data-msa-portal] #msa-navigation.ui-nav{left:4px;right:4px;width:auto;max-width:none;padding-inline:4px;gap:0}body[data-msa-portal] #msa-navigation :is(.msa-nav-primary>.ui-nav__item:not(.ui-nav__item--fab),.msa-nav-menu>summary:not(.ui-nav__item--fab),#msa-account>summary){flex:1 0 auto;padding-inline:0}body[data-msa-portal] #msa-navigation :is(.msa-nav-menu:not([data-msa-center]),#msa-account){flex:1 0 auto}body[data-msa-portal] #msa-navigation [data-msa-center]{flex-basis:48px}}
 /* Three tiles no longer fit side by side. */
 @media(max-width:300px){.msa-portal .portal-stats{grid-template-columns:1fr}.msa-portal .portal-stats .ui-stat{min-height:0}}
+/* Session about to end: above everything, dialogs included. */
+#msa-session-warning{position:fixed;inset:calc(12px + var(--safe-top,0px)) 12px auto;z-index:90;box-sizing:border-box;width:auto;max-width:480px;margin:0 auto;padding:var(--space-3) var(--space-4);border:2px solid var(--ink);border-radius:20px;background:var(--accent-yellow);color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+#msa-session-warning:not(:popover-open){display:block}
+#msa-session-warning:popover-open{display:flex;align-items:center;gap:var(--space-3)}
+#msa-session-warning p{flex:1;margin:0;font:600 14px/20px var(--font-body)}
+#msa-session-warning .ui-btn{flex:none;margin:0}

@@ -103,6 +103,13 @@ test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{tim
     await page.waitForFunction(()=>document.querySelector('#partners-root').innerText.includes('Wilayah Pertama'));
     await page.locator('dialog [data-close]').first().click();await page.getByRole('button',{name:'Buang isian'}).click();await page.waitForFunction(()=>!document.querySelector('dialog'));
     assert.equal(await leaveAsks(),false);await page.locator('[data-act=edit]').click();assert.equal(await page.locator('dialog #ptn-area').inputValue(),'Wilayah Pertama');
+    // Three minutes before the session ends a warning shows above an open sheet; at the end the sign-in page says why. Only the page is told another end time.
+    const ending=await page.context().newPage(),endsIn=ms=>async r=>{const a=await r.fetch();await r.fulfill({response:a,json:{...await a.json(),expiresAt:Date.now()+ms}});};
+    await ending.route('**/api/portal/session',endsIn(183000));await ending.goto(origin+'/msa-partners.html');await ending.locator('[data-act=add]').click();
+    await ending.locator('dialog[open] #msa-session-warning:has-text("Sesi berakhir pukul")').waitFor();await ending.locator('#msa-session-warning button').click();assert.equal(await ending.locator('#msa-session-warning').count(),0);
+    await ending.unroute('**/api/portal/session');let ended=false;await ending.route('**/api/portal/session',r=>ended?r.fulfill({status:401,json:{error:'Sesi berakhir. Masuk kembali.'}}):(ended=true,endsIn(2000)(r)));
+    await ending.goto(origin+'/msa-partners.html');await ending.waitForURL(origin+'/#masuk');await ending.locator('#portal-feedback:has-text("Sesi berakhir. Masuk kembali.")').waitFor();
+    assert.equal(await ending.evaluate(()=>!!(document.querySelector('#portal-feedback').compareDocumentPosition(document.querySelector('#portal-login'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);await ending.close();
     await page.locator('dialog #ptn-area').fill('Wilayah Uji');await page.locator('dialog #ptn-reason').fill('Perubahan area fiktif');
     // While a save is on its way the sheet says so and cannot be closed.
     let release;const held=new Promise(ok=>{release=ok;}),hold=async r=>{if(r.request().method()==='POST')await held;return r.fallback();};await page.route('**/api/stage9a/**',hold);

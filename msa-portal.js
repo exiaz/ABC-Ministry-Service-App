@@ -1,5 +1,5 @@
 import {msaBrand} from './msa-brand.js';
-import {msaFetch,mountMsaShell,clearMsaShell,setMsaActions,setMsaOrganizations,msaActiveOrganization,msaRoleLabel,serviceCardHtml,uiEsc,uiIcon} from './msa-session.js';
+import {takeSessionEnded,msaFetch,mountMsaShell,clearMsaShell,setMsaActions,setMsaOrganizations,msaActiveOrganization,msaRoleLabel,serviceCardHtml,uiEsc,uiIcon} from './msa-session.js';
 import {mountVisuals} from './msa-visual.js';
 const $=id=>document.getElementById(id);
 $('portal-brand').innerHTML=msaBrand();
@@ -140,12 +140,13 @@ if(mentorOrigin){
 void action(async()=>{
   try{
     const profile=await request('session');
-    $('portal-pending').hidden=true;
+    $('portal-pending').hidden=true;takeSessionEnded();
     await show(profile);
   }catch(e){
     $('portal-pending').hidden=true;
     if(e.status!==401){$('portal-retry').hidden=false;throw e;}
-    note('Gunakan username dan kata sandi akun fiktif Anda.');
+    const ended=takeSessionEnded();if(ended){history.replaceState(null,'',location.pathname+'#masuk');route();}
+    note(ended?'Sesi berakhir. Masuk kembali.':'Gunakan username dan kata sandi akun fiktif Anda.');
   }
 });
 $('portal-retry').onclick=()=>location.reload();

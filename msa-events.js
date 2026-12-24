@@ -1,4 +1,4 @@
-import {isMsaPortal,lockControls,msaConfirm,msaFetch,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
+import {historyStep,isMsaPortal,lockControls,msaConfirm,msaFetch,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('event-brand').innerHTML=msaBrand();let token='',busy=false,organizations=[],options={programs:[],pics:[]},editing=null,pending,focusAfter,calendarOrganizations=[],calendarEvents=[],calendarCurrent,calendarPending,calendarAvailable=false,schedulingAvailable=false,seriesPending;
@@ -409,18 +409,9 @@ $('dashboard-show').onclick=()=>void action(async()=>{if(location.hash==='#kalen
 $('dashboard-new').onclick=()=>void action(async()=>{clearDashboard();clearCalendar();$('calendar-workspace').hidden=true;const first=organizations.find(o=>o.permissions.includes('events:create'));if(!first)return;$('event-org').value=first.id;await openOrganization({creating:true});note('Pastikan organisasi penyelenggara sesuai sebelum menyimpan.');});
 $('dashboard-content').onclick=e=>{const b=e.target.closest('[data-dashboard-event]');if(b)void action(async()=>{clearDashboard();$('calendar-workspace').hidden=false;await calendarDetail(b.dataset.dashboardOrg,b.dataset.dashboardEvent);backStep();});};
 
-// A service opened from a list has no address of its own. One history step lets Back (browser or phone) press the page's own
-// back or cancel button, unsaved-input question included, instead of leaving the module.
-let stepUrl=history.state?.msaStep?location.href:'';
+// Back presses the page's own back or cancel button, unsaved-input question included.
 const backControl=()=>['event-cancel','event-back','calendar-back'].map($).find(b=>b?.getClientRects().length);
-function backStep(){if(history.state?.msaStep)return;history.pushState({msaStep:true},'');stepUrl=location.href;}
-window.addEventListener('popstate',e=>{
-  if(!stepUrl||e.state?.msaStep||location.href!==stepUrl)return;
-  stepUrl='';const control=backControl();
-  // The detail was already closed on the page itself: this step is spent, so go on to where the user wants to go.
-  if(!control)return void history.back();
-  control.click();if(backControl())backStep();
-});
+const backStep=historyStep(()=>{const control=backControl();if(!control)return null;control.click();return !!backControl();});
 
 async function portalDestination(){
   destinationPending=false;

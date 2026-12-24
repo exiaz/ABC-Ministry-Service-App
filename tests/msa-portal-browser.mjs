@@ -106,6 +106,9 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     };
     const userScreens=async()=>{
       await page.goto(origin+'/msa-users.html');await page.waitForSelector('[data-user="'+fixtureAccount.uid+'"]');await page.waitForFunction(()=>document.querySelector('#msa-management').getAttribute('aria-busy')==='false');await capture('phase3b2-users');
+      // Back closes an opened profile, asks first when a reason was typed, and stays on the page.
+      const openUser=()=>page.locator('[data-user="'+fixtureAccount.uid+'"]').click();await openUser();await page.waitForSelector('#msa-detail article');await page.evaluate(()=>history.back());await page.waitForSelector('#msa-detail article',{state:'detached'});
+      await openUser();await page.locator('#msa-reason').fill('Alasan fiktif');await page.evaluate(()=>history.back());await page.getByRole('button',{name:'Buang isian'}).click();await page.waitForSelector('#msa-detail article',{state:'detached'});assert.equal(new URL(page.url()).pathname,'/msa-users.html');
       await page.locator('[data-user="'+fixtureAccount.uid+'"]').click();assert.equal(await page.locator('#msa-detail').evaluate(n=>n===document.activeElement),true);await capture('phase3b2-detail');
       await page.locator('#msa-kind').selectOption('state');await page.locator('#msa-account-state').selectOption('suspended');await page.locator('#msa-reason').fill('Tinjauan fiktif untuk uji pembatalan');await page.locator('#msa-change button').click();
       assert.equal(await page.locator('#msa-cancel').evaluate(n=>n===document.activeElement),true);await capture('phase3b2-confirm');await page.locator('#msa-cancel').click();assert.equal(await page.locator('#msa-change button').evaluate(n=>n===document.activeElement),true);
