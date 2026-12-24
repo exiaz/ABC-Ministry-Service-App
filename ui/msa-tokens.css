@@ -4,6 +4,8 @@
 @font-face{font-family:"Baloo 2";font-style:normal;font-weight:700 800;font-display:swap;src:url("/assets/fonts/baloo2-latin.woff2") format("woff2")}
 @font-face{font-family:"Nunito Sans";font-style:normal;font-weight:400 800;font-display:swap;src:url("/assets/fonts/nunito-sans-latin.woff2") format("woff2")}
 
+/* viewport-fit=cover: on its side, a phone notch would cover the page edge. */
+html{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 .ui-root,.ui-tokens,body.mentor-account{
   /* Warna */
   --surface-200:#ffffff;--surface-100:#ffffff;

@@ -78,6 +78,8 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     await page.locator('#modul>summary').click();
     await page.locator('#modul input').fill('Peran');
     assert(await reachable('#modul a[href="/msa-roles.html"]'));
+    // Phone on its side: the bar is one line and leaves the height to the page.
+    assert(await page.locator('#msa-navigation').evaluate(n=>innerHeight-n.getBoundingClientRect().top)<=60);
     await page.keyboard.press('Escape');
     await page.setViewportSize({width:360,height:740});
     await page.locator('.rol-profile summary').click();

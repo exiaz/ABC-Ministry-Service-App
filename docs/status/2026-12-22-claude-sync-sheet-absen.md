@@ -178,6 +178,12 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Kesiapan migrasi: catatan yang siap dilipat di bawah catatan yang perlu ditinjau atau terblokir.
 - Diperiksa, tidak diubah: aplikasi Mentor memperpanjang sesi sendiri dan memberi pesan saat sesi berakhir; daftar Volunteer punya teks untuk hasil kosong (dibaca dari kode, karena data uji tidak berisi Volunteer).
 
+### Tambahan: HP miring (sesudah 7aa23a3)
+
+- Bar navigasi bawah menjadi satu baris (ikon di samping label) saat HP miring (tinggi ≤500 px, landscape). Bar dan jaraknya memakan 60 px, sebelumnya 88 px dari tinggi 360 px. Berlaku di portal (`msa-shell.css`) dan Mentor (`mentor-account.css`).
+- Semua halaman memakai `viewport-fit=cover`, tetapi sisi kiri/kanan tidak memberi jarak untuk poni. `ui/msa-tokens.css` sekarang memberi padding `safe-area-inset-left/right` pada `html`; tanpa poni nilainya 0.
+- Kolom yang difokus di lembar formulir (nota, kas, kantor, barang, mitra, cerita) tertutup tombol Batal/Simpan yang menempel saat layar pendek dan lebarnya lebih dari 600 px. Jarak gulir (`scroll-padding-bottom`) dipindah ke aturan dasar `.ptn-dialog` dan ditambah di lembar Penugasan.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -220,6 +226,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 
 - `msa-session.js`: dialog yang memuat `form[aria-busy="true"]` tidak dapat ditutup lewat Escape, tepi atau `[data-close]`. Modul harus melepas `aria-busy` di `finally`.
 
+- `--nav-height` dan `--nav-clearance` lebih kecil (52 px dan 80 px) saat HP miring; pakai token ini, jangan angka tetap, untuk elemen yang duduk di atas bar bawah.
 - `msa-session.js`: `askThenClose(close)` baru. `historyStep` juga dipakai `msa-access.js`, `msa-registration-ui.js` dan `account-recovery.js`. `.acc-group` di Akses tidak lagi `open` di awal.
 - `msa-session.js`: `historyStep(close)` baru (dipakai `msa-events.js`, `msa-users.js`, `msa-finance.js`), `takeSessionEnded()` dan `#msa-session-warning` baru; kunci sessionStorage `msa-session-over`.
 - `history.state.msaStep` menandai langkah Kembali; `secure-mentor.js`: `reset(signedOut)`, `unsent()` dan `#attendance-lost` baru.
@@ -274,6 +281,7 @@ Susunan acara bisa ditarik dari tab MASTER/FIELD Google Sheets. Absensi Goes to 
 - Cek HP (Chrome Android lewat ADB, data fiktif, 24 Desember 2026, `e6445ee` dan `4f3772f`): peringatan sesi di atas lembar dengan keyboard terbuka, form masuk dengan "Sesi berakhir", tombol Kembali Android di Pelayanan, Pengguna (termasuk "Buang isian?") dan buku kas (termasuk lembar terbuka), serta Mentor: Keluar bertanya, peringatan sesudah koneksi putus (emulasi jaringan Chrome) dan hilang sesudah tersimpan. Semua sesuai; tidak ada perubahan kode. Waktu akhir sesi dipersingkat hanya di halaman, bukan di server.
 - Akses di HP dan Kembali (sesudah d5e381f): check ok, npm test 483/483; --finance-ui (assertion baru: Kembali di buku kas), --a2-2, --a2-4a, --a2-4b, --a2-4c, --stage9b1, access (assertion baru; kategori dibuka dulu sebelum tombol Alasan), partners, portal owner/auth/pic dan auth-pilot (assertion baru: Kembali di Tinjauan identitas) lulus. Portal auth gagal sekali pada pemeriksaan fokus Tab menu Kelola, lalu lulus dua kali tanpa perubahan kode terkait; penyebabnya belum diketahui. Kembali di Pemulihan akun dan lipatan Kesiapan migrasi dicek dengan skrip saja. Belum dicek di HP (terkunci).
 - Cek HP (Chrome Android lewat ADB, data fiktif, 24 Desember 2026, `e22bf75`): Akses efektif (kategori tertutup di awal, tinggi 1.310 px, "Pilih akun lain", Kembali), lipatan Kesiapan migrasi, serta Kembali di Tinjauan identitas dan Pemulihan akun termasuk "Buang isian?". Semua sesuai; tidak ada perubahan kode. Batas: bila "Buang isian?" ditutup dengan Kembali lalu Kembali ditekan lagi tanpa menyentuh layar, Chrome melewati langkah riwayat dan memunculkan pertanyaan keluar bawaannya, bukan dialog aplikasi. Isian tetap ada bila memilih tetap di halaman (dicek di Tinjauan identitas dan Pengguna).
+- HP miring (sesudah 7aa23a3): check ok, npm test 483/483; --finance-ui, --stage9b1, --a2-3, --a2-4c, roles (assertion baru: bar bawah paling tinggi 60 px di layar miring), assignments, partners, stories, access, auth-pilot dan portal auth/owner/pic lulus. Assertion baru sempat gagal dan menangkap bar yang masih 72 px, karena bar memuat `.ui-tokens` sendiri; sesudah diperbaiki, check, --a2-3, roles, assignments, partners dan portal auth/owner diulang dan lulus. Diukur dengan skrip di 740x360, 568x320, 932x430, 320x600 dan 360x740. Poni diuji dengan emulasi Chrome saja. Kolom formulir yang tertutup dicek dengan skrip, tanpa test tetap. Belum dicek di HP.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

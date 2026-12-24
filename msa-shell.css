@@ -329,7 +329,7 @@ body[data-msa-portal] .msa-hero{background:var(--primary);color:var(--on-primary
 @media(max-width:1100px){
   #msa-navigation.ui-nav:has(:is(.msa-sheet,#msa-account)[open]){z-index:71}
   body:has(#msa-navigation :is(.msa-sheet,#msa-account)[open])::after{content:"";position:fixed;inset:0;z-index:70;background:rgba(35,31,32,.5)}
-  #msa-navigation .msa-nav-menu .msa-nav-panel{max-height:min(75vh,640px);max-height:min(80dvh,calc(100dvh - 116px - var(--safe-bottom)),680px);scroll-padding-top:124px;padding:0 var(--space-4) var(--space-5);border-radius:24px;background:var(--surface-soft)}
+  #msa-navigation .msa-nav-menu .msa-nav-panel{max-height:min(75vh,640px);max-height:min(80dvh,calc(100dvh - var(--nav-height) - 44px - var(--safe-bottom)),680px);scroll-padding-top:124px;padding:0 var(--space-4) var(--space-5);border-radius:24px;background:var(--surface-soft)}
   #msa-navigation .msa-nav-menu .msa-nav-panel:has(input[type=search]){height:80dvh}
   #msa-navigation .msa-nav-menu .msa-nav-panel::after{content:"";display:block;height:var(--menu-overlap,0px)}
   #msa-navigation .msa-sheet-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2);margin:0 calc(-1*var(--space-4)) var(--space-1);padding:var(--space-2) var(--space-4) var(--space-3);background:var(--surface-soft)}
@@ -365,7 +365,17 @@ dialog.msa-confirm .msa-confirm-actions .ui-btn{flex:1}
   #msa-navigation .msa-sheet-head{flex-wrap:nowrap;padding-block:var(--space-2)}
   #msa-navigation .msa-sheet-head input{order:-1;flex:1}
   #msa-navigation .msa-sheet-head:has(input) h2{position:absolute;clip-path:inset(50%)}
-  #msa-account .msa-account-panel{max-height:calc(100dvh - 116px - var(--safe-bottom));overflow-y:auto}
+  #msa-account .msa-account-panel{max-height:calc(100dvh - var(--nav-height) - 44px - var(--safe-bottom));overflow-y:auto}
+}
+/* Phone on its side: icon beside label, so the bar and its gap take 60 px instead of 88. */
+@media screen and (max-width:1100px) and (max-height:500px) and (orientation:landscape){
+  /* The bar carries .ui-tokens, which sets the tokens again on the bar itself. */
+  body.msa-shell-active,#msa-navigation.ui-nav{--nav-height:52px;--nav-clearance:80px}
+  body.msa-shell-active:has(#msa-navigation)::before{height:calc(var(--nav-height) + 14px + var(--safe-bottom))}
+  body[data-msa-portal] #msa-navigation.ui-nav{left:calc(16px + env(safe-area-inset-left,0px));right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(8px + var(--safe-bottom));padding-block:2px}
+  body[data-msa-portal] #msa-navigation :is(.msa-nav-primary>.ui-nav__item:not(.ui-nav__item--fab),.msa-nav-menu>summary:not(.ui-nav__item--fab),#msa-account>summary){flex-direction:row;gap:6px}
+  #msa-account .msa-account-bar{flex-direction:row;gap:6px}
+  body[data-msa-portal] #msa-navigation .ui-nav__item--fab .ui-nav__icon{width:44px;height:44px}
 }
 @media print{
   #msa-navigation,#msa-org,#msa-pilot-banner,#msa-skip{display:none!important}
