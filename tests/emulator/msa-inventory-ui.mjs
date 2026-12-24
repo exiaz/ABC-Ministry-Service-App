@@ -83,6 +83,17 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     const monthly=await page.locator('#partners-root').innerText();
     assert.match(monthly,/Donasi 35/);assert.match(monthly,/Dibagikan 5/);assert.match(monthly,/Pengecualian FEFO\s*1 kali/);
     await noOverflow(page,'report');
+    // Another device changes this stock while the sheet is open: the typed values stay, and trying again does not pass with the reloaded revision.
+    const stock=async()=>(await f.request(base('stock')+'?itemId='+milk.id+'&locationId='+castle.id,undefined,mt)).json();
+    await page.locator('[data-act=stock-out]').click();await page.locator('dialog #st-qty').fill('4');await page.locator('dialog #inv-reason').fill('Isian yang tetap ada');
+    await post(base('stock'),body({expectedRevision:(await stock()).revision,itemId:milk.id,locationId:castle.id,direction:'in',quantity:1,acquisitionSource:'donated',batch:{code:'LOT-AKHIR',expiresOn:day(80)}}));
+    for(let i=0;i<2;i++){
+      await page.locator('dialog [type=submit]').click();await page.locator('dialog .ptn-err',{hasText:'sudah berubah sejak lembar dibuka'}).waitFor({timeout:30000});
+      // The page behind the sheet has loaded the new balance before the second try.
+      await page.waitForFunction(()=>document.querySelector('#inv-panel').textContent.includes('31 dus'),null,{timeout:30000});
+    }
+    assert.deepEqual([await page.locator('dialog #st-qty').inputValue(),await page.locator('dialog #inv-reason').inputValue()],['4','Isian yang tetap ada']);
+    assert.equal((await stock()).balance,31);await page.locator('dialog [data-close]').click();await page.locator('.msa-confirm [value="1"]').click();await page.locator('dialog').first().waitFor({state:'detached'});
     // Locations tab: add a floor inside the building.
     await page.locator('#inv-tab-lokasi').click();await page.waitForSelector('[data-act=loc-child]');
     await page.locator('[data-act=loc-child][data-id="'+castle.id+'"]').click();

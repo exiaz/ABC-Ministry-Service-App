@@ -1,4 +1,4 @@
-import {historyStep,msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {historyStep,msaActiveOrganization,msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Keuangan Fase 4 (4C): nota pembelian (4A) dan kas kecil (4B). Server menegakkan izin, pemisahan tugas dan status;
 // tombol yang tampil bukan jaminan izin, jawaban 403/409 ditampilkan sebagai teks. Gaya: ptn-* (msa-partners.css) dan inv-* (msa-inventory.css).
@@ -37,6 +37,7 @@ async function all(path,key,extra={}){
 function failText(response,data){
   if(response.status===403)return data?.error&&/berbeda|Hanya/.test(data.error)?data.error:'Akun Anda tidak punya izin untuk tindakan ini.';
   if(response.status===503)return 'Fitur keuangan uji belum aktif di server ini.';
+  if(response.status===409&&/sudah berubah/.test(data?.error??''))return msaStaleText;
   return data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
 }
 const stateHtml=(title,text,{alert=false,retry=false}={})=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button>':'')+'</div>';
@@ -63,7 +64,7 @@ function openSheet({title,text='',fields='',label,send}){
   let saving=false;
   d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
   d.addEventListener('click',e=>{if(!saving&&(e.target===d||e.target.closest('[data-close]')))d.close();});
-  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
+  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();});
   const form=d.querySelector('form');
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(saving)return;
@@ -75,9 +76,8 @@ function openSheet({title,text='',fields='',label,send}){
       if(body.error){err.textContent=body.error;err.hidden=false;return;}
       const {response,data}=await post(body.path,body.value);
       if(response.ok){saving=false;d.close();toast('Berhasil disimpan.');await refresh();}
-      // Stale revision or status: reload the data so the next attempt starts from the current state.
-      else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
-      else{err.textContent=failText(response,data);err.hidden=false;}
+      // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
+      else{err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)refresh().catch(()=>{});}
     }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
     finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
   });

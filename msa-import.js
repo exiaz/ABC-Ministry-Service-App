@@ -86,7 +86,7 @@ function fileStep(){
       ?`<label class="import-check"><input type="checkbox" data-hidden-tab="${index}" ${draft.includeHidden.includes(tab.name)?'checked':''}>Sertakan tab ${uiEsc(tab.name)}</label>`:'';
     return `<li class="import-item"><div class="ptn-card__top"><strong>${uiEsc(tab.name)}</strong>${tab.skipped||tab.kind!=='riwayat'?skipped():''}</div><p>${label}${tab.hidden?' · Tersembunyi':''}</p>${description?`<p>${description}</p>`:''}${check}</li>`;
   }),'import-tabs'):draft?stateHtml('Berkas tidak memiliki tab'):'';
-  return `<form class="import-panel" data-form="upload">${field('import-file','Berkas XLSX',`<input class="ui-input import-file" id="import-file" name="file" type="file" accept=".xlsx" aria-describedby="import-file-hint" required><p class="ui-field__hint" id="import-file-hint">Ukuran maksimal 5 MB.</p>`)}${actions(submit('Periksa berkas'))}</form>
+  return `<form class="import-panel" data-form="upload">${field('import-file','Berkas XLSX',`<span class="import-file"><input id="import-file" name="file" type="file" accept=".xlsx" aria-describedby="import-file-hint" required><span class="ui-btn ui-btn--gray" aria-hidden="true">Pilih berkas</span><span id="import-file-name">Belum ada berkas dipilih</span></span><p class="ui-field__hint" id="import-file-hint">Ukuran maksimal 5 MB.</p>`)}${actions(submit('Periksa berkas'))}</form>
     ${draft?`<p>Berkas diperiksa <strong>${uiEsc(draft.fileName)}</strong></p>`:''}${tabList}${draft&&!activeTabs().length?stateHtml('Belum ada baris untuk dipetakan','Pilih tab riwayat yang berisi data atau periksa berkas lain.'):''}
     ${actions((draft&&activeTabs().length?button('next','Lanjut ke pemetaan','primary'):'')+button('history','Lihat riwayat impor'))}`;
 }
@@ -236,7 +236,9 @@ root.addEventListener('submit',event=>{
 
 root.addEventListener('change',event=>{
   const input=event.target;
-  if(input.id==='import-filter'){
+  if(input.id==='import-file'){
+    root.querySelector('#import-file-name').textContent=input.files[0]?.name??'Belum ada berkas dipilih';
+  }else if(input.id==='import-filter'){
     filter=input.value;
     root.querySelector('#import-rows').innerHTML=previewRows();
   }else if(input.hasAttribute('data-confirm')){

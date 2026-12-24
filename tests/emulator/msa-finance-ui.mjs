@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {authzFixture,coreOrgA} from './msa-authz-fixture.mjs';
 const require=createRequire(import.meta.url);let chromium;
@@ -74,7 +75,13 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     // Checker forwards and approves.
     await goto(b.page,'nota');
     await b.page.locator('.fin-detail summary').first().click();assert.match(await b.page.locator('.fin-detail').first().innerText(),/Air mineral fiktif · 10 × Rp\s?3\.000/);
-    await b.page.locator('[data-act=rc-forward]').click();await submit(b.page,'Nota lengkap');await waitText(b.page,/Menunggu persetujuan/);
+    // Another device forwards the same receipt while this sheet is open: the typed reason stays and the outdated entry never passes.
+    const before=(await get('receipts')).receipts[0];
+    await b.page.locator('[data-act=rc-forward]').click();await b.page.locator('dialog #fin-reason').fill('Nota lengkap');
+    const other=await f.request('/api/stage9a/organizations/'+coreOrgA+'/finance-receipts/'+before.id,{requestId:randomUUID(),confirmed:true,reason:'Diteruskan dari perangkat lain',expectedRevision:before.revision,action:'forward'},(await f.signIn(checker)).token);assert.equal(other.status,200);
+    for(let i=0;i<2;i++){await b.page.locator('dialog [type=submit]').click();await b.page.locator('dialog .ptn-err',{hasText:'sudah berubah sejak lembar dibuka'}).waitFor({timeout:30000});}
+    assert.equal(await b.page.locator('dialog #fin-reason').inputValue(),'Nota lengkap');assert.equal((await get('receipts')).receipts[0].revision,before.revision+1);
+    await b.page.locator('dialog [data-close]').click();await b.page.locator('.msa-confirm [value="1"]').click();await b.page.locator('dialog').first().waitFor({state:'detached'});await waitText(b.page,/Menunggu persetujuan/);
     await b.page.locator('[data-act=rc-approve]').first().click();await submit(b.page,'Sesuai kebutuhan pelayanan');await waitText(b.page,/Disetujui/);
     // Checker creates a fund and pays the receipt from it.
     await goto(b.page,'kas');

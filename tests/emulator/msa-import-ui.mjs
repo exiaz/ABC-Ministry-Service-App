@@ -49,7 +49,10 @@ test('2G Chrome 360/768/1365 px: nav, XLSX upload, mapping, preview, commit, Fir
     await page.getByRole('heading',{name:'Berkas',exact:true}).waitFor();
 
     const mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    await page.getByLabel('Berkas XLSX',{exact:true}).setInputFiles({name:'uji-2g5.xlsx',mimeType,buffer:file});
+    // The button text is Indonesian in every browser language, and the real input covers it, so a tap opens the picker.
+    const picker=page.locator('.import-file');assert.match(await picker.innerText(),/Pilih berkas[^]*Belum ada berkas dipilih/);
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser'),picker.click()]);await chooser.setFiles({name:'uji-2g5.xlsx',mimeType,buffer:file});
+    assert.match(await picker.innerText(),/uji-2g5\.xlsx/);
     await page.getByRole('button',{name:'Periksa berkas',exact:true}).click();
     await page.getByText('Tab ini berisi daftar kehadiran anak dan tidak dapat diimpor.').waitFor();
     await noOverflow(page,'Berkas');

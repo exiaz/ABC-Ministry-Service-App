@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Inventaris Fase 3 (3I-a): lokasi, katalog barang dan stok per barang+lokasi (saldo, batch FEFO, riwayat, catat masuk/keluar).
 // Server memeriksa izin pada setiap permintaan; tombol yang tampil bukan jaminan izin, jawaban 403 ditampilkan sebagai teks.
@@ -38,6 +38,7 @@ async function all(path,key){
 function failText(response,data){
   if(response.status===403)return data?.error&&/berbeda|Hanya/.test(data.error)?data.error:'Akun Anda tidak punya izin untuk tindakan ini.';
   if(response.status===503)return 'Fitur inventaris uji belum aktif di server ini.';
+  if(response.status===409&&/sudah berubah/.test(data?.error??''))return msaStaleText;
   return data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
 }
 const badge=(ok,yes,no)=>ok?'<span class="ui-badge ui-badge--published">'+uiIcon('circle-check')+yes+'</span>':'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+no+'</span>';
@@ -83,7 +84,7 @@ function openSheet({title,text='',fields='',label,reason='',send,setup}){
   let saving=false;
   d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
   d.addEventListener('click',e=>{if(!saving&&(e.target===d||e.target.closest('[data-close]')))d.close();});
-  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
+  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();});
   const form=d.querySelector('form');
   setup?.(form);
   form.addEventListener('submit',async e=>{
@@ -94,11 +95,8 @@ function openSheet({title,text='',fields='',label,reason='',send,setup}){
       const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
       const {response,data}=await send({...values,meta:{requestId,confirmed:true,reason:values.reason}});
       if(response.ok){saving=false;d.close();toast('Berhasil disimpan.');await refresh();}
-      // Wrong entry, not stale data: keep the sheet open so the user corrects it without typing everything again.
-      else if(response.status===409&&/melebihi (barang|sisa)|tidak mencukupi|sudah dipakai|sudah berada|tidak berubah|kedaluwarsa/.test(data?.error??'')){err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});}
-      // Stale revision or status: reload the data so the next attempt starts from the current state.
-      else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
-      else{err.textContent=failText(response,data);err.hidden=false;}
+      // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
+      else{err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)refresh().catch(()=>{});}
     }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
     finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
   });
@@ -269,18 +267,20 @@ function unitAction(kind,id){
   if(kind==='unit-retire')return openSheet({title:'Pensiunkan '+u.tag,label:'Pensiunkan',send:step('retire',()=>({})),text:'Unit tidak dapat diubah lagi. Tag tetap tercatat dan tidak dapat dipakai unit lain.'});
 }
 const loadStock=mine=>Promise.all([loadLedger(false,mine),loadHere(mine),loadSpread(mine)]);
+// The revision and place are fixed when the sheet opens, so a reload behind it cannot make an outdated entry pass.
+const stockTarget=()=>({expectedRevision:ledger.revision,itemId:pick.itemId,locationId:pick.locationId});
 function inSheet(){
-  const i=item(),exp=i.expiryTracked;
+  const i=item(),exp=i.expiryTracked,target=stockTarget();
   openSheet({title:'Catat barang masuk',text:i.name+' di '+pathOf(locations.find(l=>l.id===pick.locationId)),label:'Catat masuk',setup:fundingSetup,
     fields:field('Jumlah ('+i.unit+')','st-qty','<input id="st-qty" name="quantity" class="ui-input" type="number" inputmode="numeric" min="1" step="1" required>')
       +field('Sumber','st-src',select('st-src','acquisitionSource',Object.entries(SOURCE),i.acquisitionSource))
       +(ledger.donorCategories?field('Kategori donor (bila sumber Donasi)','st-donor',select('st-donor','donorCategory',[['','Pilih bila donasi…'],...Object.entries(DONOR)]).replace(' required',''),'Tanpa nama donor. Diabaikan bila sumber bukan Donasi.'):'')
       +(ledger.fundingSources?fundingFields('st-fund','Sumber dana (bila Dibeli)','Diabaikan bila sumber bukan Dibeli.'):'')
       +(exp?field('Kode batch/lot','st-lot','<input id="st-lot" name="code" class="ui-input" required maxlength="60" autocomplete="off">','Tertulis pada kemasan. Jika tidak ada, pakai tanggal terima.')+field('Tanggal kedaluwarsa','st-exp','<input id="st-exp" name="expiresOn" class="ui-input" type="date" required>'):''),
-    send:v=>post(base('stock'),{...v.meta,expectedRevision:ledger.revision,itemId:pick.itemId,locationId:pick.locationId,direction:'in',quantity:Number(v.quantity),acquisitionSource:v.acquisitionSource,...(v.acquisitionSource==='donated'&&v.donorCategory?{donorCategory:v.donorCategory}:{}),...(v.acquisitionSource==='purchased'?fundingValue(v):{}),...(exp?{batch:{code:v.code,expiresOn:v.expiresOn}}:{})})});
+    send:v=>post(base('stock'),{...v.meta,...target,direction:'in',quantity:Number(v.quantity),acquisitionSource:v.acquisitionSource,...(v.acquisitionSource==='donated'&&v.donorCategory?{donorCategory:v.donorCategory}:{}),...(v.acquisitionSource==='purchased'?fundingValue(v):{}),...(exp?{batch:{code:v.code,expiresOn:v.expiresOn}}:{})})});
 }
 function outSheet(){
-  const i=item(),exp=i.expiryTracked,batches=ledger.batches??[],recommended=batches.find(b=>b.recommended);
+  const i=item(),target=stockTarget(),exp=i.expiryTracked,batches=ledger.batches??[],recommended=batches.find(b=>b.recommended);
   if(exp&&!batches.length)return toast('Tidak ada batch bersaldo di lokasi ini.');
   openSheet({title:'Catat barang keluar',text:i.name+' di '+pathOf(locations.find(l=>l.id===pick.locationId)),label:'Catat keluar',
     fields:field('Jumlah ('+i.unit+')','st-qty','<input id="st-qty" name="quantity" class="ui-input" type="number" inputmode="numeric" min="1" step="1" required>')
@@ -288,7 +288,7 @@ function outSheet(){
         +field('Tujuan','st-purpose',select('st-purpose','purpose',Object.entries(PURPOSE)))
         +'<div class="inv-fefo" hidden><label class="ui-check-label inv-check"><input type="checkbox" class="ui-check" name="fefoException" value="1"> Saya sengaja tidak memakai batch yang disarankan (pengecualian FEFO)</label><p class="ui-field__hint">Pengecualian dicatat bersama alasan Anda.</p></div>':''),
     setup:form=>{if(!exp)return;const box=form.querySelector('.inv-fefo');const sync=()=>{const chosen=batches.find(b=>b.batchId===form.batchId.value);const need=form.purpose.value==='distribute'&&recommended&&chosen&&chosen.expiresOn!==recommended.expiresOn&&!chosen.expired;box.hidden=!need;form.fefoException.required=!!need;};form.batchId.addEventListener('change',sync);form.purpose.addEventListener('change',sync);sync();},
-    send:v=>post(base('stock'),{...v.meta,expectedRevision:ledger.revision,itemId:pick.itemId,locationId:pick.locationId,direction:'out',quantity:Number(v.quantity),
+    send:v=>post(base('stock'),{...v.meta,...target,direction:'out',quantity:Number(v.quantity),
       ...(exp?{batchId:v.batchId,purpose:v.purpose,...(v.fefoException==='1'?{fefoException:true}:{})}:{})})});
 }
 // 3F-R: monthly donation and usage report for the open item+location (flag ABC_MSA_INVENTORY_REPORTS on the server).

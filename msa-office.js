@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Absensi kantor Fase 4D-2 (UI atas API 4D-1). Lokasi diambil satu kali saat tombol ditekan; server memakai jam server,
 // menghitung jarak dan menegakkan izin. Tab Tinjauan dan Titik kantor hanya muncul bila API mengizinkan. Gaya: ptn-* (msa-partners.css).
@@ -36,6 +36,7 @@ async function all(path,key,extra={}){
 function failText(response,data){
   if(response.status===403)return data?.error&&/berbeda|Hanya/.test(data.error)?data.error:'Akun Anda tidak punya izin untuk tindakan ini.';
   if(response.status===503)return 'Absensi kantor belum aktif di server ini.';
+  if(response.status===409&&/sudah berubah/.test(data?.error??''))return msaStaleText;
   return data?.error??'Perubahan belum tersimpan. Coba lagi.';
 }
 const spinner='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat…</p></div>';
@@ -61,7 +62,7 @@ function openSheet({title,text='',fields='',label,send}){
   let saving=false;
   d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
   d.addEventListener('click',e=>{if(!saving&&(e.target===d||e.target.closest('[data-close]')))d.close();});
-  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
+  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();});
   const form=d.querySelector('form');
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(saving)return;
@@ -74,9 +75,9 @@ function openSheet({title,text='',fields='',label,send}){
       button.textContent='Menyimpan…';
       const {response,data}=await post(body.path,body.value);
       if(response.ok){body.afterOk?.(data);saving=false;d.close();toast(body.done?.(data)??'Berhasil disimpan.');await refresh();}
-      else if(response.status===409){saving=false;d.close();toast(failText(response,data)+' Data sudah dimuat ulang.');await refresh();}
+      // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
       else{
-        err.textContent=failText(response,data);err.hidden=false;
+        err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)refresh().catch(()=>{});
         const jump=d.querySelector('[data-open-sites]');
         if(jump&&sites&&!sites.error&&/radius kantor|Titik kantor belum diatur/i.test(err.textContent))jump.hidden=false;
       }

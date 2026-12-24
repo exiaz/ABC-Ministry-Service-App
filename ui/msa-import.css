@@ -80,10 +80,35 @@ body.msa-import :is(.ui-btn, input, select, textarea, .import-check) {
   box-shadow: 0 0 0 2px var(--surface-100);
 }
 
-.msa-import .import-file::file-selector-button {
-  min-height: 48px;
-  max-width: 100%;
+/* The native picker labels its button in the browser's language, so it lies transparent over an Indonesian one. */
+.msa-import .import-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.msa-import .import-file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
   cursor: pointer;
+}
+
+.msa-import .import-file .ui-btn {
+  flex: none;
+}
+
+.msa-import .import-file:has(:focus-visible) {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+#import-file-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .msa-import .import-feedback:not(:empty) {
