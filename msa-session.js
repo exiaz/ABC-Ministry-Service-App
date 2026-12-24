@@ -259,6 +259,8 @@ export function historyStep(close){
   });
   return open;
 }
+// For close(): asks before typed input is dropped, and keeps the opened part (and its step) until then.
+export function askThenClose(close){void msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian').then(ok=>{if(ok)close();});return true;}
 // Form sheets: Android Back, Batal and an outside tap ask first when the sheet holds unsaved input.
 // Marks live on the controls, so a sheet that re-renders after saving is clean again. A saving sheet keeps its own rules.
 const unsavedSheet=d=>d?.localName==='dialog'&&d.querySelector('[data-close]')&&!d.querySelector('[aria-busy="true"]')&&[...d.querySelectorAll('[data-edited]')].some(n=>n.value.trim()!==''&&n.value!==n.defaultValue);

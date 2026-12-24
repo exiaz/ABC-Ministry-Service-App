@@ -69,6 +69,8 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await goto(b.page,'kas');
     await b.page.locator('[data-act=fund-add]').click();await b.page.locator('dialog #fd-entity').selectOption('abc-movement');await b.page.locator('dialog #fd-name').fill('Kas Kantor Fiktif');await b.page.locator('dialog #fd-open').fill('100000');await submit(b.page,'Dana awal kas kantor');
     await waitText(b.page,/Kas Kantor Fiktif/);
+    // Back closes the cash book and stays on the tab.
+    await b.page.locator('[data-act=fund-open]').first().click();await b.page.waitForSelector('#fin-h-buku');await b.page.evaluate(()=>history.back());await b.page.waitForSelector('#fin-h-buku',{state:'detached'});assert.match(b.page.url(),/msa-finance\.html#kas$/);
     await b.page.locator('[data-act=fund-open]').first().click();await b.page.waitForSelector('#fin-h-buku');
     await b.page.locator('[data-act=cash-pay]').click();await b.page.locator('dialog #cash-rc').waitFor();await submit(b.page,'Bayar nota air mineral');
     await waitText(b.page,/Bayar nota · −Rp\s?30\.000/);

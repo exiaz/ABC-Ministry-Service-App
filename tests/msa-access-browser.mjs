@@ -128,6 +128,13 @@ test('M1 UI: kapsul organisasi, lembar pilih, header konteks, organisasi dicabut
     assert.match(await page.locator('#acc-result .acc-counts').innerText(),/\d+ diizinkan[\s\S]*\d+ ditolak/);
     const decisions=page.locator('#acc-result .acc-cards .acc-decision');assert.ok(await decisions.count()>0);
     assert.ok(await decisions.evaluateAll(nodes=>nodes.every(n=>n.querySelector('svg')&&/Diizinkan|Ditolak/.test(n.textContent))),'keputusan wajib ikon + teks');
+    // "Pilih akun lain" and Back both return to the account list and keep it.
+    const accountButton=page.locator('[data-account="'+fixtureAccount.uid+'"]'),openAccess=async()=>{await accountButton.click();await page.waitForFunction(()=>document.querySelector('#msa-access-page [data-step]').dataset.step!=='1');if(await page.locator('#acc-orgs .acc-org').first().isVisible())await page.locator('#acc-orgs .acc-org').first().click();await page.waitForSelector('#acc-result .acc-card');};
+    await page.locator('#acc-result .acc-again').click();await accountButton.waitFor();await openAccess();
+    for(let i=0;i<3&&!await accountButton.isVisible();i++){const step=await page.locator('#msa-access-page [data-step]').first().getAttribute('data-step');await page.evaluate(()=>history.back());await page.waitForFunction(s=>document.querySelector('#msa-access-page [data-step]').dataset.step<s,step);}
+    assert.equal(new URL(page.url()).pathname,'/msa-access.html');await openAccess();
+    // Categories start closed on phones (old: open); 71 permissions made a very long page.
+    await page.locator('#acc-result .acc-cards summary').first().click();
     const reasonButton=page.locator('#acc-result .acc-cards .acc-reason-btn').first();
     if(await reasonButton.count()){assert.equal(await reasonButton.getAttribute('aria-expanded'),'false');await reasonButton.click();assert.equal(await reasonButton.getAttribute('aria-expanded'),'true');assert.ok((await page.locator('#'+await reasonButton.getAttribute('aria-controls')).textContent()).length>0);}
     assert.equal(await page.locator('#acc-result button:visible').filter({hasText:/^(Ubah|Simpan|Edit)/}).count(),0);assert.equal(await page.locator('#acc-result .fa-pencil,#acc-result [href*="pencil"]').count(),0);

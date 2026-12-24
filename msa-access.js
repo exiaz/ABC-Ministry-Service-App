@@ -1,4 +1,4 @@
-import {msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {historyStep,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Halaman baca-saja "Akses efektif" (khusus Superadmin). Semua keputusan dan alasan dipakai apa adanya dari server;
 // menyembunyikan halaman bagi non-Superadmin bukan kontrol akses, server tetap menolak dengan 403.
@@ -88,6 +88,16 @@ function pickAccount(uid){
   if(orgId)return void load();
   renderEmptyResult();setStep(2,true);
 }
+function restart(){
+  const uid=account?.uid;seqLoad++;account=undefined;orgId='';lastResult=undefined;renderAccounts(renderAccounts.list);renderOrgs();renderEmptyResult();setStep(1,true);
+  if(uid)root.querySelector('[data-account="'+CSS.escape(uid)+'"]')?.focus();
+}
+// Back goes one step up: access, organization (when there is a choice), account.
+const pickStep=historyStep(()=>{
+  if(!account)return null;
+  if(root.dataset.step==='3'&&orgs.length>1){seqLoad++;setStep(2,true);return true;}
+  restart();return false;
+});
 async function pickOrg(id){orgId=id;renderOrgs();await load();}
 async function load(){
   if(!account||!orgId)return;
@@ -121,10 +131,11 @@ function renderResult(){
   const acc=data.account??account;
   const card='<div class="acc-card"><span class="acc-avatar" aria-hidden="true">'+uiEsc(String(acc.displayName||acc.username||'?').charAt(0).toUpperCase())+'</span><div class="acc-card__body"><strong>'+uiEsc(acc.displayName)+'</strong><span>@'+uiEsc(acc.username)+' · '+uiEsc(categoryLabel(acc.category))+'</span><span>'+uiEsc(org)+'</span></div>'
     +(data.superadmin?'<span class="acc-pill acc-pill--small">'+uiIcon('eye')+'Superadmin</span>':'')+'</div>'
+    +'<button type="button" class="ui-btn ui-btn--text acc-again" data-act="restart">Pilih akun lain</button>'
     +'<div class="acc-counts" role="group" aria-label="Ringkasan keputusan"><span class="acc-decision acc-decision--ok">'+uiIcon('circle-check')+allowed+' diizinkan</span><span class="acc-decision acc-decision--no">'+uiIcon('circle-x')+rejected+' ditolak</span></div>'
     +(allowed===0?'<p class="acc-note" role="status">Akun ini tidak punya akses di '+uiEsc(org)+'.</p>':'')
     +'<div class="acc-filters ui-chip-row" role="group" aria-label="Saring keputusan">'+FILTERS.map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+v+'" aria-pressed="'+(v===filter)+'">'+l+'</button>').join('')+'</div>';
-  const cards=[...groups].map(([name,list])=>'<details class="acc-group" open><summary>'+uiEsc(name)+'<span>'+list.filter(p=>p.decision==='allowed').length+' dari '+list.length+' diizinkan</span></summary><ul>'+list.map(p=>'<li class="acc-perm"><div class="acc-perm__name"><strong>'+uiEsc(p.name)+'</strong><code>'+uiEsc(p.code)+'</code></div>'+decisionPill(p.decision==='allowed')+reasonBlock(p,'m')+'</li>').join('')+'</ul></details>').join('');
+  const cards=[...groups].map(([name,list])=>'<details class="acc-group"><summary>'+uiEsc(name)+'<span>'+list.filter(p=>p.decision==='allowed').length+' dari '+list.length+' diizinkan'+uiIcon('chevron-down')+'</span></summary><ul>'+list.map(p=>'<li class="acc-perm"><div class="acc-perm__name"><strong>'+uiEsc(p.name)+'</strong><code>'+uiEsc(p.code)+'</code></div>'+decisionPill(p.decision==='allowed')+reasonBlock(p,'m')+'</li>').join('')+'</ul></details>').join('');
   const table='<table class="acc-table"><thead><tr><th scope="col">Izin</th><th scope="col">Keputusan</th><th scope="col">Alasan</th></tr></thead><tbody>'+[...groups].map(([name,list])=>'<tr class="acc-cat"><th scope="rowgroup" colspan="3">'+uiEsc(name)+'</th></tr>'+list.map(p=>'<tr><td><strong>'+uiEsc(p.name)+'</strong><code>'+uiEsc(p.code)+'</code></td><td>'+decisionPill(p.decision==='allowed')+'</td><td>'+reasonBlock(p,'d')+'</td></tr>').join('')).join('')+'</tbody></table>';
   host.innerHTML=card+(view.length?'<div class="acc-cards">'+cards+'</div><div class="acc-tablewrap">'+table+'</div>':noteHtml('Tidak ada izin pada saringan ini.'))
     +'<div class="acc-history"><button type="button" class="ui-btn ui-btn--tertiary" disabled aria-disabled="true">Lihat riwayat perubahan</button><span class="acc-pill acc-pill--small acc-pill--muted">Belum tersedia</span></div>';
@@ -134,12 +145,12 @@ function onClick(e){
   const t=e.target.closest('button,a');if(!t)return;
   if(t.dataset.category!==undefined&&t.closest('#acc-search')){category=t.dataset.category;root.querySelectorAll('[data-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.category===category)));return;}
   if(t.dataset.filter){filter=t.dataset.filter;renderResult();return;}
-  if(t.dataset.account){pickAccount(t.dataset.account);return;}
+  if(t.dataset.account){pickAccount(t.dataset.account);pickStep();return;}
   if(t.dataset.org){void pickOrg(t.dataset.org);return;}
   if(t.dataset.reason){const open=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',String(open));document.getElementById(t.dataset.reason).hidden=!open;return;}
   if(t.dataset.act==='search'){void search();return;}
   if(t.dataset.act==='load'){void load();return;}
-  if(t.dataset.act==='restart'){seqLoad++;account=undefined;orgId='';lastResult=undefined;renderAccounts(renderAccounts.list);renderOrgs();renderEmptyResult();setStep(1,true);}
+  if(t.dataset.act==='restart')restart();
 }
 
 void resumeMsaSession(async profile=>{

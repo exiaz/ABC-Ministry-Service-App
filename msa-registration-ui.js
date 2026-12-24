@@ -1,4 +1,4 @@
-import {lockControls,msaFetch,resumeMsaSession} from './msa-session.js';
+import {askThenClose,historyStep,lockControls,msaFetch,resumeMsaSession} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 import {mountVisuals} from './msa-visual.js';
 import {createAccountDevicesUI} from './account-devices-ui.js';
@@ -57,8 +57,14 @@ if($('registration')){
   }
   function operation(){const op=$('operation').value,proof=['approve','link'].includes(op);$('evidence-fields').hidden=!proof;$('evidence-reference').required=proof;$('evidence-confirmed').required=proof;$('mentor-field').hidden=op!=='link';$('mentor-id').required=op==='link';$('reviewer-field').hidden=op!=='delegate';$('reviewer-id').required=op==='delegate';}
   $('operation').onchange=operation;
+  function closeDetail(){const uid=selected.uid;selected=undefined;devicesUI?.reset();if(deviceRoot)deviceRoot.hidden=true;$('detail').hidden=true;$('queue').querySelector('[data-account="'+CSS.escape(uid)+'"]')?.focus();}
+  const detailStep=historyStep(()=>{
+    if(busy)return true;
+    if(!selected)return null;
+    return $('reason').value.trim()?askThenClose(closeDetail):(closeDetail(),false);
+  });
   $('review-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const username=$('login-name').value,password=$('login-password').value;$('login-password').value='';const legacy=$('login-mode').value==='legacy',r=await request(legacy?'/api/admin/login':'/api/a1/login',legacy?{email:username,password}:{username,password});token=r.token;await load();$('review-login').hidden=true;feedback('Cakupan peninjau telah diperiksa oleh server.');});};
-  $('queue').onclick=e=>{const uid=e.target.closest('[data-account]')?.dataset.account;if(uid)void action(async()=>{await detail(uid);const title=$('account-title');title.tabIndex=-1;title.focus({preventScroll:true});title.scrollIntoView({block:'center'});});};
+  $('queue').onclick=e=>{const uid=e.target.closest('[data-account]')?.dataset.account;if(uid)void action(async()=>{detailStep();await detail(uid);const title=$('account-title');title.tabIndex=-1;title.focus({preventScroll:true});title.scrollIntoView({block:'center'});});};
   $('refresh').onclick=()=>void action(async()=>{await load();if(selected)await detail(selected.uid);});
   $('logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{token='';location.reload();}});
   $('review-form').onsubmit=e=>{

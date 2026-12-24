@@ -1,4 +1,4 @@
-import {historyStep,msaConfirm,msaFetch,resumeMsaSession,uiIcon} from './msa-session.js';
+import {askThenClose,historyStep,msaFetch,resumeMsaSession,uiIcon} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 import {usernameFields} from './username-login.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -33,8 +33,7 @@ function closeDetail(){const uid=selected;selected='';$('msa-detail').replaceChi
 const detailStep=historyStep(()=>{
   if(!selected)return null;
   if(busy)return true;
-  if(!$('msa-reason')?.value.trim())return closeDetail(),false;
-  void msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian').then(ok=>{if(ok)closeDetail();});return true;
+  return $('msa-reason')?.value.trim()?askThenClose(closeDetail):(closeDetail(),false);
 });
 function updateScopes(){
   const global=$('msa-role').value==='superadmin',org=data.organizations.find(o=>o.id===$('msa-user-org').value);

@@ -1,4 +1,4 @@
-import {lockControls,msaFetch,resumeMsaSession} from './msa-session.js';
+import {askThenClose,historyStep,lockControls,msaFetch,resumeMsaSession} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('recovery-brand').innerHTML=msaBrand();
@@ -15,8 +15,14 @@ async function load(){$('recovery-queue').setAttribute('aria-busy','true');let r
 function select(row){selected=row;$('recovery-review').hidden=false;$('review-title').textContent='@'+row.username;$('review-state').textContent=states[row.state];$('recovery-review').reset();operation();}
 function operation(){const op=$('recovery-decision').value;$('recovery-evidence').hidden=op!=='approve';$('recovery-reference').required=op==='approve';$('recovery-evidence-confirmed').required=op==='approve';$('recovery-delegate-field').hidden=op!=='delegate';$('recovery-reviewer').required=op==='delegate';}
 $('recovery-decision').onchange=operation;
+function closeReview(){const id=selected.id;selected=undefined;$('recovery-review').hidden=true;$('recovery-queue').querySelector('[data-recovery-id="'+CSS.escape(id)+'"]')?.focus();}
+const reviewStep=historyStep(()=>{
+  if(busy)return true;
+  if(!selected)return null;
+  return $('recovery-reason').value.trim()?askThenClose(closeReview):(closeReview(),false);
+});
 $('recovery-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const r=await request('/api/a1/login',{username:$('review-username').value,password:$('review-password').value});token=r.token;$('review-password').value='';await load();$('recovery-login').hidden=true;$('reviewer-entry').hidden=true;$('request-screen').hidden=true;document.querySelector('h1').textContent='Tinjau pemulihan akun';feedback('Cakupan tinjauan diperiksa oleh server.');});};
-$('recovery-queue').onclick=e=>{const id=e.target.closest('[data-recovery-id]')?.dataset.recoveryId;if(id)void action(async()=>{const rows=await load();select(rows.find(r=>r.id===id));});};
+$('recovery-queue').onclick=e=>{const id=e.target.closest('[data-recovery-id]')?.dataset.recoveryId;if(id)void action(async()=>{reviewStep();const rows=await load();select(rows.find(r=>r.id===id));});};
 $('recovery-refresh').onclick=()=>void action(async()=>{const rows=await load();if(selected){const row=rows.find(r=>r.id===selected.id);if(row)select(row);}});
 $('recovery-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{location.reload();}});
 $('recovery-review').onsubmit=e=>{e.preventDefault();if(busy||!selected)return;const decision=$('recovery-decision').value,value={requestId:crypto.randomUUID(),expectedRevision:selected.revision,expectedAccountRevision:selected.accountRevision,decision,reason:$('recovery-reason').value,confirmed:true};if(decision==='approve')value.evidence={method:$('recovery-method').value,reference:$('recovery-reference').value,confirmed:$('recovery-evidence-confirmed').checked};if(decision==='delegate')value.reviewerUid=$('recovery-reviewer').value;const key=JSON.stringify([selected.id,{...value,requestId:null}]);if(pending?.key!==key)pending={key,id:selected.id,value};$('recovery-confirm-copy').textContent=$('recovery-decision').selectedOptions[0].textContent+' untuk @'+selected.username+'. '+value.reason;$('recovery-confirm').showModal();$('recovery-cancel').focus();};
