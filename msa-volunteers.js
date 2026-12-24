@@ -418,22 +418,33 @@ async function openDetail(uid,{keepFeedback=false,focusId=''}={}){
   }
 }
 
+// Only this block is redrawn: a full redraw would empty the profile form.
+function renderContact(focusId=''){
+  const block=root.querySelector('section[aria-labelledby="vol-contact-heading"]');
+  if(!block)return;
+  block.outerHTML=contactBlockHtml(selectedUid);
+  if(focusId)root.querySelector('#'+focusId)?.focus();
+}
+
 async function loadContact(){
   if(!selectedUid)return;
+  const mine=seq;
   contactState={status:'loading',data:null,error:''};
-  renderDetail();
+  renderContact();
   try{
     const res=await api('/'+encodeURIComponent(selectedUid)+'/contact');
+    if(mine!==seq)return;
     contactState={status:'loaded',data:res.contact,error:''};
     requestIds.contact=crypto.randomUUID();
   }catch(error){
+    if(mine!==seq)return;
     if(error.denied){
       contactState={status:'denied',data:null,error:CONTACT_DENIED};
     }else{
       contactState={status:'error',data:null,error:failText(error)};
     }
   }
-  renderDetail();
+  renderContact();
 }
 
 function parseTags(raw){
@@ -524,7 +535,7 @@ async function submitContact(form){
   }
 
   saving=true;
-  const btn=form.querySelector('button[type="submit"]');
+  const mine=seq,btn=form.querySelector('button[type="submit"]');
   if(btn)btn.disabled=true;
   try{
     const res=await api('/'+encodeURIComponent(uid)+'/contact',{
@@ -539,10 +550,11 @@ async function submitContact(form){
         email
       })
     });
+    if(mine!==seq)return;
     requestIds.contact=crypto.randomUUID();
     contactState={status:'loaded',data:{uid,whatsapp,email,revision:res.revision},error:''};
     contactFeedback={type:'success',message:'Kontak Volunteer berhasil disimpan.'};
-    renderDetail('vol-contact-feedback');
+    renderContact('vol-contact-feedback');
   }catch(error){
     showContactError(failText(error),error.status===409?'conflict':'error');
   }finally{

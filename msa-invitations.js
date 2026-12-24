@@ -1,4 +1,4 @@
-import {msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const params=new URLSearchParams(location.search);
@@ -44,7 +44,8 @@ async function request(path='',body){
   return data;
 }
 
-const errorText=error=>error instanceof TypeError||error.name==='TimeoutError'?'Server tidak menjawab. Silakan coba lagi.':error.message;
+const errorText=error=>error instanceof TypeError||error.name==='TimeoutError'?'Server tidak menjawab. Silakan coba lagi.':
+  error.status===409&&/sudah berubah/.test(error.message)?msaStaleText:error.message;
 const permissionError=error=>[401,403].includes(error.status);
 
 function rowActions(row,index){
@@ -134,7 +135,7 @@ function dialogFor(title){
   dialog.setAttribute('aria-labelledby','inv-dialog-title');
   dialog.innerHTML=`<h2 id="inv-dialog-title" tabindex="-1" autofocus>${esc(title)}</h2><form class="inv-form">
     <div class="inv-dialog-feedback" role="alert"></div><fieldset class="inv-fields" aria-label="Detail tindakan"></fieldset>
-    <div class="inv-actions">${button('Batal','data-cancel')}<button class="ui-btn ui-btn--primary" type="submit"></button></div></form>`;
+    <div class="inv-actions">${button('Batal','data-cancel data-close')}<button class="ui-btn ui-btn--primary" type="submit"></button></div></form>`;
   const form=dialog.querySelector('form'),fields=form.querySelector('.inv-fields');
   const localFeedback=form.querySelector('.inv-dialog-feedback'),submit=form.querySelector('[type="submit"]');
   const cancel=form.querySelector('[data-cancel]');
@@ -200,12 +201,19 @@ function act(row,action,label){
       const note=values.get('note').trim();
       if(note)body.note=note;
     }
+    let result;
     try{
-      const result=await request(pathFor(row.volunteerUid)+(action==='open'?'/open':''),body);
-      if(action==='open')openExternal(result.url);
+      result=await request(pathFor(row.volunteerUid)+(action==='open'?'/open':''),body);
     }catch(error){
-      await finish(dialog,state(errorText(error),true),{conflict:error.status===409});
-      return;
+      if(error.status===409)void loadList().catch(()=>{});
+      throw error;
+    }
+    if(action==='open'){
+      try{openExternal(result.url);}
+      catch(error){
+        await finish(dialog,state(errorText(error),true));
+        return;
+      }
     }
     const message=action==='open'?'Pembukaan pesan dicatat. Kirim pesan dari aplikasi di perangkat Anda.':'Perubahan undangan disimpan.';
     await finish(dialog,state(message),{refresh:true});
@@ -249,7 +257,6 @@ async function invite(){
         try{previews.push(await request(pathFor(person.uid)+'/preview?channel='+person.channel));}
         catch(error){
           localFeedback.textContent=person.displayName+' — '+errorText(error);
-          if(error.status===409)await finish(dialog,state(localFeedback.textContent,true),{conflict:true});
           return;
         }
       }

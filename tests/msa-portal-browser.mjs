@@ -275,6 +275,12 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
       await page.waitForSelector('#msa-navigation');
       await capture(route.includes('core')?'organizations':route.includes('msa-users')?'users':'rute'+route.replace(/[^a-z0-9]+/gi,'-'));
     }
+    // The first request of a page fails, the session is valid: the page keeps a button to try again and no login form.
+    for(const [route,request,retry,ready] of [['/account-recovery.html','**/api/a2-4b/queue','#recovery-refresh','#recovery-queue > *']]){
+      await page.route(request,r=>r.abort('failed'),{times:1});await page.goto(origin+route);await page.locator(retry).waitFor();
+      assert.equal(await page.locator('input[type=password]:visible').count(),0);assert.match(await page.locator('#feedback').textContent(),/Koneksi terputus/);assert.equal(await page.locator(ready).count(),0);
+      await page.locator(retry).click();await page.locator(ready).first().waitFor();
+    }
     }
     if(run('pic')){
     await changeOwner(rotatedPassword,password);await page.goto(origin+'/');assert.equal((await api('/api/portal/session')).status,401);

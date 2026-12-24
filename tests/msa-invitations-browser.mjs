@@ -154,6 +154,21 @@ try{
   assert.equal(posts[4].body.action,'rsvp');
   assert.equal(posts[4].body.answer,'declined');
 
+  const staleReason='Alasan sebelum bentrok';
+  await button(page,'Tandai sudah dikirim untuk Siti Aminah').click();
+  await dialog.locator('[name="reason"]').fill(staleReason);
+  await dialog.locator('[name="confirm"]').check();
+  await page.route('**'+base+'/test-opened',route=>route.fulfill({status:409,json:{error:'Undangan sudah berubah. Muat ulang sebelum mencoba lagi.'}}),{times:1});
+  await button(dialog,'Tandai sudah dikirim').click();
+  await dialog.getByText(/sudah berubah sejak lembar dibuka/).waitFor();
+  assert.equal(await dialog.isVisible(),true);
+  assert.equal(await dialog.locator('[name="reason"]').inputValue(),staleReason);
+  await button(dialog,'Batal').click();
+  const discard=page.getByRole('dialog',{name:'Buang isian?'});
+  await discard.waitFor();
+  await button(discard,'Buang isian').click();
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+
   for(const [error,inactive] of [['Undangan uji tidak aktif.',true],['Server sibuk.',false]]){
     await page.route('**/events/test-ev/invitations',route=>route.fulfill({status:503,json:{error}}),{times:1});
     await page.goto(pageUrl+'&event=test-ev');

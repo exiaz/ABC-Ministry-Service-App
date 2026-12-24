@@ -89,10 +89,13 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     assert.equal(detailHtml.includes(mail),false);
 
     // Reveal separate contact on demand.
+    // Text typed in the profile form stays when the contact block changes.
+    const typed=page.locator('form[data-form="profile"] input[name="interests"]');await typed.fill('Isian belum disimpan');
     await page.getByRole('button',{name:'Tampilkan kontak',exact:true}).click();
     const contactPanel=page.locator('section[aria-labelledby="vol-contact-heading"]');
     await contactPanel.getByText(phone,{exact:true}).waitFor();
     await contactPanel.getByText(mail,{exact:true}).waitFor();
+    assert.equal(await typed.inputValue(),'Isian belum disimpan');
 
     // Edit profile interests and verify persistence via HTTP detail.
     const form=page.locator('form[data-form="profile"]');
