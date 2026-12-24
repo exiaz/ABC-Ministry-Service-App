@@ -19,17 +19,17 @@ function backupData(value){
 export function createBackupPanel(client,notify){
   let phase='idle',contexts=[],candidates=[],assignments=[],visit='',deviceId='',groups=[],message='',generation=0,pending=null;
   const can=a=>client.state.role==='superadmin'||client.state.actions?.includes(a);
-  const fail=()=>{phase='error';message='Hasil belum dapat dipastikan. Muat ulang dari server; bila penugasan belum terkonfirmasi, coba lagi permintaan yang sama.';notify();};
+  const fail=text=>{phase='error';message=text;notify();};
   async function load(){
     const g=++generation;phase='loading';message='Memuat penugasan backup…';notify();
     try{const [c,b]=await Promise.all([client.readPairingContext(),client.readBackups()]);if(g!==generation)return;
       contexts=deviceContextsFrom(c);const data=backupData(b);
       candidates=data.candidates;assignments=data.assignments;phase='ready';visit='';deviceId='';groups=[];message='Izin backup diperiksa server. Kelompok dan mentor tetap dipertahankan.';notify();
-    }catch{if(g===generation)fail();}
+    }catch{if(g===generation)fail('Data backup belum dapat dimuat. Periksa koneksi, lalu tekan Muat ulang backup.');}
   }
   async function save(command){
     const g=++generation;phase='saving';pending=command;message='Menyimpan penugasan backup…';notify();
-    try{await client.saveBackup(command);if(g!==generation)return;pending=null;await load();}catch(error){if(g===generation){if([400,403,409,429].includes(error.status))pending=null;fail();}}
+    try{await client.saveBackup(command);if(g!==generation)return;pending=null;await load();}catch(error){if(g===generation){if([400,403,409,429].includes(error.status))pending=null;fail(pending?'Koneksi terputus atau jawaban server tidak jelas, jadi penugasan mungkin sudah atau belum tersimpan. Tekan Coba lagi penugasan yang sama; permintaan yang sama tidak dijalankan dua kali.':'Server menolak penugasan. Tekan Muat ulang backup, periksa daftarnya, lalu buat penugasan lagi bila perlu.');}}
   }
   return {
     get phase(){return phase;},load,
@@ -57,7 +57,7 @@ export function createBackupPanel(client,notify){
       const why=globalThis.prompt(action==='end'?'Alasan mengakhiri backup:':'Alasan mencabut backup:');if(!why?.trim()||why.length>500)return;
       if(!globalThis.confirm('Akses backup akan ditutup pada permintaan server berikutnya. Lanjutkan?'))return;
       const g=++generation;phase='saving';notify();
-      try{await client.closeBackup(row.id,{status:action==='end'?'ended':'revoked',reason:why.trim()});if(g===generation)await load();}catch{if(g===generation)fail();}
+      try{await client.closeBackup(row.id,{status:action==='end'?'ended':'revoked',reason:why.trim()});if(g===generation)await load();}catch{if(g===generation)fail('Penutupan backup belum ada jawaban pasti, jadi aksesnya mungkin sudah atau belum ditutup. Tekan Muat ulang backup untuk melihat statusnya.');}
     },
     view(){
       const busy=['loading','saving'].includes(phase),disabled=phase!=='ready',device=candidates.find(d=>d.deviceId===deviceId),visits=[...new Map(contexts.map(c=>[c.serviceSessionId,c])).values()],options=candidates.filter(d=>d.assignment.serviceSessionId===visit),rows=contexts.filter(c=>c.serviceSessionId===visit&&c.schoolId===device?.assignment.schoolId&&c.groupId!==device?.assignment.groupId);

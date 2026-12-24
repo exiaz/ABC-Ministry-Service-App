@@ -46,6 +46,17 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     assert.equal(await a.page.locator('#rc-filter').evaluate(n=>n.open),false);await a.page.locator('#rc-filter summary').click();
     await a.page.locator('#rc-filter [data-filter=approved]').click();assert.match(await a.page.locator('#rc-filter summary').innerText(),/1 aktif/);
     assert.equal(await a.page.locator('#rc-filter').evaluate(n=>n.open),true);await a.page.locator('#rc-filter [data-filter=""]').click();
+    // Sideways phone: every field reached with Tab stays above the pinned buttons (scroll-padding-bottom).
+    await a.page.setViewportSize({width:740,height:360});await a.page.locator('[data-act=rc-add]').click();await a.page.locator('dialog #fin-reason').waitFor();
+    // The browser scrolls a textarea only as far as its caret line, so that line is the one to check there.
+    const reached=new Set();
+    for(let i=0;i<40&&!reached.has('fin-reason');i++){
+      await a.page.keyboard.press('Tab');
+      const field=await a.page.evaluate(()=>{const n=document.activeElement;if(!n?.matches('dialog :is(input,select,textarea)'))return null;const r=n.getBoundingClientRect(),top=document.elementFromPoint((r.left+r.right)/2,n.matches('textarea')?r.top+36:r.bottom-4);return {id:n.id,clear:top===n||[...n.labels].some(l=>l.contains(top))};});
+      if(field){assert.ok(field.clear,field.id+': hidden behind the pinned buttons');reached.add(field.id);}
+    }
+    assert.ok(reached.has('rc-d0')&&reached.has('fin-reason'),'Tab did not reach the sheet fields: '+[...reached]);
+    await a.page.keyboard.press('Escape');await a.page.locator('dialog').waitFor({state:'detached'});await a.page.setViewportSize({width:360,height:800});
     await a.page.locator('[data-act=rc-add]').click();
     await a.page.locator('dialog #rc-entity').selectOption('abc-movement');
     await a.page.locator('dialog #rc-vendor').fill('Toko Fiktif UI');await a.page.locator('dialog #rc-cat').fill('Konsumsi');

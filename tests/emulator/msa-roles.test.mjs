@@ -26,7 +26,9 @@ test('R10 HTTP: Superadmin lists and edits custom roles with password re-entry; 
   assert.equal(wrong.status,403);assert.equal((await wrong.json()).code,'reauth-failed');
   assert.equal((await f.portalGet(session,'/api/portal/roles')).status,200,'a wrong password does not end the session');
   const saved=await post(session,'peran-uji-r10',value());assert.equal(saved.status,200);assert.deepEqual(await saved.json(),{saved:true,id:'peran-uji-r10',revision:1});
-  assert.equal((await post(session,'peran-uji-r10',value())).status,409,'stale expectedRevision');
+  const stale=await post(session,'peran-uji-r10',value());assert.equal(stale.status,409,'stale expectedRevision');
+  // msa-roles.js recognizes the conflict by this text.
+  assert.match((await stale.json()).error,/sudah berubah/);
   assert.equal((await post(session,'staff',value())).status,403,'built-in roles are read-only');
   const stored=(await f.root.collection('msaRoles').doc('peran-uji-r10').get()).data();
   assert.deepEqual(stored.allowedScopes,['organization']);assert.equal(JSON.stringify(stored).includes(boss.password),false);

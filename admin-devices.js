@@ -36,9 +36,9 @@ export function createAdminDevices(client,onChange){
   const current=g=>g===generation&&client.state.phase==='active';
   const clearCode=()=>{secret=null;activation.hide(false);};
   const error=(e,action)=>{
-    if(action==='issue'&&e.duplicateSubmission===true){clearCode();pendingIssue=null;uncertainDuplicate=true;issued={pairingId:e.pairingId,expiresAt:e.expiresAt};state={...state,phase:'ready',message:'Permintaan sudah diproses; kode tidak ditampilkan ulang. Batalkan kode terakhir atau tunggu kedaluwarsa sebelum menerbitkan lagi.'};notify();return;}
+    if(action==='issue'&&e.duplicateSubmission===true){clearCode();pendingIssue=null;uncertainDuplicate=true;issued={pairingId:e.pairingId,expiresAt:e.expiresAt};state={...state,phase:'ready',message:'Kode sudah dibuat pada percobaan sebelumnya; kode tidak ditampilkan ulang. Tekan Batalkan kode terakhir, atau tunggu sampai kedaluwarsa, sebelum menerbitkan lagi.'};notify();return;}
     if([401,403,409].includes(e.status))pendingIssue=null;
-    clearCode();state={...state,phase:'error',devices:[],message:e.status===403?'Izin pengelolaan perangkat tidak tersedia atau cakupannya berubah. Hubungi operator.':action==='issue'?'Penerbitan kode belum dapat dipastikan. Tidak diulang otomatis; kode yang tidak terlihat akan kedaluwarsa. Muat ulang sebelum mencoba lagi.':'Data atau hasil perubahan belum dapat dipastikan. Muat ulang dari server sebelum melanjutkan.'};notify();
+    clearCode();state={...state,phase:'error',devices:[],message:e.status===403?'Izin pengelolaan perangkat tidak tersedia atau cakupannya berubah. Hubungi operator.':action==='issue'?(pendingIssue?'Koneksi terputus atau jawaban server tidak jelas, jadi kode mungkin sudah atau belum dibuat. Tekan Coba lagi penerbitan; permintaan yang sama tidak membuat kode kedua.':'Server menolak penerbitan karena data sudah berubah atau izin tidak sesuai. Tekan Muat ulang perangkat, lalu terbitkan lagi.'):action==='revoke'?'Pencabutan akses belum ada jawaban pasti, jadi akses mungkin sudah atau belum dicabut. Tekan Muat ulang perangkat untuk melihat statusnya.':action==='cancel'?'Pembatalan kode belum ada jawaban pasti, jadi kode mungkin sudah atau belum dibatalkan. Tekan Muat ulang perangkat, lalu periksa daftarnya.':'Data perangkat belum dapat dimuat. Periksa koneksi, lalu tekan Muat ulang perangkat.'};notify();
   };
   async function load(){
     if(busy())return;
@@ -48,7 +48,7 @@ export function createAdminDevices(client,onChange){
       if(!current(g))return;
       const contexts=deviceContextsFrom(rawContexts),devices=devicesFrom(rawDevices),keys=new Set(contexts.map(key));
       if(devices.some(d=>d.grants.some(s=>!keys.has(key(s)))))throw Error();
-      state={phase:pendingIssue?'error':'ready',contexts,devices,...onlyChoice(contexts),groups:[],message:pendingIssue?'Penerbitan sebelumnya belum dipastikan. Gunakan Coba lagi penerbitan; permintaan yang sama tidak membuat kode kedua.':'Data perangkat dimuat dari server.'};notify();
+      state={phase:pendingIssue?'error':'ready',contexts,devices,...onlyChoice(contexts),groups:[],message:pendingIssue?'Penerbitan sebelumnya belum ada jawaban pasti. Tekan Coba lagi penerbitan; permintaan yang sama tidak membuat kode kedua.':'Data perangkat dimuat dari server.'};notify();
     }catch(e){if(current(g))error(e,'load');}
   }
   async function issue(){

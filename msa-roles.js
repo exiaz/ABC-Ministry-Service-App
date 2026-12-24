@@ -236,6 +236,20 @@ function openSave(){
       }
       if(response.status===403&&data?.code==='reauth-failed'){show(data.error,pw);pw.focus();return;}
       if([401,403].includes(response.status)){d.close();return denied();}
+      // Only the revision conflict is fixed by reloading; other 409 answers keep the form.
+      if(response.status===409&&/sudah berubah/.test(data?.error??'')){
+        // The typed password and reason leave the page together with the form fields.
+        f.innerHTML='<div class="rol-form-body"><h2 id="rol-dt" tabindex="-1">Peran sudah diubah orang lain</h2><p class="ui-field__error rol-err" role="alert">Tidak ada yang disimpan. Perubahan Anda di sini tidak ikut ke versi terbaru.</p><p class="rol-text">Pilih Batal jika ingin melihat isian Anda dulu.</p></div><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="button" class="ui-btn ui-btn--primary" data-reload>Muat versi terbaru</button></div>';
+        const reload=f.querySelector('[data-reload]');
+        reload.onclick=async()=>{
+          d.close();
+          const before=detail;
+          await openRole(target.id);
+          // detail changes only when the load succeeded; a failed load shows its own error state.
+          if(detail!==before)toast('Versi terbaru dimuat · revisi '+detail.role.revision+'.');
+        };
+        reload.focus();return;
+      }
       show(data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.');
     }catch{show('Server tidak menjawab. Tidak ada yang berubah.');}
     finally{body.password='';button.disabled=false;}

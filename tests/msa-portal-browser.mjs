@@ -204,6 +204,8 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     await page.locator('#modul .msa-sheet-head button').click();
     await page.locator('#modul > summary').click();
     assert.equal(await search.inputValue(),'');
+    // The sheet focuses its close button on the queued toggle event; moving focus before that lets it steal focus back.
+    await page.waitForFunction(()=>document.activeElement?.matches('#modul .msa-sheet-head button'));
     const moduleSummary=page.locator('#modul > summary'),lastModule=page.locator('#modul .msa-nav-panel a').last();
     await lastModule.focus();await page.keyboard.press('Tab');assert.equal(await moduleSummary.evaluate(n=>n===document.activeElement),true);
     await page.keyboard.press('Shift+Tab');assert.equal(await lastModule.evaluate(n=>n===document.activeElement),true);

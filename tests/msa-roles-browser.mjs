@@ -125,10 +125,10 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     await page.waitForSelector('#modul [aria-current]');
     assert(await reachable('#modul [aria-current]'));
     // Save: a server error is not tied to the password; a success clears the bar before the reload ends.
-    let status=409,release;
+    let status=409,conflict='Konflik uji',release;
     const held=new Promise(resolve=>{release=resolve;});
     await page.route('**/api/portal/roles/custom',async r=>{
-      if(r.request().method()==='POST')return r.fulfill({status,json:status===409?{error:'Konflik uji'}:{id:'custom',revision:2}});
+      if(r.request().method()==='POST')return r.fulfill({status,json:status===409?{error:conflict}:{id:'custom',revision:2}});
       await held;
       return r.fallback();
     });
@@ -148,6 +148,32 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     assert.equal(await page.locator('.rol-savebar').isVisible(),false);
     release();
     await page.waitForFunction(()=>!document.querySelector('#roles-root').hasAttribute('aria-busy'));
+    // Stale revision: nothing is saved, and the newer version loads without a page reload.
+    status=409;conflict='Peran sudah berubah. Muat ulang sebelum mencoba lagi.';
+    await page.setViewportSize({width:360,height:740});
+    await page.evaluate(()=>{window.testMarker=1;});
+    await category.locator('summary').click();
+    await page.locator('[data-perm=edit]').click();
+    await page.locator('[data-act=save]').click();
+    await page.locator('#rol-reason').fill('Alasan uji');
+    await page.locator('#rol-password').fill('fiktif');
+    await page.locator('.rol-dialog [type=submit]').click();
+    const reload=page.getByRole('button',{name:'Muat versi terbaru'});
+    await reload.waitFor();
+    assert.match(await page.locator('.rol-dialog [role=alert]').innerText(),/Tidak ada yang disimpan[^]*tidak ikut/);
+    assert.equal(await page.locator('#rol-password').count(),0);
+    assert(await reachable('.rol-dialog button'));
+    assert((await reload.boundingBox()).height>=48);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    Object.assign(roles[0],{label:'Tim uji baru',revision:3});
+    await reload.click();
+    await page.locator('#rol-h1',{hasText:'Tim uji baru'}).waitFor();
+    assert.match(await page.locator('.rol-toast').innerText(),/revisi 3/);
+    assert.equal(await page.locator('.rol-dialog').count(),0);
+    assert.equal(await page.locator('.rol-savebar').isVisible(),false);
+    assert.equal(await page.locator('[data-perm=edit]').getAttribute('aria-checked'),'false');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'rol-h1');
+    assert.equal(await page.evaluate(()=>window.testMarker),1);
   }finally{
     await browser?.close();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
     for(const key of Object.keys(process.env))if(!(key in prior))delete process.env[key];
