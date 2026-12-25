@@ -94,7 +94,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
       if(sub==='/divisions'&&!post)return json(route,200,{divisions:S.divisions,canManage:S.canManageDivisions,notice:'Dikelola staf fulltimer'});
       if(sub.startsWith('/divisions/')&&post){S.divisions.push({id:sub.split('/')[2],programId:post.programId,label:post.label,order:post.order,status:post.status,revision:1});return json(route,200,{updated:true,id:'x',revision:1});}
       if(sub==='/tags'&&!post)return json(route,200,{tags:S.tags,canDefine:S.canDefineTags});
-      if(sub.startsWith('/tags/')&&post){S.tags.push({id:sub.split('/')[2],label:post.label,color:post.color,description:post.description,assignableBy:post.assignableBy,order:post.order,status:post.status,revision:1,canAssign:true});return json(route,200,{updated:true,id:'x',revision:1});}
+      if(sub.startsWith('/tags/')&&post){const id=sub.split('/')[2];if(S.lost){S.lost=false;return route.abort();}if(!S.tags.some(t=>t.id===id))S.tags.push({id:sub.split('/')[2],label:post.label,color:post.color,description:post.description,assignableBy:post.assignableBy,order:post.order,status:post.status,revision:1,canAssign:true});return json(route,200,{updated:true,id:'x',revision:1});}
       if(sub.startsWith('/account-tags/')&&!post)return json(route,200,{account:{uid:sub.split('/')[2],accountRevision:3},tags:S.accountTags});
       if(sub.startsWith('/account-tags/')&&post){if(sub.split('/')[2]===meUid)return json(route,403,{error:'Tag tidak dapat dipasang pada diri sendiri.'});S.accountTags=[{id:'x',tagId:sub.split('/')[3],status:post.status,accountRevision:3,revision:1}];return json(route,200,{updated:true,id:'x',revision:1});}
       return json(route,404,{error:'Tidak ditemukan.'});
@@ -266,7 +266,11 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     // An empty name is reported under its own field, before the reason.
     await page.locator('#asg-submit').click();assert.equal(await page.locator('.ui-field:has(#asg-label) [role=alert]').innerText(),'Nama tag wajib diisi.');assert.equal(await page.evaluate(()=>document.activeElement.id),'asg-label');
     await page.locator('#asg-label').fill('Pelatih');await page.locator('[data-color=yellow]').click();await page.locator('#asg-level').selectOption('manager');await page.locator('#asg-reason').fill('Tag baru.');
-    assert.equal(await page.locator('#asg-order').inputValue(),'1');await page.locator('#asg-form [data-order="1"]').click();assert.equal(await page.locator('#asg-order').inputValue(),'2');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(await page.locator('#asg-order').inputValue(),'1');await page.locator('#asg-form [data-order="1"]').click();assert.equal(await page.locator('#asg-order').inputValue(),'2');
+    // A lost answer: the dialog says it is not certain, and the second press sends the same request ID and tag ID.
+    S.lost=true;await page.locator('#asg-submit').click();await page.locator('#asg-form-msg',{hasText:'belum pasti tersimpan'}).waitFor();
+    await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    const sent=S.posts.filter(p=>p.sub.startsWith('/tags/'));assert.equal(sent.length,2);assert.deepEqual([sent[1].sub,sent[1].body.requestId],[sent[0].sub,sent[0].body.requestId]);
     assert.equal(lastPost('/tags/').color,'yellow');assert.equal(lastPost('/tags/').order,2);assert.equal(lastPost('/tags/').assignableBy,'manager');
     await page.waitForFunction(()=>document.querySelector('#asg-panel').innerText.includes('Pelatih'));
     await page.locator('#asg-tag-q').fill('Sa');await page.locator('#asg-tag-search button[type=submit]').click();await page.waitForSelector('#asg-tag-people .asg-empty');

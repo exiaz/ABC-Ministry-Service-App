@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon,msaStaleText} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Direktori mitra (2A). Semua data, hitungan dan kontak dipakai apa adanya dari API; menyembunyikan elemen bukan kontrol akses,
 // server tetap menolak dengan 403. Detail mitra memakai rute hash (#mitra/ID) di halaman yang sama.
@@ -12,7 +12,7 @@ const dateText=d=>d?new Date(d+'T12:00:00Z').toLocaleDateString('id-ID',{timeZon
 const base=()=>API+'organizations/'+encodeURIComponent(org)+'/partners';
 const route=()=>{const m=/^#mitra\/(.+)$/.exec(location.hash);return m?decodeURIComponent(m[1]):'';};
 const opt=(k,v)=>v?{[k]:v}:{};
-const meta=(revision,reason)=>({requestId:crypto.randomUUID(),expectedRevision:revision,reason,confirmed:true});
+const meta=(revision,{requestId,reason})=>({requestId,expectedRevision:revision,reason,confirmed:true});
 // WhatsApp: hanya mengubah format nomor dari API menjadi tautan wa.me (0812… → 62812…); nilai nomor tidak disusun dari sumber lain.
 const waLink=n=>{const d=String(n).replace(/\D/g,'');return 'https://wa.me/'+(d.startsWith('0')?'62'+d.slice(1):d);};
 
@@ -24,7 +24,7 @@ async function api(path,options={}){
 const post=(path,body)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 function failText(response,data){
   if(response.status===403)return 'Akun Anda tidak punya izin untuk tindakan ini.';
-  if(response.status===409)return /sudah berubah/.test(data?.error??'sudah berubah')?msaStaleText:data.error;
+  if(response.status===409)return msaConflictText(data?.error);
   return data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
 }
 
@@ -49,23 +49,24 @@ const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-fie
 // send(values) → {response,data}; after(data,dialog) boleh mengembalikan true agar lembar tetap terbuka (mis. peringatan duplikat).
 // New records get a ready reason (editable); changes to existing data still need a written one.
 function openSheet({title,text='',fields='',label,reason='',send,after}){
-  const opener=document.activeElement;
+  // One request ID while the sheet is open, so sending again after a lost answer cannot record twice.
+  const opener=document.activeElement,requestId=crypto.randomUUID();let unsure=false;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
     +field('Alasan perubahan','ptn-reason','<textarea id="ptn-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="ptn-reason-hint">'+uiEsc(reason)+'</textarea>','Minimal 5 huruf. Alasan dicatat di jejak perubahan.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
   d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();});
+  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();if(unsure)void reload();});
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.currentTarget,err=f.querySelector('.ptn-err'),button=f.querySelector('[type=submit]');
     err.hidden=true;button.disabled=true;button.textContent='Menyimpan…';f.setAttribute('aria-busy','true');
     try{
-      const values=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,String(v).trim()]));
+      const values={...Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,String(v).trim()])),requestId};
       const {response,data}=await send(values);
-      if(response.ok){if(!(await after(data,d)))d.close();}
+      if(response.ok){unsure=false;if(!(await after(data,d)))d.close();}
       else{err.textContent=failText(response,data);err.hidden=false;if(response.status===409)void reload();}
-    }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
+    }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
     finally{button.disabled=false;button.textContent=label;f.removeAttribute('aria-busy');}
   });
   document.body.append(d);d.showModal();return d;
@@ -75,12 +76,12 @@ const reload=async()=>{if(route())await showDetail(route());else await loadList(
 // ---------- Simpan ----------
 function savePartner(p,v,over={}){
   const n={name:p.name,kind:p.kind,area:p.area,addressNote:p.addressNote,status:p.status??'active',...v,...over};
-  return post(base()+'/'+encodeURIComponent(p.id),{...meta(p.revision??0,v.reason),name:n.name,kind:n.kind,area:n.area,...opt('addressNote',n.addressNote),status:n.status});
+  return post(base()+'/'+encodeURIComponent(p.id),{...meta(p.revision??0,v),name:n.name,kind:n.kind,area:n.area,...opt('addressNote',n.addressNote),status:n.status});
 }
 function saveContact(c,v,over={}){
   const n={name:c.name,role:c.role,whatsapp:c.whatsapp,email:c.email,primary:Boolean(c.primary),status:c.status??'active',...v,...over};
   if(n.status==='archived')n.primary=false;
-  return post(base()+'/'+encodeURIComponent(detail.partner.id)+'/contacts/'+encodeURIComponent(c.id),{...meta(c.revision??0,v.reason),name:n.name,...opt('role',n.role),...opt('whatsapp',n.whatsapp),...opt('email',n.email),primary:n.primary,status:n.status});
+  return post(base()+'/'+encodeURIComponent(detail.partner.id)+'/contacts/'+encodeURIComponent(c.id),{...meta(c.revision??0,v),name:n.name,...opt('role',n.role),...opt('whatsapp',n.whatsapp),...opt('email',n.email),primary:n.primary,status:n.status});
 }
 
 function partnerSheet(p){
@@ -145,12 +146,12 @@ async function loadList(){
     const {response,data}=await api(base()+(qs.toString()?'?'+qs:''));await kindsReady;
     if(mine!==seqList)return;host.removeAttribute('aria-busy');
     if([401,403].includes(response.status))return denied();
-    if(!response.ok||!Array.isArray(data?.partners)){host.innerHTML=stateHtml('Daftar mitra gagal dimuat',data?.error??'Server tidak menjawab. Tidak ada yang berubah pada data mitra.',{alert:true,retry:'retry-list'});return;}
+    if(!response.ok||!Array.isArray(data?.partners)){host.innerHTML=stateHtml('Daftar mitra gagal dimuat',data?.error??'Server tidak menjawab. Coba lagi.',{alert:true,retry:'retry-list'});return;}
     activeCount=Number.isInteger(data.activeCount)?data.activeCount:undefined;
     data.partners.forEach(p=>{if(p.area)areas.add(p.area);});
     $('ptn-hero').innerHTML=activeCount===undefined?'':'<div class="ui-card ptn-hero" role="status"><strong class="ptn-hero__n">'+activeCount+'</strong><span>mitra aktif</span></div>';
     renderChips();renderList(data.partners);
-  }catch{if(mine===seqList){host.removeAttribute('aria-busy');host.innerHTML=stateHtml('Daftar mitra gagal dimuat','Server tidak menjawab. Tidak ada yang berubah pada data mitra.',{alert:true,retry:'retry-list'});}}
+  }catch{if(mine===seqList){host.removeAttribute('aria-busy');host.innerHTML=stateHtml('Daftar mitra gagal dimuat','Server tidak menjawab. Coba lagi.',{alert:true,retry:'retry-list'});}}
 }
 function renderList(list){
   const host=$('ptn-list');
@@ -172,18 +173,18 @@ async function showDetail(id){
   root.setAttribute('aria-busy','true');root.innerHTML=head('Mitra','','#')+loading('Memuat mitra…');
   let p,c;
   try{[p,c]=await Promise.all([api(url),api(url+'/contacts'),kindsReady]);}
-  catch{if(mine===seqDetail){root.removeAttribute('aria-busy');root.innerHTML=head('Mitra','','#')+stateHtml('Mitra gagal dimuat','Server tidak menjawab. Tidak ada yang berubah pada data mitra.',{alert:true,retry:'retry-detail'});}return;}
+  catch{if(mine===seqDetail){root.removeAttribute('aria-busy');root.innerHTML=head('Mitra','','#')+stateHtml('Mitra gagal dimuat','Server tidak menjawab. Coba lagi.',{alert:true,retry:'retry-detail'});}return;}
   if(mine!==seqDetail)return;root.removeAttribute('aria-busy');
   if([401,403].includes(p.response.status))return denied();
   if(p.response.status===404){root.innerHTML=head('Mitra','','#')+stateHtml('Mitra tidak ditemukan','Mitra ini tidak ada di organisasi aktif. Kembali ke daftar untuk memilih mitra lain.',{alert:true});return;}
-  if(!p.response.ok||!p.data?.partner){root.innerHTML=head('Mitra','','#')+stateHtml('Mitra gagal dimuat',p.data?.error??'Server tidak menjawab. Tidak ada yang berubah pada data mitra.',{alert:true,retry:'retry-detail'});return;}
+  if(!p.response.ok||!p.data?.partner){root.innerHTML=head('Mitra','','#')+stateHtml('Mitra gagal dimuat',p.data?.error??'Server tidak menjawab. Coba lagi.',{alert:true,retry:'retry-detail'});return;}
   detail={partner:p.data.partner,history:Array.isArray(p.data.history)?p.data.history:[],contacts:c};
   renderDetail();$('ptn-h1')?.focus();
 }
 function contactsHtml(){
   const {response,data}=detail.contacts,p=detail.partner;
   if(response.status===403)return '<section class="ptn-section" aria-labelledby="ptn-h-kontak"><h2 id="ptn-h-kontak">Kontak</h2><div class="ui-card ptn-lock" role="status"><span class="ui-state__icon">'+uiIcon('eye-off')+'</span><div><strong>Kontak tidak dapat Anda lihat</strong><p>Akun Anda belum punya izin melihat kontak mitra. Hubungi admin organisasi bila Anda perlu menghubungi mitra ini.</p></div></div></section>';
-  if(!response.ok||!Array.isArray(data?.contacts))return '<section class="ptn-section" aria-labelledby="ptn-h-kontak"><h2 id="ptn-h-kontak">Kontak</h2>'+stateHtml('Kontak gagal dimuat',data?.error??'Server tidak menjawab. Tidak ada yang berubah.',{alert:true,retry:'retry-detail'})+'</section>';
+  if(!response.ok||!Array.isArray(data?.contacts))return '<section class="ptn-section" aria-labelledby="ptn-h-kontak"><h2 id="ptn-h-kontak">Kontak</h2>'+stateHtml('Kontak gagal dimuat',data?.error??'Server tidak menjawab. Coba lagi.',{alert:true,retry:'retry-detail'})+'</section>';
   const list=data.contacts;
   return '<section class="ptn-section" aria-labelledby="ptn-h-kontak"><div class="ptn-section__head"><h2 id="ptn-h-kontak">Kontak</h2>'+(p.status==='active'?'<button type="button" class="ui-btn ui-btn--dark" data-act="contact-add">'+uiIcon('plus')+'Tambah kontak</button>':'')+'</div>'
     +(list.length?'<ul class="ptn-contacts">'+list.map(c=>{

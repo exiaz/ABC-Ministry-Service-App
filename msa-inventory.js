@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
 
 // Inventaris Fase 3 (3I-a): lokasi, katalog barang dan stok per barang+lokasi (saldo, batch FEFO, riwayat, catat masuk/keluar).
 // Server memeriksa izin pada setiap permintaan; tombol yang tampil bukan jaminan izin, jawaban 403 ditampilkan sebagai teks.
@@ -25,6 +25,8 @@ async function api(path,options={}){
   let data=null;try{data=await response.json();}catch{/* Badan bukan JSON. */}
   return {response,data};
 }
+// Reads that fill one part of the page: a lost connection becomes an error with a retry instead of an endless spinner.
+const read=path=>api(path).catch(()=>({response:{ok:false,status:0},data:{error:'Server tidak menjawab. Coba lagi.'}}));
 const post=(path,body)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 async function all(path,key){
   const rows=[];let cursor='';
@@ -38,7 +40,7 @@ async function all(path,key){
 function failText(response,data){
   if(response.status===403)return data?.error&&/berbeda|Hanya/.test(data.error)?data.error:'Akun Anda tidak punya izin untuk tindakan ini.';
   if(response.status===503)return 'Fitur inventaris uji belum aktif di server ini.';
-  if(response.status===409&&/sudah berubah/.test(data?.error??''))return msaStaleText;
+  if(response.status===409&&data?.error)return msaConflictText(data.error);
   return data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
 }
 const badge=(ok,yes,no)=>ok?'<span class="ui-badge ui-badge--published">'+uiIcon('circle-check')+yes+'</span>':'<span class="ui-badge ui-badge--cancelled">'+uiIcon('ban')+no+'</span>';
@@ -81,10 +83,10 @@ function openSheet({title,text='',fields='',label,reason='',send,setup}){
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
     +field('Alasan','inv-reason','<textarea id="inv-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="2" aria-describedby="inv-reason-hint">'+uiEsc(reason)+'</textarea>','Minimal 5 huruf. Alasan dicatat di riwayat.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
-  let saving=false;
+  let saving=false,unsure=false;
   d.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
   d.addEventListener('click',e=>{if(!saving&&(e.target===d||e.target.closest('[data-close]')))d.close();});
-  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();});
+  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();if(unsure)void refresh();});
   const form=d.querySelector('form');
   setup?.(form);
   form.addEventListener('submit',async e=>{
@@ -94,10 +96,10 @@ function openSheet({title,text='',fields='',label,reason='',send,setup}){
     try{
       const values=uiFormValues(form);
       const {response,data}=await send({...values,meta:{requestId,confirmed:true,reason:values.reason}});
-      if(response.ok){saving=false;d.close();toast('Berhasil disimpan.');await refresh();}
+      if(response.ok){saving=unsure=false;d.close();toast('Berhasil disimpan.');await refresh();}
       // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
-      else{err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)refresh().catch(()=>{});}
-    }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
+      else{err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)void refresh();}
+    }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
     finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
   });
   document.body.append(d);d.showModal();return d;
@@ -172,16 +174,16 @@ async function loadLedger(more=false,mine=seq){
   if(!pick.itemId||!pick.locationId){ledger=null;return;}
   const current=ledger,itemId=pick.itemId,locationId=pick.locationId;
   const cursor=more&&current?.nextCursor?'&cursor='+encodeURIComponent(current.nextCursor):'';
-  const {response,data}=await api(base('stock')+'?itemId='+encodeURIComponent(itemId)+'&locationId='+encodeURIComponent(locationId)+'&limit=20'+cursor);
+  const {response,data}=await read(base('stock')+'?itemId='+encodeURIComponent(itemId)+'&locationId='+encodeURIComponent(locationId)+'&limit=20'+cursor);
   if(mine!==seq||pick.itemId!==itemId||pick.locationId!==locationId)return;
-  if(!response.ok){ledger={error:failText(response,data)};return;}
+  if(!response.ok){if(cursor)toast(failText(response,data));else ledger={error:failText(response,data)};return;}
   ledger=more&&current?.movements?{...data,movements:[...current.movements,...data.movements]}:data;
 }
 // R5: items with stock at the open location (GET inventory-stock?locationId=). Only while no item is open.
 async function loadHere(mine=seq){
   const locationId=pick.locationId;
   if(!locationId||pick.itemId){here=null;return;}
-  const [{response,data},unitRows,incoming]=await Promise.all([api(base('stock')+'?locationId='+encodeURIComponent(locationId)),loadUnits(locationId),loadUnits(locationId,'toLocationId')]);
+  const [{response,data},unitRows,incoming]=await Promise.all([read(base('stock')+'?locationId='+encodeURIComponent(locationId)),loadUnits(locationId),loadUnits(locationId,'toLocationId')]);
   if(mine!==seq||pick.locationId!==locationId)return;
   here=response.ok&&Array.isArray(data?.items)?{locationId,items:data.items,units:unitRows,incoming:incoming??[],funding:data.fundingSources===true}:{locationId,error:failText(response,data)};
 }
@@ -203,7 +205,7 @@ async function loadSpread(mine=seq){
       return {place,balance:data.balance};
     })));
     next={itemId:i.id,rows:rows.filter(r=>r.balance>0)};
-  }catch(error){next={itemId:i.id,error:error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':error.name==='TimeoutError'||error instanceof TypeError?'Server tidak menjawab. Tidak ada yang berubah.':error.message};}
+  }catch(error){next={itemId:i.id,error:error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':error.name==='TimeoutError'||error instanceof TypeError?'Server tidak menjawab. Coba lagi.':error.message};}
   if(mine===seq&&pick.itemId===i.id&&!pick.locationId)spread=next;
 }
 // 3J-1: units at a location; null hides the section (registry switched off or not permitted), so the UI implies nothing the API refuses.
@@ -313,12 +315,13 @@ function reportSection(i){
 async function loadReport(){
   const month=document.getElementById('inv-month')?.value??'';
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return toast('Pilih bulan laporan.');
-  const key=pairKey(),mine=++seq;report={key,month,loading:true};render();
+  const key=pairKey(),mine={key,month,loading:true};let next;report=mine;render();
   try{
     const {response,data}=await api(base('stock')+'?itemId='+encodeURIComponent(pick.itemId)+'&locationId='+encodeURIComponent(pick.locationId)+'&month='+month);
-    report=response.ok&&data?.report?{key,month,data:data.report}:{key,month,error:response.status===503?'Laporan bulanan belum aktif di server uji.':response.status===403?'Akun Anda belum punya izin melihat laporan ini.':data?.error??'Laporan gagal dimuat.'};
-  }catch{report={key,month,error:'Server tidak menjawab. Coba lagi.'};}
-  if(mine===seq)render();
+    next=response.ok&&data?.report?{key,month,data:data.report}:{key,month,error:response.status===503?'Laporan bulanan belum aktif di server uji.':response.status===403?'Akun Anda belum punya izin melihat laporan ini.':data?.error??'Laporan gagal dimuat.'};
+  }catch{next={key,month,error:'Server tidak menjawab. Coba lagi.'};}
+  if(report!==mine)return;
+  report=next;if(tab==='stok'&&pairKey()===key)render();
 }
 function batchBadge(b){
   if(b.expired)return '<span class="ui-badge ui-badge--cancelled">'+uiIcon('circle-alert')+'Kedaluwarsa</span>';
@@ -401,7 +404,7 @@ async function loadFlow(name){
   // A custodian may list only per location, so merge one list per location it guards.
   // shortcut: one request per location, fine for a few rooms; add a server-side subtree filter when custodians guard many.
   try{flows[name]={rows:custody?[...new Map((await Promise.all(activeLocations().map(l=>all(base(resource)+'?locationId='+encodeURIComponent(l.id),key)))).flat().map(r=>[r.id,r])).values()]:await all(base(resource),key)};}
-  catch(error){flows[name]={error:error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':'Server tidak menjawab. Tidak ada yang berubah.'};}
+  catch(error){flows[name]={error:error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Fitur ini belum aktif di server uji.':'Server tidak menjawab. Coba lagi.'};}
 }
 const activeLocations=()=>locations.filter(l=>l.status==='active');
 const plainItems=durable=>items.filter(i=>i.status==='active'&&i.tracking==='quantity'&&(!durable||i.type==='durable'));
@@ -540,8 +543,17 @@ function render(){
 }
 async function refresh(){
   const mine=++seq;
-  if(tab==='stok'){await loadStock(mine);}else if(FLOWS[tab]){await loadFlow(tab);}else{await Promise.all([loadLocations(),all(base('items'),'items').then(rows=>{items=rows;})]);}
-  if(mine===seq)render();
+  try{if(tab==='stok'){await loadStock(mine);}else if(FLOWS[tab]){await loadFlow(tab);}else{await Promise.all([loadLocations(),all(base('items'),'items').then(rows=>{items=rows;})]);}}
+  catch(error){if(mine===seq)loadFailed(error);return;}
+  if(mine!==seq)return;
+  render();
+  // An open monthly report shows balances too, so it follows the new entry.
+  if(tab==='stok'&&ledger&&!ledger.error&&report?.key===pairKey())await loadReport();
+}
+function loadFailed(error){
+  if([401,403].includes(error.status))return denied();
+  root.removeAttribute('aria-busy');
+  root.innerHTML=head()+stateHtml('Inventaris gagal dimuat',error.status===503?'Fitur inventaris uji belum aktif di server ini.':'Server tidak menjawab. Coba lagi.',{alert:true,retry:true});
 }
 async function load(){
   const mine=++seq;
@@ -566,10 +578,7 @@ async function load(){
     if(mine!==seq)return;
     items=rows;await loadStock(mine);if(FLOWS[tab])await loadFlow(tab);if(mine===seq)render();
   }catch(error){
-    if(mine!==seq)return;
-    if([401,403].includes(error.status))return denied();
-    root.removeAttribute('aria-busy');
-    root.innerHTML=head()+stateHtml('Inventaris gagal dimuat',error.status===503?'Fitur inventaris uji belum aktif di server ini.':'Server tidak menjawab. Tidak ada yang berubah pada data inventaris.',{alert:true,retry:true});
+    if(mine===seq)loadFailed(error);
   }
 }
 root.addEventListener('change',async e=>{

@@ -78,7 +78,13 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await a.page.locator('dialog .ptn-err').waitFor({state:'visible'});
     assert.match(await a.page.locator('dialog .ptn-err').innerText(),/baris 2/);
     await a.page.locator('dialog #rc-d1').fill('');
+    // The server saves the receipt but its answer is lost: the sheet does not claim that nothing changed, and pressing again records it once.
+    const isReceipt=url=>url.pathname.endsWith('/finance-receipts');
+    await a.page.route(isReceipt,async route=>{if(route.request().method()!=='POST')return route.continue();await route.fetch();await route.abort();});
+    await a.page.locator('dialog [type=submit]').click();await a.page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor({timeout:30000});await a.page.unroute(isReceipt);
+    assert.equal((await get('receipts')).receipts.length,1);
     await a.page.locator('dialog [type=submit]').click();await a.page.locator('dialog').waitFor({state:'detached',timeout:30000});
+    assert.equal((await get('receipts')).receipts.length,1);
     await waitText(a.page,/Rp\s?30\.000/);
     assert.match(await a.page.locator('#fin-panel').innerText(),/ABC Movement/);
     assert.match(await a.page.locator('#fin-panel').innerText(),/1\s*Menunggu diperiksa/);
@@ -98,6 +104,12 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await goto(b.page,'kas');
     await b.page.locator('[data-act=fund-add]').click();await b.page.locator('dialog #fd-entity').selectOption('abc-movement');await b.page.locator('dialog #fd-name').fill('Kas Kantor Fiktif');await b.page.locator('dialog #fd-open').fill('100000');await submit(b.page,'Dana awal kas kantor');
     await waitText(b.page,/Kas Kantor Fiktif/);
+    // A lost connection while the cash book opens shows an error with a retry, never an endless spinner.
+    const isBook=url=>url.pathname.endsWith('/finance-cash')&&url.searchParams.has('fundId');
+    await b.page.route(isBook,route=>route.abort());await b.page.locator('[data-act=fund-open]').first().click();
+    await b.page.locator('#fin-panel [data-act=retry]').waitFor({timeout:30000});await b.page.unroute(isBook);
+    await b.page.locator('#fin-panel [data-act=retry]').click();await waitText(b.page,/Kas Kantor Fiktif/);await b.page.waitForSelector('#fin-panel [data-act=retry]',{state:'detached'});
+    if(await b.page.locator('#fin-h-buku').count()){await b.page.evaluate(()=>history.back());await b.page.waitForSelector('#fin-h-buku',{state:'detached'});}
     // Back closes the cash book and stays on the tab.
     await b.page.locator('[data-act=fund-open]').first().click();await b.page.waitForSelector('#fin-h-buku');await b.page.evaluate(()=>history.back());await b.page.waitForSelector('#fin-h-buku',{state:'detached'});assert.match(b.page.url(),/msa-finance\.html#kas$/);
     await b.page.locator('[data-act=fund-open]').first().click();await b.page.waitForSelector('#fin-h-buku');

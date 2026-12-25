@@ -251,7 +251,7 @@ function openSave(){
         reload.focus();return;
       }
       show(data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.');
-    }catch{show('Server tidak menjawab. Tidak ada yang berubah.');}
+    }catch{show('Server tidak menjawab, jadi belum pasti tersimpan. Ketik kata sandi, lalu coba lagi.');}
     finally{body.password='';button.disabled=false;}
   });
   document.body.append(d);d.showModal();

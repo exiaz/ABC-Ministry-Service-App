@@ -86,7 +86,8 @@ async function extDetail(e){
 // P4: optional Kelompok checkboxes, built only when the server returned options.groups (flag on). Checkbox rows keep a 48 px touch height.
 const groupsBox=()=>$('draft-groups');
 function renderGroups(row){
-  groupsBox()?.remove();if(!Array.isArray(options.groups))return;
+  // New services go through the series preview, which has no groups yet; they are chosen when the draft is edited.
+  groupsBox()?.remove();if(!Array.isArray(options.groups)||!row&&schedulingAvailable)return;
   const chosen=new Set(row?.groupIds??[]),box=document.createElement('fieldset');box.id='draft-groups';box.className='ui-field';
   box.innerHTML='<legend class="ui-field__label">Kelompok yang melayani</legend>'+(options.groups.length?options.groups.map(g=>`<label style="display:flex;align-items:center;gap:.5rem;min-height:48px;overflow-wrap:anywhere"><input type="checkbox" name="groupIds" value="${esc(g.id)}"${chosen.has(g.id)?' checked':''}>${esc(g.name)}</label>`).join(''):'<p>Belum ada Kelompok di organisasi ini.</p>');
   $('draft-optional').after(box);
@@ -310,7 +311,7 @@ function confirmLifecycle(operation){
 }
 $('calendar-show').onclick=leaveFor(showCalendar);$('draft-show').onclick=leaveFor(async()=>{clearDashboard();clearCalendar();$('calendar-workspace').hidden=true;await openOrganization();});
 $('calendar-filters').onsubmit=e=>{e.preventDefault();void action(async()=>{await calendarList();if(!calendarWide.matches){$('calendar-filter-details').open=false;filterSummary.focus();}});};$('calendar-org').onchange=()=>{calendarPrograms();void action(calendarList);};$('calendar-view').onchange=renderCalendar;
-for(const [button,days] of [['calendar-prev',-7],['calendar-next',7]])$(button).onclick=()=>void action(async()=>{$('calendar-from').value=shiftDate($('calendar-from').value,days);$('calendar-to').value=shiftDate($('calendar-to').value,days);await calendarList();});$('calendar-today').onclick=()=>void action(async()=>{currentWeek();await calendarList();});
+for(const [button,days] of [['calendar-prev',-7],['calendar-next',7]])$(button).onclick=()=>void action(async()=>{if(!$('calendar-from').value||!$('calendar-to').value)currentWeek();$('calendar-from').value=shiftDate($('calendar-from').value,days);$('calendar-to').value=shiftDate($('calendar-to').value,days);await calendarList();});$('calendar-today').onclick=()=>void action(async()=>{currentWeek();await calendarList();});
 const filterDetails=$('calendar-filter-details'),filterSummary=filterDetails.querySelector('summary');
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&filterSheet()){filterDetails.open=false;filterSummary.focus();}});
 $('calendar-filters').addEventListener('reset',()=>queueMicrotask(()=>{currentWeek();calendarPrograms();renderChips();}));

@@ -234,6 +234,10 @@ function renderCreate(){
 }
 // Shown inside a form sheet when the server refuses an outdated revision; the page behind it is reloaded, so reopening shows the current data.
 export const msaStaleText='Data ini sudah berubah sejak lembar dibuka. Tutup lembar ini, lalu buka lagi untuk melihat versi terbaru.';
+// A lost answer does not tell whether the server saved. A sheet keeps one request ID while it is open, so pressing again cannot record twice.
+export const msaUnsureText=label=>'Server tidak menjawab, jadi belum pasti tersimpan. Tekan '+label+' lagi; tidak akan tercatat dua kali.';
+// 409 inside a sheet. A used request ID means the lost answer was a success and the input was changed after it.
+export const msaConflictText=(error='sudah berubah')=>/sudah berubah/.test(error)?msaStaleText:/ID pengajuan telah digunakan/.test(error)?'Kiriman pertama tadi sudah tersimpan. Isian yang Anda ubah sesudahnya belum. Tutup lembar ini, lalu periksa datanya.':error;
 // Shared confirmation dialog. Resolves true only for the action button; Batal, Escape and an outside tap resolve false.
 export function msaConfirm(title,text,action){
   return new Promise(resolve=>{

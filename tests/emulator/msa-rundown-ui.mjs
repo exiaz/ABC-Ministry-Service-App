@@ -123,8 +123,14 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
       ['3','Penutup Draf','','Tim Fiktif 2F UI','','5']
     ].map(row=>row.join('\t')).join('\n'));
     await page.getByRole('button',{name:'Periksa isi sheet',exact:true}).click();
+    // The answer to a save replaces the draft on screen, so nothing can be typed or opened until it arrives.
+    let answer;const held=new Promise(resolve=>answer=resolve),isSave=url=>url.pathname.endsWith('/rundown');
+    await page.route(isSave,async route=>{if(route.request().method()==='POST')await held;await route.continue();});
     await page.getByRole('button',{name:'Terapkan dan simpan',exact:true}).click();
-    await page.getByText('Tersimpan. Waktu dan total diperbarui dari server.').waitFor({timeout:15000});
+    await page.locator('#rdn-savebar',{hasText:'Menyimpan…'}).waitFor({timeout:15000});
+    assert.equal(await page.locator('#rundown-root :is(button,input,select,textarea):enabled').count(),0,'the editor waits for the answer to the save');
+    answer();await page.getByText('Tersimpan. Waktu dan total diperbarui dari server.').waitFor({timeout:15000});await page.unroute(isSave);
+    assert.equal(await master.locator('[data-act=add]').first().isEnabled(),true);
     await master.locator('.rdn-item__name').filter({hasText:'Games Fiktif'}).waitFor({state:'visible',timeout:15000});
     const afterSheet=(await json(rundownPath)).rundown,byName=(r,name)=>r.itemOrder.find(id=>r.items[id].agenda===name);
     assert.deepEqual(afterSheet.itemOrder.map(id=>afterSheet.items[id].agenda),['Welcoming','Games Fiktif','Penutup Draf']);

@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {lockControls,msaActiveOrganization,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 import {mergeSheet,parseCells,parseRundownSheet} from './rundown-sheet.js';
 
 // Master susunan acara (2F-3). Semua waktu, total dan cek berasal dari respons server; klien tidak pernah menghitungnya.
@@ -80,12 +80,15 @@ function buildBody(){
     groups:clean(doc.groups,LISTS.groups.fields),supplies:clean(doc.supplies,LISTS.supplies.fields),evaluation:clean(doc.evaluation,LISTS.evaluation.fields)};
 }
 
+// The answer to a save or reload replaces what is on screen. Until then nothing may be typed or opened, or it would be lost.
+const lock=()=>lockControls('#rundown-root :is(button,input,select,textarea)');
+
 // ---------- Memuat ----------
 async function loadEvent(){
   try{const {response,data}=await api(API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId));event=response.ok?data?.event??null:null;}catch{event=null;}
 }
 async function load(){
-  const mine=++seq;phase='loading';root.setAttribute('aria-busy','true');
+  const mine=++seq;phase='loading';root.setAttribute('aria-busy','true');lock();
   if(!org||!eventId){phase='missing';return render();}
   try{
     const [r]=await Promise.all([api(base()),loadEvent()]);
@@ -192,11 +195,12 @@ function render(){
   else if(phase==='missing')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Pelayanan belum dipilih','Buka halaman ini dari detail pelayanan, lewat tombol susunan acara.',{alert:true,back:true});
   else if(phase==='denied')root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+icon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin menyunting susunan acara pelayanan ini. Tidak ada data yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a></div>';
   else if(phase==='inactive')root.innerHTML='<div class="ui-state" role="status"><h1 class="ui-state__title">Susunan acara belum aktif</h1><p class="ui-state__text">Fitur ini belum tersedia di pilot lokal.</p><a class="ui-btn ui-btn--primary" href="/msa-events.html#organization='+encodeURIComponent(org)+'&amp;event='+encodeURIComponent(eventId)+'">Kembali ke pelayanan</a></div>';
-  else if(phase==='error')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Susunan acara gagal dimuat',flags.message||'Server tidak menjawab. Tidak ada yang berubah.',{alert:true,retry:true});
+  else if(phase==='error')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Susunan acara gagal dimuat',flags.message||'Server tidak menjawab. Coba lagi.',{alert:true,retry:true});
   else if(phase==='create')root.innerHTML=createHtml();
   else root.innerHTML=main();
   const f=focusKey&&root.querySelector('[data-k="'+focusKey+'"]:not([disabled])');focusKey='';
   if(f)f.focus();
+  if(flags.busy)lock();
 }
 // Perbarui hanya bilah simpan (saat mengetik) agar fokus isian tidak hilang.
 function refreshBar(){
@@ -233,7 +237,7 @@ async function createFrom(source,extra={}){
     if(response.ok&&data?.rundown){rids.delete('create');fromServer(data);tab='rundown';render();toast('Susunan acara dibuat. Periksa dan simpan perubahan Anda.');$('rdn-h1')?.focus();return;}
     if(response.status===409&&/sudah ada/.test(data?.error??''))return void await load();
     if(msg)msg.textContent=response.status===403?'Akun Anda tidak punya izin membuat susunan acara.':data?.error??'Susunan acara belum dibuat. Coba lagi.';
-  }catch{if(msg)msg.textContent='Server tidak menjawab. Tidak ada yang berubah; Anda dapat mencoba lagi.';}
+  }catch{if(msg)msg.textContent='Server tidak menjawab, jadi belum pasti dibuat. Coba lagi; susunan acara tidak akan dibuat dua kali.';}
 }
 
 // ---------- Google Sheets ----------
@@ -254,7 +258,7 @@ function openSheet(){
       const v=new FormData(f),pasted=String(v.get('text')),url=String(v.get('url')).trim();
       if(!pasted.trim()&&!url)return 'Isi tautan sheet atau tempel isi tabnya.';
       let result;try{result=pasted.trim()?{sheet:parseRundownSheet(parseCells(pasted))}:await readLink(url);}
-      catch(e){if(e instanceof TypeError||e.name==='TimeoutError')throw e;return e.message;}
+      catch(e){return e instanceof TypeError||e.name==='TimeoutError'?'Server tidak menjawab. Coba lagi.':e.message;}
       d.close();sheetPreview(result);
     }});
 }
@@ -290,17 +294,17 @@ function sheetPreview({sheet:data,url}){
 
 // ---------- Lembar ----------
 function sheet(title,html,{label,onSubmit}={}){
-  const opener=document.activeElement;
+  const opener=document.activeElement;let unsure=false;
   const d=document.createElement('dialog');d.className='ptn-dialog rdn-dialog';d.setAttribute('aria-labelledby','rdn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="rdn-dt" tabindex="-1">'+esc(title)+'</h2>'+html+'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>'+(label?'Batal':'Tutup')+'</button>'+(label?'<button type="submit" class="ui-btn ui-btn--primary">'+esc(label)+'</button>':'')+'</div></form>';
   d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();});
+  d.addEventListener('close',()=>{d.remove();if(opener?.isConnected)opener.focus();if(unsure&&!dirty)void load();});
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();if(!onSubmit)return;
-    const f=e.currentTarget,err=f.querySelector('.ptn-err'),b=f.querySelector('[type=submit]');err.hidden=true;b.disabled=true;
-    try{const m=await onSubmit(f,d);if(m){err.textContent=m;err.hidden=false;}}
-    catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
-    finally{b.disabled=false;}
+    const f=e.currentTarget,err=f.querySelector('.ptn-err'),b=f.querySelector('[type=submit]');err.hidden=true;b.disabled=true;b.textContent='Memproses…';f.setAttribute('aria-busy','true');
+    try{unsure=false;const m=await onSubmit(f,d);if(m){err.textContent=m;err.hidden=false;}}
+    catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
+    finally{b.disabled=false;b.textContent=label;f.removeAttribute('aria-busy');}
   });
   document.body.append(d);d.showModal();d.querySelector('#rdn-dt').focus();return d;
 }
@@ -350,7 +354,7 @@ async function save(){
   if(!dirty||flags.busy||flags.conflict||readOnly())return;
   const empty=doc.items.some(i=>!i.agenda?.trim())||['groups','supplies','evaluation'].some(n=>doc[n].some(r=>!String(r[LISTS[n].fields[0][0]]??'').trim()));
   if(empty){flags.message='Isi nama pada semua butir, kelompok, barang dan aspek evaluasi, atau hapus baris yang kosong.';return render();}
-  const body=buildBody();flags={...flags,busy:true,offline:false,denied:false,message:''};refreshBar();
+  const body=buildBody();flags={...flags,busy:true,offline:false,denied:false,message:''};refreshBar();lock();
   try{
     const {response,data}=await post(base(),{requestId:rid('save',body),...body});
     flags.busy=false;

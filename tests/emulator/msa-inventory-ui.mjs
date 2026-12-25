@@ -45,6 +45,12 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     await Promise.all([page.waitForURL('**/msa-inventory.html'),link.first().click()]);
     // Stock tab: pick location + item, see FEFO batches.
     await page.waitForSelector('#pick-loc',{timeout:30000});
+    // A lost connection while a place opens shows an error with a retry, never an endless spinner.
+    const isStock=url=>url.pathname.endsWith('/inventory-stock')||url.pathname.endsWith('/'+base('stock').split('/').pop());
+    await page.route(isStock,route=>route.abort());await page.locator('[data-act=loc-open][data-id="'+castle.id+'"]').click();
+    await page.locator('#inv-panel [data-act=retry]').waitFor({timeout:30000});await page.unroute(isStock);
+    await page.locator('#inv-panel [data-act=retry]').click();await page.locator('[data-act=item-open][data-id="'+milk.id+'"]').waitFor({timeout:30000});
+    await page.locator('.inv-crumb [data-act=loc-open][data-id=""]').click();
     // R5 browser: open the building from the root list, see its stock with quantity, open the item from its row.
     await page.locator('[data-act=loc-open][data-id="'+castle.id+'"]').click();
     const milkRow=page.locator('[data-act=item-open][data-id="'+milk.id+'"]');await milkRow.waitFor({timeout:30000});
@@ -92,6 +98,8 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
       // The page behind the sheet has loaded the new balance before the second try.
       await page.waitForFunction(()=>document.querySelector('#inv-panel').textContent.includes('31 dus'),null,{timeout:30000});
     }
+    // The open monthly report follows the balance instead of keeping the old total.
+    await page.waitForFunction(()=>/Saldo 0 → 31 dus/.test(document.querySelector('#partners-root').innerText),null,{timeout:30000});
     assert.deepEqual([await page.locator('dialog #st-qty').inputValue(),await page.locator('dialog #inv-reason').inputValue()],['4','Isian yang tetap ada']);
     assert.equal((await stock()).balance,31);await page.locator('dialog [data-close]').click();await page.locator('.msa-confirm [value="1"]').click();await page.locator('dialog').first().waitFor({state:'detached'});
     // Locations tab: add a floor inside the building.

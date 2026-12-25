@@ -115,6 +115,10 @@ test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{tim
     let release;const held=new Promise(ok=>{release=ok;}),hold=async r=>{if(r.request().method()==='POST')await held;return r.fallback();};await page.route('**/api/stage9a/**',hold);
     await page.locator('dialog [type=submit]').click();await page.locator('dialog [type=submit]').filter({hasText:'Menyimpan…'}).waitFor();await page.keyboard.press('Escape');await page.locator('dialog [data-close]').first().click();
     assert.equal(await page.locator('dialog[open]').count(),1);release();await page.locator('dialog').waitFor({state:'detached'});await page.unroute('**/api/stage9a/**',hold);
+    // A lost answer: the sheet does not claim that nothing changed, and the second press sends the same request ID.
+    const ids=[],lose=async r=>{if(r.request().method()!=='POST')return r.fallback();ids.push(r.request().postDataJSON().requestId);return ids.length===1?r.abort():r.fallback();};await page.route('**/api/stage9a/**',lose);
+    await page.locator('[data-act=edit]').click();await page.locator('dialog #ptn-reason').fill('Uji jawaban hilang');await page.locator('dialog [type=submit]').click();await page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor();
+    await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached'});await page.unroute('**/api/stage9a/**',lose);assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
 
     // 4. Tanpa izin kontak (403 dari rute kontak): kartu gembok, tidak ada kontak maupun tautan.
     const contactsRoute=/\/api\/stage9a\/organizations\/[^/]+\/partners\/[^/]+\/contacts(\?.*)?$/;

@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon,msaStaleText} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Katalog cerita panggung boneka (2B). Semua data dipakai apa adanya dari API; menyembunyikan elemen bukan kontrol akses, server tetap menolak dengan 403.
 // Simpan = full replace (semua field dikirim); arsip/pulihkan = simpan ulang dengan status lain. Tidak ada hapus.
@@ -19,7 +19,7 @@ async function api(path,options={}){
 const post=(path,body)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 function failText(response,data){
   if(response.status===403)return 'Akun Anda tidak punya izin untuk tindakan ini.';
-  if(response.status===409)return /sudah berubah/.test(data?.error??'sudah berubah')?msaStaleText:data.error;
+  if(response.status===409)return msaConflictText(data?.error);
   return data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
 }
 // Status selalu berupa ikon + teks, bukan warna saja.
@@ -42,13 +42,13 @@ const LANGUAGES=[['id','Indonesia'],['jv','Jawa'],['en','Inggris'],['zh','Mandar
 const languages=code=>LANGUAGES.some(([v])=>v===code)?LANGUAGES:[...LANGUAGES,[code,code]];
 // New records get a ready reason (editable); changes to existing data still need a written one.
 function openSheet({title,text='',fields='',label,reason='',send}){
-  const opener=document.activeElement;
+  const opener=document.activeElement;let unsure=false;
   const d=document.createElement('dialog');d.className='ptn-dialog';d.setAttribute('aria-labelledby','ptn-dt');
   d.innerHTML='<form class="ptn-form"><h2 id="ptn-dt" tabindex="-1">'+uiEsc(title)+'</h2>'+(text?'<p class="ptn-text">'+uiEsc(text)+'</p>':'')+fields
     +field('Alasan perubahan','ptn-reason','<textarea id="ptn-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="3" aria-describedby="ptn-reason-hint">'+uiEsc(reason)+'</textarea>','Minimal 5 huruf. Alasan dicatat di jejak perubahan.')
     +'<p class="ui-field__error ptn-err" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary">'+uiEsc(label)+'</button></div></form>';
   d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close();});
-  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();});
+  d.addEventListener('close',()=>{d.remove();(opener?.isConnected?opener:document.getElementById('ptn-h1'))?.focus();if(unsure)void load();});
   d.querySelector('form').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.currentTarget,err=f.querySelector('.ptn-err'),button=f.querySelector('[type=submit]');
@@ -56,9 +56,9 @@ function openSheet({title,text='',fields='',label,reason='',send}){
     try{
       const values=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,String(v).trim()]));
       const {response,data}=await send(values);
-      if(response.ok){d.close();toast(label+' berhasil.');await load();}
+      if(response.ok){unsure=false;d.close();toast(label+' berhasil.');await load();}
       else{err.textContent=failText(response,data);err.hidden=false;if(response.status===409)void load();}
-    }catch{err.textContent='Server tidak menjawab. Tidak ada yang berubah.';err.hidden=false;}
+    }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
     finally{button.disabled=false;button.textContent=label;f.removeAttribute('aria-busy');}
   });
   document.body.append(d);d.showModal();return d;
@@ -112,9 +112,9 @@ async function load(){
     const {response,data}=await api(base());
     if(mine!==seq)return;
     if([401,403].includes(response.status))return denied();
-    if(!response.ok||!Array.isArray(data?.stories)){root.removeAttribute('aria-busy');root.innerHTML=head('')+stateHtml('Katalog gagal dimuat',data?.error??'Server tidak menjawab. Tidak ada yang berubah pada data cerita.',{alert:true,retry:true});return;}
+    if(!response.ok||!Array.isArray(data?.stories)){root.removeAttribute('aria-busy');root.innerHTML=head('')+stateHtml('Katalog gagal dimuat',data?.error??'Server tidak menjawab. Coba lagi.',{alert:true,retry:true});return;}
     stories=data.stories;render();
-  }catch{if(mine===seq){root.removeAttribute('aria-busy');root.innerHTML=head('')+stateHtml('Katalog gagal dimuat','Server tidak menjawab. Tidak ada yang berubah pada data cerita.',{alert:true,retry:true});}}
+  }catch{if(mine===seq){root.removeAttribute('aria-busy');root.innerHTML=head('')+stateHtml('Katalog gagal dimuat','Server tidak menjawab. Coba lagi.',{alert:true,retry:true});}}
 }
 root.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;

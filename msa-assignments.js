@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon,msaStaleText} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaStaleText,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Halaman Penugasan (2C): PIC, tim, divisi, tag. Semua keputusan izin, batas akhir, dampak dan label status datang dari server;
 // menyembunyikan tombol bukan kontrol akses, server tetap menolak (403) dan pesannya ditampilkan apa adanya.
@@ -8,7 +8,7 @@ const TABS=[['pelayanan','Pelayanan'],['program','Program'],['mentor','Mentor'],
 const COLORS=[['blue','Biru'],['yellow','Kuning'],['black','Hitam'],['red','Merah'],['outline','Garis']];
 const LEVELS={supervisor:'Supervisor dan pengelola',manager:'Pengelola',superadmin:'Superadmin saja'};
 const BADGE={'Aktif':['published','circle-check'],'Berakhir':['cancelled','history'],'Dicabut':['revoked','ban'],'Perlu ditugaskan ulang':['draft','circle-alert']};
-const STALE='Perlu ditugaskan ulang',DOWN='Server tidak menjawab. Tidak ada yang berubah.';
+const STALE='Perlu ditugaskan ulang',DOWN='Server tidak menjawab. Coba lagi.';
 let me='',orgId='',tab='pelayanan',catalog={programs:[],events:[]},seq=0,seqSearch=0,opener,toastTimer;
 const st={eventId:'',list:[],divs:[],teamSize:0,programs:[],programFilter:'',tagData:undefined,account:undefined};
 
@@ -26,8 +26,11 @@ async function call(path,{method='GET',body}={}){
     return {ok:r.ok,status:r.status,data};
   }catch{return {ok:false,status:0,data:null};}
 }
-const mutation=(reason,expectedRevision,extra)=>({requestId:crypto.randomUUID(),expectedRevision,reason:reason.trim(),confirmed:true,...extra});
-const errText=res=>res.status===409&&/sudah berubah/.test(res.data?.error??'')?msaStaleText:res.data?.error??DOWN;
+// Both IDs stay the same while a dialog is open, so sending again after a lost answer cannot record twice.
+let requestId='',newId='';
+const renewIds=()=>{requestId=crypto.randomUUID();newId=crypto.randomUUID();};
+const mutation=(reason,expectedRevision,extra)=>({requestId,expectedRevision,reason:reason.trim(),confirmed:true,...extra});
+const errText=res=>res.status===409&&res.data?.error?msaConflictText(res.data.error):res.data?.error??DOWN;
 
 function stateBox(host,{title,text,icon='info',alert=false,retry,home=false}){
   host.removeAttribute('aria-busy');
@@ -260,10 +263,11 @@ function wireOrder(){
   $('asg-form').querySelectorAll('[data-order]').forEach(b=>b.addEventListener('click',()=>{const i=$('asg-order'),n=Number(i.value);i.value=Math.max(0,(Number.isSafeInteger(n)?n:0)+Number(b.dataset.order));}));
 }
 function closeDialog(){if(dlg.open)dlg.close();}
-dlg.addEventListener('close',()=>{(opener?.isConnected?opener:$('asg-panel'))?.focus();opener=undefined;});
+let unsure=false;
+dlg.addEventListener('close',()=>{(opener?.isConnected?opener:$('asg-panel'))?.focus();opener=undefined;if(unsure){unsure=false;void loaders[tab]($('asg-panel'),++seq);}});
 dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))closeDialog();});
 function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}){
-  opener=document.activeElement;
+  opener=document.activeElement;unsure=false;renewIds();
   dlg.innerHTML='<form id="asg-form" novalidate><div class="ui-sheet__grip"></div><h2 id="asg-dialog-title" class="ui-h-title" tabindex="-1">'+uiEsc(title)+'</h2>'+(intro?'<p class="ui-caption">'+uiEsc(intro)+'</p>':'')+fields
     +'<p id="asg-form-msg" class="ui-field__error" role="alert" hidden></p><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="submit" class="ui-btn ui-btn--primary" id="asg-submit"'+(ready?'':' disabled')+'>'+uiEsc(submit)+'</button></div></form>';
   const form=$('asg-form'),btn=$('asg-submit');
@@ -276,8 +280,9 @@ function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}
     if(reason&&reason.value.trim().length<5){reason.setAttribute('aria-invalid','true');reason.focus();dialogMsg('Alasan wajib diisi, minimal 5 huruf.');return;}reason?.removeAttribute('aria-invalid');
     const text=btn.textContent;btn.disabled=true;btn.textContent='Menyimpan…';form.setAttribute('aria-busy','true');dialogMsg('');
     let out;try{out=await onSubmit();}finally{btn.textContent=text;form.removeAttribute('aria-busy');}
+    if(out.error===DOWN){unsure=true;out.error=msaUnsureText(text);}
     if(out.error){btn.disabled=false;dialogMsg(out.error);if(out.error===msaStaleText)void loaders[tab]($('asg-panel'),++seq);return;}
-    closeDialog();toast(out.done);await out.reload?.();
+    unsure=false;renewIds();closeDialog();toast(out.done);await out.reload?.();
   });
   dlg.showModal();onOpen?.();$('asg-dialog-title').focus();
 }
@@ -334,7 +339,7 @@ function assignDialog({type,resourceType,resources,resourceId,title,divisions=[]
     },
     async onSubmit(){
       const b={...{uid:pick.uid,type:hasDivision&&$('asg-div').value?'event-division':type,resourceId:currentResource()},...(hasDivision&&$('asg-div').value?{divisionId:$('asg-div').value}:{}),...($('asg-until').value&&untilTouched?{validUntil:Math.min(endOfDay($('asg-until').value),pv.maxValidUntil)}:{})};
-      const res=await call('/assignments/'+enc(crypto.randomUUID()),{method:'POST',body:mutation($('asg-reason').value,0,b)});
+      const res=await call('/assignments/'+enc(newId),{method:'POST',body:mutation($('asg-reason').value,0,b)});
       return res.ok?{done:pick.displayName+' ditugaskan.',reload:after}:{error:errText(res)};
     }});
 }
@@ -359,7 +364,7 @@ function divisionDialog(d){
     async onSubmit(){
       const label=$('asg-label').value.trim(),order=Number($('asg-order').value);
       if(!Number.isSafeInteger(order)||order<0)return {error:'Urutan harus bilangan bulat 0 atau lebih.'};
-      const res=await call('/divisions/'+enc(d?.id??crypto.randomUUID()),{method:'POST',body:mutation($('asg-reason').value,d?.revision??0,{programId:d?d.programId:($('asg-prog').value||null),label,order,status:d?$('asg-status').value:'active'})});
+      const res=await call('/divisions/'+enc(d?.id??newId),{method:'POST',body:mutation($('asg-reason').value,d?.revision??0,{programId:d?d.programId:($('asg-prog').value||null),label,order,status:d?$('asg-status').value:'active'})});
       return res.ok?{done:'Divisi disimpan.',reload:()=>tabDivisi($('asg-panel'),++seq)}:{error:errText(res)};
     }});
 }
@@ -376,7 +381,7 @@ function tagDialog(t){
     async onSubmit(){
       const label=$('asg-label').value.trim(),order=Number($('asg-order').value);
       if(!Number.isSafeInteger(order)||order<0)return {error:'Urutan harus bilangan bulat 0 atau lebih.'};
-      const res=await call('/tags/'+enc(t?.id??crypto.randomUUID()),{method:'POST',body:mutation($('asg-reason').value,t?.revision??0,{label,color,description:$('asg-desc').value.trim(),assignableBy:$('asg-level').value,order,status:$('asg-status').value})});
+      const res=await call('/tags/'+enc(t?.id??newId),{method:'POST',body:mutation($('asg-reason').value,t?.revision??0,{label,color,description:$('asg-desc').value.trim(),assignableBy:$('asg-level').value,order,status:$('asg-status').value})});
       return res.ok?{done:'Tag disimpan.',reload:()=>tabTag($('asg-panel'),++seq)}:{error:errText(res)};
     }});
 }
