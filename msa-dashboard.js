@@ -30,7 +30,7 @@ const message=(text,{alert=false,retry=false}={})=>{content.removeAttribute('ari
 async function load(){
   const mine=++seq;loading();
   let res,data;
-  try{res=await msaFetch('/api/stage9b2/attendance-summary?weeks='+weeks+(schoolId?'&schoolId='+encodeURIComponent(schoolId):''));}catch{if(mine===seq)message('Dasbor belum dapat dimuat. Periksa koneksi Anda.',{alert:true,retry:true});return;}
+  try{res=await msaFetch('/api/stage9b2/attendance-summary?weeks='+weeks+(schoolId?'&schoolId='+encodeURIComponent(schoolId):''),{signal:AbortSignal.timeout(15000)});}catch{if(mine===seq)message('Dasbor belum dapat dimuat. Periksa koneksi Anda.',{alert:true,retry:true});return;}
   if(mine!==seq)return;
   if([401,403].includes(res.status))return message('Izin Anda tidak mencakup dasbor kehadiran.',{alert:true});
   try{data=await res.json();}catch{data=null;}

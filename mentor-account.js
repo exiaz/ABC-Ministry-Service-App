@@ -180,7 +180,7 @@ $('account-session-retry').onclick=()=>void action(logoutPending?logoutSession:r
 $('account-manage-devices').onclick=()=>{devicesOpen=!devicesOpen;render();if(devicesOpen)void devicesUI.load().then(()=>$('account-device-management').scrollIntoView({block:'start'}));};
 // The Mentor confirms a device in order to record attendance, so continue there.
 async function associate(){await client.associate();if(token&&client.state.phase==='active')location.hash='#account-attendance';}
-async function verify(){const current=generation,p=await request('context');if(current!==generation)return;if(!validProfile(p))throw Error('Penugasan belum dapat diperiksa.');profile=p;message='';await client.restore();if(client.state.phase==='active')await secure.refresh();render();}
+async function verify(){const current=generation,p=await request('context');if(current!==generation)return;if(!validProfile(p))throw Error('Penugasan belum dapat diperiksa.');profile=p;message='';await client.restore();if(client.state.phase==='active')await secure.refresh({quiet:true});render();}
 $('account-device').onsubmit=e=>{if(e.target.id!=='account-activation')return;e.preventDefault();const code=$('account-code').value.trim();$('account-code').value='';devicesOpen=false;void action(()=>client.activate(code));};
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-account-action]')?.dataset.accountAction;if(a){void action(()=>a==='associate'?associate():a==='remove'?client.remove():verify());return;}

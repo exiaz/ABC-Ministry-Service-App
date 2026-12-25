@@ -1,11 +1,11 @@
 import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Field susunan acara (2F-4): hanya versi TERBIT terbaru dari GET …/rundown/field. Waktu, total dan PIC dipakai persis seperti dari server.
-// Penanda "sekarang/berikutnya" hanya membaca jam perangkat; tidak mengubah data dan tidak membuat permintaan.
+// Penanda "sekarang/berikutnya" hanya membaca jam perangkat; tidak mengubah data dan tidak membuat permintaan. Saat halaman dibuka lagi, versi terbit terbaru diperiksa ke server.
 // Berbagi (gambar, PDF, teks) terjadi di perangkat pengguna; tidak ada tautan tamu. Menyembunyikan tombol bukan kontrol akses: server menolak dengan 403.
 const root=document.getElementById('field-root'),API='/api/stage9a/';
 const esc=uiEsc,icon=uiIcon,$=id=>document.getElementById(id),params=new URLSearchParams(location.search);
-let org='',eventId='',d=null,phase='loading',seq=0,timer=0,confirmed=false;
+let org='',eventId='',d=null,phase='loading',seq=0,timer=0,confirmed=false,shown='',updated=false;
 const base=()=>API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId)+'/rundown/field';
 const dots=t=>t?String(t).replace(':','.'):'—';
 const when=iso=>iso?new Date(iso).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB':'—';
@@ -17,19 +17,20 @@ const stateHtml=(title,text,{alert=false,retry=false,back=false}={})=>'<div clas
 const backHead=sub=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="fld-h1" tabindex="-1">Field</h1>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div></header>';
 
 // ---------- Memuat ----------
-async function load(){
-  const mine=++seq;phase='loading';root.setAttribute('aria-busy','true');
+// "quiet" is a return to the open page: it stays as it is unless a newer version is published or the access is refused.
+async function load(quiet=false){
+  const mine=++seq,before=quiet?d?.version:undefined;if(!quiet){phase='loading';root.setAttribute('aria-busy','true');}
   if(!org||!eventId){phase='missing';return render();}
   try{
     const response=await msaFetch(base(),{signal:AbortSignal.timeout(15000)});
     let data=null;try{data=await response.json();}catch{/* Badan bukan JSON. */}
-    if(mine!==seq)return;
+    if(mine!==seq||quiet&&(![200,401,403,404].includes(response.status)||data?.version===before))return;
     if([401,403].includes(response.status))phase='denied';
     else if(response.status===503&&data?.error==='Susunan acara uji tidak aktif.')phase='inactive';
     else if(response.status===404)phase='none';
-    else if(response.ok&&data?.version&&data.header&&Array.isArray(data.items)){d=data;phase='ready';}
+    else if(response.ok&&data?.version&&data.header&&Array.isArray(data.items)){d=data;phase='ready';updated=quiet;/* The check for names belongs to the version that was read. */if(quiet)confirmed=false;}
     else phase='error';
-  }catch{if(mine!==seq)return;phase='error';}
+  }catch{if(mine!==seq||quiet)return;phase='error';}
   render();
 }
 
@@ -50,7 +51,7 @@ function marks(){
 function nowHtml(m){
   const row=(label,ic,item)=>'<p class="fld-now__row">'+chip(label,ic,'ok')+'<span>'+(item?'<button type="button" class="ui-btn ui-btn--text fld-jump" data-jump="'+esc(item.id)+'">'+esc(item.agenda)+'</button> <span class="fld-range">'+range(item)+'</span>':'tidak ada')+'</span></p>';
   const by=id=>d.items.find(i=>i.id===id);
-  return '<div class="rdn-notice" role="status"><span>'+icon('history')+'</span><span><strong>Menurut jam perangkat ('+dots(m.time)+' WIB)</strong>'
+  return '<div class="rdn-notice" role="status"><span>'+icon('history')+'</span><span><strong>Menurut jam perangkat (<span id="fld-clock" aria-live="off">'+dots(m.time)+'</span> WIB)</strong>'
     +(m.sameDay?row('Sekarang','history',by(m.now))+row('Berikutnya','chevron-right',by(m.next)):'<br>Tanggal pelayanan bukan hari ini, jadi penanda sekarang dan berikutnya tidak ditampilkan.')+'</span></div>';
 }
 
@@ -194,14 +195,21 @@ function render(){
   else if(phase==='none')root.innerHTML=backHead()+stateHtml('Belum ada versi terbit','Field hanya menampilkan versi yang sudah diterbitkan. Minta pengguna berwenang menerbitkan susunan acara lebih dulu.',{back:true});
   else if(phase==='error')root.innerHTML=backHead()+stateHtml('Field gagal dimuat','Server tidak menjawab. Tidak ada yang berubah.',{alert:true,retry:true,back:true});
   else{
-    const m=marks();
-    root.innerHTML=backHead(d.header.eventName)+'<div id="fld-now" class="fld-now">'+nowHtml(m)+'</div><button type="button" class="ui-btn ui-btn--gray" data-act="to-share">Bagikan ke grup</button>'+sheetHtml(m)+wbHtml()+shareHtml();
+    const m=marks();shown=markKey(m);
+    root.innerHTML=backHead(d.header.eventName)+(updated?'<div id="fld-updated" class="rdn-notice" role="status"><span>'+icon('info')+'</span><span>Susunan acara diperbarui ke versi '+d.version+'.</span></div>':'')+'<div id="fld-now" class="fld-now">'+nowHtml(m)+'</div><button type="button" class="ui-btn ui-btn--gray" data-act="to-share">Bagikan ke grup</button>'+sheetHtml(m)+wbHtml()+shareHtml();
     syncShare();timer=setInterval(tick,30000);
     if(location.hash==='#bagikan')jump($('fld-sh'));
   }
 }
 const jump=el=>{if(!el)return;el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'center'});};
-function tick(){if(phase!=='ready'||!$('fld-now'))return;const m=marks();$('fld-now').innerHTML=nowHtml(m);$('fld-list').innerHTML=listHtml(m);}
+const markKey=m=>JSON.stringify([m.sameDay,m.now,m.next]);
+// Only a changed marker draws the list again: a redraw takes the keyboard focus and a text selection, and is read out loud.
+function tick(){
+  if(phase!=='ready'||!$('fld-now'))return;
+  const m=marks(),key=markKey(m);$('fld-clock').textContent=dots(m.time);
+  if(key===shown)return;
+  shown=key;$('fld-now').innerHTML=nowHtml(m);$('fld-list').innerHTML=listHtml(m);
+}
 
 root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -212,7 +220,7 @@ root.addEventListener('click',e=>{
   if(b.dataset.share&&!b.disabled)void share(b.dataset.share);
 });
 root.addEventListener('change',e=>{if(e.target.id==='fld-confirm')syncShare();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;tick();if(phase==='ready')void load(true);});
 
 // Opens as a sub-page of the events module (msa-session.js subPages); the server decides rundown:read access (403 = denied state).
 const start=()=>{org=params.get('org')||msaActiveOrganization()?.id||'';eventId=params.get('event')||'';return load();};

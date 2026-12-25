@@ -69,9 +69,14 @@ export function createMentorAttendance(client,onChange){
     state={...state,pending:{method:methods[action],scope:copyScope(state.scope),body}};
     return send();
   }
+  // True when the server still has exactly what is on screen, or when something else replaced it meanwhile.
+  async function unchanged(){
+    const g=generation,before=state,result=await read(before.scope),text=v=>JSON.stringify([v.data,v.students]);
+    return !current(g)||state!==before||text(result)===text(before);
+  }
   return {
     get state(){return structuredClone(state);},
-    load,mutate,
+    load,mutate,unchanged,
     retry(){if(state.phase==='error'&&state.pending)return send();},
     reload(){if(state.scope&&state.phase!=='saving')return load(state.scope);},
     reset(){generation++;state={phase:'idle',scope:null,data:null,students:[],message:'',pending:null};}

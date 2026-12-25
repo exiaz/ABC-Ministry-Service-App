@@ -43,9 +43,16 @@ test('A2.3 Chrome personal Mentor login, required activation/proof association, 
     assert.equal((await batchRef.get()).data().revision,draft.revision);
     await page.locator('[data-action=roster-pick][data-id=fictional-2]').click();await page.locator('[data-action=roster-mark][data-id=present]').click();
     await page.waitForSelector('#attendance-status[data-state=saved]');
-    await review.click();
+    // Returning to the app keeps the picked student and the open review. A list that was loaded again behind the review says that nothing was sent.
+    const back=async()=>{await Promise.all([page.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes('/api/attendance?')),page.evaluate(()=>window.dispatchEvent(new Event('focus')))]);await page.waitForTimeout(300);};
+    const pick=page.locator('[data-action=roster-pick][data-id=fictional-2]');
+    await pick.click();await back();assert.equal(await pick.getAttribute('aria-pressed'),'true');await pick.click();
+    await review.click();await page.route('**/api/attendance?*',route=>route.abort(),{times:1});await back();await page.waitForSelector('#attendance-status[data-state=ready]');
+    await confirm.click();await page.locator('#attendance-outdated').waitFor();assert.equal((await batchRef.get()).data().revision,draft.revision+1);
+    await review.click();await back();
     await confirm.click();
     await page.locator('.success-panel').waitFor();
+    assert.equal(await page.locator('#attendance-outdated').count(),0);
     const completed=(await batchRef.get()).data();
     assert.equal(completed.state,'completed');
     assert.equal(completed.revision,draft.revision+2);

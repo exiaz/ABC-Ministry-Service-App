@@ -4,7 +4,7 @@ import {mountVisuals} from './msa-visual.js';
 const $=id=>document.getElementById(id);
 $('portal-brand').innerHTML=msaBrand();
 let welcomeVisuals;
-let busy=false,expiry,generation=0,canCreate=false,homeActions=[];
+let busy=false,expiry,generation=0,canCreate=false,homeActions=[],shown='',homeShown='',dashboardShown='';
 // Tombol tengah: "Buat pelayanan" dari API pelayanan + aksi dari ringkasan beranda (R2). Keduanya diputuskan server.
 const createAction={href:'/msa-events.html#baru',label:'Buat pelayanan',icon:'plus'};
 const applyActions=()=>setMsaActions([...(canCreate?[createAction]:[]),...homeActions]);
@@ -55,15 +55,22 @@ function renderOrg(profile){
 // R3: "Hari ini" (check-in kantor) dan "Perlu tindakan" untuk organisasi aktif. Gagal memuat tidak menghalangi beranda.
 async function renderHome(current){
   const org=msaActiveOrganization();if(!org||org.status!=='active')return;
-  let r;
-  try{const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(org.id)+'/home',{signal:AbortSignal.timeout(15000)});if(!response.ok)return;r=await response.json();}catch{return;}
-  if(current!==generation||!r||r.organizationId!==org.id)return;
+  let r,denied=false;
+  try{const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(org.id)+'/home',{signal:AbortSignal.timeout(15000)});denied=[401,403].includes(response.status);if(response.ok)r=await response.json();}catch{/* Reported below. */}
+  if(current!==generation)return;
+  if(denied){$('portal-tasks').hidden=true;return;}
+  if(!r||r.organizationId!==org.id){
+    // Without this the missing section reads as "no tasks". A list that is already shown stays.
+    if(!$('portal-tasks').querySelector('.ui-action-list,.portal-empty'))$('portal-tasks').innerHTML='<div class="ui-section-head"><h2 id="portal-tasks-title" class="ui-section-head__title">Perlu tindakan</h2></div><div class="ui-state ui-state--error" role="alert"><span class="ui-state__icon">'+uiIcon('circle-alert')+'</span><p class="ui-state__text">Daftar tugas belum dapat dimuat. Periksa koneksi Anda.</p><button type="button" class="ui-btn ui-btn--secondary" data-act="retry-tasks">Coba lagi</button></div>';
+    $('portal-tasks').hidden=false;return;
+  }
+  // Coming back with the same answer leaves the links, and the keyboard focus on them, alone.
+  const text=JSON.stringify(r);if(text===homeShown)return;homeShown=text;
   homeActions=(Array.isArray(r.actions)?r.actions:[]).filter(a=>typeof a?.href==='string'&&typeof a.label==='string').map(({href,label,icon})=>({href,label,icon}));
-  const checkin=homeActions.find(a=>a.href==='/msa-office.html#saya');
+  const checkin=homeActions.find(a=>a.href==='/msa-office.html#saya');$('portal-today').hidden=!checkin;
   if(checkin){
     checkin.label='Absensi kantor';
     $('portal-today').innerHTML='<h2 id="portal-today-title" class="ui-sr-only">Hari ini</h2><a class="ui-tile" href="'+uiEsc(checkin.href)+'"><span class="ui-disc ui-disc--yellow">'+uiIcon('map-pin')+'</span><span class="ui-action-card__body">Absensi kantor</span>'+uiIcon('chevron-right')+'</a>';
-    $('portal-today').hidden=false;
   }
   applyActions();
   const tasks=(Array.isArray(r.tasks)?r.tasks:[]).filter(t=>TASKS[t?.kind]&&Number.isSafeInteger(t.count)&&t.count>0&&typeof t.href==='string'&&t.href.startsWith('/msa-'));
@@ -78,20 +85,25 @@ async function renderHome(current){
     +tasks.map(t=>{const v=TASKS[t.kind],n=t.count+(t.more?'+':'');return '<li class="ui-action-card"><span class="ui-disc ui-disc--yellow">'+uiIcon(v.icon)+'</span><div class="ui-action-card__body"><p class="ui-action-card__title">'+uiEsc(v.title(n))+'</p><p class="ui-action-card__meta">'+uiEsc(v.meta)+'</p></div><a class="ui-btn ui-btn--secondary" href="'+uiEsc(t.href)+'">Tinjau<span class="ui-sr-only"> '+uiEsc(v.title(n))+'</span></a></li>';}).join('')+'</ul>';
   $('portal-tasks').hidden=false;
 }
-async function show(profile){
+// "back" is a return to the open page: with the same profile only changed data is drawn again, so the menu, the schedule and the keyboard focus stay.
+async function show(profile,back=false){
   const current=++generation;clearTimeout(expiry);setMsaOrganizations(profile);
+  const key=JSON.stringify([{...profile,expiresAt:0},msaActiveOrganization()?.id]),same=back&&key===shown;shown=key;if(!same){homeShown='';for(const id of ['portal-today','portal-tasks']){$(id).hidden=true;$(id).replaceChildren();}}
   $('portal-login').hidden=true;$('portal-welcome').hidden=true;$('portal-heading').hidden=false;$('portal-back').hidden=true;$('portal-workspace').hidden=false;$('portal-local').hidden=true;delete document.body.dataset.authScreen;
   $('portal-title').textContent='Hai, '+profile.username;const noRole=Array.isArray(profile.organizations)&&!profile.role;$('portal-eyebrow').textContent=noRole?'':msaRoleLabel(profile.role);$('portal-eyebrow').hidden=noRole;
   $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;
-  document.title='ABC Ministry Service App | Beranda';void mountMsaShell(profile,{accountActions:$('portal-actions')});renderOrg(profile);void renderHome(current);
+  document.title='ABC Ministry Service App | Beranda';if(!same){void mountMsaShell(profile,{accountActions:$('portal-actions')});renderOrg(profile);}void renderHome(current);
   const modules=profile.modules,hasModules=modules.length>0||(profile.organizations??[]).some(o=>(o.modules?.length??0)>0);
   note(hasModules?'':'Belum ada modul pengelolaan yang diizinkan. Hubungi Admin.');
   $('portal-personal').hidden=hasModules;
   expiry=setTimeout(()=>{clear();note('Sesi berakhir. Masuk kembali.');},Math.max(0,profile.expiresAt-Date.now()));
   if(!modules.some(m=>m.href==='/msa-events.html')){setCreate(false);return;}
-  $('portal-services').hidden=false;$('portal-stats').setAttribute('aria-busy','true');$('portal-service-state').textContent='Memuat jadwal pelayanan…';$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();$('portal-new').hidden=true;
+  const keep=same&&$('portal-stats').children.length>0;
+  $('portal-services').hidden=false;$('portal-stats').setAttribute('aria-busy','true');
+  if(!keep){dashboardShown='';$('portal-service-state').textContent='Memuat jadwal pelayanan…';$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();$('portal-new').hidden=true;}
   try{
     const r=await request('dispatch/api/stage9b2/dashboard');if(current!==generation)return;
+    const text=JSON.stringify({...r,asOf:0});if(text===dashboardShown)return;dashboardShown=text;
     const create=r.organizations.some(o=>o.canCreate);$('portal-new').hidden=!create;setCreate(create);
     $('portal-service-state').textContent='Jadwal mendatang dalam '+r.horizonDays+' hari.';
     const groups=[['Mendatang',r.upcoming,'Belum ada pelayanan terbit mendatang.',''],['Tanggung jawab Anda',r.assigned,'Belum ada pelayanan yang menugaskan Anda.','yellow'],['Draf perlu ditinjau',r.drafts,'Tidak ada draf yang perlu Anda tindak lanjuti.','dark']];
@@ -105,7 +117,7 @@ async function show(profile){
       if(rows.length>2){const a=document.createElement('a');a.className='ui-btn ui-btn--text';a.href='/msa-events.html';a.textContent='Lihat semua '+rows.length+' pelayanan';section.append(a);}
       return section;
     }));
-  }catch(e){if(current===generation){setCreate(false);}if(current===generation){$('portal-service-state').textContent='Jadwal belum dapat dimuat. '+(e.name==='TimeoutError'||e instanceof TypeError?'Server tidak menjawab.':e.message);$('portal-schedule').innerHTML='<button id="portal-schedule-retry" class="ui-btn ui-btn--secondary" type="button">Coba lagi</button>';$('portal-schedule-retry').onclick=()=>void action(async()=>{clear();await show(await request('session'));$('portal-services-title').focus();});}}
+  }catch(e){if(current===generation){setCreate(false);}if(current===generation){dashboardShown='';$('portal-stats').replaceChildren();$('portal-service-state').textContent='Jadwal belum dapat dimuat. '+(e.name==='TimeoutError'||e instanceof TypeError?'Server tidak menjawab.':e.message);$('portal-schedule').innerHTML='<button id="portal-schedule-retry" class="ui-btn ui-btn--secondary" type="button">Coba lagi</button>';$('portal-schedule-retry').onclick=()=>void action(async()=>{await show(await request('session'));$('portal-services-title').focus();});}}
   finally{if(current===generation)$('portal-stats').removeAttribute('aria-busy');}
 }
 async function request(path,body){
@@ -125,7 +137,9 @@ $('portal-show').onclick=()=>{const show=$('portal-password').type==='password';
 function invalidLogin(offline){const field=$('portal-password');if(offline||!$('portal-workspace').hidden)return $('portal-feedback');field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby','portal-feedback');return field;}
 for(const id of ['portal-username','portal-password'])$(id).oninput=()=>{$('portal-password').removeAttribute?.('aria-invalid');$('portal-password').removeAttribute?.('aria-describedby');};
 $('portal-login').onsubmit=e=>{e.preventDefault();void action(async()=>{note('Memeriksa akun dan izin…');let password=$('portal-password').value;$('portal-password').value='';try{await show(await request('login',{username:$('portal-username').value,password}));note('');}finally{password='';}},invalidLogin);};
-$('portal-refresh').onclick=()=>void action(async()=>{clear();await show(await request('session'));});
+// The page closes only when the server refuses the session (see request()), not when the connection is down.
+$('portal-refresh').onclick=()=>void action(async()=>{await show(await request('session'));});
+$('portal-tasks').onclick=e=>{if(e.target.closest('[data-act=retry-tasks]'))void renderHome(generation).then(()=>{const title=$('portal-tasks-title');if(title){title.tabIndex=-1;title.focus({preventScroll:true});}});};
 $('portal-logout').onclick=()=>void action(async()=>{await request('logout',{});clear();note('Anda sudah keluar.');});
 const mentorOrigin=document.body.dataset.mentorOrigin;
 if(mentorOrigin){
@@ -150,6 +164,6 @@ void action(async()=>{
   }
 });
 $('portal-retry').onclick=()=>location.reload();
-window.addEventListener('focus',()=>{if(!$('portal-workspace').hidden)void action(async()=>{await show(await request('session'));});});
+window.addEventListener('focus',()=>{if(!$('portal-workspace').hidden)void action(async()=>{await show(await request('session'),true);});});
 window.addEventListener('pageshow',e=>{if(e.persisted){$('portal-welcome').hidden=$('portal-login').hidden=$('portal-workspace').hidden=$('portal-heading').hidden=true;$('portal-retry').hidden=true;$('portal-pending').hidden=false;}});
 window.addEventListener('hashchange',()=>{route();note('');if($('portal-workspace').hidden)$(location.hash==='#masuk'||location.hash==='#portal-login'?'portal-title':'welcome-title').focus();});

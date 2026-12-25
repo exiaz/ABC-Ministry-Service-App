@@ -88,8 +88,17 @@ export function createAdminClient(onChange,{request=msaFetch}={}){
     },
     async verify(){
       if(!token||logoutToken||!['active','error'].includes(state.phase))return;
-      const g=++generation,value=token;publish({phase:'checking',message:'Memeriksa sesi admin…'});
-      try{const identity=await session(value,g);if(g===generation&&identity)publish({phase:'active',message:'Identitas dan izin admin diverifikasi server.',...identity});}
+      // A page in use stays open during the routine check (every 45 seconds and on focus): 'checking' makes the panels
+      // drop typed input and answers still on their way. A refusal, a failure or a changed permission still closes or reloads it.
+      const {phase,message:_,...known}=state,open=phase==='active',g=open?generation:++generation,value=token;
+      const checking=()=>publish({phase:'checking',message:'Memeriksa sesi admin…'});
+      if(!open)checking();
+      try{
+        const identity=await session(value,g);
+        if(g!==generation||!identity||open&&JSON.stringify(identity)===JSON.stringify(known))return;
+        if(open)checking();
+        publish({phase:'active',message:'Identitas dan izin admin diverifikasi server.',...identity});
+      }
       catch{if(g===generation)publish({phase:'error',canVerify:true,message:'Izin belum dapat diperiksa. Dashboard ditutup sampai server tersedia.'});}
     },
     async logout(){

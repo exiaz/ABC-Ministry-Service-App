@@ -32,6 +32,15 @@ test('A portal page opened on a slow server stays closed but can be checked agai
   for(const status of [401,403]){const f=fixture();f.setHandler(async()=>response(status));await f.client.resumePortal();assert.equal(f.client.state.phase,'expired');assert.equal(f.client.state.canVerify,undefined);const length=f.calls.length;await f.client.verify();assert.equal(f.calls.length,length);}
   const g=fixture();g.setHandler(slow);await g.client.resumePortal();g.setHandler(async()=>response(403));await g.client.verify();assert.equal(g.client.state.phase,'expired');
 });
+test('The routine check leaves an open page alone; a changed permission reloads it and a refusal closes it',async()=>{
+  const f=fixture(),phases=[];let handler=async path=>response(200,path.endsWith('login')?{token:f.token,...f.identity}:{...f.identity,role:'pic',actions:['pairing:read']});
+  const client=createAdminClient(state=>phases.push(state.phase),{request:(path,options)=>handler(path,options)});await client.login('fictional@example.invalid','fictional-password');phases.length=0;
+  // An answer that is on its way when the check starts still arrives.
+  let answer;const normal=handler;handler=async(path,options)=>path.endsWith('/devices')?new Promise(resolve=>{answer=()=>resolve(response(200,{devices:[]}));}):normal(path,options);
+  const devices=client.readDevices();await client.verify();assert.deepEqual(phases,[]);answer();assert.deepEqual(await devices,{devices:[]});
+  handler=async()=>response(200,{...f.identity,role:'pic',actions:[]});await client.verify();assert.deepEqual(phases,['checking','active']);assert.deepEqual(client.state.actions,[]);
+  handler=async()=>response(403);await client.verify();assert.equal(client.state.phase,'expired');await assert.rejects(client.readDevices());
+});
 test('Login distinguishes credentials from setup/network failures without exposing raw backend errors',async()=>{
   for(const status of [401,403,503,500,429]){
     const f=fixture();f.setHandler(async()=>response(status,{error:'UPSTREAM_PRIVATE'}));await f.client.login('fictional@example.invalid','fictional-password');

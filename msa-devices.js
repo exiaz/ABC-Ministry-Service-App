@@ -19,10 +19,12 @@ function render(state){
     root.innerHTML=stateHtml(wait?'Memeriksa sesi MSA…':state.message,{alert,actions});return;
   }
   const codes='#pairing-code-once,[data-activation-code]',hadCode=!!root.querySelector(codes);
-  const key=root.contains(document.activeElement)?focusKey(document.activeElement):'';
+  const key=root.contains(document.activeElement)?focusKey(document.activeElement):'',reason=$('backup-reason')?.value;
   // Jadwal pelayanan di antara perangkat dan cadangan: jadwal menentukan cakupan kode aktivasi.
   root.innerHTML=devicePanel.view()+fold('schedule','Jadwal pelayanan',calendarPanel)+fold('backup','Backup Mentor / Gabung Kelompok Sementara',backupPanel);
   if(navigator.clipboard?.writeText)root.querySelectorAll(codes).forEach(code=>{const b=document.createElement('button');b.type='button';b.className='ui-btn ui-btn--secondary';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
+  // The backup form keeps this text only in the field itself.
+  if(reason&&$('backup-reason'))$('backup-reason').value=reason;
   if(key)root.querySelector(key)?.focus();
   // The code is shown once and sits below the form: bring it into view.
   if(!hadCode)root.querySelector(codes)?.scrollIntoView({block:'center'});
@@ -82,8 +84,10 @@ root.addEventListener('change',e=>{
 });
 root.addEventListener('toggle',e=>{const id=e.target.dataset?.fold;if(id)openFolds[e.target.open?'add':'delete'](id);},true);
 setInterval(()=>devicePanel.expireCode(),1000);
-for(const ev of ['focus','online','offline'])window.addEventListener(ev,()=>void client.verify());
-setInterval(()=>{if(!document.hidden)void client.verify();},45000);
+// A session check hides a code that is still shown (README, M2B.5B); everything else on the page stays.
+const check=()=>{if(client.state.phase==='active'&&root.querySelector('#pairing-code-once,[data-activation-code]'))devicePanel.hideCode();void client.verify();};
+for(const ev of ['focus','online','offline'])window.addEventListener(ev,check);
+setInterval(()=>{if(!document.hidden)check();},45000);
 // The admin session read runs alongside the portal session check instead of after it.
 const adminSession=isMsaPortal()?client.prefetchPortal():undefined;
 void resumeMsaSession(()=>client.resumePortal(adminSession));

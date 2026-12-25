@@ -51,7 +51,11 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
       await page.route(pattern,route=>route.fulfill({status:503,json:{error:'Koneksi uji tidak tersedia.'}}));
       await page.goto(origin+'/');await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.includes('Jadwal belum dapat dimuat'));
       assert.equal(await page.locator('#portal-schedule article').count(),0);// Old: the text named "Periksa ulang izin" inside the closed account menu. New: a retry button next to the message.
+      // A retry without a connection keeps the signed-in page open.
+      await page.route('**/api/portal/session',route=>route.abort());await page.locator('#portal-schedule-retry').click();await page.waitForFunction(()=>document.querySelector('#portal-feedback').textContent.startsWith('Koneksi belum tersedia'));assert.equal(await page.locator('#portal-workspace').isVisible(),true);assert.equal(await page.locator('#portal-login').isVisible(),false);await page.unroute('**/api/portal/session');
       await page.unroute(pattern);await page.locator('#portal-schedule-retry').click();await page.waitForFunction(()=>document.querySelector('#portal-service-state').textContent.startsWith('Jadwal mendatang')&&document.activeElement.id==='portal-services-title');
+      // Coming back to the page with nothing new does not draw the menu and the schedule again.
+      await page.evaluate(()=>{window.kept=[document.querySelector('#msa-navigation'),document.querySelector('#portal-schedule').firstElementChild];});await Promise.all([page.waitForResponse(r=>r.url().endsWith('/stage9b2/dashboard')),page.evaluate(()=>window.dispatchEvent(new Event('focus')))]);await page.waitForFunction(()=>!document.querySelector('#portal-stats').hasAttribute('aria-busy'));assert.equal(await page.evaluate(()=>window.kept.every(n=>n.isConnected)),true);
     };
     const serviceScreens=async role=>{
       await page.goto(origin+'/msa-events.html#kalender');await page.waitForFunction(()=>document.querySelector('#calendar-result').textContent.includes('pelayanan sesuai izin'));
@@ -164,7 +168,13 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     assert.equal((await api('/api/portal/logout',{})).status,200);await page.reload();await login(PILOT_USERNAME,password);
     await page.goto(origin+'/msa-accounts.html');await page.waitForSelector('#admin-accounts[data-state=ready]');await capture('msa-accounts');
     // The account list comes first; the create form opens on request (23 Dec 2026; old: the form was always open above the list).
-    assert.equal(await page.locator('#account-form').count(),0);await page.locator('[data-account=new]').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'account-form-title');await capture('msa-accounts-form');await page.locator('[data-account=cancel]').click();assert.equal(await page.locator('#account-form').count(),0);
+    assert.equal(await page.locator('#account-form').count(),0);await page.locator('[data-account=new]').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'account-form-title');await capture('msa-accounts-form');
+    // The session check (every 45 seconds and on focus) must not drop what was typed.
+    await page.locator('#account-email').fill('test-isian@example.invalid');await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/admin/session')),page.evaluate(()=>window.dispatchEvent(new Event('focus')))]);await page.waitForTimeout(300);assert.equal(await page.locator('#account-email').inputValue(),'test-isian@example.invalid');
+    // A refused creation keeps the choices, never the password.
+    await page.locator('#account-password').fill('kata-sandi-fiktif');await page.locator('#account-form input[name=scope]').first().check();await page.route('**/api/admin/accounts',route=>route.request().method()==='POST'?route.fulfill({status:503,json:{error:'Uji'}}):route.continue());await page.locator('#account-form button[type=submit]').click();await page.waitForSelector('#admin-accounts[data-state=error]');await page.unroute('**/api/admin/accounts');
+    await page.locator('[data-account=reload]').click();await page.waitForSelector('#admin-accounts[data-state=ready]');assert.deepEqual(await page.evaluate(()=>[document.querySelector('#account-email').value,document.querySelector('#account-password').value,document.querySelector('#account-form input[name=scope]').checked]),['test-isian@example.invalid','',true]);
+    await page.locator('[data-account=cancel]').click();assert.equal(await page.locator('#account-form').count(),0);
     // Mutate a separate fictional Admin so later PIC navigation retains its permissions.
     const createdAdmin=await api('/api/admin/accounts',{email:'test-p8b-'+randomUUID()+'@example.invalid',password:randomBytes(24).toString('base64url'),actions:['pairing:read'],grants:[{schoolId:'s1',groupId:'g1',serviceSessionId:'fictional-a23-current'}]});assert.equal(createdAdmin.status,201);
     const adminUid=createdAdmin.body.uid,otherAdmins=(await root.collection('adminAccounts').get()).docs.filter(d=>d.id!==adminUid).map(d=>[d.id,d.data()]);assert.ok(adminUid);assert.ok(otherAdmins.length>0);

@@ -196,6 +196,13 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     assert.doesNotMatch(copied,/Penutup Draf/);
     assert.match(await sharing.getByRole('status').innerText(),/salin secara manual/i);
     assert.equal(await fallback.evaluate(input=>document.activeElement===input&&input.selectionStart===0&&input.selectionEnd===input.value.length),true);
+    // Returning to the page: the same version leaves everything alone, a newer one replaces the list and asks for the check of names again.
+    const reopen=async()=>{await Promise.all([page.waitForResponse(r=>r.url().endsWith('/rundown/field')),page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))]);await page.waitForTimeout(200);};
+    // The first return moves the marker off the service day that was simulated above.
+    await reopen();await page.evaluate(()=>{window.keptList=document.querySelector('#fld-list ol');});
+    await reopen();assert.equal(await page.evaluate(()=>window.keptList.isConnected),true);assert.equal(await confirmation.isChecked(),true);
+    await page.route('**/rundown/field',route=>route.fulfill({json:{...published,version:published.version+1}}));
+    await reopen();assert.match(await field.locator('#fld-updated').innerText(),new RegExp('versi '+(published.version+1)));assert.equal(await confirmation.isChecked(),false);
     assert.deepEqual(errors,[]);
   }finally{
     await browser.close();
