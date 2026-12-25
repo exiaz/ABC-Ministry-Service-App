@@ -9,7 +9,7 @@ const COLORS=[['blue','Biru'],['yellow','Kuning'],['black','Hitam'],['red','Mera
 const LEVELS={supervisor:'Supervisor dan pengelola',manager:'Pengelola',superadmin:'Superadmin saja'};
 const BADGE={'Aktif':['published','circle-check'],'Berakhir':['cancelled','history'],'Dicabut':['revoked','ban'],'Perlu ditugaskan ulang':['draft','circle-alert']};
 const STALE='Perlu ditugaskan ulang',DOWN='Server tidak menjawab. Tidak ada yang berubah.';
-let me='',orgId='',tab='pelayanan',catalog={programs:[],events:[]},seq=0,opener,toastTimer;
+let me='',orgId='',tab='pelayanan',catalog={programs:[],events:[]},seq=0,seqSearch=0,opener,toastTimer;
 const st={eventId:'',list:[],divs:[],teamSize:0,programs:[],programFilter:'',tagData:undefined,account:undefined};
 
 const fmtDate=ms=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(ms);
@@ -225,10 +225,11 @@ async function tabTag(host,mine){
   $('asg-tag-search')?.addEventListener('submit',e=>{e.preventDefault();void searchTagPeople();});
 }
 async function searchTagPeople(){
-  const q=$('asg-tag-q').value.trim(),box=$('asg-tag-people');$('asg-tag-account').innerHTML='';
+  const q=$('asg-tag-q').value.trim(),box=$('asg-tag-people'),mine=++seqSearch;$('asg-tag-account').innerHTML='';
   if(q.length<2){$('asg-tag-q').setAttribute('aria-invalid','true');box.innerHTML='<p class="ui-field__error" role="alert">Ketik minimal 2 huruf, lalu cari lagi.</p>';return;}
   $('asg-tag-q').removeAttribute('aria-invalid');loading(box);
   const res=await call('/assignments/candidates?q='+enc(q));
+  if(mine!==seqSearch)return;
   if(!res.ok)return failView(box,res);
   const people=(res.data.accounts??[]).filter(a=>a.uid!==me);
   box.removeAttribute('aria-busy');box.innerHTML=people.length?'<ul class="asg-list">'+people.map(a=>'<li class="asg-row"><span class="asg-avatar" aria-hidden="true">'+initial(a.displayName)+'</span><div class="asg-row__body"><strong>'+uiEsc(a.displayName)+'</strong><span>@'+uiEsc(a.username)+'</span></div><button type="button" class="ui-btn ui-btn--secondary" data-tag-person="'+uiEsc(a.uid)+'" data-name="'+uiEsc(a.displayName)+'">Pilih</button></li>').join('')+'</ul>':'<p class="asg-empty">Tidak ada akun yang cocok. Coba kata lain.</p>';
@@ -311,8 +312,10 @@ function assignDialog({type,resourceType,resources,resourceId,title,divisions=[]
         $('asg-impact').innerHTML='<strong>Dampak</strong><ul>'+(pv.impact??[]).map(t=>'<li>'+uiEsc(t)+'</li>').join('')+'</ul>';sync();
       }
       async function search(){
-        const q=$('asg-q').value.trim(),box=$('asg-cands');if(q.length<2){box.innerHTML='';return;}
+        // The search runs while typing: only the answer to the latest text may fill the list.
+        const q=$('asg-q').value.trim(),box=$('asg-cands'),mine=++seqSearch;if(q.length<2){box.innerHTML='';return;}
         loading(box);const res=await call('/assignments/candidates?q='+enc(q)+'&resourceType='+resourceType+'&resourceId='+enc(currentResource()));
+        if(mine!==seqSearch)return;
         if(!res.ok)return failView(box,res);
         const people=res.data.accounts??[];box.removeAttribute('aria-busy');
         box.innerHTML=people.length?'<div class="asg-list" role="radiogroup" aria-label="Hasil pencarian">'+people.map(a=>'<button type="button" class="asg-cand" role="radio" aria-checked="false" data-uid="'+uiEsc(a.uid)+'" data-name="'+uiEsc(a.displayName)+'"><span class="asg-avatar" aria-hidden="true">'+initial(a.displayName)+'</span><span class="asg-row__body"><strong>'+uiEsc(a.displayName)+'</strong><span>@'+uiEsc(a.username)+'</span></span></button>').join('')+'</div>':'<p class="asg-empty">Tidak ada akun yang memenuhi syarat. Coba kata lain.</p>';

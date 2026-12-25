@@ -70,7 +70,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
       if(sub==='/assignments/catalog')return json(route,200,{programs:S.programs,events:S.events});
       if(sub==='/assignments'&&!post){const rid=url.searchParams.get('resourceId'),rows=S.assignments.filter(a=>a.resource.id===rid);return json(route,200,{assignments:rows,teamSize:new Set(rows.filter(a=>a.statusLabel==='Aktif'&&a.type.startsWith('event-')).map(a=>a.uid)).size});}
       if(sub==='/assignments/candidates'&&S.candidatesFail)return json(route,500,{error:'Galat uji kandidat.'});
-      if(sub==='/assignments/candidates'){const q=url.searchParams.get('q').toLowerCase();return json(route,200,{accounts:[...S.candidates,{uid:meUid,displayName:'Saya Sendiri',username:'saya',accountRevision:1}].filter(c=>c.displayName.toLowerCase().includes(q))});}
+      if(sub==='/assignments/candidates'){const q=url.searchParams.get('q').toLowerCase();if(q===S.slow)await new Promise(resolve=>setTimeout(resolve,1200));return json(route,200,{accounts:[...S.candidates,{uid:meUid,displayName:'Saya Sendiri',username:'saya',accountRevision:1}].filter(c=>c.displayName.toLowerCase().includes(q))});}
       if(sub==='/assignments/preview'){if(post.uid==='u-tolak')return json(route,403,{error:'Penerima belum mempunyai sumber aktif di organisasi ini.'});return json(route,200,{validFrom:now,maxValidUntil:now+7*DAY,limitText:'Paling lambat tujuh hari dari sekarang karena batas kewenangan Anda.',impact:['Melihat pelayanan ini','Melihat tim pelayanan ini']});}
       if(sub==='/assignments/mentors'&&!post)return json(route,200,{groups:[S.mentorGroup],mentors:[{id:'m1',name:'Mentor Uji'},{id:'m2',name:'Mentor Dua'}],canChange:S.mentorCanChange,canLink:S.mentorCanLink,notice:S.mentorCanChange?undefined:'Anda hanya dapat melihat penugasan Mentor.'});
       if(sub==='/assignments/groups/g1/program'&&post){
@@ -145,6 +145,10 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     assert.ok((await page.locator('#asg-cands [data-act=retry]').boundingBox()).height>=47.5,'Coba lagi kandidat <48 px');
     S.candidatesFail=false;await page.locator('#asg-cands [data-act=retry]').click();await page.waitForSelector('#asg-cands .asg-cand');
     assert.match(await page.locator('#asg-cands').innerText(),/Budi Uji/);assert.equal(await page.locator('#asg-dialog[open]').count(),1,'dialog tetap terbuka');
+    // 3c. The search runs while typing: a late answer to the earlier text does not replace the newer list.
+    S.slow='tolak';const late=page.waitForResponse(r=>/candidates\?q=tolak/i.test(r.url()));await page.locator('#asg-q').fill('Tolak');await page.waitForRequest(r=>/candidates\?q=tolak/i.test(r.url()));
+    await page.locator('#asg-q').fill('Budi');await page.locator('#asg-cands .asg-cand',{hasText:'Budi Uji'}).waitFor();await (await late).finished();await page.waitForTimeout(300);
+    assert.match(await page.locator('#asg-cands').innerText(),/Budi Uji/);assert.doesNotMatch(await page.locator('#asg-cands').innerText(),/Tolak Uji/);S.slow='';
     await discard();await dialog.waitFor({state:'hidden'});
 
     // 4. Pindahkan ke divisi lain dan akhiri penugasan (menu per orang).

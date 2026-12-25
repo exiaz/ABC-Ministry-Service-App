@@ -93,10 +93,12 @@ function receiptForm(r={}){
     +'<fieldset class="fin-lines"><legend>Barang (isi minimal satu baris)</legend>'+Array.from({length:count},(_,i)=>{const l=lines[i]??{};return '<div class="fin-line">'
       +field('Uraian '+(i+1),'rc-d'+i,'<input id="rc-d'+i+'" name="d'+i+'" class="ui-input" maxlength="120" autocomplete="off" value="'+uiEsc(l.description??'')+'">')
       +field('Jumlah','rc-q'+i,uiNumber('rc-q'+i,'q'+i,{value:l.quantity??'',required:false}))
-      +field('Harga satuan','rc-p'+i,uiNumber('rc-p'+i,'p'+i,{min:0,value:l.unitPrice??'',required:false}))+'</div>';}).join('')+'</fieldset>'
+      +field('Harga satuan','rc-p'+i,uiNumber('rc-p'+i,'p'+i,{min:0,value:l.unitPrice??'',required:false}))+'</div>';}).join('')+'</fieldset><p id="rc-total" class="fin-total"></p>'
     +field('Nota fisik','rc-proof',select('rc-proof','proof',[['kept','Nota asli disimpan'],['missing','Nota hilang / belum ada']],r.proof??'kept'))
-    +field('Catatan (opsional)','rc-notes','<textarea id="rc-notes" name="notes" class="ui-textarea" maxlength="1000" rows="2">'+uiEsc(r.notes??'')+'</textarea>','Total dihitung otomatis dari baris barang.');
+    +field('Catatan (opsional)','rc-notes','<textarea id="rc-notes" name="notes" class="ui-textarea" maxlength="1000" rows="2">'+uiEsc(r.notes??'')+'</textarea>');
 }
+// Shown while typing, so a missing or extra zero is seen before the receipt is sent. The server still calculates the real total.
+const typedTotal=v=>Object.keys(v).reduce((sum,k)=>/^q\d+$/.test(k)?sum+(Number(v[k])||0)*(Number(v['p'+k.slice(1)])||0):sum,0);
 function receiptBody(v){
   const lines=[],count=Math.max(LINES,...Object.keys(v).map(k=>/^d(\d+)$/.exec(k)?.[1]).filter(Boolean).map(n=>Number(n)+1));
   for(let i=0;i<count;i++){
@@ -108,10 +110,12 @@ function receiptBody(v){
   return {vendor:v.vendor,purchaseDate:v.purchaseDate,category:v.category,lines,notes:v.notes,proof:v.proof,...(v.legalEntity?{legalEntity:v.legalEntity}:{})};
 }
 function receiptSheet(r){
-  openSheet({title:r?'Ubah nota':'Catat nota pembelian',label:r?'Simpan perubahan':'Ajukan nota',fields:receiptForm(r??{}),
+  const form=openSheet({title:r?'Ubah nota':'Catat nota pembelian',label:r?'Simpan perubahan':'Ajukan nota',fields:receiptForm(r??{}),
     // Edit replaces the whole receipt; keep the linked service event that this form does not show.
     send:(v,meta)=>{const body=receiptBody(v);if(body.error)return body;if(r?.eventId)body.eventId=r.eventId;
-      return r?{path:base('receipts')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'edit',...body}}:{path:base('receipts'),value:{...meta,expectedRevision:0,...body}};}});
+      return r?{path:base('receipts')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'edit',...body}}:{path:base('receipts'),value:{...meta,expectedRevision:0,...body}};}}).querySelector('form');
+  const show=()=>{form.querySelector('#rc-total').textContent='Total nota: '+rupiah(typedTotal(uiFormValues(form)));};
+  form.addEventListener('input',show);show();
 }
 function receiptAction(r,action){
   const sheets={

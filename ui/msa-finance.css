@@ -26,6 +26,7 @@ body.msa-finance #msa-finance-page{max-width:960px}
 .ptn-dialog .fin-line{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);padding-bottom:var(--space-3);border-bottom:1px solid var(--control-border)}
 .ptn-dialog .fin-line>.ui-field:first-child{grid-column:1/-1}
 .ptn-dialog .fin-line .ui-input{min-width:0;width:100%}
+.ptn-dialog .fin-total{margin:0;font:var(--type-title);overflow-wrap:anywhere}
 /* R7: receipt cards and the cash balance hero. */
 .msa-finance .fin-receipt{display:grid;gap:var(--space-1);justify-items:start}
 .msa-finance .fin-receipt .ptn-actions{justify-self:stretch}

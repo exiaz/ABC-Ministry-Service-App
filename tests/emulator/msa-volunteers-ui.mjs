@@ -97,6 +97,10 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     await contactPanel.getByText(mail,{exact:true}).waitFor();
     assert.equal(await typed.inputValue(),'Isian belum disimpan');
 
+    // A contact change that is not saved yet stays when the profile is saved.
+    const contactForm=page.locator('form[data-form="contact"]');
+    await contactForm.locator('#contact-wa').fill('0812-3450 999');await contactForm.locator('textarea[name="reason"]').fill('Nomor baru fiktif');
+
     // Edit profile interests and verify persistence via HTTP detail.
     const form=page.locator('form[data-form="profile"]');
     await form.locator('input[name="interests"]').fill('Musik, Doa');
@@ -108,6 +112,20 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     assert.deepEqual(updated.volunteer.interests,['Musik','Doa']);
     assert.ok(updated.volunteer.revision>1);
     await noOverflow(page,'Relawan detail');
+    assert.deepEqual([await contactForm.locator('#contact-wa').inputValue(),await contactForm.locator('textarea[name="reason"]').inputValue()],['0812-3450 999','Nomor baru fiktif']);
+    // The usual way to write a phone number is accepted and stored as digits.
+    await contactForm.locator('input[name="confirmed"]').check();await contactForm.getByRole('button',{name:'Simpan kontak',exact:true}).click();
+    await page.getByText('Kontak Volunteer berhasil disimpan.').waitFor();
+    assert.equal((await (await f.request(vPath+'/contact',undefined,session.token)).json()).contact.whatsapp,'08123450999');
+
+    // Back while the account search still runs: the late answer does not bring the add form back.
+    await page.goto(f.portalBase+'/msa-volunteers.html');await card.waitFor();
+    let answer;const held=new Promise(resolve=>{answer=resolve;});
+    await page.route('**/volunteers/candidates*',async route=>{await held;await route.continue();});
+    await page.locator('[data-act="open-add"]').click();await page.locator('#vol-cand-q').fill('fiktif');
+    const late=page.waitForResponse('**/volunteers/candidates*');await page.getByRole('button',{name:'Cari akun',exact:true}).click();
+    await page.goBack();await card.waitFor();answer();await (await late).finished();await page.waitForTimeout(300);
+    assert.equal(await page.locator('#vol-add-heading').count(),0);assert.equal(await card.count(),1);
     assert.deepEqual(m.errors,[],'manager pageerror');
     await m.context.close();
 

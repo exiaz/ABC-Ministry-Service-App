@@ -251,8 +251,8 @@ function contactBlockHtml(uid){
     <h4>Ubah kontak</h4>
     ${feedbackHtml(contactFeedback,'vol-contact-feedback','load-contact')}
     <div class="ui-field"><label class="ui-field__label" for="contact-wa">Nomor WhatsApp</label>
-      <input class="ui-input" id="contact-wa" name="whatsapp" type="text" value="${uiEsc(c.whatsapp??'')}" aria-describedby="contact-wa-hint">
-      <p class="ui-field__hint" id="contact-wa-hint">Format 7–20 digit (boleh diawali +), atau kosongkan.</p></div>
+      <input class="ui-input" id="contact-wa" name="whatsapp" type="tel" maxlength="30" autocomplete="off" value="${uiEsc(c.whatsapp??'')}" aria-describedby="contact-wa-hint">
+      <p class="ui-field__hint" id="contact-wa-hint">Isi 7–20 angka, boleh diawali +. Kosongkan bila tidak ada.</p></div>
     <div class="ui-field"><label class="ui-field__label" for="contact-email">Email</label>
       <input class="ui-input" id="contact-email" name="email" type="email" value="${uiEsc(c.email??'')}"></div>
     <div class="ui-field"><label class="ui-field__label" for="contact-reason">Alasan perubahan kontak</label>
@@ -418,9 +418,10 @@ async function openDetail(uid,{keepFeedback=false,focusId=''}={}){
   }
 }
 
+const CONTACT_BLOCK='section[aria-labelledby="vol-contact-heading"]';
 // Only this block is redrawn: a full redraw would empty the profile form.
 function renderContact(focusId=''){
-  const block=root.querySelector('section[aria-labelledby="vol-contact-heading"]');
+  const block=root.querySelector(CONTACT_BLOCK);
   if(!block)return;
   block.outerHTML=contactBlockHtml(selectedUid);
   if(focusId)root.querySelector('#'+focusId)?.focus();
@@ -503,7 +504,11 @@ async function submitProfile(form){
     requestIds.profile=crypto.randomUUID();
     saveFeedback={type:'success',message:'Data Volunteer berhasil disimpan.'};
     addState={query:'',accounts:null,loading:false,error:'',selected:null};
+    // The page is redrawn; the contact block goes back as it was, with an unsaved contact change.
+    const contact=root.querySelector(CONTACT_BLOCK);
     await openDetail(uid,{keepFeedback:true,focusId:'vol-profile-feedback'});
+    if(contact)root.querySelector(CONTACT_BLOCK)?.replaceWith(contact);
+    if(contactState.status==='loading')void loadContact();
   }catch(error){
     showProfileError(failText(error),error.status===409?'conflict':'error');
   }finally{
@@ -517,12 +522,12 @@ async function submitContact(form){
   if(saving)return;
   const uid=form.dataset.uid;
   const data=new FormData(form);
-  const whatsapp=String(data.get('whatsapp')??'').trim();
+  const whatsapp=String(data.get('whatsapp')??'').replace(/[\s().-]/g,'');
   const email=String(data.get('email')??'').trim();
   const reason=String(data.get('reason')??'').trim();
 
   if(whatsapp&&!/^\+?[0-9]{7,20}$/.test(whatsapp)){
-    return showContactError('Format nomor WhatsApp tidak valid.');
+    return showContactError('Nomor WhatsApp harus 7–20 angka, misalnya 0812-3456-7890.');
   }
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
     return showContactError('Format email tidak valid.');
@@ -574,11 +579,15 @@ async function searchCandidates(form){
   }
   addState.loading=true;
   renderAdd();
+  // Leaving the view replaces or drops this search; its late answer must not bring the form back.
+  const mine=addState;
   try{
     const res=await api('/candidates?q='+encodeURIComponent(q));
+    if(view!=='add'||addState!==mine)return;
     addState={...addState,loading:false,accounts:res.accounts??[]};
     renderAdd();
   }catch(error){
+    if(view!=='add'||addState!==mine)return;
     addState={...addState,loading:false};
     if(error.denied){
       canWrite=false;

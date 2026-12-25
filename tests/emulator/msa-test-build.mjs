@@ -160,6 +160,10 @@ try{
   await grantRole('tb-staff-ops-grant',staff,'tb-staff-ops');
 
   const mentor=await createReviewedAccount({username:'mentor.uji',fullName:'Rina Mentor Uji',category:'volunteer',linkMentor:true});
+  // One listed Volunteer with a contact, and one account that can still be added.
+  const volunteer=await createReviewedAccount({username:'volunteer.uji',fullName:'Dewi Volunteer Uji',category:'volunteer'});
+  await grantRole('tb-volunteer-role',volunteer,'volunteer');
+  await grantRole('tb-candidate-role',await createReviewedAccount({username:'calon.uji',fullName:'Andi Calon Uji',category:'volunteer'}),'volunteer');
 
   // 4. Seed rich fictional sample data across modules so every screen is immediately testable
   const body=(patch={})=>({requestId:randomUUID(),expectedRevision:0,reason:'Data fiktif awal Mode Uji',confirmed:true,...patch});
@@ -175,6 +179,11 @@ try{
   });
   await seedStep('kas-kecil',()=>dispatch('/api/stage9a/organizations/'+ORG_ID+'/finance-cash',body({name:'Kas Operasional Uji',openingBalance:1000000,legalEntity:'yayasan-abc'})));
   await seedStep('nota',()=>dispatch('/api/stage9a/organizations/'+ORG_ID+'/finance-receipts',body({vendor:'Toko ATK Maju',purchaseDate:jakartaToday(),category:'Perlengkapan',proof:'kept',legalEntity:'yayasan-abc',lines:[{description:'Spidol papan tulis',quantity:4,unitPrice:15000}]})));
+  await seedStep('volunteer',async()=>{
+    const path='/api/stage9a/organizations/'+ORG_ID+'/volunteers/'+volunteer.uid;
+    await dispatch(path,body({status:'active',interests:['Musik'],skills:['Gitar'],preferredChannel:'whatsapp',consent:{contact:true,note:'Setuju dihubungi (fiktif)'}}));
+    await dispatch(path+'/contact',body({whatsapp:'+628123450000',email:'volunteer.uji@example.test'}));
+  });
   await seedStep('titik-kantor',()=>dispatch('/api/stage9a/organizations/'+ORG_ID+'/office-sites',body({name:'Kantor ABC',latitude:-6.1754,longitude:106.8272,radiusM:150,status:'active'})));
 
   // 5. Issue a fresh 1-time Mentor device activation code (and allow 1-click re-issue)

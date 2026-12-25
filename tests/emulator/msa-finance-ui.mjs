@@ -70,6 +70,9 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await price.fill('3.0');assert.equal(await price.evaluate(n=>n.validationMessage),'Tulis angka bulat, misalnya 1.500.');
     await price.fill('3000');await price.press('Tab');assert.equal(await price.inputValue(),'3.000');
     await price.fill('3.000');
+    // The total follows the typing: 10 x 3.000. An unclear amount does not count.
+    const total=a.page.locator('dialog #rc-total');assert.match(await total.innerText(),/^Total nota: Rp\s30\.000$/);
+    await price.fill('3.0');assert.match(await total.innerText(),/^Total nota: Rp\s0$/);await price.fill('3.000');
     await a.page.locator('dialog #rc-d1').fill('Baris tanpa harga');
     await a.page.locator('dialog #fin-reason').fill('Belanja pelayanan fiktif');await a.page.locator('dialog [type=submit]').click();
     await a.page.locator('dialog .ptn-err').waitFor({state:'visible'});

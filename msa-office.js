@@ -325,11 +325,13 @@ function exceptionSheet(){
       if(!(validUntil>validFrom))return {error:'Tanggal berakhir harus sama dengan atau setelah tanggal mulai.'};
       return {path:base('exceptions'),value:{...meta,expectedRevision:0,uid:v.uid,validFrom,validUntil}};
     }});
+  let search=0;
   const find=async()=>{
-    const q=d.querySelector('#ex-q').value.trim(),pick=d.querySelector('#ex-uid'),err=d.querySelector('.ptn-err');err.hidden=true;
+    const q=d.querySelector('#ex-q').value.trim(),pick=d.querySelector('#ex-uid'),err=d.querySelector('.ptn-err'),mine=++search;err.hidden=true;
     if(q.length<2){err.textContent='Ketik minimal 2 huruf untuk mencari.';err.hidden=false;return;}
-    try{const rows=await findAccounts(q);pick.innerHTML=rows.length?rows.map(a=>'<option value="'+uiEsc(a.uid)+'">'+uiEsc(a.displayName+(a.username?' ('+a.username+')':''))+'</option>').join(''):'<option value="">Tidak ada akun yang cocok</option>';pick.focus();}
-    catch(error){err.textContent=error.message;err.hidden=false;}
+    pick.innerHTML='<option value="">Mencari akun…</option>';
+    try{const rows=await findAccounts(q);if(mine!==search)return;pick.innerHTML=rows.length?rows.map(a=>'<option value="'+uiEsc(a.uid)+'">'+uiEsc(a.displayName+(a.username?' ('+a.username+')':''))+'</option>').join(''):'<option value="">Tidak ada akun yang cocok</option>';pick.focus();}
+    catch(error){if(mine!==search)return;pick.innerHTML='<option value="">Belum ada hasil pencarian</option>';err.textContent=error.message;err.hidden=false;}
   };
   d.querySelector('[data-find]').addEventListener('click',find);
   d.querySelector('#ex-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void find();}});
