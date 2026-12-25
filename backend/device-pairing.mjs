@@ -51,14 +51,23 @@ export function createEmulatorDevicePairing({db,root,config,repository,now,prepa
   };
   const assignmentMetadata=value=>{if(!validId(value?.mentorId))throw denied();return {...toRosterContext(value,value),mentorId:value.mentorId};};
   const codeMetadata=entry=>({pairingId:entry.codeHash,createdAt:entry.createdAt,expiresAt:entry.expiresAt,state:entry.state==='pending'&&entry.expiresAt<=now()?'expired':entry.state,assignment:assignmentMetadata(entry.assignment)});
+  // One queue per limiter document: the device page sends five requests at once, and
+  // colliding transactions on one document wait seconds before Firestore retries them.
+  // The queue never holds more than the limit itself, so a flood is refused at once.
+  const turns=new Map();
   const limit=async(action,identity,max,units=1)=>{
     if(!Number.isSafeInteger(units)||units<1||units>16)throw new PairingError(400,'Jumlah permintaan tidak valid.');
-    assertLocal();const ref=col('pairingLimits').doc(hash(action+':'+identity));
-    await db.runTransaction(async tx=>{
+    assertLocal();const id=hash(action+':'+identity),ref=col('pairingLimits').doc(id);
+    const queue=turns.get(id)??{tail:Promise.resolve(),waiting:0};
+    if(queue.waiting+units>max)throw new PairingError(429,'Terlalu banyak percobaan. Coba lagi nanti.');
+    turns.set(id,queue);queue.waiting+=units;
+    const turn=queue.tail.then(()=>db.runTransaction(async tx=>{
       const value=(await tx.get(ref)).data(),time=now(),window=Math.floor(time/60000);
       if((value?.window===window?value.count:0)+units>max)throw new PairingError(429,'Terlalu banyak percobaan. Coba lagi nanti.');
       tx.set(ref,{window,count:(value?.window===window?value.count:0)+units});
-    });
+    }));
+    queue.tail=turn.catch(()=>{});
+    try{await turn;}finally{queue.waiting-=units;if(!queue.waiting)turns.delete(id);}
   };
   return {
     ...createServiceCalendar({db,root,now,assertLocal:assertAdminLocal,currentAdmin}),

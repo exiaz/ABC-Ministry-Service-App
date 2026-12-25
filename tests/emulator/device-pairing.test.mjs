@@ -160,6 +160,24 @@ test('Persistent rate limits include invalid requests, ignore forwarded identiti
   assert.equal((await f.admin('/api/admin/pairing-codes',{grants:[scope]})).status,429);
 });
 
+test('Requests of one admin sent at once stay fast and never pass the limit',async t=>{
+  const f=await fixture(t),ref=f.root.collection('pairingLimits').doc(hash('admin-read:'+f.uid));
+  const started=performance.now(),statuses=await Promise.all(['pairing-context','devices','activation-codes','backup-assignments','pairing-context'].map(async path=>(await f.admin('/api/admin/'+path,undefined,undefined,'GET')).status));
+  // Colliding transactions took three seconds; the client gives up after eight.
+  const took=performance.now()-started;assert.deepEqual(statuses,[200,200,200,200,200]);assert.ok(took<2000,'took '+Math.round(took)+' ms');
+  assert.equal((await ref.get()).data().count,5);
+  f.advance(60000);
+  // A flood is refused at once instead of growing the queue; exactly the limit gets through.
+  const flood=performance.now(),results=await Promise.allSettled(Array.from({length:500},()=>f.pairing.limit('admin-read',f.uid,20)));
+  assert.ok(performance.now()-flood<3000);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,20);
+  assert.ok(results.filter(r=>r.status==='rejected').every(r=>r.reason.status===429));
+  assert.equal((await ref.get()).data().count,20);
+  assert.equal((await Promise.allSettled([f.pairing.limit('admin-read',f.uid,20)]))[0].reason.status,429);
+  // A refused request does not block the next minute.
+  f.advance(60000);await f.pairing.limit('admin-read',f.uid,20);assert.equal((await ref.get()).data().count,1);
+});
+
 test('Actual API restart preserves device/key grants, nonce replay rejection, and device revocation',async t=>{
   const f=await fixture(t),p=await f.paired();
   async function start(){
