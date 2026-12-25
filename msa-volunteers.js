@@ -44,7 +44,7 @@ function formatDate(ms,withTime=false){
   if(ms==null||ms==='')return '—';
   const d=new Date(ms);
   if(Number.isNaN(d.getTime()))return '—';
-  return new Intl.DateTimeFormat('id-ID',withTime?{dateStyle:'medium',timeStyle:'short'}:{dateStyle:'medium'}).format(d);
+  return new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',...(withTime?{timeStyle:'short'}:{})}).format(d)+(withTime?' WIB':'');
 }
 
 function formatPeriod(from,until){

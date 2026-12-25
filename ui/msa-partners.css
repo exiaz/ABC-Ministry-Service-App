@@ -84,6 +84,14 @@ body.ui-admin .ptn-card__link:not(.ui-btn){color:var(--ink)}
 @media (max-width:899px){
   dialog.ptn-dialog{width:100%;max-width:560px;max-height:90dvh;margin:auto auto 0;padding:var(--space-5) var(--space-5) calc(var(--space-5) + var(--safe-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0}
 }
+/* Phone on its side: tighter spacing and lower buttons, so the first field shows in full. */
+@media (max-width:1100px) and (max-height:500px) and (orientation:landscape){
+  .ptn-dialog{scroll-padding-bottom:76px}
+  body dialog.ptn-dialog{max-height:calc(100dvh - 8px);padding-block:var(--space-3) calc(var(--space-2) + var(--safe-bottom))}
+  .ptn-dialog .ui-sheet__actions{margin-top:0;padding-top:var(--space-2)}
+  .ptn-dialog .ui-sheet__actions>.ui-btn{min-height:var(--control)}
+  .ptn-dialog .ptn-err:not([hidden]){bottom:57px}
+}
 
 /* Toast berhasil (gelap, ringkasan singkat) */
 .ptn-toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-clearance) + var(--safe-bottom) + var(--space-3));z-index:40;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--ink);color:var(--surface-100);font:var(--type-caption);box-shadow:var(--shadow-float)}

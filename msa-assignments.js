@@ -433,7 +433,7 @@ void resumeMsaSession(async profile=>{
   shell();await boot();
 },{onDenied:()=>denied()});
 async function boot(){
-  const res=await call('/assignments/catalog');
+  loading($('asg-panel'));const res=await call('/assignments/catalog');
   catalog=res.ok?{programs:res.data.programs??[],events:res.data.events??[]}:[401,403].includes(res.status)?{programs:[],events:[],denied:true}:{programs:[],events:[],failed:errText(res)};
   await setTab(location.hash.slice(1));
 }

@@ -286,8 +286,8 @@ function invalidText(n){
 }
 const clearInvalid=n=>{if(n?.dataset?.invalidText!==undefined){delete n.dataset.invalidText;n.setCustomValidity('');}};
 if(typeof document!=='undefined'){
-  document.addEventListener('input',e=>{markEdited(e);clearInvalid(e.target);},true);
-  document.addEventListener('change',e=>{markEdited(e);clearInvalid(e.target);},true);
+  document.addEventListener('input',e=>{markEdited(e);clearInvalid(e.target);checkNumber(e.target);},true);
+  document.addEventListener('change',e=>{markEdited(e);clearInvalid(e.target);checkNumber(e.target,true);},true);
   window.addEventListener('msa-session-ended',()=>{leaving=true;});
   window.addEventListener('beforeunload',e=>{if(!leaving&&hasUnsaved())e.preventDefault();});
   document.addEventListener('cancel',e=>{if(savingSheet(e.target)){e.preventDefault();e.stopImmediatePropagation();}else if(unsavedSheet(e.target))askDiscard(e.target,e);},true);
@@ -512,6 +512,17 @@ export async function mountMsaShell(profile,options={}){
 }
 
 // Komponen tampilan bersama beranda, daftar pelayanan dan kalender (U6a). Hanya membangun markup dari data yang sudah dikirim API.
+// Whole numbers are typed the Indonesian way ("150.000"). A type=number field takes that as 150, so these are text fields.
+export const readNumber=text=>{const m=/^(?:rp\.?\s*)?([1-9]\d{0,2}([.,])\d{3}(?:\2\d{3})*|\d+)(?:,00)?$/i.exec(String(text).trim());return m?Number(m[1].replace(/\D/g,'')):NaN;};
+const groupNumber=n=>String(n).replace(/\B(?=(\d{3})+$)/g,'.');
+export const uiNumber=(id,name,{min=1,value='',required=true}={})=>'<input id="'+id+'" name="'+name+'" class="ui-input" type="text" inputmode="numeric" maxlength="20" autocomplete="off" data-number="'+min+'"'+(required?' required':'')+' value="'+uiEsc(value===''?'':groupNumber(value))+'">';
+function checkNumber(n,done=false){
+  if(n?.dataset?.number===undefined)return;
+  const value=readNumber(n.value),bad=n.value.trim()===''?'':Number.isNaN(value)?'Tulis angka bulat, misalnya 1.500.':value<Number(n.dataset.number)?'Isi angka '+n.dataset.number+' atau lebih.':'';
+  n.setCustomValidity(bad);if(done&&!bad&&n.value.trim())n.value=groupNumber(value);
+}
+// Form values as trimmed text; number fields without their thousand separators.
+export const uiFormValues=form=>Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,form.elements.namedItem(k)?.dataset?.number===undefined||!v.trim()?String(v).trim():String(readNumber(v))]));
 export const uiEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const uiIcon=name=>'<svg class="ui-icon" aria-hidden="true"><use href="'+spriteHref+name+'"/></svg>';
 const statusView={draft:['Draf','file-pen'],published:['Terbit','circle-check'],cancelled:['Dibatalkan','circle-x']};

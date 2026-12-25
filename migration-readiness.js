@@ -53,7 +53,7 @@ const checks={
 function clear(){token='';$('migration-report').hidden=true;for(const id of ['migration-records','migration-blockers','migration-checklist'])$(id).replaceChildren();$('migration-verdict').textContent='';$('migration-summary').textContent='';$('migration-consistency').textContent='';$('migration-login').hidden=false;}
 async function request(path,body){const r=await msaFetch(path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)}),v=await r.json();if(!r.ok)throw Error(v.error??'Pemeriksaan belum dapat diselesaikan.');return v;}
 async function load(){
-  $('migration-report').hidden=true;const r=await request('/api/a2-4c/preflight');
+  $('migration-report').hidden=true;$('feedback').textContent='Memeriksa kesiapan…';const r=await request('/api/a2-4c/preflight');
   $('migration-verdict').textContent='Cutover produksi: '+r.productionVerdict;$('migration-summary').textContent=`Pemeriksaan struktur saat ini: ${r.dryRunVerdict}. Siap ${r.summary.ready}; perlu ditinjau ${r.summary.review}; terblokir ${r.summary.blocked}.`;$('migration-consistency').textContent=r.consistency;
   $('migration-blockers').innerHTML=r.productionBlockers.map(b=>plain(b)).map(b=>`<article class="ui-card"><h3>${esc(b.reason)}</h3><p>${esc(b.remediation)}</p></article>`).join('');
   $('migration-checklist').innerHTML=r.checklist.map(b=>plain(b,{...words,...checks})).map(b=>`<article class="ui-card"><h3>${esc(labels[b.status])}</h3><p>${esc(b.reason)}</p></article>`).join('');

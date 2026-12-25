@@ -82,7 +82,7 @@ async function show(profile){
   const current=++generation;clearTimeout(expiry);setMsaOrganizations(profile);
   $('portal-login').hidden=true;$('portal-welcome').hidden=true;$('portal-heading').hidden=false;$('portal-back').hidden=true;$('portal-workspace').hidden=false;$('portal-local').hidden=true;delete document.body.dataset.authScreen;
   $('portal-title').textContent='Hai, '+profile.username;const noRole=Array.isArray(profile.organizations)&&!profile.role;$('portal-eyebrow').textContent=noRole?'':msaRoleLabel(profile.role);$('portal-eyebrow').hidden=noRole;
-  $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;
+  $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;
   document.title='ABC Ministry Service App | Beranda';void mountMsaShell(profile,{accountActions:$('portal-actions')});renderOrg(profile);void renderHome(current);
   const modules=profile.modules,hasModules=modules.length>0||(profile.organizations??[]).some(o=>(o.modules?.length??0)>0);
   note(hasModules?'':'Belum ada modul pengelolaan yang diizinkan. Hubungi Admin.');

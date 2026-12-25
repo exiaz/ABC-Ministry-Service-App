@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
 
 // Inventaris Fase 3 (3I-a): lokasi, katalog barang dan stok per barang+lokasi (saldo, batch FEFO, riwayat, catat masuk/keluar).
 // Server memeriksa izin pada setiap permintaan; tombol yang tampil bukan jaminan izin, jawaban 403 ditampilkan sebagai teks.
@@ -92,7 +92,7 @@ function openSheet({title,text='',fields='',label,reason='',send,setup}){
     const err=form.querySelector('.ptn-err'),button=form.querySelector('[type=submit]');
     saving=true;err.hidden=true;button.disabled=true;button.textContent='Menyimpan…';form.setAttribute('aria-busy','true');
     try{
-      const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
+      const values=uiFormValues(form);
       const {response,data}=await send({...values,meta:{requestId,confirmed:true,reason:values.reason}});
       if(response.ok){saving=false;d.close();toast('Berhasil disimpan.');await refresh();}
       // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
@@ -272,7 +272,7 @@ const stockTarget=()=>({expectedRevision:ledger.revision,itemId:pick.itemId,loca
 function inSheet(){
   const i=item(),exp=i.expiryTracked,target=stockTarget();
   openSheet({title:'Catat barang masuk',text:i.name+' di '+pathOf(locations.find(l=>l.id===pick.locationId)),label:'Catat masuk',setup:fundingSetup,
-    fields:field('Jumlah ('+i.unit+')','st-qty','<input id="st-qty" name="quantity" class="ui-input" type="number" inputmode="numeric" min="1" step="1" required>')
+    fields:field('Jumlah ('+i.unit+')','st-qty',uiNumber('st-qty','quantity'))
       +field('Sumber','st-src',select('st-src','acquisitionSource',Object.entries(SOURCE),i.acquisitionSource))
       +(ledger.donorCategories?field('Kategori donor (bila sumber Donasi)','st-donor',select('st-donor','donorCategory',[['','Pilih bila donasi…'],...Object.entries(DONOR)]).replace(' required',''),'Tanpa nama donor. Diabaikan bila sumber bukan Donasi.'):'')
       +(ledger.fundingSources?fundingFields('st-fund','Sumber dana (bila Dibeli)','Diabaikan bila sumber bukan Dibeli.'):'')
@@ -283,7 +283,7 @@ function outSheet(){
   const i=item(),target=stockTarget(),exp=i.expiryTracked,batches=ledger.batches??[],recommended=batches.find(b=>b.recommended);
   if(exp&&!batches.length)return toast('Tidak ada batch bersaldo di lokasi ini.');
   openSheet({title:'Catat barang keluar',text:i.name+' di '+pathOf(locations.find(l=>l.id===pick.locationId)),label:'Catat keluar',
-    fields:field('Jumlah ('+i.unit+')','st-qty','<input id="st-qty" name="quantity" class="ui-input" type="number" inputmode="numeric" min="1" step="1" required>')
+    fields:field('Jumlah ('+i.unit+')','st-qty',uiNumber('st-qty','quantity'))
       +(exp?field('Batch','st-batch',select('st-batch','batchId',batches.map(b=>[b.batchId,b.code+' · kedaluwarsa '+dateText(b.expiresOn)+' · sisa '+b.balance+(b.recommended?' · disarankan FEFO':b.expired?' · sudah kedaluwarsa':'')]),recommended?.batchId??batches[0].batchId))
         +field('Tujuan','st-purpose',select('st-purpose','purpose',Object.entries(PURPOSE)))
         +'<div class="inv-fefo" hidden><label class="ui-check-label inv-check"><input type="checkbox" class="ui-check" name="fefoException" value="1"> Saya sengaja tidak memakai batch yang disarankan (pengecualian FEFO)</label><p class="ui-field__hint">Pengecualian dicatat bersama alasan Anda.</p></div>':''),
@@ -455,7 +455,7 @@ function unitPicker(form){
 }
 const checkedUnits=()=>[...document.querySelectorAll('dialog input[name=unitIds]:checked')].map(x=>x.value);
 const OUTCOME={good:'Kembali baik',damaged:'Kembali rusak',lost:'Hilang'};
-const qty=(id,name='quantity',label='Jumlah',min=1)=>field(label,id,'<input id="'+id+'" name="'+name+'" class="ui-input" type="number" inputmode="numeric" min="'+min+'" step="1" required value="'+(min?'':'0')+'">');
+const qty=(id,name='quantity',label='Jumlah',min=1)=>field(label,id,uiNumber(id,name,{min,value:min?'':0}));
 const act=(flow,id,label,primary)=>'<button type="button" class="ui-btn '+(primary?'ui-btn--primary':'ui-btn--gray')+'" data-flow="'+flow+'" data-id="'+uiEsc(id)+'">'+uiEsc(label)+'</button>';
 function transferCard(t){
   const actions=t.status==='requested'?act('dispatch',t.id,'Kirim',true):t.status==='in_transit'?act('receive',t.id,'Terima',true)+act('report',t.id,'Laporkan selisih'):'';

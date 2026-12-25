@@ -1,4 +1,4 @@
-import {historyStep,msaActiveOrganization,msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {historyStep,msaActiveOrganization,msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
 
 // Keuangan Fase 4 (4C): nota pembelian (4A) dan kas kecil (4B). Server menegakkan izin, pemisahan tugas dan status;
 // tombol yang tampil bukan jaminan izin, jawaban 403/409 ditampilkan sebagai teks. Gaya: ptn-* (msa-partners.css) dan inv-* (msa-inventory.css).
@@ -53,7 +53,7 @@ function toast(text){
 }
 const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-field__label" for="'+id+'">'+label+'</label>'+control+(hint?'<p class="ui-field__hint" id="'+id+'-hint">'+hint+'</p>':'')+'</div>';
 const select=(id,name,options,value='')=>'<select id="'+id+'" name="'+name+'" class="ui-select" required>'+options.map(([k,l])=>'<option value="'+uiEsc(k)+'"'+(k===value?' selected':'')+'>'+uiEsc(l)+'</option>').join('')+'</select>';
-const money=(id,name,label,min=1)=>field(label+' (rupiah)',id,'<input id="'+id+'" name="'+name+'" class="ui-input" type="number" inputmode="numeric" min="'+min+'" step="1" required>');
+const money=(id,name,label,min=1)=>field(label+' (rupiah)',id,uiNumber(id,name,{min}));
 // requestId tetap selama satu lembar terbuka, sehingga kirim ulang setelah koneksi putus memakai pengajuan yang sama.
 function openSheet({title,text='',fields='',label,send}){
   const requestId=crypto.randomUUID(),opener=document.activeElement;
@@ -71,7 +71,7 @@ function openSheet({title,text='',fields='',label,send}){
     const err=form.querySelector('.ptn-err'),button=form.querySelector('[type=submit]');
     saving=true;err.hidden=true;button.disabled=true;button.textContent='Menyimpan…';form.setAttribute('aria-busy','true');
     try{
-      const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
+      const values=uiFormValues(form);
       const body=send(values,{requestId,confirmed:true,reason:values.reason});
       if(body.error){err.textContent=body.error;err.hidden=false;return;}
       const {response,data}=await post(body.path,body.value);
@@ -92,8 +92,8 @@ function receiptForm(r={}){
     +field('Kategori biaya','rc-cat','<input id="rc-cat" name="category" class="ui-input" required maxlength="60" autocomplete="off" value="'+uiEsc(r.category??'')+'">','Misalnya Konsumsi, Transportasi, Perlengkapan.')
     +'<fieldset class="fin-lines"><legend>Barang (isi minimal satu baris)</legend>'+Array.from({length:count},(_,i)=>{const l=lines[i]??{};return '<div class="fin-line">'
       +field('Uraian '+(i+1),'rc-d'+i,'<input id="rc-d'+i+'" name="d'+i+'" class="ui-input" maxlength="120" autocomplete="off" value="'+uiEsc(l.description??'')+'">')
-      +field('Jumlah','rc-q'+i,'<input id="rc-q'+i+'" name="q'+i+'" class="ui-input" type="number" inputmode="numeric" min="1" step="1" value="'+uiEsc(l.quantity??'')+'">')
-      +field('Harga satuan','rc-p'+i,'<input id="rc-p'+i+'" name="p'+i+'" class="ui-input" type="number" inputmode="numeric" min="0" step="1" value="'+uiEsc(l.unitPrice??'')+'">')+'</div>';}).join('')+'</fieldset>'
+      +field('Jumlah','rc-q'+i,uiNumber('rc-q'+i,'q'+i,{value:l.quantity??'',required:false}))
+      +field('Harga satuan','rc-p'+i,uiNumber('rc-p'+i,'p'+i,{min:0,value:l.unitPrice??'',required:false}))+'</div>';}).join('')+'</fieldset>'
     +field('Nota fisik','rc-proof',select('rc-proof','proof',[['kept','Nota asli disimpan'],['missing','Nota hilang / belum ada']],r.proof??'kept'))
     +field('Catatan (opsional)','rc-notes','<textarea id="rc-notes" name="notes" class="ui-textarea" maxlength="1000" rows="2">'+uiEsc(r.notes??'')+'</textarea>','Total dihitung otomatis dari baris barang.');
 }

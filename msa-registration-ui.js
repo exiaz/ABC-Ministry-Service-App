@@ -41,7 +41,8 @@ if($('registration')){
   }
   $('scope-pick').onchange=()=>{const s=scopes.find(s=>scopeKey(s)===$('scope-pick').value);if(s){$('school').value=s.schoolId;$('group').value=s.groupId;$('service').value=s.serviceSessionId;}};
   for(const field of ['school','group','service'])$(field).oninput=markScope;
-  async function load(){const data=await request('/api/a2-2/queue');deviceManagement=!!data.deviceManagement;$('delegate-option').disabled=!data.superadmin;$('review-workspace').hidden=false;$('queue').innerHTML=data.accounts.map(a=>`<article><h3>${esc(a.fullName)}</h3><p>@${esc(a.username)} · <span class="review-state">${esc(labels[a.state])}</span></p><button class="ui-btn ui-btn--secondary" data-account="${esc(a.uid)}">Tinjau akun</button></article>`).join('')||'<p>Tidak ada akun dalam cakupan tinjauan Anda.</p>';}
+  const waiting='Memuat antrean…';
+  async function load(){if(!$('queue').children.length)$('feedback').textContent=waiting;const data=await request('/api/a2-2/queue');if($('feedback').textContent===waiting)$('feedback').textContent='';deviceManagement=!!data.deviceManagement;$('delegate-option').disabled=!data.superadmin;$('review-workspace').hidden=false;$('queue').innerHTML=data.accounts.map(a=>`<article><h3>${esc(a.fullName)}</h3><p>@${esc(a.username)} · <span class="review-state">${esc(labels[a.state])}</span></p><button class="ui-btn ui-btn--secondary" data-account="${esc(a.uid)}">Tinjau akun</button></article>`).join('')||'<p>Tidak ada akun dalam cakupan tinjauan Anda.</p>';}
   async function detail(uid){
     devicesUI?.reset();if(deviceRoot)deviceRoot.hidden=!deviceManagement;
     const data=await request(base(uid)),a=data.account;selected=a;$('detail').hidden=false;$('account-title').textContent=a.fullName+' (@'+a.username+')';
