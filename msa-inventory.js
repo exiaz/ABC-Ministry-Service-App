@@ -592,7 +592,8 @@ root.addEventListener('click',async e=>{
   if(t.dataset.tab){const mine=++seq;tab=t.dataset.tab;history.replaceState(null,'','#'+tab);if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine!==seq)return;render();document.getElementById('inv-tab-'+tab)?.focus();return;}
   if(t.dataset.flow)return flowAction(t.dataset.flow,t.dataset.id);
   const act=t.dataset.act,byId=list=>list.find(x=>x.id===t.dataset.id);
-  if(act==='retry')return void load();
+  // Only the failed part is loaded again; load() would also rebuild the location tree and shrink it for a moment.
+  if(act==='retry')return void(tab==='stok'&&[ledger,here,spread].some(x=>x?.error)?refresh():load());
   if(act==='loc-open'||act==='item-open'||act==='place-open'){
     const mine=++seq;if(act==='item-open')pick.itemId=t.dataset.id;else{pick.locationId=t.dataset.id;if(act==='loc-open')pick.itemId='';}
     history.pushState({pick:{...pick}},'');

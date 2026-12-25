@@ -49,7 +49,11 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     const isStock=url=>url.pathname.endsWith('/inventory-stock')||url.pathname.endsWith('/'+base('stock').split('/').pop());
     await page.route(isStock,route=>route.abort());await page.locator('[data-act=loc-open][data-id="'+castle.id+'"]').click();
     await page.locator('#inv-panel [data-act=retry]').waitFor({timeout:30000});await page.unroute(isStock);
-    await page.locator('#inv-panel [data-act=retry]').click();await page.locator('[data-act=item-open][data-id="'+milk.id+'"]').waitFor({timeout:30000});
+    // While the retry waits, its button says so and the list of locations stays complete.
+    const places=await page.locator('#pick-loc option').count();let go;const slow=new Promise(resolve=>go=resolve);await page.route(isStock,async route=>{await slow;await route.continue();});
+    await page.locator('#inv-panel [data-act=retry]').click();assert.equal(await page.locator('#inv-panel [data-act=retry]').innerText(),'Memuat…');await page.waitForTimeout(700);
+    assert.equal(await page.locator('#pick-loc option').count(),places);assert.equal(await page.locator('#inv-panel [data-act=retry]').innerText(),'Memuat…');
+    go();await page.locator('[data-act=item-open][data-id="'+milk.id+'"]').waitFor({timeout:30000});await page.unroute(isStock);
     await page.locator('.inv-crumb [data-act=loc-open][data-id=""]').click();
     // R5 browser: open the building from the root list, see its stock with quantity, open the item from its row.
     await page.locator('[data-act=loc-open][data-id="'+castle.id+'"]').click();

@@ -303,6 +303,8 @@ if(typeof document!=='undefined'){
     const d=t.closest('dialog');if(!d||t!==d&&!t.closest('[data-close]'))return;
     if(savingSheet(d)){e.preventDefault();e.stopImmediatePropagation();}else if(unsavedSheet(d))askDiscard(d,e);
   },true);
+  // Until a retry is answered the old error stays on screen, so the pressed button shows that something happens. The page draws it again when the load ends.
+  document.addEventListener('click',e=>{const t=e.target.closest?.('button[data-act^=retry]');if(t)t.textContent='Memuat…';});
 }
 // Konfirmasi Keluar (hanya portal): satu penangkap fase capture untuk semua tombol Keluar halaman (id berakhiran "logout").
 // Mencegah keluar tak sengaja, misalnya ketukan saat gestur kembali di ponsel. Batal, Escape atau ketuk luar = tetap masuk.
