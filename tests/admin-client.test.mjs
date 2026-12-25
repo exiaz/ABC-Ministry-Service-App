@@ -41,6 +41,16 @@ test('The routine check leaves an open page alone; a changed permission reloads 
   handler=async()=>response(200,{...f.identity,role:'pic',actions:[]});await client.verify();assert.deepEqual(phases,['checking','active']);assert.deepEqual(client.state.actions,[]);
   handler=async()=>response(403);await client.verify();assert.equal(client.state.phase,'expired');await assert.rejects(client.readDevices());
 });
+test('Of two overlapping checks only the newest one decides',async()=>{
+  const f=fixture(),identity={...f.identity,role:'pic',actions:[]};let answers=[];
+  const start=async()=>{answers=[];let first=true;const client=createAdminClient(()=>{},{request:async path=>path.endsWith('login')?response(200,{token:f.token,...f.identity}):first?(first=false,response(200,identity)):new Promise((resolve,reject)=>answers.push({ok:()=>resolve(response(200,identity)),fail:()=>reject(new TypeError('offline'))}))});
+    await client.login('fictional@example.invalid','fictional-password');assert.equal(client.state.phase,'active');const checks=[client.verify(),client.verify()];await new Promise(resolve=>setImmediate(resolve));return {client,checks};};
+  // The older check fails before or after the newer one succeeded: the page stays open.
+  let {client,checks}=await start();answers[0].fail();await checks[0];answers[1].ok();await checks[1];assert.equal(client.state.phase,'active');
+  ({client,checks}=await start());answers[1].ok();await checks[1];answers[0].fail();await checks[0];assert.equal(client.state.phase,'active');
+  // Only the newest answer can close it.
+  ({client,checks}=await start());answers[0].ok();await checks[0];answers[1].fail();await checks[1];assert.equal(client.state.phase,'error');
+});
 test('Login distinguishes credentials from setup/network failures without exposing raw backend errors',async()=>{
   for(const status of [401,403,503,500,429]){
     const f=fixture();f.setHandler(async()=>response(status,{error:'UPSTREAM_PRIVATE'}));await f.client.login('fictional@example.invalid','fictional-password');

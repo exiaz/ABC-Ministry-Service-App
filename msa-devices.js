@@ -4,6 +4,9 @@ import {createAdminDevices} from './admin-devices.js';
 import {createBackupPanel} from './admin-backup.js';
 import {createAdminCalendar} from './admin-calendar.js';
 const $=id=>document.getElementById(id),root=$('devices-root'),dialog=$('admin-device-dialog'),note=$('devices-status');
+// Fixed on the screen: the panels are long, and the place where something happened is often out of view.
+let noteTimer;
+const say=text=>{clearTimeout(noteTimer);note.textContent=text;noteTimer=setTimeout(()=>{note.textContent='';},8000);};
 let devicePanel,backupPanel,calendarPanel,trigger='',editedService='';
 // Schedule and backup start folded on phones; the choice survives a redraw, and a failed panel is never hidden.
 const openFolds=new Set(matchMedia('(min-width:900px)').matches?['schedule','backup']:[]);
@@ -61,7 +64,7 @@ root.addEventListener('submit',e=>{
 });
 root.addEventListener('click',e=>{
   const copy=e.target.closest('[data-copy]');
-  if(copy){navigator.clipboard.writeText(copy.previousElementSibling.querySelector('output').textContent).then(()=>{note.textContent='Kode disalin. Bagikan secara privat.';},()=>{note.textContent='Kode belum dapat disalin. Pilih kode lalu salin manual.';});return;}
+  if(copy){navigator.clipboard.writeText(copy.previousElementSibling.querySelector('output').textContent).then(()=>say('Kode disalin. Bagikan secara privat.'),()=>say('Kode belum dapat disalin. Pilih kode lalu salin manual.'));return;}
   if(e.target.closest('[data-admin="verify"]')){void client.verify().then(()=>root.focus({preventScroll:true}));return;}
   if(client.state.phase!=='active')return;
   const backup=e.target.closest('[data-backup]');if(backup){void backupPanel.click(backup);return;}
@@ -85,7 +88,7 @@ root.addEventListener('change',e=>{
 root.addEventListener('toggle',e=>{const id=e.target.dataset?.fold;if(id)openFolds[e.target.open?'add':'delete'](id);},true);
 setInterval(()=>devicePanel.expireCode(),1000);
 // A session check hides a code that is still shown (README, M2B.5B); everything else on the page stays.
-const check=()=>{if(client.state.phase==='active'&&root.querySelector('#pairing-code-once,[data-activation-code]'))devicePanel.hideCode();void client.verify();};
+const check=()=>{if(client.state.phase==='active'&&root.querySelector('#pairing-code-once,[data-activation-code]')){devicePanel.hideCode();say('Kode disembunyikan. Bila belum sempat dibagikan, cabut kode itu lalu terbitkan lagi.');}void client.verify();};
 for(const ev of ['focus','online','offline'])window.addEventListener(ev,check);
 setInterval(()=>{if(!document.hidden)check();},45000);
 // The admin session read runs alongside the portal session check instead of after it.

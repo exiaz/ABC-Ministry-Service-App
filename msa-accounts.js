@@ -18,7 +18,7 @@ function render(state){
   if(key)root.querySelector(key)?.focus();
 }
 const client=createAdminClient(state=>{
-  if(state.phase!=='active')accountPanel?.reset();
+  if(state.phase!=='active')accountPanel?.reset(['error','checking'].includes(state.phase));
   render(state);
   if(state.phase==='active'&&state.role==='superadmin'&&accountPanel.phase==='idle')void accountPanel.load();
 });

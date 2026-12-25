@@ -58,7 +58,7 @@ async function renderHome(current){
   let r,denied=false;
   try{const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(org.id)+'/home',{signal:AbortSignal.timeout(15000)});denied=[401,403].includes(response.status);if(response.ok)r=await response.json();}catch{/* Reported below. */}
   if(current!==generation)return;
-  if(denied){$('portal-tasks').hidden=true;return;}
+  if(denied){homeShown='';homeActions=[];applyActions();$('portal-today').hidden=$('portal-tasks').hidden=true;return;}
   if(!r||r.organizationId!==org.id){
     // Without this the missing section reads as "no tasks". A list that is already shown stays.
     if(!$('portal-tasks').querySelector('.ui-action-list,.portal-empty'))$('portal-tasks').innerHTML='<div class="ui-section-head"><h2 id="portal-tasks-title" class="ui-section-head__title">Perlu tindakan</h2></div><div class="ui-state ui-state--error" role="alert"><span class="ui-state__icon">'+uiIcon('circle-alert')+'</span><p class="ui-state__text">Daftar tugas belum dapat dimuat. Periksa koneksi Anda.</p><button type="button" class="ui-btn ui-btn--secondary" data-act="retry-tasks">Coba lagi</button></div>';
@@ -88,7 +88,7 @@ async function renderHome(current){
 // "back" is a return to the open page: with the same profile only changed data is drawn again, so the menu, the schedule and the keyboard focus stay.
 async function show(profile,back=false){
   const current=++generation;clearTimeout(expiry);setMsaOrganizations(profile);
-  const key=JSON.stringify([{...profile,expiresAt:0},msaActiveOrganization()?.id]),same=back&&key===shown;shown=key;if(!same){homeShown='';for(const id of ['portal-today','portal-tasks']){$(id).hidden=true;$(id).replaceChildren();}}
+  const key=JSON.stringify([{...profile,expiresAt:0},msaActiveOrganization()?.id]),same=back&&key===shown;shown=key;if(!same){homeShown='';homeActions=[];for(const id of ['portal-today','portal-tasks']){$(id).hidden=true;$(id).replaceChildren();}}
   $('portal-login').hidden=true;$('portal-welcome').hidden=true;$('portal-heading').hidden=false;$('portal-back').hidden=true;$('portal-workspace').hidden=false;$('portal-local').hidden=true;delete document.body.dataset.authScreen;
   $('portal-title').textContent='Hai, '+profile.username;const noRole=Array.isArray(profile.organizations)&&!profile.role;$('portal-eyebrow').textContent=noRole?'':msaRoleLabel(profile.role);$('portal-eyebrow').hidden=noRole;
   $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;
@@ -97,7 +97,8 @@ async function show(profile,back=false){
   note(hasModules?'':'Belum ada modul pengelolaan yang diizinkan. Hubungi Admin.');
   $('portal-personal').hidden=hasModules;
   expiry=setTimeout(()=>{clear();note('Sesi berakhir. Masuk kembali.');},Math.max(0,profile.expiresAt-Date.now()));
-  if(!modules.some(m=>m.href==='/msa-events.html')){setCreate(false);return;}
+  // The permission for services ended: what an earlier answer showed must not stay on the page.
+  if(!modules.some(m=>m.href==='/msa-events.html')){dashboardShown='';$('portal-services').hidden=$('portal-new').hidden=true;$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();setCreate(false);return;}
   const keep=same&&$('portal-stats').children.length>0;
   $('portal-services').hidden=false;$('portal-stats').setAttribute('aria-busy','true');
   if(!keep){dashboardShown='';$('portal-service-state').textContent='Memuat jadwal pelayanan…';$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();$('portal-new').hidden=true;}
@@ -117,7 +118,7 @@ async function show(profile,back=false){
       if(rows.length>2){const a=document.createElement('a');a.className='ui-btn ui-btn--text';a.href='/msa-events.html';a.textContent='Lihat semua '+rows.length+' pelayanan';section.append(a);}
       return section;
     }));
-  }catch(e){if(current===generation){setCreate(false);}if(current===generation){dashboardShown='';$('portal-stats').replaceChildren();$('portal-service-state').textContent='Jadwal belum dapat dimuat. '+(e.name==='TimeoutError'||e instanceof TypeError?'Server tidak menjawab.':e.message);$('portal-schedule').innerHTML='<button id="portal-schedule-retry" class="ui-btn ui-btn--secondary" type="button">Coba lagi</button>';$('portal-schedule-retry').onclick=()=>void action(async()=>{await show(await request('session'));$('portal-services-title').focus();});}}
+  }catch(e){if(current===generation){setCreate(false);}if(current===generation){dashboardShown='';$('portal-stats').replaceChildren();$('portal-service-state').textContent='Jadwal belum dapat dimuat. '+(e.name==='TimeoutError'||e instanceof TypeError?'Server tidak menjawab.':e.message);$('portal-schedule').innerHTML='<button id="portal-schedule-retry" class="ui-btn ui-btn--secondary" type="button">Coba lagi</button>';$('portal-schedule-retry').onclick=()=>void action(async()=>{await show(await request('session'),true);$('portal-services-title').focus();});}}
   finally{if(current===generation)$('portal-stats').removeAttribute('aria-busy');}
 }
 async function request(path,body){

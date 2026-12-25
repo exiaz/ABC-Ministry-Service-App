@@ -94,7 +94,11 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     assert.deepEqual(await s.page.evaluate(()=>window.gpsOptions),[{enableHighAccuracy:true,timeout:15000,maximumAge:0}]);
     // Inside the radius with a near-zero accuracy: recorded, but staff never see the mock-location suspicion.
     await s.page.context().setGeolocation({latitude:-6.2005,longitude:106.8166,accuracy:0.5});
-    await submit(s.page);
+    // The first answer is lost. The location is read again for the second press, which must report the stored check-in, not an error.
+    const lost=async r=>{if(r.request().method()!=='POST')return r.fallback();await r.fetch();await r.abort();};
+    await s.page.route('**/api/**',lost);await s.page.locator('dialog [type=submit]').click();await s.page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor({timeout:30000});await s.page.unroute('**/api/**',lost);
+    await s.page.context().setGeolocation({latitude:-6.2004,longitude:106.8166,accuracy:0.6});
+    await submit(s.page);assert.match(await s.page.locator('.ptn-toast').innerText(),/Check-in tadi sudah tercatat/);
     await waitText(s.page,/Perlu ditinjau/);
     assert.equal(/palsu/.test(await s.page.locator('#of-panel').innerText()),false,'staff never see the suspicion');
     await noOverflow(s.page,'staff');

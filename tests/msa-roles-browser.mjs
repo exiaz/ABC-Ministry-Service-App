@@ -182,6 +182,40 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     assert.equal(await page.locator('[data-perm=edit]').getAttribute('aria-checked'),'false');
     assert.equal(await page.evaluate(()=>document.activeElement.id),'rol-h1');
     assert.equal(await page.evaluate(()=>window.testMarker),1);
+    // After a lost answer the same conflict may be the user's own save: do not blame someone else or say that nothing was saved.
+    await category.locator('summary').click();
+    await page.locator('[data-perm=edit]').click();
+    await page.locator('[data-act=save]').click();
+    await page.locator('#rol-reason').fill('Alasan uji');
+    const lost=r=>r.request().method()==='POST'?r.abort():r.fallback();
+    await page.route('**/api/portal/roles/custom',lost);
+    await page.locator('#rol-password').fill('fiktif');
+    await page.locator('.rol-dialog [type=submit]').click();
+    await page.locator('.rol-err',{hasText:'belum pasti tersimpan'}).waitFor();
+    await page.unroute('**/api/portal/roles/custom',lost);
+    await page.locator('#rol-password').fill('fiktif');
+    await page.locator('.rol-dialog [type=submit]').click();
+    await reload.waitFor();
+    assert.match(await page.locator('.rol-dialog').innerText(),/mungkin sudah tersimpan/);
+    assert.doesNotMatch(await page.locator('.rol-dialog').innerText(),/Tidak ada yang disimpan|sudah diubah orang lain/);
+    // A save left behind by going to the list fails there without an error on that screen.
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await reload.click();
+    await page.locator('.rol-toast',{hasText:'Versi terbaru dimuat'}).waitFor();
+    await category.locator('summary').click();
+    await page.locator('[data-perm=edit]').click();
+    await page.locator('[data-act=save]').click();
+    await page.locator('#rol-reason').fill('Alasan uji');
+    await page.locator('#rol-password').fill('fiktif');
+    let drop;const dropped=new Promise(resolve=>{drop=resolve;});
+    await page.route('**/api/portal/roles/custom',async r=>{if(r.request().method()!=='POST')return r.fallback();await dropped;await r.abort();});
+    await page.locator('.rol-dialog [type=submit]').click();
+    await page.locator('.rol-dialog [data-close]').click();
+    await page.evaluate(()=>{location.hash='';});
+    await page.getByRole('button',{name:'Tinggalkan'}).click();
+    await page.locator('.rol-row').first().waitFor();
+    const failed=page.waitForEvent('requestfailed');drop();await failed;await page.waitForTimeout(200);
+    assert.deepEqual(errors,[]);
   }finally{
     await browser?.close();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
     for(const key of Object.keys(process.env))if(!(key in prior))delete process.env[key];

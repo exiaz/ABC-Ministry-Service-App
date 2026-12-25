@@ -47,15 +47,30 @@ test('A2.3 Chrome personal Mentor login, required activation/proof association, 
     const back=async()=>{await Promise.all([page.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes('/api/attendance?')),page.evaluate(()=>window.dispatchEvent(new Event('focus')))]);await page.waitForTimeout(300);};
     const pick=page.locator('[data-action=roster-pick][data-id=fictional-2]');
     await pick.click();await back();assert.equal(await pick.getAttribute('aria-pressed'),'true');await pick.click();
+    // Typing goes on in the search field while the page checks the permission.
+    const search=page.locator('#secure-student-search');await search.click();await page.keyboard.type('f');await back();await page.keyboard.type('i');assert.equal(await search.inputValue(),'fi');assert.equal(await search.evaluate(n=>n===document.activeElement),true);await search.fill('');
+    // A confirmation tapped while the list could not be loaded is still reported after the retry.
+    await review.click();const failing=route=>route.abort();await page.route('**/api/attendance?*',failing);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForSelector('#secure-mentor[data-state=roster-error]');await confirm.click();await page.locator('#attendance-outdated').waitFor();
+    await page.unroute('**/api/attendance?*',failing);await page.locator('[data-action=secure-retry]').click();await page.waitForSelector('#attendance-status[data-state=ready]');assert.match(await page.locator('#attendance-outdated').innerText(),/belum dikirim/);
+    // The permission for the group ends while its review is open: the names close, and nothing asks to confirm the other group.
+    await page.locator('[data-action=select-group][data-id=g2]').click();await page.waitForSelector('[data-action=roster-pick][data-id=fictional-backup-student]');assert.equal(await page.locator('#attendance-outdated').count(),0);await review.click();assert.equal(await modal.isVisible(),true);
+    const ended=async route=>{const response=await route.fetch(),body=await response.json();await route.fulfill({response,json:{...body,contexts:body.contexts.filter(c=>c.accessKind!=='backup')}});};
+    await page.route('**/api/roster-context',ended);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>/tidak lagi tersedia/.test(document.querySelector('#attendance-outdated')?.textContent??''));assert.equal(await modal.isVisible(),false);assert.doesNotMatch(await page.locator('#attendance-outdated').innerText(),/belum dikirim/);
+    await page.unroute('**/api/roster-context',ended);await page.locator('[data-action=secure-context-refresh]').click();await page.waitForSelector('[data-action=select-group][data-id=g2]');assert.equal(await page.locator('#attendance-outdated').count(),0,'the group is available again');await page.locator('[data-action=select-group][data-id='+primary.groupId+']').click();await page.waitForSelector('[data-action=roster-pick][data-id=fictional-2]');await page.waitForSelector('#attendance-status[data-state=ready]');
+    // "Keluar" pressed during the check waits, and asks when a mark made meanwhile is not certainly stored. The answer to that mark is lost here; "Coba lagi" sends the same one.
+    let go;const checking=new Promise(resolve=>{go=resolve;});await page.route('**/api/a2-3/context',async route=>{await checking;await route.continue();},{times:1});await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.evaluate(()=>document.querySelector('#account-logout').click());
+    const put=async route=>{if(route.request().method()!=='PUT')return route.fallback();await route.abort();};await page.route('**/api/attendance?*',put);await pick.click();await page.locator('[data-action=roster-mark][data-id=absent]').click();await page.waitForSelector('#attendance-status[data-state=error]');go();
+    await modal.getByText('Ada absensi yang belum pasti tersimpan').waitFor();await modal.getByRole('button',{name:'Batal'}).click();await page.unroute('**/api/attendance?*',put);await page.waitForTimeout(600);assert.equal(await page.locator('#account-login').isVisible(),false);
+    await page.locator('[data-action=attendance-retry]').click();await page.waitForSelector('#attendance-status[data-state=saved]');assert.equal((await batchRef.get()).data().revision,draft.revision+2);
     await review.click();await page.route('**/api/attendance?*',route=>route.abort(),{times:1});await back();await page.waitForSelector('#attendance-status[data-state=ready]');
-    await confirm.click();await page.locator('#attendance-outdated').waitFor();assert.equal((await batchRef.get()).data().revision,draft.revision+1);
+    await confirm.click();await page.locator('#attendance-outdated').waitFor();assert.equal((await batchRef.get()).data().revision,draft.revision+2);
     await review.click();await back();
     await confirm.click();
     await page.locator('.success-panel').waitFor();
     assert.equal(await page.locator('#attendance-outdated').count(),0);
     const completed=(await batchRef.get()).data();
     assert.equal(completed.state,'completed');
-    assert.equal(completed.revision,draft.revision+2);
+    assert.equal(completed.revision,draft.revision+3);
     await page.locator('[data-action=secure-correct]').click();
     await modal.locator('#correction-student').selectOption('fictional-1');
     await modal.locator('#correction-status').selectOption('absent');
@@ -74,7 +89,10 @@ test('A2.3 Chrome personal Mentor login, required activation/proof association, 
     const previous=history.find(entry=>entry.revision===completed.revision);
     assert.equal(previous.snapshot.records.find(record=>record.studentId==='fictional-1').status,'present');
     assert.ok(history.some(entry=>entry.action==='correct'&&entry.reason===reason));
-    await page.locator('#account-navigation a[href="#account-profile"]').click();await page.locator('#account-logout').waitFor();assert.equal(await page.evaluate(()=>document.activeElement.id),'account-profile','a screen change takes focus along');await page.locator('#account-logout').focus();assert.equal(await page.locator('#account-logout').evaluate(n=>n===document.activeElement),true);await page.keyboard.press('Enter');await page.waitForSelector('#account-login:not([hidden])');assert.equal(await page.locator('#account-attendance').isVisible(),false);
+    await page.locator('#account-navigation a[href="#account-profile"]').click();await page.locator('#account-logout').waitFor();assert.equal(await page.evaluate(()=>document.activeElement.id),'account-profile','a screen change takes focus along');await page.locator('#account-logout').focus();assert.equal(await page.locator('#account-logout').evaluate(n=>n===document.activeElement),true);
+    // Pressed while the page still checks the permission: the logout waits for the check.
+    let release;const held=new Promise(resolve=>{release=resolve;});await page.route('**/api/a2-3/context',async route=>{await held;await route.continue();},{times:1});await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.keyboard.press('Enter');await page.waitForTimeout(250);release();
+    await page.waitForSelector('#account-login:not([hidden])');assert.equal(await page.locator('#account-attendance').isVisible(),false);
     await login(user);await page.locator('#account-nav-attendance').click();await page.waitForSelector('#secure-roster-rows .student-row');assert.equal(await page.locator('#account-code').count(),0);assert.equal((await f.root.collection('msaDeviceAssociationEvents').get()).size,1);
     assert.equal(await page.evaluate(()=>JSON.stringify({local:localStorage,session:sessionStorage})),JSON.stringify({local:{},session:{}}));assert.equal((await page.locator('body').innerText()).includes('@msa.example.invalid'),false);
     await page.route('**/api/a2-3/context',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:'Sesi tidak berlaku.'})}),{times:1});await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForSelector('#account-login:not([hidden])');assert.equal(await page.locator('#account-attendance').isVisible(),false);await login(user);await page.waitForSelector('#secure-roster-rows .student-row');

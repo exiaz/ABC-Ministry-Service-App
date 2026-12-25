@@ -85,10 +85,10 @@ async function move(id,dir){
   const list=sorted(),i=list.findIndex(k=>k.id===id),a=list[i],o=list[i+dir];if(!a||!o)return;
   // Tukar nilai urutan dua jenis bersebelahan; bila sama, geser jenis ini satu langkah.
   const v={reason:'Mengubah urutan jenis mitra'};
-  for(const [k,order] of [[a,a.order===o.order?o.order+dir:o.order],[o,a.order]]){
+  try{for(const [k,order] of [[a,a.order===o.order?o.order+dir:o.order],[o,a.order]]){
     const {response,data}=await send(k,{label:k.label,order,status:k.status},v);
     if(!response.ok){toast(failText(response,data));break;}
-  }
+  }}catch{toast('Server tidak menjawab, jadi urutan belum pasti tersimpan.');}
   await load();
   // Keep the moved row in hand; at either end only the opposite arrow is enabled.
   const arrows=[...root.querySelectorAll('.ptn-kind')].find(n=>n.dataset.kind===id);

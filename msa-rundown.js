@@ -1,4 +1,4 @@
-import {lockControls,msaActiveOrganization,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {lockControls,msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 import {mergeSheet,parseCells,parseRundownSheet} from './rundown-sheet.js';
 
 // Master susunan acara (2F-3). Semua waktu, total dan cek berasal dari respons server; klien tidak pernah menghitungnya.
@@ -49,6 +49,10 @@ const post=(path,body)=>api(path,{method:'POST',headers:{'Content-Type':'applica
 // requestId tetap selama isi pengajuan sama, sehingga kirim ulang setelah koneksi putus memakai pengajuan yang sama.
 const rids=new Map();
 function rid(op,body){const j=JSON.stringify(body),old=rids.get(op);if(old?.j===j)return old.id;const id=crypto.randomUUID();rids.set(op,{j,id});return id;}
+// A save whose answer was lost: its request ID, what was sent, and which row each item was.
+let unsure=null;
+// No clear answer from the server: the save may or may not be stored.
+const isLost=(r,d)=>r.status>=500||r.ok&&!d?.rundown;
 const isConflict=(r,d)=>r.status===409&&(d?.currentRevision!==undefined||/Data sudah berubah/.test(d?.error??''));
 
 const icon=uiIcon;
@@ -113,7 +117,7 @@ function head(){
 function banners(){
   let h='';
   if(readOnly())h+=notice('Pelayanan ini dibatalkan. Susunan acara hanya dapat dibaca.','ban','warn');
-  if(flags.offline)h+=notice('Koneksi terputus atau server tidak menjawab. Perubahan Anda masih ada di layar dan belum tersimpan.','circle-x','error','<br><button type="button" class="ui-btn ui-btn--secondary" data-act="save">Coba simpan lagi</button>');
+  if(flags.offline)h+=notice('Koneksi terputus atau server tidak menjawab. Perubahan Anda masih ada di layar, tetapi belum pasti tersimpan.','circle-x','error','<br><button type="button" class="ui-btn ui-btn--secondary" data-act="save">Coba simpan lagi</button>');
   if(flags.denied)h+=notice('Akun Anda tidak punya izin untuk tindakan ini. Perubahan Anda masih ada di layar dan belum tersimpan.','eye-off','error');
   if(flags.conflict)h+=notice('Susunan acara sudah diubah orang lain. Perubahan Anda masih ada di layar, tetapi tidak dapat disimpan di atas versi baru. Muat ulang untuk melihat versi terbaru; perubahan Anda di layar akan dibuang.','circle-alert','error','<br><button type="button" class="ui-btn ui-btn--primary" data-act="reload">Muat ulang versi terbaru</button>');
   if(flags.message&&!flags.conflict&&!flags.offline&&!flags.denied)h+=notice(flags.message,'circle-alert','error');
@@ -354,11 +358,23 @@ async function save(){
   if(!dirty||flags.busy||flags.conflict||readOnly())return;
   const empty=doc.items.some(i=>!i.agenda?.trim())||['groups','supplies','evaluation'].some(n=>doc[n].some(r=>!String(r[LISTS[n].fields[0][0]]??'').trim()));
   if(empty){flags.message='Isi nama pada semua butir, kelompok, barang dan aspek evaluasi, atau hapus baris yang kosong.';return render();}
-  const body=buildBody();flags={...flags,busy:true,offline:false,denied:false,message:''};refreshBar();lock();
+  let body=buildBody();flags={...flags,busy:true,offline:false,denied:false,message:''};refreshBar();lock();
   try{
-    const {response,data}=await post(base(),{requestId:rid('save',body),...body});
-    flags.busy=false;
-    if(response.ok&&data?.rundown){rids.delete('save');fromServer(data);flags.conflict=false;flags.saved=true;render();toast('Tersimpan. Waktu dan total diperbarui dari server.');return;}
+    // After more typing, first ask for the result of the lost save. If it was stored, the draft has a new revision, and saving on the old one would look like a change by someone else.
+    if(unsure&&JSON.stringify(unsure.body)!==JSON.stringify(body)){
+      const {response,data}=await post(base(),{requestId:unsure.id,...unsure.body});
+      if(isLost(response,data))throw Error();
+      if(response.ok){
+        const ids=new Map(unsure.keys.map((key,n)=>[key,data.rundown.itemOrder[n]])),now=key=>ids.get(key)??key;
+        for(const item of doc.items)item.key=now(item.key);
+        doc.prep=now(doc.prep);srv=data;body=buildBody();
+      }
+    }
+    unsure={id:rid('save',body),body,keys:doc.items.map(item=>item.key)};
+    const {response,data}=await post(base(),{requestId:unsure.id,...body});
+    if(isLost(response,data))throw Error();
+    flags.busy=false;unsure=null;
+    if(response.ok){rids.delete('save');fromServer(data);flags.conflict=false;flags.saved=true;render();toast('Tersimpan. Waktu dan total diperbarui dari server.');return;}
     if(isConflict(response,data))flags.conflict=true;
     else if(response.status===403)flags.denied=true;
     else flags.message=data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
@@ -368,7 +384,7 @@ async function save(){
 async function reload(){
   // In-app confirmation instead of window.confirm, so it matches the other sheets and works in installed PWAs.
   if(dirty)return void sheet('Buang perubahan dan muat ulang?','<p class="ptn-text">Perubahan Anda yang belum tersimpan akan dibuang, lalu versi terbaru dari server dimuat.</p>',{label:'Buang dan muat ulang',onSubmit:async(_f,d)=>{d.close();dirty=false;await reload();}});
-  dirty=false;flags={...flags,conflict:false,offline:false,denied:false,message:''};rids.clear();await load();
+  dirty=false;flags={...flags,conflict:false,offline:false,denied:false,message:''};rids.clear();unsure=null;await load();
 }
 
 // ---------- D: tinjau dan terbitkan ----------
@@ -392,9 +408,11 @@ async function review(){
       :notice('Penerbitan hanya untuk pengguna berwenang.','eye-off','warn'));
   const d=sheet('Tinjau dan terbitkan',html,may?{label:'Terbitkan versi '+next,onSubmit:async f=>{
     const body={expectedRevision:srv.revision,reason:String(new FormData(f).get('reason')).trim(),confirmed:true};
-    const {response,data}=await post(base()+'/publish',{requestId:rid('publish',body),...body});
+    const again=rids.has('publish'),{response,data}=await post(base()+'/publish',{requestId:rid('publish',body),...body});
     if(response.ok&&data?.published){rids.delete('publish');flags.saved=false;d.close();toast('Versi '+data.version+' diterbitkan.');await load();return;}
     if(response.status===403){canPublish=false;d.close();return void review();}
+    // An earlier press without an answer may have published it; there are no unsaved changes here to lose.
+    if(again&&isConflict(response,data)){rids.delete('publish');d.close();await load();toast('Susunan acara sudah berubah; versi tadi mungkin sudah terbit. Data terbaru dimuat.');return;}
     if(isConflict(response,data)){flags.conflict=true;d.close();return render();}
     if(response.status===409&&/dibatalkan/.test(data?.error??'')){if(event)event.status='cancelled';d.close();return render();}
     return data?.error??'Penerbitan gagal. Coba lagi.';
@@ -444,8 +462,10 @@ function templateSheet(){
     +field('Nama template','rdn-tpl-name','<input id="rdn-tpl-name" name="name" class="ui-input" required maxlength="80" autocomplete="off">','Hanya untuk pengguna berwenang di tingkat organisasi.'),
     {label:'Simpan template',onSubmit:async f=>{
       const body={name:String(new FormData(f).get('name')).trim(),fromEventId:eventId};
-      const {response,data}=await post(tplBase(),{requestId:rid('template',body),...body});
+      const {response,data}=await post(tplBase(),{requestId:rid('template',srv.revision),...body});
       if(response.ok&&data?.saved){rids.delete('template');d.close();toast('Template “'+data.template.name+'” disimpan.');return;}
+      // The name changed after a lost answer, and the first template is stored.
+      if(response.status===409){rids.delete('template');return msaConflictText(data?.error);}
       return response.status===403?'Penyimpanan template hanya untuk pengguna berwenang.':data?.error??'Template belum tersimpan.';
     }});
 }

@@ -203,6 +203,32 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     await reopen();assert.equal(await page.evaluate(()=>window.keptList.isConnected),true);assert.equal(await confirmation.isChecked(),true);
     await page.route('**/rundown/field',route=>route.fulfill({json:{...published,version:published.version+1}}));
     await reopen();assert.match(await field.locator('#fld-updated').innerText(),new RegExp('versi '+(published.version+1)));assert.equal(await confirmation.isChecked(),false);
+    // The service itself can change without a new version: its date, start and PIC are part of what is shared.
+    await page.unroute('**/rundown/field');await confirmation.check();
+    await page.route('**/rundown/field',route=>route.fulfill({json:{...published,version:published.version+1,header:{...published.header,picLabel:'PIC Fiktif Pengganti'}}}));
+    await reopen();assert.match(await field.locator('#fld-updated').innerText(),/Data pelayanan diperbarui/);assert.match(await field.locator('.fld-meta').innerText(),/PIC Fiktif Pengganti/);assert.equal(await confirmation.isChecked(),false);
+    const told=await page.locator('.ptn-toast').boundingBox();assert.ok(told.y>=0&&told.y+told.height<=viewports.at(-1).height,'the notice is on the screen, not only at the top of the page');
+    await page.unroute('**/rundown/field');
+
+    // The first save is stored but its answer is lost. What is typed afterwards is saved as well, without a conflict with the first save.
+    await page.setViewportSize(viewports[0]);await page.goto(f.portalBase+'/msa-rundown.html?'+query);
+    const add=async agenda=>{await master.locator('[data-act=add]').first().click();await page.locator('#rdn-i-agenda').fill(agenda);await page.getByRole('button',{name:'Terapkan',exact:true}).click();await master.locator('.rdn-item__name').filter({hasText:agenda}).waitFor();};
+    const lost=async route=>{if(route.request().method()!=='POST')return route.continue();await route.fetch();await route.abort();};
+    await add('Doa Fiktif Satu');await page.route(isSave,lost);await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('belum pasti tersimpan').waitFor();await page.unroute(isSave);
+    const stored=(await json(rundownPath)).rundown;assert.ok(byName(stored,'Doa Fiktif Satu'));
+    await add('Doa Fiktif Dua');
+    // A busy server at that moment decides nothing: the edit stays, and nobody else is blamed.
+    await page.route(isSave,route=>route.fulfill({status:503,json:{error:'Uji'}}),{times:1});await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('belum pasti tersimpan').waitFor();assert.equal(await page.getByText('sudah diubah orang lain').count(),0);
+    await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('Tersimpan. Waktu dan total diperbarui dari server.').waitFor();
+    const both=(await json(rundownPath)).rundown;assert.ok(byName(both,'Doa Fiktif Dua'));assert.equal(byName(both,'Doa Fiktif Satu'),byName(stored,'Doa Fiktif Satu'),'the item of the lost save keeps its ID');assert.equal(both.itemOrder.length,stored.itemOrder.length+1);
+    // The same for an answer that arrives without its content.
+    await add('Doa Fiktif Tiga');await page.route(isSave,async route=>{await route.fetch();await route.fulfill({status:200,body:''});},{times:1});await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('belum pasti tersimpan').waitFor();
+    await add('Doa Fiktif Empat');await page.locator('.ptn-toast').waitFor({state:'detached'});await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('Tersimpan. Waktu dan total diperbarui dari server.').waitFor();assert.equal((await json(rundownPath)).rundown.itemOrder.length,both.itemOrder.length+2);
+    // A template whose first answer was lost is not stored again under a corrected name.
+    await page.locator('[data-act=template]').click();await page.locator('#rdn-tpl-name').fill('Template Fiktf');const saveTemplate=page.getByRole('button',{name:'Simpan template',exact:true});
+    await page.route('**/rundown-templates',async route=>{await route.fetch();await route.abort();},{times:1});await saveTemplate.click();await page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor();
+    await page.locator('#rdn-tpl-name').fill('Template Fiktif');await saveTemplate.click();await page.locator('dialog .ptn-err',{hasText:'Kiriman pertama tadi sudah tersimpan'}).waitFor();
+    assert.deepEqual((await f.root.collection('msaRundownTemplates').get()).docs.map(d=>d.data().name).filter(n=>n.startsWith('Template Fikt')),['Template Fiktf']);
     assert.deepEqual(errors,[]);
   }finally{
     await browser.close();

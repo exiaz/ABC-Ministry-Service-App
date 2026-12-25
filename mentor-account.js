@@ -127,7 +127,10 @@ function renderHome(state,offline){
 }
 let lastAttendanceState='',lastDone='';
 function render(){
+  // The redraw after a permission check must not end typing in the search field.
+  const search=document.activeElement?.id==='secure-student-search'?document.activeElement:null,caret=search&&[search.selectionStart,search.selectionEnd];
   paint();applyScreen();
+  if(search){const field=$('secure-student-search');field?.focus({preventScroll:true});field?.setSelectionRange(...caret);}
   // A failed save, a finished attendance and a reopened draft are reported at the top; in a long class the Mentor is further down and would miss it.
   const status=document.getElementById('attendance-status'),state=status?.dataset.state??'',done=status?.dataset.done??'';
   const failed=state!==lastAttendanceState&&['error','conflict'].includes(state),switched=lastAttendanceState==='saving'&&state==='saved'&&done!==lastDone;
@@ -171,11 +174,18 @@ $('account-login-form').onsubmit=e=>{e.preventDefault();void action(async()=>{
   try{const p=persistentMode?await sessionRequest('login',{username,password,persistent:$('account-remember').checked}):await request('login',{username,password});if(current!==generation)return;if(persistentMode)await acceptSession(p,current);else{if(!validProfile(p)||!/^[-\w]{43}$/.test(p.token??''))throw Error('Respons akun belum dapat diperiksa.');profile=p;token=p.token;message='';render();await client.restore();}}
   finally{submit.disabled=false;submit.textContent='Masuk';$('account-login-form').removeAttribute('aria-busy');}
 });};
-const logout=()=>action(async()=>{if(persistentMode){secure.reset(true);await logoutSession();}else{await request('logout',{});secure.reset(true);reset('Anda telah keluar. Izin perangkat tetap memerlukan login akun yang sah.','info');}});
-$('account-logout').onclick=()=>{
-  if(!secure.unsent())return void logout();
-  openModal('Keluar sekarang?','<p class="modal-copy">Ada absensi yang belum pasti tersimpan. Bila Anda keluar, absensi itu tidak dikirim ulang.</p>','<button class="btn" type="button" data-action="close-modal">Batal</button><button class="btn primary" type="submit">Keluar</button>',()=>{closeModal();void logout();});
+// A press during the permission check waits for it, also when that check fails. "sure" answers the question about unsent attendance, so what is marked while waiting is asked about as well.
+let logoutTimer=0;
+const logout=(sure=false)=>{
+  const waiting=logoutTimer;clearTimeout(waiting);logoutTimer=0;
+  if(!sure&&token&&secure.unsent()){logoutPending=false;return void askLogout();}
+  if(busy){if(!waiting)feedback('Keluar sesudah pemeriksaan selesai…','info');logoutPending=persistentMode;logoutTimer=setTimeout(()=>{if(token||logoutPending)logout(sure);},100);return;}
+  void action(async()=>{if(persistentMode){secure.reset(true);await logoutSession();}else{await request('logout',{});secure.reset(true);reset('Anda telah keluar. Izin perangkat tetap memerlukan login akun yang sah.','info');}});
 };
+$('account-logout').onclick=()=>logout();
+function askLogout(){
+  openModal('Keluar sekarang?','<p class="modal-copy">Ada absensi yang belum pasti tersimpan. Bila Anda keluar, absensi itu tidak dikirim ulang.</p>','<button class="btn" type="button" data-action="close-modal">Batal</button><button class="btn primary" type="submit">Keluar</button>',()=>{closeModal();logout(true);});
+}
 $('account-session-retry').onclick=()=>void action(logoutPending?logoutSession:restoreSession);
 $('account-manage-devices').onclick=()=>{devicesOpen=!devicesOpen;render();if(devicesOpen)void devicesUI.load().then(()=>$('account-device-management').scrollIntoView({block:'start'}));};
 // The Mentor confirms a device in order to record attendance, so continue there.

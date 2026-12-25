@@ -169,7 +169,8 @@ body.msa-migration #migration-verdict{font:var(--type-greeting);margin:0 0 var(-
 :is(body.msa-devices,body.msa-accounts) #msa-devices>header p{color:var(--ink-muted)}
 :is(body.msa-devices,body.msa-accounts) .ui-state{margin:var(--space-4) 0}
 body.msa-devices #devices-status:empty{display:none}
-body.msa-devices #devices-status{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption);font-weight:700}
+body.msa-devices #devices-status{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-clearance) + var(--safe-bottom) + var(--space-3));z-index:40;margin:0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--ink);color:var(--surface-100);font:var(--type-caption);font-weight:700;box-shadow:var(--shadow-float)}
+@media (min-width:1101px){body.msa-devices #devices-status{left:auto;right:var(--space-5);bottom:var(--space-5);max-width:420px}}
 :is(body.msa-devices,body.msa-accounts) section.panel{margin:var(--space-6) 0;padding:0;background:none}
 :is(body.msa-devices,body.msa-accounts) .info-box{margin:var(--space-3) 0;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--blue-pale);font:var(--type-caption)}
 :is(body.msa-devices,body.msa-accounts) .warning-box{background:var(--surface-100);box-shadow:inset 0 0 0 2px var(--primary)}

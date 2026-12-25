@@ -9,10 +9,15 @@ export function createAccountPanel(client,notify){
   let rows=[],contexts=[],editing=null,adding=false,phase='idle',message='',generation=0;
   // What was chosen for a new account whose creation failed (without the password), so the reopened form is not empty.
   let draft=null;
-  const reset=()=>{generation++;draft=null;rows=[];contexts=[];editing=null;adding=false;phase='idle';message='';};
+  // "keep" is a check that got no answer: the same Superadmin finds the draft again afterwards.
+  const reset=(keep=false)=>{generation++;if(!keep)draft=null;rows=[];contexts=[];editing=null;adding=!!draft;phase='idle';message='';};
   const load=async(success='')=>{
+    if(draft&&draft.uid!==client.state.uid){draft=null;adding=false;}
     const g=++generation;phase='loading';message='Memuat akun dan cakupan…';notify();
-    try{const a=await client.readAccounts(),c=await client.readPairingContext().catch(error=>{if(error.status===403)return {contexts:[]};throw error;});if(g!==generation)return;if(!Array.isArray(a.accounts)||!Array.isArray(c.contexts))throw Error();rows=a.accounts;contexts=c.contexts;phase='ready';message=success||(contexts.length?'':'Izin pairing pemilik tidak tersedia. Anda tetap dapat menonaktifkan atau mencabut akun Admin.');}
+    try{const a=await client.readAccounts(),c=await client.readPairingContext().catch(error=>{if(error.status===403)return {contexts:[]};throw error;});if(g!==generation)return;if(!Array.isArray(a.accounts)||!Array.isArray(c.contexts))throw Error();rows=a.accounts;contexts=c.contexts;phase='ready';
+      // The creation did succeed, only its answer was lost.
+      if(draft&&rows.some(r=>r.email===draft.email&&r.state!=='setup-failed')){draft=null;adding=false;}
+      message=success||(contexts.length?'':'Izin pairing pemilik tidak tersedia. Anda tetap dapat menonaktifkan atau mencabut akun Admin.');}
     catch(error){if(g!==generation)return;rows=[];contexts=[];phase='error';message=errorMessage(error);}notify();
   };
   return {
@@ -61,7 +66,7 @@ export function createAccountPanel(client,notify){
       if(selected&&!window.confirm('Simpan perubahan izin/status untuk '+selected.email+'? Sesi Admin lama akan berakhir. Pencabutan perangkat Mentor dikelola terpisah.'))return;
       const body=selected?{actions,grants,state:data.get('state'),expectedRevision:selected.revision}:{actions,grants,email:data.get('email'),password:data.get('password')};
       if(form.elements.password)form.elements.password.value='';
-      if(!selected){draft={email:body.email,actions,grants};adding=true;}
+      if(!selected){draft={uid:client.state.uid,email:body.email,actions,grants};adding=true;}
       const g=++generation;phase='saving';message='Menyimpan akun…';notify();
       try{if(selected)await client.updateAccount(selected.uid,body);else await client.createAccount(body);if(g!==generation)return;editing=null;adding=false;draft=null;await load('Akun Admin tersimpan. Login memakai email dan kata sandi Admin sendiri.');}
       catch(error){if(g===generation){phase='error';message=errorMessage(error)+(selected?'':' Tekan Muat ulang akun; isian Anda tetap ada, kecuali kata sandi.');notify();}}

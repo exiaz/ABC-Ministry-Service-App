@@ -75,6 +75,8 @@ function openSheet({title,text='',fields='',label,send}){
       button.textContent='Menyimpan…';
       const {response,data}=await post(body.path,body.value);
       if(response.ok){body.afterOk?.(data);saving=unsure=false;d.close();toast(body.done?.(data)??'Berhasil disimpan.');await refresh();}
+      // The location is read again for every press, so a used request ID only means that the first press was recorded.
+      else if(body.repeat&&response.status===409&&/ID pengajuan telah digunakan/.test(data?.error??'')){saving=unsure=false;d.close();toast(body.repeat);await refresh();}
       // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
       else{
         err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)refresh().catch(()=>{});
@@ -128,9 +130,9 @@ function stepSheet(record){
         }
         point=result.point;
       }
-      const reason=out?'Check-out kantor':'Check-in kantor';
-      return out?{path:base('attendance')+'/'+encodeURIComponent(record.id),value:{...meta,reason,expectedRevision:record.revision,action:'check-out',...(point??{})},done:resultText}
-        :{path:base('attendance'),value:{...meta,reason,expectedRevision:0,privacyNotice:policy.noticeVersion,...(point??{})},afterOk:saveNotice,done:resultText};
+      const reason=out?'Check-out kantor':'Check-in kantor',repeat=(out?'Check-out':'Check-in')+' tadi sudah tercatat. Statusnya ada di halaman ini.';
+      return out?{repeat,path:base('attendance')+'/'+encodeURIComponent(record.id),value:{...meta,reason,expectedRevision:record.revision,action:'check-out',...(point??{})},done:resultText}
+        :{repeat,path:base('attendance'),value:{...meta,reason,expectedRevision:0,privacyNotice:policy.noticeVersion,...(point??{})},afterOk:saveNotice,done:resultText};
     }});
   dialog.querySelector('[data-open-sites]')?.addEventListener('click',()=>{
     dialog.close();tab='kantor';history.replaceState(null,'','#kantor');render();document.getElementById('of-tab-kantor')?.focus();

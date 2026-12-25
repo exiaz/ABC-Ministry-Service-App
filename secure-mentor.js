@@ -23,24 +23,24 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
   const picked=new Set();
   // A reset (lost connection or session) dropped marks the server had not confirmed: say so until the next confirmed save.
   let lost=false;
-  // The list was loaded again behind an open review: the confirmation was not sent, so say so.
-  let outdated=false;
+  // What was lost while the page checked the permission again: shown with the list it belongs to (key), or with any list until the group is back (gone).
+  let notice=null;
   const notify=()=>render();
   // Marks that the server has not confirmed live only in this page; closing or reloading it would drop them.
   if(typeof window!=='undefined')window.addEventListener('beforeunload',e=>{if(attendance.state.pending)e.preventDefault();});
   const attendance=createMentorAttendance(client,()=>{
     const s=attendance.state;
     if(!selected||!s.scope||scopeKey(selected)!==scopeKey(s.scope))return;
-    students=s.students;error=s.message;if(s.phase==='saved')lost=outdated=false;
+    students=s.students;error=s.message;if(s.phase==='saved'){lost=false;notice=null;}
     phase=s.phase==='loading'?'loading-roster':s.phase==='load-error'?'roster-error':'ready';
-    if(s.errorStatus===403){contexts=[];selected=null;schoolId='';phase='context-error';}
+    if(s.errorStatus===403){contexts=[];selected=null;schoolId='';phase='context-error';closeModal?.();}
     notify();
   });
   const schoolRows=()=>[...new Map(contexts.map(c=>[c.schoolId,c])).values()];
   const dates=()=>[...new Set(contexts.filter(c=>c.schoolId===schoolId).map(c=>c.serviceDate))].sort();
-  const reset=(signedOut=false)=>{lost=!signedOut&&(lost||!!attendance.state.pending);outdated=false;epoch++;picked.clear();attendance.reset();contexts=[];students=[];selected=null;schoolId='';query='';tab='all';phase='loading-context';closeModal?.();};
+  const reset=(signedOut=false)=>{lost=!signedOut&&(lost||!!attendance.state.pending);notice=null;epoch++;picked.clear();attendance.reset();contexts=[];students=[];selected=null;schoolId='';query='';tab='all';phase='loading-context';closeModal?.();};
   async function loadRoster(scope){
-    epoch++;outdated=false;selected=scope;students=[];query='';tab='all';picked.clear();await attendance.load(scope);
+    epoch++;selected=scope;students=[];query='';tab='all';picked.clear();await attendance.load(scope);
   }
   // Every return to the page checks the permission again. With the same answer, the picked students, the open review and the place in the list stay.
   async function same(){
@@ -51,11 +51,16 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
   async function refresh({quiet=false}={}){
     const locked=()=>attendance.state.phase==='saving'||attendance.state.pending||attendance.state.phase==='conflict';
     if(locked()||quiet&&await same()||locked()||quiet&&client.state.phase!=='active')return;
-    const current=++epoch,prior=selected;students=[];phase='loading-context';notify();
+    const current=++epoch,prior=selected;
+    if(quiet&&prior&&picked.size)notice={key:scopeKey(prior),text:'Daftar dimuat ulang, jadi pilihan siswa tadi hilang. Pilih lagi siswanya.'};
+    students=[];phase='loading-context';notify();
     try{
       const rows=contextsFrom(await client.readContexts());
       if(current!==epoch||client.state.phase!=='active')return;
       contexts=rows;phase='ready';
+      if(notice?.gone&&rows.some(row=>scopeKey(row)===notice.gone))notice=null;
+      // An open review or correction still shows the names of that group.
+      if(prior&&!rows.some(row=>scopeKey(row)===scopeKey(prior))){closeModal?.();notice={gone:scopeKey(prior),text:`Kelompok ${prior.groupName} tidak lagi tersedia untuk Anda, jadi daftarnya ditutup.`};}
       if(client.state.assignment){
         const assignment=client.state.assignment,scope=rows.find(row=>row.accessKind==='primary'&&scopeKey(row)===scopeKey(assignment)&&row.serviceDate===assignment.serviceDate&&row.mentorName===assignment.mentorName);
         if(!scope)throw Error('Penugasan aktivasi tidak sesuai.');
@@ -64,7 +69,7 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
       if(schoolId&&!rows.some(c=>c.schoolId===schoolId)){schoolId='';selected=null;}
       if(prior){const scope=rows.find(c=>scopeKey(c)===scopeKey(prior));if(scope){void loadRoster(scope);return;}selected=null;}
       if(schoolId&&!dates().includes(selectedDate)){selectedDate=dates()[0];month=selectedDate.slice(0,7);calendarOpen=false;}
-    }catch{if(current!==epoch)return;contexts=[];students=[];selected=null;phase='context-error';error='Pilihan dari API belum dapat dimuat. Tidak menggunakan data demo atau penyimpanan lokal.';}
+    }catch{if(current!==epoch)return;closeModal?.();contexts=[];students=[];selected=null;phase='context-error';error='Pilihan dari API belum dapat dimuat. Tidak menggunakan data demo atau penyimpanan lokal.';}
     notify();
   }
   function message(label,retry=false){return `<div class="panel empty" role="${phase.includes('error')?'alert':'status'}"><p>${esc(label)}</p>${retry?'<button class="btn primary small" data-action="secure-retry">Coba lagi</button>':''}</div>`;}
@@ -79,7 +84,6 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
       const s=attendance.state,done=s.data?.state==='completed',editable=['ready','saved'].includes(s.phase),counts=Object.fromEntries(Object.keys(statuses).map(k=>[k,students.filter(r=>r.status===k).length]));
       html=`${client.state.assignment?'<p class="calendar-hint">Penugasan dipilih oleh server dari kode aktivasi.</p>':`<button class="back-btn" data-action="back-groups">${icon('back')} Pilih kelompok lain</button>`}<div class="heading${personal?' mentor-attend-head':''}">${personal?`<a class="ui-btn ui-btn--icon mentor-back" href="#account-profile" aria-label="Kembali ke Beranda">${icon('back')}</a>`:''}<div><h1>Catat kehadiran</h1><p>${personal?`<strong>${esc(selected.groupName)}</strong> · ${esc(selected.schoolName)}<br>${selected.accessKind==='backup'?esc(selected.mentorName)+' · ':''}${longDate(selected.serviceDate)}`:`${esc(selected.schoolName)} · ${esc(selected.groupName)}<br>${esc(selected.mentorName)} · ${longDate(selected.serviceDate)}`}</p></div><span class="badge ${done?'present':'excused'}">${done?'Selesai':'Draf'}</span></div>${steps(4)}${phase==='loading-roster'?message('Memuat daftar siswa dan absensi…'):phase==='roster-error'?message(error,true):`
       ${lost?'<div id="attendance-lost" class="info-box warning-box" role="status">Koneksi atau sesi terputus sebelum absensi terakhir dipastikan. Periksa daftar ini, lalu tandai lagi siswa yang belum tercatat.</div>':''}
-      ${outdated?'<div id="attendance-outdated" class="info-box warning-box" role="alert">Konfirmasi tadi belum dikirim karena daftar dimuat ulang. Periksa daftar ini, lalu ulangi.</div>':''}
       <div id="attendance-status" data-state="${s.phase}" data-done="${done}" class="info-box ${['error','conflict'].includes(s.phase)?'warning-box':''}" role="${['error','conflict'].includes(s.phase)?'alert':'status'}" aria-live="polite">${esc(s.message)}${s.phase==='error'&&s.pending?'<button class="btn small" data-action="attendance-retry">Coba simpan lagi</button>':''}${s.phase!=='saving'?`<button class="btn small" data-action="attendance-reload">${personal&&!['error','conflict'].includes(s.phase)?'Muat ulang':'Muat ulang data server'}</button>`:''}</div>
       ${done&&editable?`<div class="success-panel" role="status"><div class="success-mark">${icon('check')}</div><div><h2>Absensi selesai. Terima kasih, Kak!</h2><p>Hasil dimuat dari server. Koreksi akan membuka draf baru.</p></div><button class="btn small" data-action="secure-correct">${icon('edit')} Koreksi absensi</button>${personal?'<a class="ui-btn ui-btn--primary" href="#account-profile">Kembali ke Beranda</a>':''}</div>`:''}
       ${personal?personalRoster(s,done,editable,counts):`<div class="roster-layout"><section class="panel"><div class="panel-head"><div><h2>Daftar siswa · ${students.length}</h2><p>${done?'Hasil absensi dari server':'Ketuk Hadir. Gunakan ⋯ untuk mengubah status.'}</p></div>${icon('users')}</div>${students.length?`<div class="roster-toolbar"><div class="search">${icon('search')}<input id="secure-student-search" aria-label="Cari siswa" placeholder="Cari nama siswa…" value="${esc(query)}" autocomplete="off"></div></div><div class="roster-label"><span>NAMA SISWA</span><span>KEHADIRAN</span></div><div id="secure-roster-rows">${rowsView()}</div>`:message('Belum ada siswa pada kelompok dan pelayanan ini.')}</section><aside class="roster-aside"><div class="panel summary-card"><h3>Ringkasan absensi</h3><p>${students.length-counts.unmarked} dari ${students.length} siswa dicatat</p><div class="summary-stats">${Object.entries(statuses).map(([key,label])=>`<div class="summary-stat"><span><i class="status-dot ${key}"></i>${label}</span><strong>${counts[key]}</strong></div>`).join('')}</div>${!done?`<button class="btn primary" data-action="secure-review" ${editable&&students.length?'':'disabled'}>Tinjau & selesaikan ${icon('arrow')}</button>`:''}<p class="summary-note">Belum Diabsen tetap terpisah dari Tidak Hadir. Setiap perubahan harus dikonfirmasi server.</p>${selected.serviceDate>jakartaToday()?'<p class="calendar-hint">Absensi dapat diselesaikan mulai tanggal pelayanan (WIB).</p>':''}</div></aside></div>`}`}`;
@@ -95,7 +99,8 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
       const choices=kind=>contexts.filter(c=>c.accessKind===kind).map(c=>contexts.length===1?`<div class="account-group-choice"><strong>${esc(c.groupName)}</strong><span>${esc(c.mentorName)}</span>${selected&&scopeKey(selected)===scopeKey(c)?'<span class="account-selected">Sedang dipilih</span>':''}</div>`:`<button class="account-group-choice btn" data-action="select-group" data-id="${esc(c.groupId)}" data-visit="${esc(c.serviceSessionId)}" ${selected&&scopeKey(selected)===scopeKey(c)?'aria-current="true"':''}><strong>${esc(c.groupName)}</strong><span>${esc(c.mentorName)}</span>${selected&&scopeKey(selected)===scopeKey(c)?'<span class="account-selected">Sedang dipilih</span>':''}</button>`).join('')||'<p>Belum ada izin backup aktif.</p>';
       switcher=contexts.length===1?'<section class="panel backup-groups account-switcher" aria-label="Kelompok berizin"><p class="mentor-hint">Menggantikan Mentor lain? Kelompoknya muncul di sini setelah Admin memberi izin.</p><button class="btn small" data-action="secure-context-refresh">Muat ulang izin kelompok</button></section>':`<section class="panel backup-groups account-switcher" aria-label="Kelompok berizin"><div class="account-access-groups"><section><h3>Kelompok Utama</h3>${choices('primary')}</section><section><h3>Kelompok Backup</h3>${choices('backup')}</section></div><button class="btn small" data-action="secure-context-refresh">Muat ulang izin kelompok</button></section>`;
     }
-    return `<section id="secure-mentor" data-state="${phase}">${switcher}${html}</section>`;
+    const told=notice&&(!notice.key||selected&&scopeKey(selected)===notice.key)?`<div id="attendance-outdated" class="info-box warning-box" role="alert">${esc(notice.text)}</div>`:'';
+    return `<section id="secure-mentor" data-state="${phase}">${switcher}${told}${html}</section>`;
   }
   function personalRoster(s,done,editable,counts){
     const total=students.length,present=counts.present,noted=total-counts.unmarked,future=selected.serviceDate>jakartaToday();
@@ -131,8 +136,8 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
   function review(correct=false){
     const s=attendance.state,captured=epoch,scope=selected;
     if(!scope||!['ready','saved'].includes(s.phase)||!s.students.length||correct!==(s.data.state==='completed'))return;
-    outdated=false;
-    const moved=()=>{if(captured===epoch&&scope===selected)return false;outdated=true;notify();document.querySelector('#attendance-outdated')?.scrollIntoView({block:'center'});return true;};
+    notice=null;
+    const moved=()=>{if(captured===epoch&&scope===selected)return false;notice={key:scopeKey(scope),text:'Konfirmasi tadi belum dikirim karena daftar dimuat ulang. Periksa daftar ini, lalu ulangi.'};notify();document.querySelector('#attendance-outdated')?.scrollIntoView({block:'center'});return true;};
     const counts=Object.entries(statuses).map(([k,label])=>`<span class="badge ${k}">${s.students.filter(r=>r.status===k).length} ${label}</span>`).join('');
     const incomplete=s.students.some(r=>r.status==='unmarked'),future=scope.serviceDate>jakartaToday(),empty=s.data.state==='not-started';
     const others=personal&&!correct?s.students.filter(r=>r.status!=='present'):[];
@@ -180,7 +185,7 @@ export function createSecureMentor({client,render,icon,steps,art,openModal,close
       case 'continue-date':if(!dates().includes(selectedDate))return;calendarOpen=null;break;
       case 'back-dates':epoch++;students=[];selected=null;calendarOpen=false;break;
       case 'back-groups':epoch++;students=[];selected=null;phase='ready';calendarOpen=null;break;
-      case 'select-group':{const rows=contexts.filter(c=>c.schoolId===schoolId&&c.serviceDate===selectedDate&&c.groupId===id),scope=serviceSessionId?rows.find(c=>c.serviceSessionId===serviceSessionId):rows.length===1?rows[0]:null;if(scope)void loadRoster(scope);return;}
+      case 'select-group':{const rows=contexts.filter(c=>c.schoolId===schoolId&&c.serviceDate===selectedDate&&c.groupId===id),scope=serviceSessionId?rows.find(c=>c.serviceSessionId===serviceSessionId):rows.length===1?rows[0]:null;if(scope){notice=null;void loadRoster(scope);}return;}
       default:return;
     }
     if(!selected)attendance.reset();

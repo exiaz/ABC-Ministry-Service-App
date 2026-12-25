@@ -2,7 +2,7 @@ import {msaFetch,isMsaPortal,portalMarker} from './msa-session.js';
 // Legacy bearer lives only in this closure. Portal UI uses a marker for its
 // server cookie adapter; every operation still verifies backend authority.
 export function createAdminClient(onChange,{request=msaFetch}={}){
-  let token=null,logoutToken=null,generation=0,state={phase:'signed-out',message:'Gunakan email dan kata sandi akun Anda.'};
+  let token=null,logoutToken=null,generation=0,checks=0,state={phase:'signed-out',message:'Gunakan email dan kata sandi akun Anda.'};
   const publish=next=>{state=next;onChange({...state});};
   const call=(path,options={})=>request(path,{...options,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
   const denied=()=>{generation++;token=null;publish({phase:'expired',message:'Sesi berakhir atau izin dicabut. Masuk kembali.'});};
@@ -90,16 +90,17 @@ export function createAdminClient(onChange,{request=msaFetch}={}){
       if(!token||logoutToken||!['active','error'].includes(state.phase))return;
       // A page in use stays open during the routine check (every 45 seconds and on focus): 'checking' makes the panels
       // drop typed input and answers still on their way. A refusal, a failure or a changed permission still closes or reloads it.
-      const {phase,message:_,...known}=state,open=phase==='active',g=open?generation:++generation,value=token;
+      const {phase,message:_,...known}=state,open=phase==='active',g=open?generation:++generation,value=token,turn=++checks;
+      // Two checks can overlap (focus and online arrive together): only the newest one decides.
       const checking=()=>publish({phase:'checking',message:'Memeriksa sesi admin…'});
       if(!open)checking();
       try{
         const identity=await session(value,g);
-        if(g!==generation||!identity||open&&JSON.stringify(identity)===JSON.stringify(known))return;
+        if(g!==generation||turn!==checks||!identity||open&&JSON.stringify(identity)===JSON.stringify(known))return;
         if(open)checking();
         publish({phase:'active',message:'Identitas dan izin admin diverifikasi server.',...identity});
       }
-      catch{if(g===generation)publish({phase:'error',canVerify:true,message:'Izin belum dapat diperiksa. Dashboard ditutup sampai server tersedia.'});}
+      catch{if(g===generation&&turn===checks)publish({phase:'error',canVerify:true,message:'Izin belum dapat diperiksa. Dashboard ditutup sampai server tersedia.'});}
     },
     async logout(){
       if(state.phase==='signing-out')return;

@@ -5,7 +5,7 @@ import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './ms
 // Berbagi (gambar, PDF, teks) terjadi di perangkat pengguna; tidak ada tautan tamu. Menyembunyikan tombol bukan kontrol akses: server menolak dengan 403.
 const root=document.getElementById('field-root'),API='/api/stage9a/';
 const esc=uiEsc,icon=uiIcon,$=id=>document.getElementById(id),params=new URLSearchParams(location.search);
-let org='',eventId='',d=null,phase='loading',seq=0,timer=0,confirmed=false,shown='',updated=false;
+let org='',eventId='',d=null,phase='loading',seq=0,timer=0,confirmed=false,shown='',updated='';
 const base=()=>API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId)+'/rundown/field';
 const dots=t=>t?String(t).replace(':','.'):'—';
 const when=iso=>iso?new Date(iso).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB':'—';
@@ -17,22 +17,25 @@ const stateHtml=(title,text,{alert=false,retry=false,back=false}={})=>'<div clas
 const backHead=sub=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="fld-h1" tabindex="-1">Field</h1>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div></header>';
 
 // ---------- Memuat ----------
-// "quiet" is a return to the open page: it stays as it is unless a newer version is published or the access is refused.
+// "quiet" is a return to the open page: it stays as it is unless the answer changed or the access is refused. The date, the start and the PIC come from the service itself, so they can change without a new version.
 async function load(quiet=false){
-  const mine=++seq,before=quiet?d?.version:undefined;if(!quiet){phase='loading';root.setAttribute('aria-busy','true');}
+  const mine=++seq,before=quiet?JSON.stringify(d):'';if(!quiet){phase='loading';root.setAttribute('aria-busy','true');}
   if(!org||!eventId){phase='missing';return render();}
   try{
     const response=await msaFetch(base(),{signal:AbortSignal.timeout(15000)});
     let data=null;try{data=await response.json();}catch{/* Badan bukan JSON. */}
-    if(mine!==seq||quiet&&(![200,401,403,404].includes(response.status)||data?.version===before))return;
+    if(mine!==seq||quiet&&(![200,401,403,404].includes(response.status)||JSON.stringify(data)===before))return;
     if([401,403].includes(response.status))phase='denied';
     else if(response.status===503&&data?.error==='Susunan acara uji tidak aktif.')phase='inactive';
     else if(response.status===404)phase='none';
-    else if(response.ok&&data?.version&&data.header&&Array.isArray(data.items)){d=data;phase='ready';updated=quiet;/* The check for names belongs to the version that was read. */if(quiet)confirmed=false;}
+    else if(response.ok&&data?.version&&data.header&&Array.isArray(data.items)){updated=!quiet?'':data.version===d?.version?'Data pelayanan diperbarui. Periksa lagi tanggal, waktu dan PIC.':'Susunan acara diperbarui ke versi '+data.version+'.';d=data;phase='ready';/* The check for names belongs to what was read. */if(quiet)confirmed=false;}
     else phase='error';
   }catch{if(mine!==seq||quiet)return;phase='error';}
   render();
+  // The notice stands at the top; someone further down the list sees it here.
+  if(quiet&&phase==='ready')toast(updated);
 }
+function toast(text){document.querySelector('.ptn-toast')?.remove();const t=document.createElement('div');t.className='ptn-toast';t.setAttribute('role','status');t.textContent=text;document.body.append(t);setTimeout(()=>t.remove(),5000);}
 
 // ---------- E2: sekarang / berikutnya (jam perangkat) ----------
 function deviceNow(){
@@ -196,7 +199,7 @@ function render(){
   else if(phase==='error')root.innerHTML=backHead()+stateHtml('Field gagal dimuat','Server tidak menjawab. Tidak ada yang berubah.',{alert:true,retry:true,back:true});
   else{
     const m=marks();shown=markKey(m);
-    root.innerHTML=backHead(d.header.eventName)+(updated?'<div id="fld-updated" class="rdn-notice" role="status"><span>'+icon('info')+'</span><span>Susunan acara diperbarui ke versi '+d.version+'.</span></div>':'')+'<div id="fld-now" class="fld-now">'+nowHtml(m)+'</div><button type="button" class="ui-btn ui-btn--gray" data-act="to-share">Bagikan ke grup</button>'+sheetHtml(m)+wbHtml()+shareHtml();
+    root.innerHTML=backHead(d.header.eventName)+(updated?'<div id="fld-updated" class="rdn-notice"><span>'+icon('info')+'</span><span>'+esc(updated)+'</span></div>':'')+'<div id="fld-now" class="fld-now">'+nowHtml(m)+'</div><button type="button" class="ui-btn ui-btn--gray" data-act="to-share">Bagikan ke grup</button>'+sheetHtml(m)+wbHtml()+shareHtml();
     syncShare();timer=setInterval(tick,30000);
     if(location.hash==='#bagikan')jump($('fld-sh'));
   }

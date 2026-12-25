@@ -178,7 +178,7 @@ const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-fie
 function openSave(){
   const c=changes(),label=draft.label.trim();
   // Freeze the target and the payload now: a later hash change must not redirect this save.
-  const target={id:detail.role.id,revision:detail.role.revision},payload={label,description:draft.description.trim(),permissions:[...draft.permissions],status:draft.status};
+  const opened=detail,target={id:detail.role.id,revision:detail.role.revision},payload={label,description:draft.description.trim(),permissions:[...draft.permissions],status:draft.status};
   if(!label){
     root.querySelector('.rol-profile').open=true;
     $('rol-label-error').hidden=false;
@@ -238,8 +238,9 @@ function openSave(){
       if([401,403].includes(response.status)){d.close();return denied();}
       // Only the revision conflict is fixed by reloading; other 409 answers keep the form.
       if(response.status===409&&/sudah berubah/.test(data?.error??'')){
-        // The typed password and reason leave the page together with the form fields.
-        f.innerHTML='<div class="rol-form-body"><h2 id="rol-dt" tabindex="-1">Peran sudah diubah orang lain</h2><p class="ui-field__error rol-err" role="alert">Tidak ada yang disimpan. Perubahan Anda di sini tidak ikut ke versi terbaru.</p><p class="rol-text">Pilih Batal jika ingin melihat isian Anda dulu.</p></div><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="button" class="ui-btn ui-btn--primary" data-reload>Muat versi terbaru</button></div>';
+        // The typed password and reason leave the page together with the form fields. After a lost answer the change may be the user's own.
+        const [title,text]=opened.unsure?['Peran sudah berubah','Kiriman pertama Anda mungkin sudah tersimpan, atau orang lain mengubah peran ini. Muat versi terbaru untuk memeriksanya.']:['Peran sudah diubah orang lain','Tidak ada yang disimpan. Perubahan Anda di sini tidak ikut ke versi terbaru.'];
+        f.innerHTML='<div class="rol-form-body"><h2 id="rol-dt" tabindex="-1">'+title+'</h2><p class="ui-field__error rol-err" role="alert">'+text+'</p><p class="rol-text">Pilih Batal jika ingin melihat isian Anda dulu.</p></div><div class="ui-sheet__actions"><button type="button" class="ui-btn ui-btn--gray" data-close>Batal</button><button type="button" class="ui-btn ui-btn--primary" data-reload>Muat versi terbaru</button></div>';
         const reload=f.querySelector('[data-reload]');
         reload.onclick=async()=>{
           d.close();
@@ -251,7 +252,7 @@ function openSave(){
         reload.focus();return;
       }
       show(data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.');
-    }catch{show('Server tidak menjawab, jadi belum pasti tersimpan. Ketik kata sandi, lalu coba lagi.');}
+    }catch{opened.unsure=true;show('Server tidak menjawab, jadi belum pasti tersimpan. Ketik kata sandi, lalu coba lagi.');}
     finally{body.password='';button.disabled=false;}
   });
   document.body.append(d);d.showModal();
