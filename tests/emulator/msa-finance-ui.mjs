@@ -57,6 +57,9 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
       if(field){assert.ok(field.clear,field.id+': hidden behind the pinned buttons');reached.add(field.id);}
     }
     assert.ok(reached.has('rc-d0')&&reached.has('fin-reason'),'Tab did not reach the sheet fields: '+[...reached]);
+    // With the keyboard open sideways, the actions stop covering the field in the short strip that is left.
+    await a.page.setViewportSize({width:793,height:120});
+    assert.equal(await a.page.locator('dialog .ui-sheet__actions').evaluate(n=>getComputedStyle(n).position),'static');
     await a.page.keyboard.press('Escape');await a.page.locator('dialog').waitFor({state:'detached'});await a.page.setViewportSize({width:360,height:800});
     await a.page.locator('[data-act=rc-add]').click();
     await a.page.locator('dialog #rc-entity').selectOption('abc-movement');

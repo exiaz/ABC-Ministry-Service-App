@@ -136,6 +136,11 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     const bar=await page.locator('#rdn-savebar').boundingBox(),toastBox=await page.locator('.ptn-toast').boundingBox();
     assert.ok(toastBox&&toastBox.y+toastBox.height<=bar.y,'the toast sits above the save bar');
     await capture('master-sheet',viewports[0]);
+    // Phone on its side: status and buttons share one line, clear of the navigation.
+    await page.setViewportSize({width:793,height:261});
+    const low=await page.locator('#rdn-savebar').boundingBox(),nav=await page.locator('#msa-navigation').boundingBox();
+    assert.ok(low.height<=64&&low.y+low.height<=nav.y,'the sideways save bar stays one line above the navigation');
+    await page.setViewportSize(viewports[0]);
 
     const query=new URLSearchParams({org:coreOrgA,event:eventId});
     await page.goto(f.portalBase+'/msa-rundown-field.html?'+query);

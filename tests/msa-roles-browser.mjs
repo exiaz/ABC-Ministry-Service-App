@@ -85,6 +85,14 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     await page.locator('.rol-profile summary').click();
     await page.locator('#rol-label').fill('');
     await page.locator('[data-act=save]').click();
+    // Phone on its side: a low save bar; with the keyboard open nothing covers the field.
+    await page.setViewportSize({width:793,height:261});
+    assert(await page.locator('.rol-savebar').evaluate(n=>n.offsetHeight)<=64);
+    await page.setViewportSize({width:793,height:120});
+    await page.locator('#rol-label').focus();
+    assert(await reachable('#rol-label'));
+    assert.equal(await page.locator('#msa-navigation').evaluate(n=>getComputedStyle(n).visibility),'hidden');
+    assert.equal(await page.locator('.rol-savebar').evaluate(n=>getComputedStyle(n).position),'static');
     await page.setViewportSize({width:360,height:366});
     await page.waitForFunction(()=>document.querySelector('#rol-label-error').getBoundingClientRect().bottom<=document.querySelector('.rol-savebar').getBoundingClientRect().top);
     assert(await reachable('#rol-label'));

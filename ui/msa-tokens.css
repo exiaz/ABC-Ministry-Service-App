@@ -63,4 +63,9 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overs
 .ui-root :is(.ui-input,.ui-select){min-height:var(--field-height)}
 .ui-root :is(button,a,input,select,summary){min-height:var(--tap-min);min-width:var(--tap-min)}
 .ui-root :is(a,button,input,select,textarea,summary,[role="button"],[role="switch"]),.ui-tokens :is(a,button,input,select,textarea,summary,[role="button"],[role="switch"]){transition-property:background-color,border-color,color,box-shadow,transform,opacity;transition-duration:var(--motion-duration);transition-timing-function:var(--motion-ease)}
+/* A phone on its side with the keyboard open leaves a strip of about 40 px: pinned actions would cover the field being typed in. */
+@media(max-height:220px){
+  html,dialog{scroll-padding-bottom:0!important}
+  :is(.ui-sheet__actions,.inv-actions,.ui-savebar,.ui-actionbar,.rdn-savebar,.ptn-err,.ui-field__error){position:static!important;box-shadow:none!important}
+}
 @media(prefers-reduced-motion:reduce){.ui-root *,.ui-tokens *{transition-duration:0s!important;animation-duration:0s!important}}

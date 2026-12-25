@@ -135,7 +135,7 @@ function dialogFor(title){
   dialog.setAttribute('aria-labelledby','inv-dialog-title');
   dialog.innerHTML=`<h2 id="inv-dialog-title" tabindex="-1" autofocus>${esc(title)}</h2><form class="inv-form">
     <div class="inv-dialog-feedback" role="alert"></div><fieldset class="inv-fields" aria-label="Detail tindakan"></fieldset>
-    <div class="inv-actions">${button('Batal','data-cancel data-close')}<button class="ui-btn ui-btn--primary" type="submit"></button></div></form>`;
+    <div class="inv-actions"><button type="button" class="ui-btn ui-btn--gray" data-cancel data-close>Batal</button><button class="ui-btn ui-btn--primary" type="submit"></button></div></form>`;
   const form=dialog.querySelector('form'),fields=form.querySelector('.inv-fields');
   const localFeedback=form.querySelector('.inv-dialog-feedback'),submit=form.querySelector('[type="submit"]');
   const cancel=form.querySelector('[data-cancel]');
