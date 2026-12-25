@@ -81,14 +81,14 @@ function savePartner(p,v,over={}){
 function saveContact(c,v,over={}){
   const n={name:c.name,role:c.role,whatsapp:c.whatsapp,email:c.email,primary:Boolean(c.primary),status:c.status??'active',...v,...over};
   if(n.status==='archived')n.primary=false;
-  return post(base()+'/'+encodeURIComponent(detail.partner.id)+'/contacts/'+encodeURIComponent(c.id),{...meta(c.revision??0,v),name:n.name,...opt('role',n.role),...opt('whatsapp',n.whatsapp),...opt('email',n.email),primary:n.primary,status:n.status});
+  return post(base()+'/'+encodeURIComponent(detail.partner.id)+'/contacts/'+encodeURIComponent(c.id),{...meta(c.revision??0,v),name:n.name,...opt('role',n.role),...opt('whatsapp',n.whatsapp?.replace(/[\s().-]/g,'')),...opt('email',n.email),primary:n.primary,status:n.status});
 }
 
 function partnerSheet(p){
   const isNew=!p.name,options=kinds.filter(k=>k.status==='active'||k.id===p.kind);
   openSheet({
     title:isNew?'Tambah mitra':'Ubah mitra',label:'Simpan mitra',reason:isNew?'Mitra baru':'',
-    fields:field('Nama mitra','ptn-name','<input id="ptn-name" name="name" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(p.name)+'">')
+    fields:field('Nama mitra','ptn-name','<input id="ptn-name" name="name" class="ui-input" required minlength="2" maxlength="120" autocomplete="off" value="'+uiEsc(p.name)+'">')
       +field('Jenis','ptn-kind','<select id="ptn-kind" name="kind" class="ui-select" required><option value="">Pilih jenis…</option>'+options.map(k=>'<option value="'+uiEsc(k.id)+'"'+(k.id===p.kind?' selected':'')+'>'+uiEsc(k.label)+'</option>').join('')+'</select>')
       +field('Area','ptn-area','<input id="ptn-area" name="area" class="ui-input" required maxlength="80" autocomplete="off" value="'+uiEsc(p.area)+'">')
       +field('Catatan alamat (opsional)','ptn-addr','<textarea id="ptn-addr" name="addressNote" class="ui-textarea" maxlength="300" rows="2">'+uiEsc(p.addressNote)+'</textarea>'),
@@ -109,8 +109,8 @@ function contactSheet(c){
     title:isNew?'Tambah kontak':'Ubah kontak',label:'Simpan kontak',reason:isNew?'Kontak baru':'',
     fields:field('Nama kontak','ptn-c-name','<input id="ptn-c-name" name="name" class="ui-input" required maxlength="120" autocomplete="off" value="'+uiEsc(c.name)+'">')
       +field('Peran (opsional)','ptn-c-role','<input id="ptn-c-role" name="role" class="ui-input" maxlength="80" autocomplete="off" value="'+uiEsc(c.role)+'">')
-      +field('WhatsApp (opsional)','ptn-c-wa','<input id="ptn-c-wa" name="whatsapp" class="ui-input" type="tel" inputmode="tel" maxlength="30" autocomplete="off" value="'+uiEsc(c.whatsapp)+'">','Contoh: 081234567890')
-      +field('Email (opsional)','ptn-c-mail','<input id="ptn-c-mail" name="email" class="ui-input" type="email" maxlength="120" autocomplete="off" value="'+uiEsc(c.email)+'">'),
+      +field('WhatsApp (opsional)','ptn-c-wa','<input id="ptn-c-wa" name="whatsapp" class="ui-input" type="tel" inputmode="tel" maxlength="30" pattern="\\s*\\+?(?:[\\s\\(\\).\\-]*[0-9]){7,20}[\\s\\(\\).\\-]*" title="Isi 7–20 angka, boleh diawali +." autocomplete="off" value="'+uiEsc(c.whatsapp)+'">','Contoh: 081234567890')
+      +field('Email (opsional)','ptn-c-mail','<input id="ptn-c-mail" name="email" class="ui-input" type="email" maxlength="180" pattern="[^\\s@]+@[^\\s@]+\\.[^\\s@]+" title="Tulis email lengkap, misalnya nama@contoh.id." autocomplete="off" value="'+uiEsc(c.email)+'">'),
     send:v=>saveContact(c,v),after:async()=>{toast('Kontak disimpan.');await reload();return false;}
   });
 }

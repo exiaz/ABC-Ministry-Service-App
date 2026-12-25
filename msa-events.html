@@ -25,9 +25,9 @@
 <section id="draft-ext" hidden aria-label="Informasi tambahan pelayanan"><h3>Mitra dan tema</h3>
 <label for="draft-partner">Mitra</label><select class="ui-select" id="draft-partner"><option value="">Tanpa mitra</option></select><p id="draft-partner-note" hidden></p>
 <div id="draft-contact-wrap" hidden><label for="draft-contact">Kontak mitra</label><select class="ui-select" id="draft-contact"><option value="">Tanpa kontak</option></select></div>
-<label for="draft-theme">Tema</label><input class="ui-input" id="draft-theme" maxlength="120">
+<label for="draft-theme">Tema</label><input class="ui-input" id="draft-theme" minlength="2" maxlength="120">
 <div id="draft-stories-wrap"><p id="draft-stories-label" class="ui-field__label">Cerita panggung boneka</p><ul id="draft-stories" class="ext-chips" aria-labelledby="draft-stories-label"></ul><label for="draft-story-add">Tambah cerita</label><select class="ui-select" id="draft-story-add"><option value="">Tambah cerita…</option></select><p id="draft-story-note"></p></div>
-<label for="draft-activity">Jenis kegiatan</label><input class="ui-input" id="draft-activity" maxlength="80">
+<label for="draft-activity">Jenis kegiatan</label><input class="ui-input" id="draft-activity" minlength="2" maxlength="80">
 <h3>Target peserta</h3><div class="grid"><div><label for="draft-target-children">Target anak</label><input class="ui-input" id="draft-target-children" type="number" inputmode="numeric" min="0" max="100000" step="1"></div><div><label for="draft-target-adults">Target dewasa</label><input class="ui-input" id="draft-target-adults" type="number" inputmode="numeric" min="0" max="100000" step="1"></div></div>
 <p id="draft-team" hidden></p>
 <details id="draft-after"><summary>Setelah pelayanan</summary><div class="grid"><div><label for="draft-children-served">Peserta anak (aktual)</label><input class="ui-input" id="draft-children-served" type="number" inputmode="numeric" min="0" max="100000" step="1"></div><div><label for="draft-adults-served">Peserta dewasa (aktual)</label><input class="ui-input" id="draft-adults-served" type="number" inputmode="numeric" min="0" max="100000" step="1"></div></div><p>Kosongkan bila belum diketahui; kosong tidak sama dengan 0.</p>

@@ -8,4 +8,5 @@ test('amounts typed the Indonesian way keep their thousands',()=>{
   for(const text of ['1.5','2,5','1.50','15.00','150.0000','0.500','1.500,000','-5','2e3','','abc'])assert.ok(Number.isNaN(readNumber(text)),text);
   assert.match(uiNumber('a','b',{value:1250000}),/ value="1\.250\.000"/);
   assert.match(uiNumber('a','b',{min:0,value:0,required:false}),/data-number="0" value="0"/);
+  assert.match(uiNumber('a','b',{max:50}),/data-number="1" data-max="50" required/);
 });

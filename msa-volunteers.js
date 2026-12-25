@@ -254,7 +254,7 @@ function contactBlockHtml(uid){
       <input class="ui-input" id="contact-wa" name="whatsapp" type="tel" maxlength="30" autocomplete="off" value="${uiEsc(c.whatsapp??'')}" aria-describedby="contact-wa-hint">
       <p class="ui-field__hint" id="contact-wa-hint">Isi 7–20 angka, boleh diawali +. Kosongkan bila tidak ada.</p></div>
     <div class="ui-field"><label class="ui-field__label" for="contact-email">Email</label>
-      <input class="ui-input" id="contact-email" name="email" type="email" value="${uiEsc(c.email??'')}"></div>
+      <input class="ui-input" id="contact-email" name="email" type="email" maxlength="180" value="${uiEsc(c.email??'')}"></div>
     <div class="ui-field"><label class="ui-field__label" for="contact-reason">Alasan perubahan kontak</label>
       <textarea class="ui-textarea" id="contact-reason" name="reason" rows="2" required minlength="5" maxlength="300" aria-describedby="contact-reason-hint"></textarea>
       <p class="ui-field__hint" id="contact-reason-hint">Minimal 5 karakter. Alasan dicatat di jejak perubahan.</p></div>

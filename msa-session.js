@@ -286,9 +286,16 @@ function invalidText(n){
   if(v.rangeOverflow&&n.type==='number')return 'Isi angka '+n.max+' atau kurang.';
   if(v.rangeUnderflow||v.rangeOverflow)return 'Pilih tanggal dalam rentang yang diizinkan.';
   if(v.stepMismatch)return 'Angka tidak sesuai kelipatan yang diizinkan.';
+  if((v.patternMismatch||v.typeMismatch)&&n.title)return n.title;
   return 'Periksa format isian ini.';
 }
 const clearInvalid=n=>{if(n?.dataset?.invalidText!==undefined){delete n.dataset.invalidText;n.setCustomValidity('');}};
+// The browser counts spaces as text; the server trims them and then refuses without naming the field.
+const checkBlank=n=>{
+  if(!['text','textarea'].includes(n.type)||!n.value||n.value===n.value.trim())return;
+  const length=n.value.trim().length,least=n.minLength>0?n.minLength:1;
+  if(length<least&&(length||n.required)){n.dataset.invalidText='';n.setCustomValidity(length?'Isi minimal '+least+' karakter.':'Wajib diisi.');}
+};
 if(typeof document!=='undefined'){
   document.addEventListener('input',e=>{markEdited(e);clearInvalid(e.target);checkNumber(e.target);},true);
   document.addEventListener('change',e=>{markEdited(e);clearInvalid(e.target);checkNumber(e.target,true);},true);
@@ -299,7 +306,7 @@ if(typeof document!=='undefined'){
   document.addEventListener('click',e=>{
     const t=e.target;if(!t.closest)return;
     // Our message must not block the next submit after the value was changed by script.
-    t.closest('button,input[type=submit]')?.form?.querySelectorAll('[data-invalid-text]').forEach(clearInvalid);
+    for(const n of t.closest('button,input[type=submit]')?.form?.elements??[]){clearInvalid(n);checkBlank(n);}
     const d=t.closest('dialog');if(!d||t!==d&&!t.closest('[data-close]'))return;
     if(savingSheet(d)){e.preventDefault();e.stopImmediatePropagation();}else if(unsavedSheet(d))askDiscard(d,e);
   },true);
@@ -521,14 +528,19 @@ export async function mountMsaShell(profile,options={}){
 // Whole numbers are typed the Indonesian way ("150.000"). A type=number field takes that as 150, so these are text fields.
 export const readNumber=text=>{const m=/^(?:rp\.?\s*)?([1-9]\d{0,2}([.,])\d{3}(?:\2\d{3})*|\d+)(?:,00)?$/i.exec(String(text).trim());return m?Number(m[1].replace(/\D/g,'')):NaN;};
 const groupNumber=n=>String(n).replace(/\B(?=(\d{3})+$)/g,'.');
-export const uiNumber=(id,name,{min=1,value='',required=true}={})=>'<input id="'+id+'" name="'+name+'" class="ui-input" type="text" inputmode="numeric" maxlength="20" autocomplete="off" data-number="'+min+'"'+(required?' required':'')+' value="'+uiEsc(value===''?'':groupNumber(value))+'">';
+export const uiNumber=(id,name,{min=1,max,value='',required=true}={})=>'<input id="'+id+'" name="'+name+'" class="ui-input" type="text" inputmode="numeric" maxlength="20" autocomplete="off" data-number="'+min+'"'+(max?' data-max="'+max+'"':'')+(required?' required':'')+' value="'+uiEsc(value===''?'':groupNumber(value))+'">';
 function checkNumber(n,done=false){
   if(n?.dataset?.number===undefined)return;
-  const value=readNumber(n.value),bad=n.value.trim()===''?'':Number.isNaN(value)?'Tulis angka bulat, misalnya 1.500.':value<Number(n.dataset.number)?'Isi angka '+n.dataset.number+' atau lebih.':'';
+  const value=readNumber(n.value),bad=n.value.trim()===''?'':Number.isNaN(value)?'Tulis angka bulat, misalnya 1.500.':value<Number(n.dataset.number)?'Isi angka '+n.dataset.number+' atau lebih.':value>Number(n.dataset.max??Infinity)?'Isi angka paling banyak '+groupNumber(n.dataset.max)+'.':'';
   n.setCustomValidity(bad);if(done&&!bad&&n.value.trim())n.value=groupNumber(value);
 }
 // Form values as trimmed text; number fields without their thousand separators.
 export const uiFormValues=form=>Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,form.elements.namedItem(k)?.dataset?.number===undefined||!v.trim()?String(v).trim():String(readNumber(v))]));
+// After "load more" the first added entry takes focus, so reading goes on where the list ended.
+export function msaFocusAdded(root,selector,shown,more){
+  const next=root.querySelectorAll(selector)[shown]??root.querySelector(more);if(!next)return;
+  if(next.tabIndex<0)next.tabIndex=-1;next.focus();
+}
 export const uiEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const uiIcon=name=>'<svg class="ui-icon" aria-hidden="true"><use href="'+spriteHref+name+'"/></svg>';
 const statusView={draft:['Draf','file-pen'],published:['Terbit','circle-check'],cancelled:['Dibatalkan','circle-x']};

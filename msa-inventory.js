@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaFocusAdded,msaUnsureText,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
 
 // Inventaris Fase 3 (3I-a): lokasi, katalog barang dan stok per barang+lokasi (saldo, batch FEFO, riwayat, catat masuk/keluar).
 // Server memeriksa izin pada setiap permintaan; tombol yang tampil bukan jaminan izin, jawaban 403 ditampilkan sebagai teks.
@@ -210,8 +210,7 @@ async function loadSpread(mine=seq){
 }
 // 3J-1: units at a location; null hides the section (registry switched off or not permitted), so the UI implies nothing the API refuses.
 async function loadUnits(locationId,filter='locationId'){
-  try{const {response,data}=await api(base('units')+'?'+filter+'='+encodeURIComponent(locationId)+'&limit=100');return response.ok&&Array.isArray(data?.units)?data.units:null;}
-  catch{return null;}
+  try{return await all(base('units')+'?'+filter+'='+encodeURIComponent(locationId),'units');}catch{return null;}
 }
 const CONDITION={good:'Baik',damaged:'Rusak',maintenance:'Perbaikan'};
 const unitItems=()=>items.filter(i=>i.status==='active'&&i.type==='durable'&&i.tracking==='individual');
@@ -255,7 +254,7 @@ function unitAction(kind,id){
   if(kind==='unit-add')return openSheet({title:'Daftarkan unit aset',label:'Daftarkan',setup:fundingSetup,
     send:v=>post(base('units'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:pick.locationId,tag:v.tag,...(v.serial?{serial:v.serial}:{}),condition:v.condition,...fundingValue(v)}),
     fields:field('Barang','un-item',select('un-item','itemId',[['','Pilih barang…'],...unitItems().map(i=>[i.id,i.name])]))
-      +field('Tag aset','un-tag','<input id="un-tag" name="tag" class="ui-input" required maxlength="40" autocomplete="off" aria-describedby="un-tag-hint">','Kode unik yang ditempel pada barang, misalnya PRJ-001. Huruf, angka, titik, garis bawah atau tanda hubung.')
+      +field('Tag aset','un-tag','<input id="un-tag" name="tag" class="ui-input" required maxlength="40" pattern="\\s*[A-Za-z0-9][A-Za-z0-9._\\-]*\\s*" title="Awali dengan huruf atau angka, tanpa spasi." autocomplete="off" aria-describedby="un-tag-hint">','Kode unik yang ditempel pada barang, misalnya PRJ-001. Huruf, angka, titik, garis bawah atau tanda hubung.')
       +field('Nomor seri (opsional)','un-serial','<input id="un-serial" name="serial" class="ui-input" maxlength="80" autocomplete="off">')+conditionField
       +(here?.funding?fundingFields('un-fund','Sumber dana pembelian','Pilih bila unit ini dibeli.'):'')});
   if(!u)return;
@@ -446,13 +445,16 @@ function unitPicker(form){
   const sync=async()=>{
     const i=items.find(x=>x.id===form.itemId.value),perUnit=i?.tracking==='individual',place=form.locationId.value,mine=++ask;
     box.hidden=!perUnit;qtyBox.hidden=perUnit;form.quantity.disabled=perUnit;
-    if(!perUnit)return;
+    form.locationId.setCustomValidity('');
+    if(!perUnit){box.replaceChildren();return;}
     box.innerHTML='<p class="ptn-text">'+(place?'Memuat unit…':'Pilih lokasi dulu.')+'</p>';
     if(!place)return;
     const rows=await loadUnits(place);
     if(mine!==ask)return;
     const free=(rows??[]).filter(u=>u.itemId===i.id&&u.status==='active'&&!u.loanId&&u.condition==='good');
     box.innerHTML='<fieldset class="ui-field"><legend class="ui-field__label">Unit yang dipinjam</legend>'+(free.length?free.map(u=>'<label class="ui-check-label inv-check"><input type="checkbox" class="ui-check" name="unitIds" value="'+uiEsc(u.id)+'"> '+uiEsc(u.tag+(u.serial?' · '+u.serial:''))+'</label>').join(''):'<p class="ptn-text">'+(rows?'Tidak ada unit baik yang tersedia di lokasi ini.':'Unit tidak dapat dimuat.')+'</p>')+'</fieldset>';
+    const first=box.querySelector('input'),check=()=>first.setCustomValidity(box.querySelector(':checked')?'':'Pilih minimal satu unit.');
+    if(first){check();box.onchange=check;}else form.locationId.setCustomValidity(rows?'Tidak ada unit baik yang tersedia di lokasi ini.':'Unit tidak dapat dimuat. Pilih lokasi lagi.');
   };
   form.itemId.addEventListener('change',sync);form.locationId.addEventListener('change',sync);sync();
 }
@@ -503,7 +505,10 @@ function flowAction(kind,id){
   switch(kind){
     case 'transfer-add':return openSheet({title:'Minta transfer',label:'Kirim permintaan',send:v=>post(base('transfers'),{...v.meta,expectedRevision:0,itemId:v.itemId,sourceId:v.sourceId,destinationId:v.destinationId,quantity:Number(v.quantity),...(v.batchId?{batchId:v.batchId}:{})}),
       fields:field('Barang','tr-item',select('tr-item','itemId',itemOptions(false)))+field('Dari','tr-src',select('tr-src','sourceId',locationOptions()))+batchField('tr-batch')+field('Ke','tr-dst',select('tr-dst','destinationId',locationOptions()))+qty('tr-qty'),
-      text:'Barang ber-batch dipindah per batch. Aturan FEFO tidak berlaku untuk transfer.',setup:form=>{batchPicker(form,()=>form.sourceId.value);stockHint(form,form.sourceId);}});
+      text:'Barang ber-batch dipindah per batch. Aturan FEFO tidak berlaku untuk transfer.',setup:form=>{
+        batchPicker(form,()=>form.sourceId.value);stockHint(form,form.sourceId);
+        const {sourceId,destinationId}=form,differ=()=>destinationId.setCustomValidity(destinationId.value&&destinationId.value===sourceId.value?'Pilih lokasi yang berbeda dari lokasi asal.':'');
+        sourceId.addEventListener('change',differ);destinationId.addEventListener('change',differ);}});
     case 'dispatch':if(!t)return;return sheet('Kirim '+t.quantity+' '+(t.itemSnapshot?.name??''),'Kirim',step('transfers',t,'dispatch',none),'','Stok di lokasi asal berkurang sekarang dan barang tercatat dalam perjalanan.');
     case 'receive':if(!t)return;return sheet('Terima barang','Catat penerimaan',step('transfers',t,'receive',v=>({quantity:Number(v.quantity)})),qty('tr-rcv','quantity','Jumlah diterima'),'Sisa dalam perjalanan: '+(t.quantity-t.received)+'. Pengirim tidak dapat mencatat penerimaan.');
     case 'report':if(!t)return;return sheet('Laporkan selisih','Kirim laporan',step('transfers',t,'report',v=>({quantity:Number(v.quantity)})),qty('tr-rep','quantity','Jumlah belum ditemukan'),'Laporan dicatat di riwayat; stok tidak berubah dan sisa tetap dalam perjalanan.');
@@ -609,7 +614,7 @@ root.addEventListener('click',async e=>{
   if(act==='stock-report')return loadReport();
   if(act==='stock-in')return inSheet();
   if(act==='stock-out')return outSheet();
-  if(act==='stock-more'){if(t.disabled)return;const mine=++seq;t.disabled=true;t.textContent='Memuat…';await loadLedger(true,mine);if(mine===seq)render();}
+  if(act==='stock-more'){if(t.disabled)return;const mine=++seq,shown=ledger?.movements?.length??0;t.disabled=true;t.textContent='Memuat…';await loadLedger(true,mine);if(mine===seq){render();msaFocusAdded(root,'[aria-labelledby=inv-h-riwayat] .ptn-history__item',shown,'[data-act=stock-more]');}}
 });
 tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'stok';
 // Android Back walks up through the opened locations and items before it leaves the page.

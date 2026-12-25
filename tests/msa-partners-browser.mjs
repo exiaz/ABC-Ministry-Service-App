@@ -84,7 +84,12 @@ test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{tim
     assert.match(await page.locator('.ptn-section').last().innerText(),/Belum ada pelayanan dengan mitra ini/);
     await page.locator('[data-act=contact-add]').click();
     await page.locator('dialog #ptn-c-name').fill('Kontak Uji');await page.locator('dialog #ptn-c-role').fill('Koordinator');
-    await page.locator('dialog #ptn-c-wa').fill('081234567890');await page.locator('dialog #ptn-c-mail').fill('kontak.uji@example.test');await sheetDone();
+    // A number too short and an incomplete address are named at the field; dashes and spaces are taken out before sending.
+    const wa=page.locator('dialog #ptn-c-wa'),mail=page.locator('dialog #ptn-c-mail'),message=n=>n.evaluate(x=>x.validationMessage),send=page.locator('dialog [type=submit]');
+    await page.locator('dialog #ptn-reason').fill('Kontak baru');
+    await wa.fill('0812-34');await send.click();assert.equal(await message(wa),'Isi 7–20 angka, boleh diawali +.');
+    await wa.fill('0812-3456-7890');await mail.fill('kontak@kantor');await send.click();assert.equal(await message(mail),'Tulis email lengkap, misalnya nama@contoh.id.');
+    await mail.fill('kontak.uji@example.test');await sheetDone();
     await page.waitForSelector('.ptn-contact');
     assert.equal(await page.locator('.ptn-contact a[href="https://wa.me/6281234567890"]').count(),1);
     assert.equal(await page.locator('.ptn-contact a[href="mailto:kontak.uji@example.test"]').count(),1);

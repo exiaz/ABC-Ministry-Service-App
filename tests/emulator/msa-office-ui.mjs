@@ -102,6 +102,11 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await waitText(s.page,/Perlu ditinjau/);
     assert.equal(/palsu/.test(await s.page.locator('#of-panel').innerText()),false,'staff never see the suspicion');
     await noOverflow(s.page,'staff');
+    // A page left open past midnight (WIB) moves to the new day by itself: opened yesterday at 23:59:50 there is no entry yet.
+    const late=await s.page.context().newPage(),midnight=Date.parse(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now())+'T00:00:00+07:00');
+    await late.clock.install({time:midnight-10000});await late.goto(f.portalBase+'/msa-office.html');
+    await late.locator('.of-today__title',{hasText:'Belum check-in'}).waitFor({timeout:30000});await late.clock.fastForward(31000);
+    await late.locator('.of-today__title',{hasText:'Masuk'}).waitFor({timeout:30000});await late.close();
 
     // Supervisor reviews in the queue; the staff member sees the decision.
     const v=await open(await login(supervisor));
@@ -145,6 +150,7 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await goto(r.page,'kecuali');
     await r.page.locator('#of-tab-kecuali').click();
     await r.page.locator('[data-act=exc-add]').click();
+    assert.equal(await r.page.locator('dialog #ex-q').getAttribute('maxlength'),'80');
     await r.page.locator('dialog #ex-q').fill('of-s');await r.page.locator('dialog [data-find]').click();
     await r.page.waitForFunction(()=>/Fiktif of-s/.test(document.querySelector('dialog #ex-uid')?.innerText??''),null,{timeout:30000});
     const until=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now()+7*86400000);

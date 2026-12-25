@@ -99,6 +99,12 @@ test('M1 UI: kapsul organisasi, lembar pilih, header konteks, organisasi dicabut
     await page.waitForSelector('#portal-org .msa-org-card');
     assert.equal(await page.locator('#msa-org button.msa-org-trigger').getAttribute('aria-label'),'Organisasi aktif: '+other.name+'. Ganti organisasi');
     assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).some(k=>k.startsWith('msa-org:'))),true);
+    // A new service starts in the active organization, not in the first one of the list.
+    const orgList='**/api/portal/dispatch/api/stage9a/organizations',orgOther=orgList+'/'+other.id+'/**',known=route=>({...route.request().headers(),'x-msa-organization':first.id});
+    await page.route(orgOther,route=>route.continue({url:route.request().url().replace(other.id,first.id),headers:known(route)}));
+    await page.route(orgList,async route=>{const response=await route.fetch({headers:known(route)}),body=await response.json(),own=body.organizations.find(o=>o.id===first.id);await route.fulfill({response,json:{...body,organizations:[own,{...own,id:other.id,name:other.name}]}});});
+    await page.goto(origin+'/msa-events.html#baru');await page.waitForSelector('#event-form:not([hidden])');
+    assert.deepEqual([await page.locator('#event-org').inputValue(),await page.locator('#draft-org').inputValue()],[other.id,other.name]);await page.unroute(orgList);await page.unroute(orgOther);
 
     // 4. Organisasi dicabut (403 + code): isi dikosongkan, lembar wajib-pilih tidak dapat ditutup, memilih organisasi memulihkan halaman.
     const dashboard='**/api/portal/dispatch/api/stage9b2/dashboard';

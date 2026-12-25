@@ -1,4 +1,4 @@
-import {historyStep,isMsaPortal,lockControls,msaConfirm,msaFetch,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
+import {historyStep,isMsaPortal,lockControls,msaActiveOrganization,msaConfirm,msaFetch,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('event-brand').innerHTML=msaBrand();let token='',busy=false,organizations=[],options={programs:[],pics:[]},editing=null,pending,focusAfter,calendarOrganizations=[],calendarEvents=[],calendarCurrent,calendarPending,calendarAvailable=false,schedulingAvailable=false,seriesPending;
@@ -8,6 +8,8 @@ let filterLocked=false;const filterSheet=()=>$('calendar-filter-details').open&&
 function syncFilterLock(){const on=filterSheet();if(on&&!filterLocked){filterLocked=true;document.body.style.overflow='hidden';}else if(!on&&filterLocked){filterLocked=false;document.body.style.overflow='';}}
 $('calendar-filter-details').addEventListener('toggle',syncFilterLock);
 const statuses={draft:'Draf',published:'Terbit',cancelled:'Dibatalkan'};
+// The chosen organization when it allows new services, otherwise the first one that does.
+const creatable=()=>[org(),...organizations].find(o=>o?.permissions.includes('events:create'));
 const org=()=>organizations.find(o=>o.id===$('event-org').value),base=()=>'/api/stage9a/organizations/'+$('event-org').value;
 const note=message=>{$('feedback').textContent=message;};
 const setView=id=>['dashboard-show','calendar-show','draft-show'].forEach(key=>$(key).setAttribute('aria-pressed',String(key===id)));
@@ -126,7 +128,7 @@ const listFilters=()=>[$('filter-program').value!=='*',!!$('filter-from').value,
 async function list(){
   const active=listFilters();$('event-filter-n').textContent=active?' · '+active+' aktif':'';
   $('event-list').textContent='Memuat draf pelayanan…';const filter=new URLSearchParams();if($('filter-program').value!=='*')filter.set('programId',$('filter-program').value);if($('filter-from').value)filter.set('from',$('filter-from').value);if($('filter-to').value)filter.set('to',$('filter-to').value);if(!$('filter-content-wrap').hidden&&$('filter-content').value!=='*')filter.set('contentType',$('filter-content').value);
-  let r;try{r=await request(base()+'/events'+(filter.size?'?'+filter:''));}catch(e){$('event-list').innerHTML='<div class="ui-state ui-state--error"><span class="ui-state__icon">'+uiIcon('circle-alert')+'</span><h3 class="ui-state__title">Daftar belum dapat dimuat</h3><p class="ui-state__text">Periksa koneksi atau filter, lalu coba lagi.</p><button type="button" data-list-retry class="ui-btn ui-btn--secondary">Coba lagi</button></div>';throw e;}listRows=r.events;renderList();
+  let r;try{r=await request(base()+'/events'+(filter.size?'?'+filter:''));}catch(e){$('event-list').innerHTML='<div class="ui-state ui-state--error"><span class="ui-state__icon">'+uiIcon('circle-alert')+'</span><h3 class="ui-state__title">Daftar belum dapat dimuat</h3><p class="ui-state__text">'+(e.status===409?esc(e.message):'Periksa koneksi atau filter, lalu coba lagi.')+'</p><button type="button" data-list-retry class="ui-btn ui-btn--secondary">Coba lagi</button></div>';throw e;}listRows=r.events;renderList();
 }
 // R8: status chips filter the loaded list on the client; the server filter (program, dates) is unchanged.
 const LIST_STATUS=[['','Semua'],['draft','Draf'],['published','Terbit'],['cancelled','Dibatalkan']];
@@ -148,7 +150,7 @@ async function openOrganization({creating=false}={}){
 async function load(initial=false){
   // First open without a destination ends on the dashboard: request it together with the organization list.
   const early=initial&&!location.hash?soft('/api/stage9b2/dashboard'):undefined;
-  clearDashboard();const selected=$('event-org').value;clearOrganization();clearCalendar();calendarOrganizations=[];$('calendar-workspace').hidden=true;$('event-org').replaceChildren();note('');const r=await request('/api/stage9a/organizations');organizations=r.organizations;calendarAvailable=r.publishAvailable===true;schedulingAvailable=r.schedulingAvailable===true;$('dashboard-show').hidden=!schedulingAvailable;$('event-org').innerHTML=organizations.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');if(organizations.some(o=>o.id===selected))$('event-org').value=selected;$('event-org-wrap').hidden=organizations.length<2;$('event-login').hidden=true;$('event-workspace').hidden=false;
+  clearDashboard();const selected=$('event-org').value;clearOrganization();clearCalendar();calendarOrganizations=[];$('calendar-workspace').hidden=true;$('event-org').replaceChildren();note('');const r=await request('/api/stage9a/organizations');organizations=r.organizations;calendarAvailable=r.publishAvailable===true;schedulingAvailable=r.schedulingAvailable===true;$('dashboard-show').hidden=!schedulingAvailable;$('event-org').innerHTML=organizations.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');const preferred=[selected,msaActiveOrganization()?.id].find(id=>organizations.some(o=>o.id===id));if(preferred)$('event-org').value=preferred;$('event-org-wrap').hidden=organizations.length<2;$('event-login').hidden=true;$('event-workspace').hidden=false;
   if(calendarAvailable){$('event-heading').textContent=schedulingAvailable?'Pelayanan':'Pelayanan dan kalender';$('event-intro').textContent=schedulingAvailable?'Pilot lokal · data fiktif.':'Pilot lokal · data fiktif. Jadwal terbit hanya untuk pengguna MSA berwenang.';$('calendar-show').textContent=schedulingAvailable?'Kalender':'Agenda gabungan';if(!schedulingAvailable)calendarOrganizations=(await request('/api/stage9b1/catalog')).organizations;
     fillCalendarFilters();currentWeek();
   }
@@ -252,7 +254,7 @@ async function calendarList(){
   $('calendar-range').textContent=displayDate($('calendar-from').value)+' – '+displayDate($('calendar-to').value);
   calendarEvents=[];$('calendar-list').replaceChildren();renderWeek();renderChips();$('calendar-result').textContent='Memuat jadwal pelayanan…';$('calendar-detail').replaceChildren();$('calendar-detail').hidden=true;calendarCurrent=undefined;
   const filter=new URLSearchParams({from:$('calendar-from').value,to:$('calendar-to').value,status:$('calendar-status').value});if($('calendar-org').value)filter.set('organizationId',$('calendar-org').value);if($('calendar-program').value!=='*')filter.set('programId',$('calendar-program').value);if(!$('calendar-content-wrap').hidden&&$('calendar-content').value!=='*')filter.set('contentType',$('calendar-content').value);
-  try{const r=await calendarData('/api/stage9b1/calendar?'+filter);calendarEvents=r.events;renderCalendar();$('calendar-result').textContent=r.events.length?r.events.length+' pelayanan sesuai izin Anda.':'Belum ada pelayanan yang sesuai dengan tanggal, filter, dan izin Anda.';if(!r.events.length)$('calendar-list').innerHTML='<div class="ui-state"><span class="ui-state__icon">'+uiIcon('calendar')+'</span><h3 class="ui-state__title">Belum ada pelayanan</h3><p class="ui-state__text">Coba pekan lain atau ubah filter.</p>'+ (schedulingAvailable&&organizations.some(o=>o.permissions.includes('events:create'))?'<a class="ui-btn ui-btn--primary" href="#baru">'+uiIcon('plus')+'Buat pelayanan</a>':'')+'<a class="ui-btn ui-btn--text" href="#kalender" data-calendar-reset>Atur ulang filter</a></div>';note('');}catch(e){$('calendar-result').textContent='Jadwal belum dapat dimuat. Periksa filter atau coba lagi.';$('calendar-list').innerHTML='<div class="ui-state ui-state--error"><span class="ui-state__icon">'+uiIcon('circle-alert')+'</span><h3 class="ui-state__title">Jadwal belum dapat dimuat</h3><p class="ui-state__text">Periksa koneksi atau filter, lalu coba lagi.</p><button type="button" id="calendar-retry" class="ui-btn ui-btn--secondary">Coba lagi</button></div>';throw e;}
+  try{const r=await calendarData('/api/stage9b1/calendar?'+filter);calendarEvents=r.events;renderCalendar();$('calendar-result').textContent=r.events.length?r.events.length+' pelayanan sesuai izin Anda.':'Belum ada pelayanan yang sesuai dengan tanggal, filter, dan izin Anda.';if(!r.events.length)$('calendar-list').innerHTML='<div class="ui-state"><span class="ui-state__icon">'+uiIcon('calendar')+'</span><h3 class="ui-state__title">Belum ada pelayanan</h3><p class="ui-state__text">Coba pekan lain atau ubah filter.</p>'+ (schedulingAvailable&&organizations.some(o=>o.permissions.includes('events:create'))?'<a class="ui-btn ui-btn--primary" href="#baru">'+uiIcon('plus')+'Buat pelayanan</a>':'')+'<a class="ui-btn ui-btn--text" href="#kalender" data-calendar-reset>Atur ulang filter</a></div>';note('');}catch(e){$('calendar-result').textContent='Jadwal belum dapat dimuat. Periksa filter atau coba lagi.';$('calendar-list').innerHTML='<div class="ui-state ui-state--error"><span class="ui-state__icon">'+uiIcon('circle-alert')+'</span><h3 class="ui-state__title">Jadwal belum dapat dimuat</h3><p class="ui-state__text">'+(e.status===409?esc(e.message):'Periksa koneksi atau filter, lalu coba lagi.')+'</p><button type="button" id="calendar-retry" class="ui-btn ui-btn--secondary">Coba lagi</button></div>';throw e;}
 }
 async function showCalendar(){setView('calendar-show');clearDashboard();closeForm();$('event-organization').hidden=true;$('calendar-workspace').hidden=false;await calendarList();}
 async function calendarDetail(organizationId,eventId,source){
@@ -320,7 +322,7 @@ document.addEventListener('click',e=>{
 });
 // Formulir memakai novalidate: pesan galat Indonesia inline, bukan gelembung bawaan browser. Aturan wajib dan payload tidak berubah.
 const fieldLabel=field=>document.querySelector('label[for="'+field.id+'"]')?.textContent.trim()||'Isian ini';
-function fieldMessage(field){const v=field.validity,l=fieldLabel(field);return v.valueMissing?l+' wajib diisi.':v.tooShort?l+' terlalu pendek; minimal '+field.minLength+' karakter.':v.tooLong?l+' terlalu panjang; maksimal '+field.maxLength+' karakter.':l+': periksa format dan batas yang diminta.';}
+function fieldMessage(field){const v=field.validity,l=fieldLabel(field);return v.valueMissing||v.customError&&!field.value.trim()?l+' wajib diisi.':v.tooShort||v.customError?l+' terlalu pendek; minimal '+field.minLength+' karakter.':v.tooLong?l+' terlalu panjang; maksimal '+field.maxLength+' karakter.':l+': periksa format dan batas yang diminta.';}
 function markInvalid(field){
   field.setAttribute('aria-invalid','true');let error=$(field.id+'-error');
   if(!error){error=document.createElement('p');error.id=field.id+'-error';error.className='ui-field__error';field.after(error);field.setAttribute('aria-describedby',[field.getAttribute('aria-describedby'),error.id].filter(Boolean).join(' '));}
@@ -412,7 +414,7 @@ async function showDashboard(early){
 }
 // This button hides itself with the dashboard open; the title takes focus, and a reload stays on the dashboard.
 $('dashboard-show').onclick=leaveFor(async()=>{if(location.hash==='#kalender')history.replaceState(null,'',location.pathname+location.search);await showDashboard();focusAfter='dashboard-title';});$('dashboard-retry').onclick=()=>void action(()=>showDashboard());
-$('dashboard-new').onclick=()=>void action(async()=>{clearDashboard();clearCalendar();$('calendar-workspace').hidden=true;const first=organizations.find(o=>o.permissions.includes('events:create'));if(!first)return;$('event-org').value=first.id;await openOrganization({creating:true});note('Pastikan organisasi penyelenggara sesuai sebelum menyimpan.');});
+$('dashboard-new').onclick=()=>void action(async()=>{clearDashboard();clearCalendar();$('calendar-workspace').hidden=true;const first=creatable();if(!first)return;$('event-org').value=first.id;await openOrganization({creating:true});note('Pastikan organisasi penyelenggara sesuai sebelum menyimpan.');});
 $('dashboard-content').onclick=e=>{const b=e.target.closest('[data-dashboard-event]');if(b)void action(async()=>{clearDashboard();$('calendar-workspace').hidden=false;await calendarDetail(b.dataset.dashboardOrg,b.dataset.dashboardEvent);backStep();});};
 
 // Back presses the page's own back or cancel button, unsaved-input question included.
@@ -431,7 +433,7 @@ async function portalDestination(){
     return true;
   }
   if(location.hash==='#baru'&&schedulingAvailable){
-    const allowed=organizations.find(o=>o.permissions.includes('events:create'));
+    const allowed=creatable();
     if(!allowed){await showDashboard();note('Anda belum memiliki izin membuat pelayanan.');return true;}
     clearDashboard();clearCalendar();$('calendar-workspace').hidden=true;$('event-org').value=allowed.id;
     await openOrganization({creating:true});

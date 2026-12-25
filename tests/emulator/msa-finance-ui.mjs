@@ -58,11 +58,16 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     }
     assert.ok(reached.has('rc-d0')&&reached.has('fin-reason'),'Tab did not reach the sheet fields: '+[...reached]);
     // With the keyboard open sideways, the actions stop covering the field in the short strip that is left.
+    // A long receipt gets more lines, up to the 50 that the server takes.
+    assert.equal(await a.page.evaluate(()=>{const add=document.querySelector('dialog [data-add-line]');while(!add.hidden)add.click();return document.querySelectorAll('dialog .fin-line').length;}),50);
     await a.page.setViewportSize({width:793,height:120});
     assert.equal(await a.page.locator('dialog .ui-sheet__actions').evaluate(n=>getComputedStyle(n).position),'static');
     await a.page.keyboard.press('Escape');await a.page.locator('dialog').waitFor({state:'detached'});await a.page.setViewportSize({width:360,height:800});
     await a.page.locator('[data-act=rc-add]').click();
     await a.page.locator('dialog #rc-entity').selectOption('abc-movement');
+    // Spaces alone are named at the field, not refused by the server without a field.
+    await a.page.locator('dialog #rc-vendor').fill('   ');await a.page.locator('dialog [type=submit]').click();
+    assert.equal(await a.page.locator('dialog #rc-vendor').evaluate(n=>n.validationMessage),'Wajib diisi.');
     await a.page.locator('dialog #rc-vendor').fill('Toko Fiktif UI');await a.page.locator('dialog #rc-cat').fill('Konsumsi');
     await a.page.locator('dialog #rc-d0').fill('Air mineral fiktif');await a.page.locator('dialog #rc-q0').fill('10');
     // "3.000" is three thousand rupiah, never three; an unclear amount is refused.
@@ -73,6 +78,10 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     // The total follows the typing: 10 x 3.000. An unclear amount does not count.
     const total=a.page.locator('dialog #rc-total');assert.match(await total.innerText(),/^Total nota: Rp\s30\.000$/);
     await price.fill('3.0');assert.match(await total.innerText(),/^Total nota: Rp\s0$/);await price.fill('3.000');
+    await a.page.locator('dialog [data-add-line]').click();assert.equal(await a.page.evaluate(()=>document.activeElement.id),'rc-d5');
+    await a.page.locator('dialog #rc-d5').fill('Gelas gratis fiktif');await a.page.locator('dialog #rc-p5').fill('0');
+    await a.page.locator('dialog #rc-q5').fill('100001');assert.equal(await a.page.locator('dialog #rc-q5').evaluate(n=>n.validationMessage),'Isi angka paling banyak 100.000.');
+    await a.page.locator('dialog #rc-q5').fill('2');
     await a.page.locator('dialog #rc-d1').fill('Baris tanpa harga');
     await a.page.locator('dialog #fin-reason').fill('Belanja pelayanan fiktif');await a.page.locator('dialog [type=submit]').click();
     await a.page.locator('dialog .ptn-err').waitFor({state:'visible'});
@@ -85,6 +94,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     assert.equal((await get('receipts')).receipts.length,1);
     await a.page.locator('dialog [type=submit]').click();await a.page.locator('dialog').waitFor({state:'detached',timeout:30000});
     assert.equal((await get('receipts')).receipts.length,1);
+    assert.deepEqual((await get('receipts')).receipts[0].lines.map(l=>l.description),['Air mineral fiktif','Gelas gratis fiktif']);
     await waitText(a.page,/Rp\s?30\.000/);
     assert.match(await a.page.locator('#fin-panel').innerText(),/ABC Movement/);
     assert.match(await a.page.locator('#fin-panel').innerText(),/1\s*Menunggu diperiksa/);
@@ -130,6 +140,20 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await waitText(b.page,/Penyesuaian selisih/);
     const fund=(await get('cash')).funds[0];
     assert.deepEqual([fund.balance,fund.pendingCount],[69000,null]);
+    // A long cash book: older entries are added below, each once, and reading goes on at the first added one.
+    const all=(await get('cash?fundId='+fund.id)).entries.length;assert.ok(all>=3);
+    await b.page.evaluate(()=>history.back());await b.page.waitForSelector('#fin-h-buku',{state:'detached'});
+    await b.page.route(isBook,route=>route.continue({url:route.request().url().replace('limit=50','limit=1')}));
+    const entries=b.page.locator('#fin-panel .ptn-history__item'),more=b.page.locator('[data-act=fund-more]');
+    await b.page.locator('[data-act=fund-open]').first().click();await more.waitFor();assert.equal(await entries.count(),1);
+    for(let n=2;n<=all;n++){await more.click();await entries.nth(n-1).waitFor();assert.equal(await entries.nth(n-1).evaluate(e=>e===document.activeElement),true);}
+    assert.equal(await more.count(),0);assert.equal(new Set(await entries.allInnerTexts()).size,all);await b.page.unroute(isBook);
+    // A link to a section without permission opens the other one and says why.
+    const isReceipts=url=>url.pathname.endsWith('/finance-receipts');
+    await b.page.route(isReceipts,route=>route.fulfill({status:403,contentType:'application/json',body:'{"error":"Tidak diizinkan."}'}));
+    await b.page.goto(f.portalBase+'/msa-finance.html#nota');await b.page.reload();
+    await b.page.locator('.ptn-toast',{hasText:'Akun Anda belum punya izin melihat Nota.'}).waitFor({timeout:30000});
+    assert.equal(await b.page.locator('#fin-tab-kas').getAttribute('aria-selected'),'true');await b.page.unroute(isReceipts);
     assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
     // Viewer without finance permissions.
     const v=await open(await login(viewer));

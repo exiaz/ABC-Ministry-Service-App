@@ -9,7 +9,7 @@ const FLAG={'outside-radius':'di luar radius kantor','low-accuracy':'akurasi lok
 const SUSPECT={'repeated-coordinates':'koordinat sama persis dengan absen lain','perfect-accuracy':'akurasi tidak wajar','impossible-travel':'perpindahan terlalu cepat'};
 const suspectOf=r=>[...new Set([...(r.checkIn?.suspect??[]),...(r.checkOut?.suspect??[])])];
 const NOTICE_KEY='msa-office-notice';
-let org='',uid='',tab='saya',mine=null,queue=null,sites=null,exceptions=null,policy=null,reviewer=false,seq=0;
+let org='',orgName='',uid='',day='',tab='saya',mine=null,queue=null,sites=null,exceptions=null,policy=null,reviewer=false,seq=0;
 const noticeKey=()=>NOTICE_KEY+(uid?':'+uid:'');
 const noticeAccepted=()=>{try{return Boolean(policy?.noticeVersion)&&localStorage.getItem(noticeKey())===policy.noticeVersion;}catch{return false;}};
 const saveNotice=()=>{try{if(policy?.noticeVersion)localStorage.setItem(noticeKey(),policy.noticeVersion);}catch{/* Penyimpanan lokal tidak tersedia. */}};
@@ -41,7 +41,7 @@ function failText(response,data){
 }
 const spinner='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat…</p></div>';
 const stateHtml=(title,text,{alert=false,retry=false}={})=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+uiIcon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+uiEsc(title)+'</h2><p class="ui-state__text">'+uiEsc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--gray" data-act="retry">'+uiIcon('refresh-cw')+'Coba lagi</button>':'')+'</div>';
-const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Absensi kantor</h1></div></header>';
+const head=()=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><div class="ptn-title"><h1 id="ptn-h1" tabindex="-1">Absensi kantor</h1>'+(orgName?'<p>'+uiEsc(orgName)+'</p>':'')+'</div></header>';
 const badge=s=>{const [label,icon,tone]=STATUS[s]??[s,'info','draft'];return '<span class="ui-badge ui-badge--'+tone+'">'+uiIcon(icon)+uiEsc(label)+'</span>';};
 function denied(){
   root.removeAttribute('aria-busy');
@@ -316,7 +316,7 @@ async function findAccounts(q){
 }
 function exceptionSheet(){
   const d=openSheet({title:'Beri pengecualian absensi',label:'Simpan pengecualian',text:'Cari akun staf, lalu isi masa berlaku. Anda tidak dapat memberi pengecualian untuk diri sendiri.',
-    fields:'<div class="ui-field"><label class="ui-field__label" for="ex-q">Cari akun (nama atau username)</label><div class="ptn-actions"><input id="ex-q" class="ui-input" minlength="2" maxlength="120" autocomplete="off"><button type="button" class="ui-btn ui-btn--gray" data-find>'+uiIcon('search')+'Cari</button></div></div>'
+    fields:'<div class="ui-field"><label class="ui-field__label" for="ex-q">Cari akun (nama atau username)</label><div class="ptn-actions"><input id="ex-q" class="ui-input" minlength="2" maxlength="80" autocomplete="off"><button type="button" class="ui-btn ui-btn--gray" data-find>'+uiIcon('search')+'Cari</button></div></div>'
       +field('Akun','ex-uid','<select id="ex-uid" name="uid" class="ui-select" required><option value="">Belum ada hasil pencarian</option></select>')
       +field('Mulai','ex-from','<input id="ex-from" name="from" class="ui-input" type="date" required value="'+today()+'">')
       +field('Sampai dengan','ex-until','<input id="ex-until" name="until" class="ui-input" type="date" required>','Termasuk tanggal ini. Paling lama satu tahun.')
@@ -343,7 +343,7 @@ function availableTabs(){
   return [...(mine?.status===403?[]:[['saya','Saya']]),...(reviewer?[['tinjau','Tinjau']]:[]),...(sites&&!sites.error?[['kantor','Titik kantor']]:[]),...(exceptions&&!exceptions.error?[['kecuali','Pengecualian']]:[])];
 }
 function render(){
-  root.removeAttribute('aria-busy');
+  root.removeAttribute('aria-busy');day=today();
   const tabs=availableTabs();
   if(!tabs.length)return denied();
   if(!tabs.some(([k])=>k===tab))tab=tabs[0][0];
@@ -398,12 +398,16 @@ addEventListener('hashchange',()=>{
   if(!org||next===tab||!availableTabs().some(([k])=>k===next))return;
   tab=next;render();
 });
+// A page left open past midnight (WIB) would keep offering yesterday's card.
+setInterval(()=>{if(day&&day!==today()&&!document.querySelector('dialog[open]')){day=today();void refresh();}},30000);
 void resumeMsaSession(async profile=>{
   uid=profile?.uid??'';
   const allowed=o=>o?.status==='active'&&o.modules?.some(m=>m.href==='/msa-office.html');
   const active=msaActiveOrganization();
-  org=(allowed(active)?active:profile.organizations?.find(allowed))?.id;
-  if(!org)return denied();
+  const usable=profile.organizations?.filter(allowed)??[],chosen=allowed(active)?active:usable[0];
+  org=chosen?.id;if(!org)return denied();
+  // This page has no organization switch, so it says where a check-in goes when there is more than one.
+  if(profile.organizations.length>1)orgName=chosen.name;
   await loadAll();
   if(mine?.status===403&&!reviewer&&(!sites||sites.error)&&(!exceptions||exceptions.error))return denied();
   render();

@@ -172,7 +172,11 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     // Transfer: A requests and dispatches; B receives.
     await goto(a.page,'transfer');
     await a.page.locator('[data-flow=transfer-add]').click();
-    await a.page.locator('dialog #tr-item').selectOption(cable.id);await a.page.locator('dialog #tr-src').selectOption(store.id);await a.page.locator('dialog #tr-dst').selectOption(castle.id);await a.page.locator('dialog #tr-qty').fill('4');
+    await a.page.locator('dialog #tr-item').selectOption(cable.id);await a.page.locator('dialog #tr-src').selectOption(store.id);
+    // The same place twice is refused at the field; another place clears the message.
+    const target=a.page.locator('dialog #tr-dst'),why=()=>target.evaluate(n=>n.validationMessage);
+    await target.selectOption(store.id);assert.equal(await why(),'Pilih lokasi yang berbeda dari lokasi asal.');
+    await target.selectOption(castle.id);assert.equal(await why(),'');await a.page.locator('dialog #tr-qty').fill('4');
     await submit(a.page,'Pindah kabel ke kastil');await waitText(a.page,/Diminta/);
     await a.page.locator('[data-flow=dispatch]').click();await submit(a.page,'Kabel dikirim');await waitText(a.page,/Dalam perjalanan/);
     assert.match(await text(a.page),/Gudang Sekolah Fiktif → Kastil Fiktif/);
@@ -317,7 +321,10 @@ test('3J-1 Chrome: register a unit at a location, move it, and hide the section 
     await page.locator('#inv-h-unit').waitFor({timeout:30000});
     assert.match(await text(),/Belum ada unit aset di lokasi ini/);
     await page.locator('[data-act=unit-add]').click();
-    await page.locator('dialog #un-item').selectOption(projector.id);await page.locator('dialog #un-tag').fill('PRJ-001');await page.locator('dialog #un-serial').fill('SN-FIKTIF-9');
+    await page.locator('dialog #un-item').selectOption(projector.id);
+    await page.locator('dialog #un-tag').fill('PRJ 001');await page.locator('dialog [type=submit]').click();
+    assert.equal(await page.locator('dialog #un-tag').evaluate(n=>n.validationMessage),'Awali dengan huruf atau angka, tanpa spasi.');
+    await page.locator('dialog #un-tag').fill('PRJ-001');await page.locator('dialog #un-serial').fill('SN-FIKTIF-9');
     // Paket 3: grant name and year appear only for Hibah and are then required.
     assert.equal(await page.locator('dialog #un-fund-name').isVisible(),false);
     await page.locator('dialog #un-fund').selectOption('hibah');
@@ -377,6 +384,7 @@ test('3J-2 Chrome: request a per-unit loan by ticking units and inspect the retu
   const hall=await post(base('locations'),body({name:'Aula Fiktif',type:'building',parentId:null,status:'active'}));
   const projector=await post(base('items'),body({name:'Proyektor Fiktif',category:'Multimedia',type:'durable',unit:'buah',tracking:'individual',acquisitionSource:'donated',status:'active'}));
   const unit=await post(base('units'),body({itemId:projector.id,locationId:hall.id,tag:'PRJ-001',condition:'good'}));
+  await post(base('units'),body({itemId:projector.id,locationId:hall.id,tag:'PRJ-002',condition:'good'}));
   const login=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return l.cookie;};
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
   try{
@@ -387,8 +395,14 @@ test('3J-2 Chrome: request a per-unit loan by ticking units and inspect the retu
     const b=await open(borrower);
     await b.page.goto(f.portalBase+'/msa-inventory.html#pinjam');await b.page.waitForSelector('#inv-panel .ptn-tools',{timeout:30000});
     await b.page.locator('[data-flow=loan-add]').click();
+    // Every page of units is read: with one unit per answer both are still offered.
+    const isUnits=url=>url.pathname.endsWith('/inventory-units');await b.page.route(isUnits,route=>route.continue({url:route.request().url().replace('limit=100','limit=1')}));
     await b.page.locator('dialog #ln-item').selectOption(projector.id);await b.page.locator('dialog #ln-loc').selectOption(hall.id);
+    const boxes=b.page.locator('dialog input[name=unitIds]');await boxes.nth(1).waitFor({timeout:30000});assert.equal(await boxes.count(),2);await b.page.unroute(isUnits);
+    // Without a chosen unit the form says so; the server would only answer that the request is not valid.
+    assert.equal(await boxes.first().evaluate(n=>n.validationMessage),'Pilih minimal satu unit.');
     await b.page.locator('dialog input[name=unitIds][value="'+unit.id+'"]').check({timeout:30000});
+    assert.equal(await boxes.first().evaluate(n=>n.validationMessage),'');
     assert.equal(await b.page.locator('dialog #ln-qty').isHidden(),true,'quantity is hidden for per-unit items');
     await b.page.locator('dialog #ln-due').fill('2027-01-10');
     await submit(b.page,'Pinjam proyektor untuk pelayanan fiktif');await waitText(b.page,/Unit: PRJ-001/);
