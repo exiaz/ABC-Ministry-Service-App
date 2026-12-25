@@ -108,7 +108,12 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await waitText(v.page,/Belum check-in/);
     assert.equal(await v.page.locator('[data-act=step]').innerText(),'Check-in');
     await v.page.locator('#of-tab-tinjau').click();
-    await v.page.locator('[data-act=accept]').first().click();await submit(v.page,'Rapat di gedung sebelah');
+    // A conflict (the server's own wording) keeps the sheet and the typed reason; sending it again works from the same sheet.
+    await v.page.locator('[data-act=accept]').first().click();await v.page.locator('dialog #of-reason').fill('Rapat di gedung sebelah');
+    const conflict=r=>r.request().method()==='POST'?r.fulfill({status:409,json:{error:'Absensi sudah berubah. Muat ulang sebelum mencoba lagi.'}}):r.fallback();
+    await v.page.route('**/api/**',conflict);await v.page.locator('dialog [type=submit]').click();
+    await v.page.locator('dialog .ptn-err',{hasText:'sudah berubah sejak lembar dibuka'}).waitFor({timeout:30000});await v.page.unroute('**/api/**',conflict);
+    assert.equal(await v.page.locator('dialog #of-reason').inputValue(),'Rapat di gedung sebelah');await submit(v.page);
     await waitText(v.page,/Tidak ada yang perlu ditinjau/);
     await noOverflow(v.page,'review');
     await s.page.reload();await waitText(s.page,/Diterima[\s\S]*Rapat di gedung sebelah/);

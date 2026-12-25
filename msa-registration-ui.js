@@ -65,7 +65,7 @@ if($('registration')){
   });
   $('review-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const username=$('login-name').value,password=$('login-password').value;$('login-password').value='';const legacy=$('login-mode').value==='legacy',r=await request(legacy?'/api/admin/login':'/api/a1/login',legacy?{email:username,password}:{username,password});token=r.token;await load();$('review-login').hidden=true;feedback('Cakupan peninjau telah diperiksa oleh server.');});};
   $('queue').onclick=e=>{const uid=e.target.closest('[data-account]')?.dataset.account;if(uid)void action(async()=>{detailStep();await detail(uid);const title=$('account-title');title.tabIndex=-1;title.focus({preventScroll:true});title.scrollIntoView({block:'center'});});};
-  $('refresh').onclick=()=>void action(async()=>{await load();if(selected)await detail(selected.uid);});
+  $('refresh').onclick=()=>void action(async()=>{await load();$('feedback').textContent='';if(selected)await detail(selected.uid);});
   $('logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{token='';location.reload();}});
   $('review-form').onsubmit=e=>{
     e.preventDefault();if(busy||!selected)return;const op=$('operation').value,value={requestId:crypto.randomUUID(),expectedRevision:selected.revision,reason:$('reason').value,scope:{schoolId:$('school').value,groupId:$('group').value,serviceSessionId:$('service').value}};

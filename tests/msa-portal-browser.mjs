@@ -276,10 +276,10 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
       await capture(route.includes('core')?'organizations':route.includes('msa-users')?'users':'rute'+route.replace(/[^a-z0-9]+/gi,'-'));
     }
     // The first request of a page fails, the session is valid: the page keeps a button to try again and no login form.
-    for(const [route,request,retry,ready] of [['/account-recovery.html','**/api/a2-4b/queue','#recovery-refresh','#recovery-queue > *']]){
+    for(const [route,request,retry,ready] of [['/account-recovery.html','**/api/a2-4b/queue','#recovery-refresh','#recovery-queue > *'],['/identity-review.html','**/api/a2-2/queue','#refresh','#queue > *'],['/migration-readiness.html','**/api/a2-4c/preflight','#migration-retry','#migration-report:not([hidden])'],['/msa-events.html','**/api/stage9a/organizations','#event-load-retry','#calendar-nav:not([hidden])']]){
       await page.route(request,r=>r.abort('failed'),{times:1});await page.goto(origin+route);await page.locator(retry).waitFor();
       assert.equal(await page.locator('input[type=password]:visible').count(),0);assert.match(await page.locator('#feedback').textContent(),/Koneksi terputus/);assert.equal(await page.locator(ready).count(),0);
-      await page.locator(retry).click();await page.locator(ready).first().waitFor();
+      await page.locator(retry).click();await page.locator(ready).first().waitFor();await page.waitForFunction(()=>!document.querySelector('#feedback').textContent.includes('Koneksi terputus'));
     }
     }
     if(run('pic')){

@@ -99,6 +99,8 @@ body.msa-import :is(.ui-btn, input, select, textarea, .import-check) {
 
 .msa-import .import-file .ui-btn {
   flex: none;
+  background: var(--surface-100);
+  border-color: var(--ink-muted);
 }
 
 .msa-import .import-file:has(:focus-visible) {

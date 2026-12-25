@@ -1,7 +1,7 @@
 import {msaFetch,resumeMsaSession} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),labels={ready:'Siap untuk lingkup diperiksa',review:'Perlu ditinjau',blocked:'Terblokir'};
-$('migration-brand').innerHTML=msaBrand();let token='',busy=false;
+$('migration-brand').innerHTML=msaBrand();let token='',portal='',busy=false;
 // Plain wording per server code; an unknown code keeps the server text.
 const words={
   'unscoped-provider':{reason:'UID di provider login belum punya pasangan di namespace ini. Bisa jadi berasal dari namespace tes lain.',remediation:'Periksa realm/asal datanya. Jangan anggap akun ini orphan di operasional, dan jangan buat peran otomatis.'},
@@ -61,9 +61,9 @@ async function load(){
   const record=r=>{const b=plain(r);return `<article class="ui-card"><h3>${esc(labels[b.status])}</h3><p>${esc(b.reference)}</p><p>${esc(b.reason)}</p><p>${esc(b.remediation)}</p></article>`;},ready=r.records.filter(b=>b.status==='ready');
   $('migration-records').innerHTML=r.records.filter(b=>b.status!=='ready').map(record).join('')+(ready.length?`<details class="fold-filter"><summary>${ready.length} catatan siap untuk lingkup diperiksa</summary>${ready.map(record).join('')}</details>`:'');$('migration-report').hidden=false;$('migration-login').hidden=true;
 }
-async function action(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();$('feedback').textContent='Hasil baca-saja diterima. Tidak ada migrasi atau perubahan akun.';}catch(e){clear();$('feedback').textContent=e instanceof TypeError||e.name==='TimeoutError'?'Koneksi belum tersedia. Masuk kembali untuk memeriksa data terbaru.':e.message;}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('feedback').focus();}}
+async function action(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();$('migration-retry').hidden=true;$('feedback').textContent='Hasil baca-saja diterima. Tidak ada migrasi atau perubahan akun.';}catch(e){clear();/* The portal session outlives a failed read, so it can be repeated without a new login. */token=portal;$('migration-retry').hidden=!portal;$('feedback').textContent=e instanceof TypeError||e.name==='TimeoutError'?portal?'Koneksi terputus. Periksa jaringan, lalu coba lagi.':'Koneksi belum tersedia. Masuk kembali untuk memeriksa data terbaru.':e.message;}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('feedback').focus();}}
 $('migration-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const password=$('migration-password').value;$('migration-password').value='';const r=await request('/api/a1/login',{username:$('migration-username').value,password});token=r.token;await load();});};
-$('migration-refresh').onclick=()=>void action(load);
+$('migration-refresh').onclick=$('migration-retry').onclick=()=>void action(load);
 $('migration-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{clear();location.reload();}});
 
-void resumeMsaSession(async(_profile,marker)=>{token=marker;await action(load);});
+void resumeMsaSession(async(_profile,marker)=>{token=portal=marker;await action(load);});

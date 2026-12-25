@@ -450,4 +450,9 @@ document.addEventListener('click',e=>{
 void resumeMsaSession(async(_profile,marker)=>{
   token=marker;
   try{await action(()=>load(true));}finally{$('event-pending').hidden=true;}
+  // The first load failed but the session is valid. "Periksa ulang izin" sits in the closed account menu, so offer a visible button.
+  if(token&&$('event-workspace').hidden){
+    $('event-login').hidden=true;$('feedback').insertAdjacentHTML('afterend','<button type="button" id="event-load-retry" class="ui-btn ui-btn--secondary">Coba lagi</button>');
+    $('event-load-retry').onclick=()=>void action(async()=>{try{await load(true);}finally{if(!token||!$('event-workspace').hidden)$('event-load-retry').remove();}});
+  }
 });
