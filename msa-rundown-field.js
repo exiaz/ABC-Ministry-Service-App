@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon,zoneName} from './msa-session.js';
+import {msaActiveOrganization,msaFetch,resumeMsaSession,serviceHref,uiEsc,uiIcon,zoneName} from './msa-session.js';
 
 // Field susunan acara (2F-4): hanya versi TERBIT terbaru dari GET …/rundown/field. Waktu, total dan PIC dipakai persis seperti dari server.
 // Penanda "sekarang/berikutnya" hanya membaca jam perangkat; tidak mengubah data dan tidak membuat permintaan. Saat halaman dibuka lagi, versi terbit terbaru diperiksa ke server.
@@ -14,7 +14,7 @@ const range=i=>i.start?dots(i.start)+(i.end?'–'+dots(i.end):''):'—';
 const mins=i=>i.minutes==null?'':i.minutes+' menit';
 const chip=(text,ic,cls='')=>'<span class="rdn-chip'+(cls?' rdn-chip--'+cls:'')+'">'+icon(ic)+esc(text)+'</span>';
 const stateHtml=(title,text,{alert=false,retry=false,back=false}={})=>'<div class="ui-state'+(alert?' ui-state--error':'')+'" role="'+(alert?'alert':'status')+'"><span class="ui-state__icon">'+icon(alert?'circle-alert':'info')+'</span><h2 class="ui-state__title">'+esc(title)+'</h2><p class="ui-state__text">'+esc(text)+'</p>'+(retry?'<button type="button" class="ui-btn ui-btn--secondary" data-act="retry">Coba lagi</button>':'')+(back?'<a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a>':'')+'</div>';
-const backHead=sub=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="fld-h1" tabindex="-1">Field</h1>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div></header>';
+const backHead=sub=>'<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="'+esc(serviceHref(org,eventId))+'" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="fld-h1" tabindex="-1">Field</h1>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div></header>';
 
 // ---------- Memuat ----------
 // "quiet" is a return to the open page: it stays as it is unless the answer changed or the access is refused. The date, the start and the PIC come from the service itself, so they can change without a new version.

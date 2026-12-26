@@ -131,6 +131,10 @@ try{
   await page.getByText('Kontak mitra tidak disimpan',{exact:false}).waitFor();
   await page.getByLabel('Pelayanan Uji',{exact:true}).selectOption({label:'Program Uji'});
   await page.getByLabel('Cadangan Uji',{exact:true}).selectOption({label:'Tanpa program'});
+  // "Kembali" keeps the choices.
+  await button('Kembali').click();
+  await button('Lanjut ke pemetaan').click();
+  assert.deepEqual(await page.locator('[name^=program-]').evaluateAll(list=>list.map(n=>n.selectedOptions[0].text)),['Program Uji','Tanpa program']);
   await layout('Pemetaan');
   await button('Lihat pratinjau').click();
   await heading('Pratinjau');
@@ -161,6 +165,9 @@ try{
   // Spaces do not count; the message is at the field (old: "Tulis alasan impor minimal 3 karakter." above the buttons).
   assert.equal(await page.getByLabel('Alasan impor',{exact:true}).evaluate(n=>n.validationMessage),'Isi minimal 3 karakter.');
   await page.getByLabel('Alasan impor',{exact:true}).fill('Impor data fiktif');
+  await button('Kembali').click();
+  await button('Lanjut ke konfirmasi').click();
+  assert.equal(await page.getByLabel('Alasan impor',{exact:true}).inputValue(),'Impor data fiktif');
   await layout('Konfirmasi');
   await button('Impor sekarang').click();
   await heading('Hasil & Riwayat Impor');
@@ -187,6 +194,8 @@ try{
   assert.deepEqual(rollback,{expectedRevision:1,reason:'Batalkan data fiktif',confirmed:true});
   await page.getByText('2 pelayanan dihapus. 1 pelayanan dipertahankan karena telah diedit.',{exact:true}).waitFor();
   assert.equal(await button('Batalkan impor ini',false).count(),0);
+  // The cancelled import is no longer shown as a result.
+  assert.equal(await page.locator('.import-item',{hasText:'Hasil impor'}).count(),0);
 
   denied=true;
   await page.reload();

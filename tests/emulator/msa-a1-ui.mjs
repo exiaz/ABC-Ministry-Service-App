@@ -32,9 +32,16 @@ test('A1 Chrome real emulator: scoped promotion/revoke confirmations, search, re
       const inputs=await page.locator('#msa-change input,#msa-change select,#msa-change textarea').evaluateAll(nodes=>nodes.map(n=>({height:n.getBoundingClientRect().height,font:parseFloat(getComputedStyle(n).fontSize)})));assert.ok(inputs.filter(n=>n.height>0).every(n=>n.height>=44&&n.font>=16));
       await page.screenshot({path:'screenshots/msa-a1-users-'+width+'.png',fullPage:true});
     }
+    await page.locator('[data-user]').click();await page.waitForSelector('dialog.msa-confirm[open]');await page.locator('dialog.msa-confirm[open]').getByRole('button',{name:'Batal',exact:true}).click();await page.locator('dialog.msa-confirm[open]').waitFor({state:'detached'});assert.equal(await page.locator('#msa-reason').inputValue(),'Perubahan lama harus ditinjau kembali');
+    await Promise.all([page.waitForResponse(r=>r.url().includes('/api/a1/accounts?')),page.locator('#msa-search button').click()]);await page.waitForSelector('[data-user]');assert.equal(await page.locator('#msa-reason').inputValue(),'Perubahan lama harus ditinjau kembali');
     await page.locator('#msa-query').fill('no-such-user');await page.locator('#msa-search button').click();await page.waitForFunction(()=>document.querySelector('#msa-list').textContent.includes('Tidak ada akun'));
+    assert.equal(await page.locator('#msa-reason').inputValue(),'Perubahan lama harus ditinjau kembali');
     // A screen reader hears one sentence, not every account of the list.
     await page.locator('#msa-announce',{hasText:/^Tidak ada hasil$/}).waitFor({state:'attached'});assert.equal(await page.locator('#msa-list[aria-live]').count(),0);
+    // A list that fails to load keeps the open form as well.
+    await page.route('**/api/a1/accounts?*',r=>r.abort(),{times:1});await page.locator('#msa-search button').click();await page.locator('#msa-list',{hasText:'belum dapat dimuat'}).waitFor();assert.equal(await page.locator('#msa-reason').inputValue(),'Perubahan lama harus ditinjau kembali');
+    // Clear the reason first because clicking [data-user] now asks to discard typed text (old: opened directly → new: asks first).
+    await page.locator('#msa-reason').fill('');
     await page.locator('#msa-query').fill(user.username);await page.locator('#msa-search button').click();await page.waitForSelector('[data-user]');await page.locator('[data-user]').click();
     await page.getByRole('listitem').filter({hasText:'Program program-org-a'}).locator('[data-grant]').click();await page.locator('#msa-reason').fill('Pencabutan PIC fiktif melalui antarmuka');await page.locator('#msa-change button').click();await page.locator('#msa-apply').click();
     await page.waitForFunction(()=>document.querySelector('#msa-detail').textContent.includes('Dicabut'));

@@ -1,4 +1,4 @@
-import {lockControls,msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {lockControls,msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,serviceHref,uiEsc,uiIcon} from './msa-session.js';
 import {mergeSheet,parseCells,parseRundownSheet} from './rundown-sheet.js';
 
 // Master susunan acara (2F-3). Semua waktu, total dan cek berasal dari respons server; klien tidak pernah menghitungnya.
@@ -18,6 +18,7 @@ let org='',eventId='',event=null,doc=null,srv=null,dirty=false,tab='rundown',pha
 const base=()=>API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId)+'/rundown';
 const tplBase=()=>API+'organizations/'+encodeURIComponent(org)+'/rundown-templates';
 const dots=t=>t?String(t).replace(':','.'):'—';
+const longDate=d=>new Date(d+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'});
 const when=iso=>iso?new Date(iso).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB':'—';
 const readOnly=()=>event?.status==='cancelled';
 // Workbook download (2H-b-2): exports the stored draft, so it is blocked while the form has unsaved edits.
@@ -111,8 +112,8 @@ async function load(){
 const titleOf=()=>event?.name??'Susunan acara';
 function head(){
   const st=srv?(srv.publishedVersion?chip('Terbit versi '+srv.publishedVersion,'circle-check','ok'):chip('Draf, belum terbit','file-pen')):'';
-  const sub=event?[event.startDate?new Date(event.startDate+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'',event.startTime?'mulai '+dots(event.startTime):'',event.venue].filter(Boolean).join(' · '):'';
-  return '<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="rdn-h1" tabindex="-1">Susunan acara</h1><p>'+esc(titleOf())+(sub?' · '+esc(sub):'')+'</p></div></header>'+(st?'<div class="rdn-tags">'+st+(srv?chip('Revisi draf '+srv.revision,'history'):'')+(srv?.publishedVersion?'<a class="ui-btn ui-btn--gray" href="/msa-rundown-field.html?org='+encodeURIComponent(org)+'&event='+encodeURIComponent(eventId)+'">Buka Field versi '+srv.publishedVersion+'</a>':'')+'</div>':'');
+  const sub=event?[event.startDate?longDate(event.startDate):'',event.startTime?'mulai '+dots(event.startTime):'',event.venue].filter(Boolean).join(' · '):'';
+  return '<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="'+esc(serviceHref(org,eventId))+'" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="rdn-h1" tabindex="-1">Susunan acara</h1><p>'+esc(titleOf())+(sub?' · '+esc(sub):'')+'</p></div></header>'+(st?'<div class="rdn-tags">'+st+(srv?chip('Revisi draf '+srv.revision,'history'):'')+(srv?.publishedVersion?'<a class="ui-btn ui-btn--gray" href="/msa-rundown-field.html?org='+encodeURIComponent(org)+'&event='+encodeURIComponent(eventId)+'">Buka Field versi '+srv.publishedVersion+'</a>':'')+'</div>':'');
 }
 function banners(){
   let h='';
@@ -198,8 +199,8 @@ function render(){
   if(phase==='loading')root.innerHTML='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat susunan acara…</p></div>';
   else if(phase==='missing')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Pelayanan belum dipilih','Buka halaman ini dari detail pelayanan, lewat tombol susunan acara.',{alert:true,back:true});
   else if(phase==='denied')root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+icon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin menyunting susunan acara pelayanan ini. Tidak ada data yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a></div>';
-  else if(phase==='inactive')root.innerHTML='<div class="ui-state" role="status"><h1 class="ui-state__title">Susunan acara belum aktif</h1><p class="ui-state__text">Fitur ini belum tersedia di pilot lokal.</p><a class="ui-btn ui-btn--primary" href="/msa-events.html#organization='+encodeURIComponent(org)+'&amp;event='+encodeURIComponent(eventId)+'">Kembali ke pelayanan</a></div>';
-  else if(phase==='error')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Susunan acara gagal dimuat',flags.message||'Server tidak menjawab. Coba lagi.',{alert:true,retry:true});
+  else if(phase==='inactive')root.innerHTML='<div class="ui-state" role="status"><h1 class="ui-state__title">Susunan acara belum aktif</h1><p class="ui-state__text">Fitur ini belum tersedia di pilot lokal.</p><a class="ui-btn ui-btn--primary" href="'+esc(serviceHref(org,eventId))+'">Kembali ke pelayanan</a></div>';
+  else if(phase==='error')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="'+esc(serviceHref(org,eventId))+'" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Susunan acara gagal dimuat',flags.message||'Server tidak menjawab. Coba lagi.',{alert:true,retry:true});
   else if(phase==='create')root.innerHTML=createHtml();
   else root.innerHTML=main();
   const f=focusKey&&root.querySelector('[data-k="'+focusKey+'"]:not([disabled])');focusKey='';
@@ -223,7 +224,7 @@ async function loadCreateData(mine){
 }
 function createHtml(){
   const c=createData,ro=readOnly()?' disabled':'';
-  const evOpt=c?.events?.length?c.events.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name+(e.startDate?' · '+e.startDate:''))+'</option>').join(''):'';
+  const evOpt=c?.events?.length?c.events.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name+(e.startDate?' · '+longDate(e.startDate):''))+'</option>').join(''):'';
   return head()+(readOnly()?notice('Pelayanan ini dibatalkan. Susunan acara tidak dapat dibuat.','ban','warn'):'')+'<div class="rdn-create"><p class="ptn-text" id="rdn-create-msg" role="status"></p>'
     +'<section class="ui-card" aria-labelledby="rdn-c0"><h2 id="rdn-c0">Ambil dari Google Sheets</h2><p class="ptn-text">Pakai tab MASTER atau FIELD yang biasa diisi tim. Agenda, menit, PIC, brief, kelompok dan barang ikut terisi.</p><button type="button" class="ui-btn ui-btn--primary" data-act="sheet"'+ro+'>Ambil dari sheet</button></section>'
     +'<section class="ui-card" aria-labelledby="rdn-c1"><h2 id="rdn-c1">Salin dari pelayanan sebelumnya</h2>'+(c===null?'<p class="ptn-text">Memuat daftar pelayanan…</p>':!c.events?'<p class="ptn-text">Daftar pelayanan tidak dapat dimuat.</p>':'<form id="rdn-copy" class="ptn-form">'
@@ -235,13 +236,15 @@ function createHtml(){
 }
 async function createFrom(source,extra={}){
   const msg=$('rdn-create-msg'),body={source,...extra};
+  // The message stands above the cards; the pressed button may be far below it.
+  const fail=text=>{if(!msg)return;msg.textContent=text;msg.tabIndex=-1;msg.focus({preventScroll:true});msg.scrollIntoView({block:'center'});};
   if(msg)msg.textContent='Membuat susunan acara…';
   try{
     const {response,data}=await post(base()+'/create',{requestId:rid('create',body),...body});
     if(response.ok&&data?.rundown){rids.delete('create');fromServer(data);tab='rundown';render();toast('Susunan acara dibuat. Periksa dan simpan perubahan Anda.');$('rdn-h1')?.focus();return;}
     if(response.status===409&&/sudah ada/.test(data?.error??''))return void await load();
-    if(msg)msg.textContent=response.status===403?'Akun Anda tidak punya izin membuat susunan acara.':data?.error??'Susunan acara belum dibuat. Coba lagi.';
-  }catch{if(msg)msg.textContent='Server tidak menjawab, jadi belum pasti dibuat. Coba lagi; susunan acara tidak akan dibuat dua kali.';}
+    fail(response.status===403?'Akun Anda tidak punya izin membuat susunan acara.':data?.error??'Susunan acara belum dibuat. Coba lagi.');
+  }catch{fail('Server tidak menjawab, jadi belum pasti dibuat. Coba lagi; susunan acara tidak akan dibuat dua kali.');}
 }
 
 // ---------- Google Sheets ----------
@@ -277,8 +280,8 @@ function sheetPreview({sheet:data,url}){
   const {report}=mergeSheet(doc??emptyDoc(),data,()=>'preview'),linked=!url||doc?.header.sheetUrl===url;
   const same=!report.added.length&&!report.changed.length&&!report.removed.length&&!report.moved&&!report.other;
   if(same&&linked)return toast('Susunan acara sudah sama dengan sheet.');
-  const day=v=>new Date(v+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}),warn=[
-    data.date&&event?.startDate&&data.date!==event.startDate&&'Tanggal di sheet '+day(data.date)+', sedangkan pelayanan ini '+day(event.startDate)+'. Pastikan tabnya benar.',
+  const warn=[
+    data.date&&event?.startDate&&data.date!==event.startDate&&'Tanggal di sheet '+longDate(data.date)+', sedangkan pelayanan ini '+longDate(event.startDate)+'. Pastikan tabnya benar.',
     data.start&&event?.startTime&&data.start!==event.startTime&&'Jam mulai di sheet '+dots(data.start)+', sedangkan di MSA '+dots(event.startTime)+'. Waktu dihitung dari jam di MSA; ubah lewat Sunting pelayanan bila perlu.',
     data.kind==='field'&&'Tab FIELD tidak memuat pendukung, kebutuhan, status, kelompok dan barang. Isi MSA untuk bagian itu tetap.',
     data.cuts&&data.cuts+' teks terlalu panjang dan akan dipotong.'].filter(Boolean);
@@ -431,7 +434,7 @@ async function history(){
   d.addEventListener('click',e=>{
     const v=e.target.closest('[data-view]'),r=e.target.closest('[data-restore]');
     if(v)void viewVersion(Number(v.dataset.view));
-    if(r){if(dirty)return toast('Simpan atau buang perubahan Anda dulu sebelum memulihkan versi.');d.close();restore(Number(r.dataset.restore));}
+    if(r){d.close();if(dirty)return toast('Simpan atau buang perubahan Anda dulu sebelum memulihkan versi.');restore(Number(r.dataset.restore));}
   });
 }
 async function viewVersion(n){

@@ -125,11 +125,13 @@ function renderHome(state,offline){
   $('account-backup').hidden=!backups.length;
   $('account-backup').innerHTML=backups.map(g=>groupCard(g,{backup:true,cta:'<p class="ui-service-card__meta">Pilih di bagian Absensi.</p>'})).join('');
 }
-let lastAttendanceState='',lastDone='';
+let lastAttendanceState='',lastDone='',typedCode='';
 function render(){
   // The redraw after a permission check must not end typing in the search field.
   const search=document.activeElement?.id==='secure-student-search'?document.activeElement:null,caret=search&&[search.selectionStart,search.selectionEnd];
   paint();applyScreen();
+  // The code is typed over from a chat app; the check on the way back redraws the field. Kept in memory only.
+  if($('account-code'))$('account-code').value=typedCode;
   if(search){const field=$('secure-student-search');field?.focus({preventScroll:true});field?.setSelectionRange(...caret);}
   // A failed save, a finished attendance and a reopened draft are reported at the top; in a long class the Mentor is further down and would miss it.
   const status=document.getElementById('attendance-status'),state=status?.dataset.state??'',done=status?.dataset.done??'';
@@ -142,7 +144,7 @@ function render(){
   ($('account-attendance').querySelector(heldFocus)??(settled?$('account-attendance'):null))?.focus({preventScroll:true});
 }
 function paint(){
-  if(!token)devicesOpen=false;
+  if(!token)devicesOpen=false;if(!token||client.state.phase==='active')typedCode='';
   $('account-device-management').hidden=!token||!profile?.deviceManagement||!devicesOpen;
   $('account-manage-devices').hidden=!token||!profile?.deviceManagement;
   $('account-manage-devices').textContent=devicesOpen?'Kembali':'Perangkat saya';
@@ -191,13 +193,13 @@ $('account-manage-devices').onclick=()=>{devicesOpen=!devicesOpen;render();if(de
 // The Mentor confirms a device in order to record attendance, so continue there.
 async function associate(){await client.associate();if(token&&client.state.phase==='active')location.hash='#account-attendance';}
 async function verify(){const current=generation,p=await request('context');if(current!==generation)return;if(!validProfile(p))throw Error('Penugasan belum dapat diperiksa.');profile=p;message='';await client.restore();if(client.state.phase==='active')await secure.refresh({quiet:true});render();}
-$('account-device').onsubmit=e=>{if(e.target.id!=='account-activation')return;e.preventDefault();const code=$('account-code').value.trim();$('account-code').value='';devicesOpen=false;void action(()=>client.activate(code));};
+$('account-device').onsubmit=e=>{if(e.target.id!=='account-activation')return;e.preventDefault();const code=$('account-code').value.trim();$('account-code').value=typedCode='';devicesOpen=false;void action(()=>client.activate(code));};
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-account-action]')?.dataset.accountAction;if(a){void action(()=>a==='associate'?associate():a==='remove'?client.remove():verify());return;}
   const node=e.target.closest('[data-action]');if(!node)return;if(node.dataset.action==='close-modal'){closeModal();return;}secure.action(node.dataset.action,node.dataset.id,node.dataset.visit);
 });
 document.addEventListener('change',e=>{if(e.target.matches('[data-secure-status-id]'))secure.input(e.target);});
-document.addEventListener('input',e=>{if(e.target.id==='secure-student-search')secure.input(e.target);});
+document.addEventListener('input',e=>{if(e.target.id==='secure-student-search')secure.input(e.target);if(e.target.id==='account-code')typedCode=e.target.value;});
 $('account-modal-form').onsubmit=e=>{e.preventDefault();modalHandler?.(new FormData(e.target));};
 window.addEventListener('offline',()=>{if(persistentMode)unavailable('Koneksi terputus. Hubungkan kembali untuk memeriksa sesi.');else{secure.reset();infoTone=false;message='Koneksi terputus. Periksa akses kembali setelah terhubung.';render();}});
 window.addEventListener('online',()=>{if(persistentMode&&checking)void action(logoutPending?logoutSession:restoreSession);else if(token)void action(verify);});

@@ -18,7 +18,7 @@ const button=(action,label,style='secondary')=>`<button type="button" class="ui-
 const submit=label=>`<button type="submit" class="ui-btn ui-btn--primary">${label}</button>`;
 const actions=content=>`<div class="ptn-actions">${content}</div>`;
 const field=(id,label,control)=>`<div class="ui-field"><label class="ui-field__label" for="${id}">${label}</label>${control}</div>`;
-const reason=(id,label)=>field(id,label,`<textarea class="ui-textarea" id="${id}" name="reason" rows="2" required minlength="3" maxlength="300" aria-describedby="${id}-hint"></textarea><p class="ui-field__hint" id="${id}-hint">Minimal 3 karakter. Alasan dicatat di jejak perubahan.</p>`);
+const reason=(id,label,value='')=>field(id,label,`<textarea class="ui-textarea" id="${id}" name="reason" rows="2" required minlength="3" maxlength="300" aria-describedby="${id}-hint">${uiEsc(value)}</textarea><p class="ui-field__hint" id="${id}-hint">Minimal 3 karakter. Alasan dicatat di jejak perubahan.</p>`);
 const stateHtml=(title,text='',error=false)=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}"><span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><h2 class="ui-state__title">${title}</h2>${text?`<p class="ui-state__text">${uiEsc(text)}</p>`:''}</div>`;
 const loading=()=>'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat data impor…</p></div>';
 const head=()=>`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a><div class="ptn-title"><h1>Impor riwayat</h1><p>Tambahkan riwayat pelayanan dari berkas XLSX.</p></div></header>`;
@@ -140,7 +140,7 @@ function confirmationStep(){
     ['Akan dibuat',summary.baru+draft.confirm.size],
     ['Dilewati',summary.duplikat+summary['perlu-ditinjau']-draft.confirm.size],
     ['Galat',summary.galat]
-  ])}<p>Baris galat tidak akan disimpan.</p>${reason('import-reason','Alasan impor')}
+  ])}<p>Baris galat tidak akan disimpan.</p>${reason('import-reason','Alasan impor',draft.reason)}
     ${actions(button('back','Kembali')+submit('Impor sekarang'))}</form>`;
 }
 
@@ -151,7 +151,8 @@ function rollbackResult(batch){
 }
 
 function historyStep(){
-  return (result?`<div class="import-item">${badge('Hasil impor','circle-check','published')}<p>${uiEsc(result.fileName??draft.fileName)}</p>
+  // Once this import is cancelled, the list below says so.
+  return (result&&result.status!=='rolled-back'?`<div class="import-item">${badge('Hasil impor','circle-check','published')}<p>${uiEsc(result.fileName??draft.fileName)}</p>
     ${counts([['Dibuat',result.created],['Tidak diimpor',result.notImported],['Kontak mitra dilewati',result.contactsSkipped]])}
     ${actions(csvButton())}</div>`:'')+`<section class="import-panel" aria-labelledby="import-history"><h3 id="import-history">Riwayat impor</h3>
     ${history.length?list(history.map((batch,index)=>`<li class="import-item">
@@ -168,6 +169,16 @@ function render(focus=false){
     <section class="ui-card import-panel" aria-labelledby="import-step"><h2 id="import-step" tabindex="-1">${STEPS[step]}</h2>
     <div class="import-feedback"></div>${content}</section>`;
   if(focus)root.querySelector('#import-step').focus();
+}
+
+// "Kembali" keeps what was chosen or typed on the step that is left.
+function keepStep(){
+  if(step===3)draft.reason=root.querySelector('#import-reason').value;
+  if(step===1)activeTabs().forEach((tab,index)=>{
+    const value=root.querySelector('#import-program-'+index).value;
+    if(value)draft.programs.set(tab.name,value==='none'?null:draft.preview.programs[Number(value)].id);
+    else draft.programs.delete(tab.name);
+  });
 }
 
 function openRollback(batch){
@@ -196,6 +207,7 @@ function openRollback(batch){
       });
       rollbackRequests.delete(key);
       history=history.map(item=>item.id===batch.id?{...item,...updated}:item);
+      if((result?.id??result?.batchId)===batch.id)result={...result,...updated};
       dialog.close();
       render(true);
     });
@@ -273,7 +285,7 @@ root.addEventListener('click',event=>{
   if(!control||busy)return;
   switch(control.dataset.act){
     case 'next': step++;render(true);break;
-    case 'back': step--;render(true);break;
+    case 'back': keepStep();step--;render(true);break;
     case 'start':
       if(result){draft=null;result=null;}
       step=0;

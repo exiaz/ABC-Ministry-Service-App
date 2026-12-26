@@ -24,6 +24,11 @@ test('Definitively rejected backup commands allow a fresh choice; malformed meta
   f.client.readBackups=async()=>({candidates:[{}],assignments:[]});await f.panel.load();assert.equal(f.panel.phase,'error');assert.doesNotMatch(f.panel.view(),/id="backup-form"/);
   let release;f.client.readBackups=()=>new Promise(resolve=>{release=resolve;});const waiting=f.panel.load();f.panel.reset();release({candidates:[],assignments:[]});await waiting;assert.equal(f.panel.phase,'idle');
 });
+test('A backup refused for its content keeps the form and says why next to the button',async t=>{
+  const f=fixture(t);f.client.saveBackup=async()=>{throw Object.assign(Error('Data sudah berubah.'),{status:409});};await f.panel.load();f.choose();f.panel.submit({});await tick();
+  const view=f.panel.view();assert.equal(f.panel.phase,'ready');assert.match(view,/value="g1" checked/);assert.match(view,/value="Mentor berhalangan"/);assert.match(view,/role="alert">Server menolak penugasan/);assert.doesNotMatch(view,/data-backup="retry"/);
+  f.panel.choose('group',backup.groupId,false);assert.doesNotMatch(f.panel.view(),/Server menolak penugasan/);
+});
 test('A resolved Mentor switches only explicit server groups, labels primary/backup separately and returns to primary after revocation',async()=>{
   let contexts=[primary,backup],reads=[];const client={state:{phase:'active',assignment:primary},async readContexts(){return {contexts};},async readRoster(s){reads.push(s.groupId);return {...s,students:[]};},async readAttendance(s){return {...s,batchId:null,state:'not-started',revision:0,updatedAt:null,finalizedAt:null,records:[]};}};
   const panel=createSecureMentor({client,render:()=>{},icon:()=>'',steps:()=>'',art:()=>'',openModal:()=>{},closeModal:()=>{}});await panel.refresh();await tick();assert.deepEqual(reads,['g13']);assert.match(panel.view(),/Kelompok utama[\s\S]*Hagai[\s\S]*Kelompok backup[\s\S]*Hosea/);

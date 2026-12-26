@@ -237,6 +237,12 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     // The same for an answer that arrives without its content.
     await add('Doa Fiktif Tiga');await page.route(isSave,async route=>{await route.fetch();await route.fulfill({status:200,body:''});},{times:1});await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('belum pasti tersimpan').waitFor();
     await add('Doa Fiktif Empat');await page.locator('.ptn-toast').waitFor({state:'detached'});await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('Tersimpan. Waktu dan total diperbarui dari server.').waitFor();assert.equal((await json(rundownPath)).rundown.itemOrder.length,both.itemOrder.length+2);
+    // With unsaved changes a version cannot be restored: the history closes, so the reason is not hidden behind it.
+    await page.locator('.ptn-toast').waitFor({state:'detached'});await add('Doa Fiktif Lima');await page.locator('[data-act=history]').click();await page.locator('dialog [data-restore]').first().click();
+    await page.locator('.ptn-toast',{hasText:'Simpan atau buang perubahan'}).waitFor();assert.equal(await page.locator('dialog[open]').count(),0);
+    await page.locator('.ptn-toast').waitFor({state:'detached'});await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('Tersimpan. Waktu dan total diperbarui dari server.').waitFor();
+    // The arrow leads to this service, not to the overview.
+    assert.match(await page.locator('.ptn-head a').getAttribute('href'),new RegExp('^/msa-events\\.html#organization=[^&]+&event='+eventId+'$'));
     // A template whose first answer was lost is not stored again under a corrected name.
     await page.locator('[data-act=template]').click();await page.locator('#rdn-tpl-name').fill('Template Fiktf');const saveTemplate=page.getByRole('button',{name:'Simpan template',exact:true});
     await page.route('**/rundown-templates',async route=>{await route.fetch();await route.abort();},{times:1});await saveTemplate.click();await page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor();

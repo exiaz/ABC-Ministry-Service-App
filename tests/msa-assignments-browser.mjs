@@ -177,6 +177,14 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     assert.equal(await page.locator('#asg-panel .ui-btn--primary').count(),1);assert.match(await page.locator('#asg-panel .ui-btn--primary').textContent(),/Tugaskan PIC Program/);
     assert.equal(await page.locator('#asg-panel article .ui-btn--primary').count(),0);await capture('penugasan-program');
 
+    // 6b. The alert opens the program that needs a new PIC, not the first one, and the new PIC replaces the old one.
+    S.programs.push({id:'pg-dua',name:'Program Kedua Fiktif'});S.assignments.push(seed('as-prog','u-lama','Lama Uji','program-pic',{resource:{type:'program',id:'pg-dua',organizationId:'o'},statusLabel:'Perlu ditugaskan ulang'}));
+    await open('#pelayanan');await open('#program');await page.locator('.asg-alert [data-act=reassign-program]').click();await dialog.waitFor({state:'visible'});
+    assert.equal(await page.locator('#asg-dialog-title').innerText(),'Tugaskan ulang PIC Program Kedua Fiktif');assert.equal(await page.locator('#asg-res').count(),0);
+    await page.locator('#asg-q').fill('Budi');await page.locator('.asg-cand').first().click();await page.locator('#asg-reason').fill('PIC lama tidak aktif.');await page.locator('#asg-submit:not([disabled])').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(S.posts.filter(p=>p.body.type==='program-pic'&&p.body.uid==='u-budi').at(-1).body.resourceId,'pg-dua');await page.waitForFunction(()=>!document.querySelector('.asg-alert')&&document.querySelector('#asg-panel article'));assert.equal(lastPost('/assignments/as-prog').status,'ended');
+    S.programs.pop();S.assignments=S.assignments.filter(a=>a.resource.type!=='program');
+
     // 7. Mentor (M3C): ganti tetap bertanggal efektif, pengganti satu sesi, konfirmasi, 403, 409, tombol nonaktif beralasan, baca-saja.
     const future=days=>new Date(Date.now()+7*3600000+days*86400000).toISOString().slice(0,10);
     await open('#mentor');await page.waitForSelector('#asg-panel .asg-cards');

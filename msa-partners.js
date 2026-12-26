@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaAnnounce,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {backToList,msaActiveOrganization,msaAnnounce,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Direktori mitra (2A). Semua data, hitungan dan kontak dipakai apa adanya dari API; menyembunyikan elemen bukan kontrol akses,
 // server tetap menolak dengan 403. Detail mitra memakai rute hash (#mitra/ID) di halaman yang sama.
@@ -210,6 +210,7 @@ function renderDetail(){
 // ---------- Aksi ----------
 const findContact=id=>detail?.contacts.data?.contacts?.find(c=>c.id===id);
 root.addEventListener('click',e=>{
+  if(e.target.closest('a[href="#"]')){e.preventDefault();return backToList();}
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.filter){filters[t.dataset.filter]=t.dataset.value;renderChips();void loadList();return;}
   const act=t.dataset.act,p=detail?.partner,c=findContact(t.dataset.contact);

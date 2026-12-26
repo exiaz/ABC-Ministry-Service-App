@@ -1,9 +1,9 @@
-import {msaConfirm,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {backToList,msaConfirm,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Peran dan izin peran (khusus Superadmin, R10). Daftar, jumlah akun dan izin dipakai apa adanya dari server;
 // menyembunyikan halaman bukan kontrol akses: server memeriksa Superadmin dan kata sandi pada setiap simpan.
 const root=document.getElementById('roles-root'),API='/api/portal/roles';
-let roles=[],catalog=[],detail=null,draft=null,seq=0;
+let roles=[],catalog=[],detail=null,draft=null,seq=0,find='';
 const $=id=>document.getElementById(id);
 const date=v=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(v);
 const people=(n,capped)=>capped?'200+ akun':n+' akun';
@@ -35,12 +35,14 @@ function renderList(){
   root.innerHTML=head('Peran',roles.length+' peran · Khusus Superadmin','/')
     +'<div class="rol-tools">'+searchBox('Cari peran')+'<button type="button" class="ui-btn ui-btn--primary" data-act="create">'+uiIcon('plus')+'Buat peran</button></div>'
     +sections.filter(([,list])=>list.length).map(([title,list])=>'<section><h2 class="rol-group">'+title+'</h2><ul class="rol-list">'+list.map(r=>'<li><a class="rol-row" href="#peran/'+encodeURIComponent(r.id)+'"><span class="ui-disc ui-disc--'+(r.builtIn?'dark':'blue')+' ui-disc--sm" aria-hidden="true">'+uiIcon(r.builtIn?'shield':'key')+'</span><span class="rol-row__body"><strong>'+uiEsc(r.label)+'</strong><span>'+people(r.memberCount,r.memberCountCapped)+' · '+r.permissionCount+' izin</span></span><span class="rol-row__tags">'+badge(r)+archived(r)+'</span>'+uiIcon('chevron-right')+'</a></li>').join('')+'</ul></section>').join('')+noMatch;
-  $('rol-search').oninput=e=>{
-    const q=e.target.value.trim().toLowerCase();
+  // The search stays when a role was opened in between.
+  const search=$('rol-search'),apply=()=>{
+    const q=(find=search.value).trim().toLowerCase();
     for(const item of root.querySelectorAll('.rol-list li'))item.hidden=![...item.querySelectorAll('strong,.rol-row__tags')].some(el=>el.textContent.toLowerCase().includes(q));
     for(const section of root.querySelectorAll('section'))section.hidden=!section.querySelector('li:not([hidden])');
     $('rol-empty').hidden=Boolean(root.querySelector('li:not([hidden])'));
   };
+  search.value=find;search.oninput=apply;apply();
 }
 async function loadList(){
   const mine=++seq;root.setAttribute('aria-busy','true');
@@ -265,6 +267,7 @@ async function route(){
   await openRole(decodeURIComponent(match[1]));
 }
 root.addEventListener('click',async e=>{
+  if(e.target.closest('a[href="#"]')){e.preventDefault();return backToList();}
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.perm&&!t.disabled)return toggle(t);
   const act=t.dataset.act;
@@ -291,12 +294,15 @@ let asking=false;
 window.addEventListener('hashchange',async e=>{
   if(unsaved()){
     // Stay on the editor URL while asking, so a save in flight still matches its role.
-    history.pushState(null,'',e.oldURL);
+    const list=!location.hash;
+    history.pushState(list?{fromList:true}:null,'',e.oldURL);
     if(asking)return;
     asking=true;
     const leave=await msaConfirm('Tinggalkan halaman ini?','Perubahan yang belum disimpan akan hilang.','Tinggalkan');
     asking=false;
     if(!leave)return;
+    // The list is the step below the editor: go back to it, so it is not in the history twice.
+    if(list){root.querySelector('.rol-savebar').hidden=true;history.back();return;}
     history.replaceState(null,'',e.newURL);
   }
   void route();

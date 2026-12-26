@@ -590,7 +590,7 @@ async function load(){
 root.addEventListener('change',async e=>{
   const key=e.target.dataset?.pick;if(!key)return;
   const mine=++seq;
-  pick[key]=e.target.value;ledger=null;here=null;render();await loadStock(mine);if(mine!==seq)return;render();
+  pick[key]=e.target.value;history.pushState({pick:{...pick}},'');ledger=null;here=null;render();await loadStock(mine);if(mine!==seq)return;render();
   document.getElementById(key==='itemId'?'pick-item':'pick-loc')?.focus();
 });
 root.addEventListener('click',async e=>{
@@ -621,12 +621,15 @@ tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'stok';
 // Android Back walks up through the opened locations and items before it leaves the page.
 addEventListener('popstate',async e=>{
   const next=e.state?.pick??{itemId:'',locationId:''};
-  if(tab!=='stok'||!org||next.itemId===pick.itemId&&next.locationId===pick.locationId)return;
-  const mine=++seq;pick={...next};ledger=null;here=null;render();await loadStock(mine);if(mine===seq)render();
+  if(!org||next.itemId===pick.itemId&&next.locationId===pick.locationId)return;
+  pick={...next};ledger=null;here=null;
+  // Back from another tab: hashchange follows and draws the tab.
+  if(tab!=='stok')return;
+  const mine=++seq;render();await loadStock(mine);if(mine===seq)render();
 });
-// Back/forward and links that change only the hash switch the tab without a page reload.
+// Back/forward and links that change only the hash switch the tab without a page reload. The page opened without a hash shows the first tab.
 addEventListener('hashchange',async()=>{
-  const next=location.hash.slice(1);if(!tabs().some(([k])=>k===next)||next===tab||!org)return;
+  const next=location.hash.slice(1)||'stok';if(!tabs().some(([k])=>k===next)||next===tab||!org)return;
   const mine=++seq;tab=next;if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine===seq)render();
 });
 void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id??'';await load();},{onDenied:()=>denied()});

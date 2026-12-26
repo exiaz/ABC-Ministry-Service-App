@@ -174,7 +174,8 @@ try{
     await page.goto(pageUrl+'&event=test-ev');
     await page.getByText(inactive?'Undangan Volunteer belum aktif di pilot lokal.':error,{exact:true}).waitFor();
     assert.equal(await page.locator('[data-reload]').count(),inactive?0:1);
-    if(inactive)assert.equal(await page.locator('a[href="/msa-events.html#organization=test-org&event=test-ev"]').count(),1);
+    // The header arrow leads to the service as well (26 Dec 2026; old: one link, the arrow went to the overview).
+    if(inactive)assert.equal(await page.locator('a[href="/msa-events.html#organization=test-org&event=test-ev"]').count(),2);
   }
   denied=true;
   await page.goto(pageUrl+'&event=test-ev');

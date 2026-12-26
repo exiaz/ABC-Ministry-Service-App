@@ -35,6 +35,10 @@ export function createAdminActivation(client,notify){
     get enabled(){return enabled;},get canIssue(){return enabled&&!this.busy&&!pending&&!uncertain.length&&!secrets.size;},get busy(){return ['loading','issuing','revoking'].includes(phase);},get rows(){return structuredClone(rows);},hide,
     reset({preserveIntent=false}={}){generation++;hide(false);rows=[];phase='idle';message='';if(!preserveIntent){pending=null;uncertain=[];}},
     load,retry:send,
+    async refresh(){
+      if(!enabled||phase!=='ready'||secrets.size)return;const g=generation,before=rows;
+      try{const next=activationCodesFrom(await client.readActivationCodes());if(!active(g)||phase!=='ready'||rows!==before||JSON.stringify(next)===JSON.stringify(rows))return;rows=next;uncertain=uncertain.filter(id=>rows.some(row=>row.pairingId===id&&row.state==='pending'));notify();}catch{}
+    },
     async issue(grants){if(!enabled||this.busy||pending||secrets.size||uncertain.length||!grants.length)return;pending={grants:grants.map(row=>Object.fromEntries(ids.map(id=>[id,row[id]]))),idempotencyKey:crypto.randomUUID()};return send();},
     async revoke(pairingId,confirmed=false){
       if(!confirmed||this.busy||!rows.some(row=>row.pairingId===pairingId&&['pending','invalid','service-ended'].includes(row.state)))return;

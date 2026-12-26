@@ -80,7 +80,8 @@ function table(rows,contacts){
 }
 
 function results(){
-  const {rows,totals,contactsIncluded}=data;
+  // The server sends the oldest first, for the file; on the page the latest service comes first.
+  const {totals,contactsIncluded}=data,rows=[...data.rows].reverse();
   if(!rows.length)return stateHtml(hasFilter()?'Tidak ada hasil':'Belum ada riwayat pelayanan',hasFilter()?'Tidak ada pelayanan yang cocok dengan filter.':'');
   return `<section class="ui-card recap-totals" aria-label="Total"><dl><div><dt>Pelayanan</dt><dd>${uiEsc(totals.services)}${totals.cancelled?` <span>(${uiEsc(totals.cancelled)} dibatalkan tidak dihitung)</span>`:''}</dd></div>${totalLine('Anak',totals.children)}${totalLine('Dewasa',totals.adults)}</dl></section>
     ${cards(rows)}${table(rows,contactsIncluded)}`;
@@ -94,7 +95,7 @@ function select(key,label,id,options){
 
 const filterCount=()=>{const n=FIELDS.filter(([key])=>filters[key]!==ALL).length;return n?` · ${n} aktif`:'';};
 function formHtml(f){
-  const opts={year:f.years.map(v=>[String(v),v]),programId:f.programs.map(p=>[p.id,p.name]),period:f.periods.map(v=>[v,v]),partner:f.partners.map(v=>[v,v]),organization:f.organizations.map(v=>[v,v]),contentType:(f.contentTypes??[]).map(v=>[v,{kristen:'Kristen',umum:'Umum'}[v]??v])};
+  const opts={year:f.years.map(v=>[String(v),v]).reverse(),programId:f.programs.map(p=>[p.id,p.name]),period:f.periods.map(v=>[v,v]),partner:f.partners.map(v=>[v,v]),organization:f.organizations.map(v=>[v,v]),contentType:(f.contentTypes??[]).map(v=>[v,{kristen:'Kristen',umum:'Umum'}[v]??v])};
   // Paket 4: the content type filter only exists when the server offers it (flag on).
   return `<details class="ptn-filter"${matchMedia('(min-width:768px)').matches?' open':''}><summary>Filter<span id="recap-filter-n">${filterCount()}</span></summary><form class="recap-filters" aria-label="Filter rekap">${FIELDS.filter(([key])=>key!=='contentType'||f.contentTypes).map(([key,label,id])=>select(key,label,id,opts[key])).join('')}</form></details>`;
 }

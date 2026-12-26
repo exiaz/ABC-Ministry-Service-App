@@ -334,6 +334,15 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - **Akses efektif:** tanggal berakhir menyebut tahun. **Pinjaman:** server menolak tanggal kembali yang sudah lewat (400).
 - **Nama, bukan UID:** audit Pengguna, riwayat pelayanan, riwayat pendaftaran, Perangkat Mentor dan backup menampilkan nama. Audit Pengguna menulis perubahan dengan kata, bukan JSON, dan hanya di sana username ikut tampil. Nama pengubah di riwayat pelayanan hanya dikirim kepada penyunting.
 
+### Tambahan: alur per modul (sesudah e97ef1e, tampilan saja)
+- **Isian tidak hilang:** tinjauan identitas dan Pengguna bertanya dulu sebelum membuka akun lain, dan "Muat ulang" menjaga isian. Impor mengingat pilihan program dan alasan sesudah "Kembali". Penugasan backup yang ditolak server (400, 409, 429) tetap terisi, dengan alasannya di dekat tombol. Kode aktivasi yang baru diketik sebagian tetap ada saat Mentor kembali dari aplikasi chat (hanya di memori).
+- **Tombol Kembali:** panah di Mitra, Peran dan Volunteer benar-benar mundur satu langkah, jadi Kembali di HP tidak membuka lagi yang baru ditutup. Di Inventaris, Kembali membatalkan pilihan lokasi atau barang terakhir dulu, juga dari tab lain.
+- **Pelayanan:** Kembali dari pelayanan yang dibuka di Beranda pelayanan menuju Beranda lagi. Batal sesudah "Sunting pelayanan" kembali ke detailnya. Filter dan chip status tetap saat berpindah tab dalam organisasi yang sama. Panah di Susunan acara, Field dan Undangan menuju pelayanannya, bukan ke halaman depan.
+- **Penugasan:** "Tugaskan ulang" membuka program yang perlu PIC baru (dulu program pertama) dan mengakhiri penugasan lamanya.
+- **Susunan acara:** riwayat versi tertutup sebelum pesan "Simpan atau buang perubahan"; galat saat membuat susunan digulir ke layar; tanggal ditulis dengan nama bulan.
+- **Perangkat:** daftar perangkat dan kode aktivasi diperbarui sendiri saat admin kembali ke halaman. Dialog pencabutan selalu mulai kosong.
+- **Lain-lain:** rekap di halaman terbaru dulu (urutan ekspor tetap); pencarian Peran tetap sesudah membuka satu peran; kartu "Hasil impor" hilang sesudah impornya dibatalkan; formulir Volunteer terkunci selama menyimpan; teks tombol dialog konfirmasi tidak lagi patah jadi dua baris di layar sempit.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -410,6 +419,10 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - Impor: kode masalah baru `cancelled` pada kolom `notes` (perlu ditinjau). `parseRundownSheet` membaca kolom PERSIAPAN bila terisi.
 - `POST …/inventory-loans`: `dueOn` sebelum hari ini (WIB) → 400 "Tanggal kembali sudah lewat. Pilih hari ini atau sesudahnya."
 - Template perencanaan: RUNDOWN kolom S `PERSIAPAN`, KEBUTUHAN kolom I "Dibawa oleh".
+- `msa-session.js`: ekspor baru `backToList()` dan `serviceHref(org,event)`. Detail yang dibuka dari daftar (hash kosong → hash terisi) ditandai `history.state.fromList`; halaman dengan panah `href="#"` memakai `backToList()` supaya langkahnya tidak ganda.
+- `createAdminDevices` dan `createAdminActivation`: metode baru `refresh()`. `msa-devices.js` memanggilnya saat jendela mendapat fokus; tidak ada permintaan baru selain `GET` yang sudah ada.
+- Judul dialog "Tugaskan ulang PIC <program>", label "Kembali ke Beranda" (tab Beranda di Pelayanan), alert "Penugasan belum tersimpan." di backup. ID, `data-*`, URL dan request/response API tetap.
+- Yang dibaca tes, lama → baru: tautan ke pelayanan di Undangan 1 → 2 (panah kepala ikut); pencarian Peran kosong sesudah kembali → tetap terisi.
 - Yang dibaca tes, lama → baru: periode rekap `['Natal 2025']` → `['Natal 2025','TA 2025/2026']`; tanggal ekspor `'2025-12-07'` → angka seri Excel; CSV `tab,row,column,code` → "Tab";"Baris";"Kolom";"Masalah"; ID pelayanan yang dipertahankan → nama dan tanggal; `dueOn` tetap `2027-01-10` di tes pinjaman dan unit → tujuh hari dari hari ini.
 
 ## Kebutuhan integrasi (for the integrator)
@@ -495,9 +508,15 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - Rumus workbook dihitung dengan LibreOffice: dua butir persiapan dengan nama lain mulai dari jam berangkat, sisanya dari jam pelayanan. Belum dibuka di Excel atau Google Sheets.
 - Empat agen read-only meninjau diff: sebelas temuan, sepuluh terbukti. Sembilan dibetulkan; satu dibiarkan (dua admin lama tanpa nama, lihat risiko).
 - Dilihat di Mode Uji pada 360 px: audit Pengguna dan rekap. Belum dicek di HP atau di Firestore asli.
+- Alur per modul (sesudah e97ef1e): check ok, npm test 508/508. Chrome di emulator: A1, A2.2, A2.3, A2.4A, A2.4B, A2.4C, sesi, 9A, 9B.1, 9B.2, susunan acara, workbook, inventaris (5 tes), undangan, Volunteer, impor, rekap, laporan, keuangan, kantor, cerita, grup dan jenis pelayanan, data terburuk. Browser: impor, rekap, Volunteer, undangan, Peran, Penugasan, mitra, akses, fokus portal, cerita, portal (auth, owner, pic). Semua lulus pada kode akhir. API tidak diulang karena `backend/` tidak berubah.
+- Tes kantor gagal sekali sebelum halaman dibuka (emulator sign-in menolak koneksi), lalu lulus saat diulang tanpa perubahan kode.
+- Pemeriksaan baru di tes hanya dijalankan pada kode baru, belum dibuktikan gagal pada e97ef1e.
+- Temuan berasal dari satu putaran pemeriksa read-only: 19 temuan, 17 terbukti, semuanya dibetulkan. Dua halaman (tinjauan identitas, Pengguna) ditulis Antigravity (Gemini Helium XHigh), diff-nya dibaca dan dirapikan. Tinjauan diff lengkap oleh model yang sama menemukan dua galat baru: `longDate` tidak terdefinisi di Susunan acara (halaman tidak terbuka) dan langkah Kembali ganda di Peran. Keduanya dibetulkan. `tests/check.mjs` tidak menangkap nama yang tidak terdefinisi; 37 file dipindai dengan `deno lint` (`no-undef`), tidak ada yang tersisa.
+- Dilihat di Mode Uji pada 360 px: dialog konfirmasi (juga 320 px), penolakan backup (jawaban server ditiru), Beranda pelayanan, Peran, enam halaman Susunan acara, rekap. Tidak ada overflow atau galat halaman. Belum dicek di HP.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
+- **Tidak diubah pada putaran alur per modul:** tab Keuangan, Kantor dan Inventaris tidak menambah langkah Kembali; isian yang belum disimpan tetap hilang bila sesi berakhir; tautan langsung sebelum masuk berakhir di Beranda.
 - **Sisa temuan audit 26 Des:** kolom Tim dan Jumlah tim di ekspor rekap tetap kosong untuk pelayanan yang dibuat di MSA. Nama tim memerlukan izin `team:read`, yang tidak dimiliki semua pembaca rekap, dan `teamSize` hanya dihitung sampai tujuh hari sesudah pelayanan.
 - Workbook: butir yang disisipkan di spreadsheet dengan kolom PERSIAPAN kosong dihitung sebagai pelayanan. Butir yang batasnya berbeda dari namanya berisi "Ya"/"Tidak" tetap, jadi tidak ikut berubah bila agendanya diganti di spreadsheet.
 - Admin lama tidak punya nama, jadi tampil sebagai "Admin" atau "Superadmin". Dua PIC lama tidak bisa dibedakan di halaman Perangkat dan backup; UID-nya tetap tersimpan, dan audit Pengguna (Superadmin) menampilkan username.

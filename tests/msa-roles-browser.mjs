@@ -108,6 +108,13 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     await page.locator('[data-perm=edit]').click();
     await page.locator('.rol-head a').click();
     await ask.locator('[value="1"]').click();
+    // The search is still there after a role was opened.
+    await page.locator('.rol-row').first().waitFor({state:'attached'});
+    assert.equal(await search.inputValue(),'TIM');
+    assert.equal(await page.locator('.rol-row:visible').count(),1);
+    // Leaving unsaved changes went back to the list, so the editor is one step ahead and Back does not show the list twice.
+    await page.goForward();await page.locator('.rol-head a').waitFor();await page.goBack();await search.waitFor();
+    await search.fill('');
     await page.locator('[href="#peran/builtin"]').click();
     await page.waitForSelector('.rol-category');
     await search.fill('Baca');

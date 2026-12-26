@@ -164,6 +164,12 @@ function updateMsaNavigation(){
   const menu=document.getElementById('modul');if(menu)menu.dataset.current=String(Boolean(menu.querySelector('a[aria-current]')));
 }
 if(typeof window!=='undefined')window.addEventListener('hashchange',updateMsaNavigation);
+// A page that opens a detail with #hash: a detail opened from the list is marked, so its back arrow really goes back and the
+// phone's Back button does not reopen what was just closed. A detail opened directly makes room for the list.
+if(typeof window!=='undefined')window.addEventListener('hashchange',e=>{if(location.hash&&!new URL(e.oldURL).hash)history.replaceState({...history.state,fromList:true},'');});
+export const backToList=()=>{if(history.state?.fromList)history.back();else location.replace('#');};
+// The page of one service; without a service the services module itself.
+export const serviceHref=(org,event)=>'/msa-events.html'+(org&&event?'#organization='+encodeURIComponent(org)+'&event='+encodeURIComponent(event):'');
 function fillNavItem(el,label,iconName){
   const glyph=document.createElement('span'),text=document.createElement('span');
   glyph.className='ui-nav__icon msa-nav-icon';glyph.setAttribute('aria-hidden','true');glyph.append(icon(iconName));text.textContent=label;el.append(glyph,text);return el;

@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaAnnounce,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {backToList,lockControls,msaActiveOrganization,msaAnnounce,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const NETWORK_ERROR='Server tidak menjawab. Silakan coba lagi.';
@@ -105,12 +105,10 @@ function parseHashUid(){
 }
 
 function setHashUid(uid){
-  if(uid){
-    const next='#relawan='+encodeURIComponent(uid);
-    if(location.hash!==next)location.hash=next;
-  }else if(location.hash){
-    history.replaceState(null,'',location.pathname+location.search);
-  }
+  const next='#relawan='+encodeURIComponent(uid);
+  // The saved Volunteer takes the place of the form, so Back does not open an empty form.
+  if(location.hash==='#tambah')history.replaceState(history.state,'',next);
+  else if(location.hash!==next)location.hash=next;
 }
 
 function denied(){
@@ -498,9 +496,8 @@ async function submitProfile(form){
     return showProfileError('Centang kotak konfirmasi sebelum menyimpan.');
   }
 
-  saving=true;
-  const btn=form.querySelector('button[type="submit"]');
-  if(btn)btn.disabled=true;
+  // One save at a time: every button waits, so a tap on the other form is not lost without a word.
+  saving=true;const unlock=lockControls('#partners-root button');
   try{
     const payload={
       requestId:requestIds.profile,
@@ -530,7 +527,7 @@ async function submitProfile(form){
   }catch(error){
     showProfileError(failText(error),error.status===409?'conflict':'error');
   }finally{
-    saving=false;
+    saving=false;unlock();
     const submitBtn=root.querySelector('form[data-form="profile"] button[type="submit"]');
     if(submitBtn)submitBtn.disabled=false;
   }
@@ -560,8 +557,7 @@ async function submitContact(form){
   }
 
   saving=true;
-  const mine=seq,btn=form.querySelector('button[type="submit"]');
-  if(btn)btn.disabled=true;
+  const mine=seq,unlock=lockControls('#partners-root button');
   try{
     const res=await api('/'+encodeURIComponent(uid)+'/contact',{
       method:'POST',
@@ -583,7 +579,7 @@ async function submitContact(form){
   }catch(error){
     showContactError(failText(error),error.status===409?'conflict':'error');
   }finally{
-    saving=false;
+    saving=false;unlock();
     const submitBtn=root.querySelector('form[data-form="contact"] button[type="submit"]');
     if(submitBtn)submitBtn.disabled=false;
   }
@@ -648,10 +644,7 @@ root.addEventListener('click',event=>{
   if(act==='detail'){
     void openDetail(control.dataset.uid,{focusId:'vol-detail-name'});
   }else if(act==='back-list'){
-    const from=selectedUid;
-    setHashUid(null);
-    // Focus returns to the control that opened the view.
-    void loadList().then(()=>{if(view==='list')([...root.querySelectorAll('[data-act="detail"]')].find(b=>b.dataset.uid===from)??root.querySelector('[data-act="open-add"]'))?.focus();});
+    backToList();
   }else if(act==='retry-list'){
     void loadList();
   }else if(act==='reload-detail'&&selectedUid){
@@ -691,7 +684,9 @@ window.addEventListener('hashchange',()=>{
   if(uid&&uid!==selectedUid){
     void openDetail(uid);
   }else if(!uid&&view!=='list'){
-    void loadList();
+    const from=selectedUid;
+    // Focus returns to the control that opened the view.
+    void loadList().then(()=>{if(view==='list')([...root.querySelectorAll('[data-act="detail"]')].find(b=>b.dataset.uid===from)??root.querySelector('[data-act="open-add"]'))?.focus();});
   }
 });
 

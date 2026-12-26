@@ -36,6 +36,15 @@ test('The only school and visit are preselected; groups and a real choice of sch
   const g=fixture();g.client.readPairingContext=async()=>({contexts:[context,{...context,schoolId:'s2',schoolName:'Sekolah Fiktif 2',serviceSessionId:'fictional-second'}]});
   await g.panel.load();assert.deepEqual([g.panel.state.school,g.panel.state.visit],['','']);
 });
+test('Coming back to the page lists a new device, keeps the chosen groups, and never replaces a newer answer',async()=>{
+  const f=fixture(),second={...device,deviceId:'fictional-second-device'};await f.panel.load();f.select();
+  f.client.readDevices=async()=>({devices:[device,second]});await f.panel.refresh();assert.deepEqual(f.panel.state.devices.map(d=>d.deviceId),['fictional-device','fictional-second-device']);assert.deepEqual(f.panel.state.groups,['g13']);
+  f.client.readDevices=async()=>{throw Error('SECRET');};await f.panel.refresh();assert.equal(f.panel.state.devices.length,2);assert.equal(f.panel.state.phase,'ready');
+  // The slow read started before the revocation, so its answer is out of date.
+  let answer;f.client.readDevices=()=>new Promise(done=>{answer=done;});const slow=f.panel.refresh();
+  f.client.readDevices=async()=>({devices:[{...device,state:'revoked',revokedAt:2}]});await f.panel.revoke(device.deviceId,true);
+  answer({devices:[device,second]});await slow;assert.deepEqual(f.panel.state.devices.map(d=>d.state),['revoked']);
+});
 test('Expired/hidden codes cannot reappear, and logout/reset drops delayed issuance results',async()=>{
   const f=fixture();await f.panel.load();f.select();await f.panel.issue();const now=Date.now;
   try{Date.now=()=>now()+300001;f.panel.expireCode();assert.equal(f.panel.view().includes(f.code),false);}finally{Date.now=now;}

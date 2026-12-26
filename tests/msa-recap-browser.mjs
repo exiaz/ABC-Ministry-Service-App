@@ -31,12 +31,13 @@ const json=(route,status,value)=>route.fulfill({status,contentType:'application/
 const row=(id,extra)=>({id,year:2026,date:'2026-11-10',weekday:'Selasa',time:'09:00',organization:'Organisasi Uji',program:'Program Uji',period:'Natal 2026',
   name:'Pelayanan '+id,partner:'Mitra Uji',location:'Aula Uji',theme:'Tema Uji',puppetStory:null,activityType:'Ibadah anak',pic:'PIC Uji',team:'Tim A',teamCount:3,
   children:20,adults:5,documentationUrl:'https://example.test/dok',notes:'Catatan <b>uji</b>',imported:false,status:'completed',...extra});
+// In the order of the server: oldest first.
 const rows=[
-  row('e1'),
   row('e2',{year:2025,date:'2025-12-20',weekday:'Sabtu',imported:true,children:null,adults:2,documentationUrl:'javascript:alert(1)'}),
+  row('e1'),
   row('e3',{status:'cancelled',adults:null,partnerContact:{name:'Kontak Fiktif'}})
 ];
-const filters={years:[2026,2025],programs:[{id:'program-uji',name:'Program Uji'}],periods:['Natal 2026'],partners:['Mitra Uji'],organizations:['Organisasi Uji']};
+const filters={years:[2025,2026],programs:[{id:'program-uji',name:'Program Uji'}],periods:['Natal 2026'],partners:['Mitra Uji'],organizations:['Organisasi Uji']};
 const payload=(contactsIncluded,list=rows)=>({rows:list,totals:{services:list.length,cancelled,children:{sum:40,recorded:2,blank:1},adults:{sum:7,recorded:2,blank:1}},filters,contactsIncluded});
 const requests=[];
 let contacts=false,denied=false,empty=false,cancelled=0,browser;
@@ -84,6 +85,7 @@ try{
   assert.equal((await totals.innerText()).replace(/\s+/g,' '),'Pelayanan 3 Anak 40 (dari 2 pelayanan yang tercatat; 1 belum diisi) Dewasa 7 (dari 2 pelayanan yang tercatat; 1 belum diisi)');
   assert.equal(requests[0],base);
   assert.deepEqual(await page.locator('.recap-year').allTextContents(),['2026','2025']);
+  assert.deepEqual(await page.locator('.recap-card strong').allTextContents(),['Pelayanan e3','Pelayanan e1','Pelayanan e2']);assert.deepEqual(await page.locator('#recap-year option').allTextContents(),['Semua','2026','2025']);
   const imported=page.locator('.recap-card',{hasText:'Pelayanan e2'});
   await imported.getByText('Hasil impor').waitFor();
   assert.equal(await imported.locator('.ui-sr-only',{hasText:'Anak belum diisi'}).count(),1);

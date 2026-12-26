@@ -354,8 +354,8 @@ dialog.msa-confirm{width:min(360px,calc(100% - 32px));max-height:calc(100dvh - 3
 dialog.msa-confirm::backdrop{background:rgba(35,31,32,.55)}
 dialog.msa-confirm h2{margin:0 0 var(--space-2);font:var(--type-title)}
 dialog.msa-confirm p{margin:0 0 var(--space-5);color:var(--ink-muted);font:var(--type-body)}
-dialog.msa-confirm .msa-confirm-actions{display:flex;gap:var(--space-2)}
-dialog.msa-confirm .msa-confirm-actions .ui-btn{flex:1}
+dialog.msa-confirm .msa-confirm-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+dialog.msa-confirm .msa-confirm-actions .ui-btn{flex:1 0 auto;max-width:100%}
 /* Sideways with the keyboard open the save bar of Peran is not pinned (msa-tokens.css), so the bottom bar goes there too. */
 @media screen and (max-height:220px){
   body.msa-roles:has(main :is(input:not([type=checkbox],[type=radio],[type=date],[type=time],[type=file]),textarea):focus) :is(#msa-navigation,#msa-account){visibility:hidden}

@@ -36,6 +36,12 @@ test('Resolved server assignment opens its roster without manual school/date/gro
   await panel.refresh();await new Promise(resolve=>setImmediate(resolve));assert.equal(reads,1);assert.match(panel.view(),/Penugasan dipilih oleh server/);assert.doesNotMatch(panel.view(),/data-action="select-school"|data-action="select-group"|data-action="back-groups"/);
   panel.action('select-group','g1');assert.equal(reads,1);contexts=[{...assignment,groupId:'g1'}];await panel.refresh();assert.match(panel.view(),/data-state="context-error"/);assert.equal(reads,1);
 });
+test('coming back to the page shows a used code; a code still on screen and a failed read change nothing',async()=>{
+  const f=fixture(),code=row();f.client.readActivationCodes=async()=>({codes:[code]});await f.panel.load();
+  f.client.readActivationCodes=async()=>({codes:[{...code,state:'redeemed'}]});await f.panel.refresh();assert.equal(f.panel.rows[0].state,'redeemed');assert.match(f.panel.view(),/Sudah dipakai/);
+  f.client.readActivationCodes=async()=>{throw Error('SECRET');};await f.panel.refresh();assert.equal(f.panel.rows.length,1);assert.match(f.panel.view(),/data-state="ready"/);
+  await f.panel.issue([f.grants[0]]);f.client.readActivationCodes=async()=>({codes:[]});await f.panel.refresh();assert.match(f.panel.view(),/A{22}/);
+});
 test('a code list still loading is not called empty',async()=>{
   let answer;const {panel,client}=fixture();client.readActivationCodes=()=>new Promise(done=>{answer=done;});
   const loading=panel.load();assert.match(panel.view(),/Memuat daftar kode/);assert.doesNotMatch(panel.view(),/Belum ada kode/);

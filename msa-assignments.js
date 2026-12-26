@@ -421,10 +421,10 @@ function onClick(e){
     case 'add-team':assignDialog({type:'event-team',resourceType:'event',resourceId:ev.id,title:'Tambah ke tim',divisions:st.divs,after:reloadEvent});break;
     case 'reassign':{const first=st.list.find(x=>x.statusLabel===STALE);if(first)assignDialog({type:first.type==='event-division'?'event-team':first.type,resourceType:'event',resourceId:ev.id,title:'Tugaskan ulang',divisions:st.divs,after:reloadEvent});break;}
     case 'add-program-pic':assignDialog({type:'program-pic',resourceType:'program',resources:catalog.programs,title:'Tugaskan PIC Program',after:reloadProgram});break;
-    case 'reassign-program':assignDialog({type:'program-pic',resourceType:'program',resources:catalog.programs,title:'Tugaskan ulang PIC Program',after:reloadProgram});break;
-    case 'swap-pic':{
-      const p=st.programs.find(x=>x.id===t.dataset.program),old=p.list.find(x=>x.statusLabel==='Aktif'||x.statusLabel===STALE);
-      assignDialog({type:'program-pic',resourceType:'program',resourceId:p.id,title:old?'Ganti PIC '+p.name:'Tugaskan PIC '+p.name,after:async()=>{
+    // The alert acts on the program that needs a new PIC; the dialog names it.
+    case 'reassign-program':case 'swap-pic':{
+      const stale=x=>x.statusLabel===STALE,again=t.dataset.act==='reassign-program',p=st.programs.find(x=>again?x.list.some(stale):x.id===t.dataset.program),old=p.list.find(x=>stale(x)||!again&&x.statusLabel==='Aktif');
+      assignDialog({type:'program-pic',resourceType:'program',resourceId:p.id,title:(again?'Tugaskan ulang PIC ':old?'Ganti PIC ':'Tugaskan PIC ')+p.name,after:async()=>{
         if(old){const res=await call('/assignments/'+enc(old.id),{method:'POST',body:mutation('Diganti oleh PIC baru',old.revision,assignmentBody(old,{status:'ended'}))});if(!res.ok)toast('PIC baru ditugaskan, tetapi PIC lama belum diakhiri: '+errText(res));}
         await reloadProgram();}});break;}
     case 'add-division':divisionDialog();break;

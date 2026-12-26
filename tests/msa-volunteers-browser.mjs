@@ -53,7 +53,7 @@ const detailsByUid={
 };
 
 const requests=[],contactRequests=[],savePosts=[];
-let saveFails=false;
+let saveFails=false,contactGate;
 let denied=false,contactDenied=false,readOnly=false,browser;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
@@ -85,6 +85,7 @@ try{
       return json(route,200,{accounts:[{uid:'v-new',displayName:'Andi Pratama',hasProfile:false}]});
     }
     const contactMatch=pathname.match(new RegExp('^'+base+'/([^/]+)/contact$'));
+    if(contactMatch&&method==='POST')return void contactGate.then(()=>json(route,200,{updated:true,revision:3}));
     if(contactMatch&&method==='GET'){
       contactRequests.push(pathname);
       if(contactDenied)return json(route,403,{error:'Kontak hanya untuk akun berizin.'});
@@ -172,6 +173,13 @@ try{
   assert.equal(saved.confirmed,true);
   assert.deepEqual(saved.interests,['Musik','Boneka']);
 
+  // While the contact is on its way the profile cannot be saved: its button shows that, instead of ignoring the tap.
+  let answer;contactGate=new Promise(resolve=>{answer=resolve;});
+  const saveProfile=page.getByRole('button',{name:'Simpan profil',exact:true}),saveContact=page.getByRole('button',{name:'Simpan kontak',exact:true});
+  await page.locator('#contact-reason').fill('Nomor diperiksa lagi');await page.locator('form[data-form="contact"] [name="confirmed"]').check();await saveContact.click();
+  assert.deepEqual([await saveProfile.isDisabled(),await saveContact.isDisabled()],[true,true]);answer();
+  await page.getByText('Kontak Volunteer berhasil disimpan.').waitFor();assert.deepEqual([await saveProfile.isDisabled(),await saveContact.isDisabled()],[false,false]);
+
   contactDenied=true;
   await page.getByRole('button',{name:'Kembali ke daftar',exact:true}).click();
   await page.getByRole('button',{name:'Detail Siti Aminah',exact:true}).click();
@@ -201,6 +209,8 @@ try{
   assert.deepEqual(savePosts.at(-1).body.interests,['Musik','Boneka']);
   assert.equal(savePosts.at(-1).body.expectedRevision,0);
   assert.equal(savePosts.at(-1).body.listedHere,true);
+  // Back goes to the list, not to an empty form; the arrow of a detail leaves nothing behind for Back to reopen.
+  await page.goBack();await page.locator('[data-act=open-add]').waitFor();assert.equal(await page.evaluate(()=>location.hash),'');
 
   // Read-only actor: the server says canWrite:false, so no write controls appear.
   readOnly=true;contactDenied=false;

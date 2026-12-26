@@ -63,6 +63,9 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     // Browser Back returns to the building before it leaves the page.
     await page.goBack();await milkRow.waitFor({timeout:30000});
     await page.locator('.inv-crumb [data-act=loc-open][data-id=""]').click();await page.waitForSelector('[data-act=loc-open][data-id="'+castle.id+'"]');
+    // Back from another tab returns to the list it was opened from. Old: the page had no hash there, and Back did nothing.
+    await page.locator('[data-act=loc-open][data-id="'+castle.id+'"]').click();await milkRow.waitFor({timeout:30000});await page.locator('#inv-tab-barang').click();await page.waitForSelector('#inv-tab-barang[aria-selected=true]');
+    await page.goBack();await page.waitForSelector('#inv-tab-stok[aria-selected=true]',{timeout:30000});
     // "Lihat stok" on an item lists where it is kept; a place opens that balance, and Back returns to the list, then to the items.
     await page.locator('#inv-tab-barang').click();const seeStock=page.locator('[data-act=item-stock][data-id="'+milk.id+'"]');await seeStock.click();
     const place=page.locator('[data-act=place-open][data-id="'+castle.id+'"]');await place.waitFor({timeout:30000});
@@ -72,6 +75,9 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     await page.locator('#inv-tab-stok').click();await page.waitForSelector('[data-act=loc-open][data-id="'+castle.id+'"]');
     await page.locator('#pick-loc').selectOption(castle.id);await page.locator('#pick-item').selectOption(milk.id);
     await page.waitForSelector('#inv-h-batch');
+    // Back undoes the last choice first.
+    await page.goBack();await page.waitForFunction(id=>document.querySelector('#pick-item')?.value===''&&document.querySelector('#pick-loc').value===id,castle.id,{timeout:30000});
+    await page.locator('#pick-item').selectOption(milk.id);await page.waitForSelector('#inv-h-batch');
     const batches=await page.locator('#partners-root').innerText();
     assert.match(batches,/35 dus/);assert.match(batches,/LOT-AWAL/);assert.match(batches,/Pakai dulu \(FEFO\)/);assert.match(batches,/Segera kedaluwarsa/);
     await noOverflow(page,'stock');

@@ -19,7 +19,7 @@ export function createAccountDevicesUI({root,request,base,changed=async()=>{}}){
     if(e.target.closest('[data-devices-open]')){void load();return;}
     if(e.target.closest('[data-device-cancel]')){if(busy)return;root.querySelector('dialog').close();pending=undefined;return;}
     const deviceId=e.target.closest('[data-device-revoke]')?.dataset.deviceRevoke;
-    if(deviceId&&!busy){pending={deviceId,revision:data.devices.find(d=>d.deviceId===deviceId).revision,accountRevision:data.accountRevision,requestId:crypto.randomUUID()};root.querySelector('dialog').showModal();}
+    if(deviceId&&!busy){pending={deviceId,revision:data.devices.find(d=>d.deviceId===deviceId).revision,accountRevision:data.accountRevision,requestId:crypto.randomUUID()};const dialog=root.querySelector('dialog');dialog.querySelector('form').reset();dialog.querySelector('[data-device-result]').textContent='';dialog.showModal();}
   };
   root.onsubmit=async e=>{
     e.preventDefault();if(!pending||busy)return;const intent=pending,current=generation,dialog=root.querySelector('dialog'),button=e.submitter;

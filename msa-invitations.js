@@ -1,4 +1,4 @@
-import {msaFetch,msaStaleText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaFetch,msaStaleText,resumeMsaSession,serviceHref,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const params=new URLSearchParams(location.search);
@@ -24,7 +24,7 @@ const badge=(label,symbol)=>`<span class="inv-status">${icon(symbol)}${label}</s
 const reload=label=>button(label,'data-reload');
 let invitations=[];
 
-root.innerHTML=`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">${uiIcon('arrow-left')}</a>
+root.innerHTML=`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="${esc(serviceHref(org,eventId))}" aria-label="Kembali ke pelayanan">${uiIcon('arrow-left')}</a>
   <div class="ptn-title"><h1>Undangan Volunteer</h1></div></header>
   <div class="inv-feedback" tabindex="-1" aria-live="polite"></div><div id="inv-content"></div>`;
 const content=root.querySelector('#inv-content'),feedback=root.querySelector('.inv-feedback');
@@ -114,7 +114,7 @@ async function loadList(){
     if(permissionError(error))showDenied();
     else if(error.status===503&&error.message==='Undangan uji tidak aktif.'){
       content.innerHTML=state('Undangan Volunteer belum aktif di pilot lokal.')+
-        `<a class="ui-btn ui-btn--primary" href="/msa-events.html#organization=${encodeURIComponent(org)}&amp;event=${encodeURIComponent(eventId)}">Kembali ke pelayanan</a>`;
+        `<a class="ui-btn ui-btn--primary" href="${esc(serviceHref(org,eventId))}">Kembali ke pelayanan</a>`;
     }else content.innerHTML=state(errorText(error),true)+reload(error.status===409?'Muat ulang':'Coba lagi');
   }finally{
     content.removeAttribute('aria-busy');

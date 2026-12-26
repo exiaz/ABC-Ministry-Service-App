@@ -88,8 +88,10 @@ root.addEventListener('change',e=>{
 root.addEventListener('toggle',e=>{const id=e.target.dataset?.fold;if(id)openFolds[e.target.open?'add':'delete'](id);},true);
 setInterval(()=>devicePanel.expireCode(),1000);
 // A session check hides a code that is still shown (README, M2B.5B); everything else on the page stays.
-const check=()=>{if(client.state.phase==='active'&&root.querySelector('#pairing-code-once,[data-activation-code]')){devicePanel.hideCode();say('Kode disembunyikan. Bila belum sempat dibagikan, cabut kode itu lalu terbitkan lagi.');}void client.verify();};
-for(const ev of ['focus','online','offline'])window.addEventListener(ev,check);
+const check=()=>{if(client.state.phase==='active'&&root.querySelector('#pairing-code-once,[data-activation-code]')){devicePanel.hideCode();say('Kode disembunyikan. Bila belum sempat dibagikan, cabut kode itu lalu terbitkan lagi.');}return client.verify();};
+for(const ev of ['online','offline'])window.addEventListener(ev,check);
+// Back from WhatsApp: show whether the Mentor used the code meanwhile.
+window.addEventListener('focus',()=>void check().then(()=>devicePanel.refresh()));
 setInterval(()=>{if(!document.hidden)check();},45000);
 // The admin session read runs alongside the portal session check instead of after it.
 const adminSession=isMsaPortal()?client.prefetchPortal():undefined;
