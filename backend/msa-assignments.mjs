@@ -1,7 +1,8 @@
 import {randomUUID} from 'node:crypto';
 import {hash,fail} from './msa-accounts.mjs';
-import {coreMutationInput,authProvider} from './msa-core.mjs';
+import {coreMutationInput,authProvider,serviceLimit} from './msa-core.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
+import {nextFirst} from './msa-events.mjs';
 import {evaluate,checkAssignment,assignmentTypes,permissionCatalog,assignmentGrantSources,hasOrganizationSource} from './msa-authz.mjs';
 import {createMsaTags} from './msa-tags.mjs';
 import {defaultMentorAt,selectableMentors,setPermanentMentor,setTemporaryMentor} from '../assignments.js';
@@ -20,7 +21,7 @@ const view=a=>Object.fromEntries(['id','uid','type','divisionId','resource','val
 export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=Date.now}){
   const col=n=>root.collection(n),provider=authProvider(auth);
   const enabled=()=>{assertLocal();if(!m3Enabled(root))fail(503,'Pengelolaan penugasan uji tidak aktif.');core.enabled();};
-  async function rows(tx,q){const r=await tx.get(q.limit(201));if(r.size>200)fail(409,'Batas data pilot tercapai. Persempit cakupan atau hubungi operator.');return r.docs.map(d=>({...d.data(),id:d.id}));}
+  async function rows(tx,q,max=200){const r=await tx.get(q.limit(max+1));if(r.size>max)fail(409,'Batas data pilot tercapai. Persempit cakupan atau hubungi operator.');return r.docs.map(d=>({...d.data(),id:d.id}));}
   async function context(tx,actor,org,at,type='organization',key=org){
     enabled();if(!id(org)||!id(key)||!await actor.check()||!await provider(actor.uid))denied();
     const {input}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck:provider});
@@ -140,10 +141,12 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
     async catalog(actor,org,{programId}={}){enabled();return db.runTransaction(async tx=>{
       const at=now(),type=programId?'program':'organization',key=programId??org;
       if(programId)await access(tx,actor,org,'assignments:manage',at,type,key);
-      const programs=await rows(tx,col('msaCorePrograms').where('organizationId','==',org)),events=await rows(tx,col('msaServiceEvents').where('organizationId','==',org));
-      const available=[];for(const p of programs){try{await access(tx,actor,org,'assignments:manage',at,'program',p.id);available.push({id:p.id,name:p.name});}catch(e){if(e.status!==403)throw e;}}
-      const services=[];for(const e of events){if(programId&&e.programId!==programId)continue;try{await access(tx,actor,org,'assignments:manage',at,'event',e.id);services.push({id:e.id,name:e.name,programId:e.programId,startAt:e.startAt});}catch(error){if(error.status!==403)throw error;}}
-      if(programId)await access(tx,actor,org,'assignments:manage',at,type,key);else if(!available.length&&!services.length)await access(tx,actor,org,'assignments:manage',at);
+      const programs=await rows(tx,col('msaCorePrograms').where('organizationId','==',org)),events=await rows(tx,col('msaServiceEvents').where('organizationId','==',org),serviceLimit);
+      // The authority is read once and judges every row; reading it again per service took a dozen reads each.
+      const input=await context(tx,actor,org,at),may=resource=>evaluate({...input,resource:{...input.resource,...resource},permission:'assignments:manage'}).allowed;
+      const available=programs.filter(p=>may({type:'program',id:p.id,program:p})).map(p=>({id:p.id,name:p.name}));
+      const services=nextFirst(events.filter(e=>(!programId||e.programId===programId)&&may({type:'event',id:e.id,event:e,programId:e.programId,program:programs.find(p=>p.id===e.programId)})),at).map(e=>({id:e.id,name:e.name,programId:e.programId,startAt:e.startAt}));
+      if(programId)await access(tx,actor,org,'assignments:manage',at,type,key);else if(!available.length&&!services.length)await access(tx,actor,org,'assignments:manage',at);else if(!await actor.check())denied();
       return {programs:available.filter(p=>!programId||p.id===programId),events:services};
     });},
     async preview(actor,org,v){enabled();const type=assignmentInput(v);return db.runTransaction(async tx=>{

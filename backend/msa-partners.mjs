@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {hash,fail} from './msa-accounts.mjs';
-import {coreMutationInput,authProvider} from './msa-core.mjs';
+import {coreMutationInput,authProvider,serviceLimit} from './msa-core.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {evaluate} from './msa-authz.mjs';
 
@@ -18,7 +18,7 @@ const duplicates=(rows,name,area,exclude)=>rows.filter(r=>r.id!==exclude&&normal
 export function createMsaPartners({db,root,auth,core,assertLocal=()=>{},now=Date.now}){
   const col=n=>root.collection(n);
   const enabled=()=>{assertLocal();if(!m3Enabled(root))fail(503,'Direktori mitra uji tidak aktif.');core.enabled();};
-  async function rows(tx,q){const r=await tx.get(q.limit(201));if(r.size>200)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');return r.docs.map(d=>({...d.data(),id:d.id}));}
+  async function rows(tx,q,max=200){const r=await tx.get(q.limit(max+1));if(r.size>max)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');return r.docs.map(d=>({...d.data(),id:d.id}));}
   async function access(tx,actor,org,permission,at,{platform=false,eventId,partnerId}={}){
     enabled();if(!id(org)||!await actor.check()||!await authProvider(auth)(actor.uid))denied();
     const {input}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck:authProvider(auth)});
@@ -72,7 +72,7 @@ export function createMsaPartners({db,root,auth,core,assertLocal=()=>{},now=Date
     async list(actor,org,filter={}){enabled();
       if(!filter||Object.keys(filter).some(k=>!['q','kind','area','status'].includes(k))||Object.values(filter).some(v=>!text(v,0,120))||filter.status&&!['active','archived'].includes(filter.status))fail(400,'Filter mitra tidak valid.');
       return db.runTransaction(async tx=>{const at=now();await access(tx,actor,org,'partners:read',at);
-        const partners=await rows(tx,col('msaPartners').where('organizationId','==',org)),events=await rows(tx,col('msaServiceEvents').where('organizationId','==',org));
+        const partners=await rows(tx,col('msaPartners').where('organizationId','==',org)),events=await rows(tx,col('msaServiceEvents').where('organizationId','==',org),serviceLimit);
         await access(tx,actor,org,'partners:read',at);
         return {activeCount:partners.filter(r=>r.status==='active').length,partners:partners.filter(r=>(!filter.q||normalized(r.name).includes(normalized(filter.q)))&&(!filter.kind||r.kind===filter.kind)&&(!filter.area||normalized(r.area).includes(normalized(filter.area)))&&(!filter.status||r.status===filter.status)).map(r=>{
           const history=events.filter(e=>e.partnerId===r.id);return {...partnerView(r),serviceCount:history.length,lastServiceDate:history.map(e=>e.startDate).filter(Boolean).sort().at(-1)??null};
@@ -80,8 +80,8 @@ export function createMsaPartners({db,root,auth,core,assertLocal=()=>{},now=Date
       });
     },
     async detail(actor,org,key){enabled();return db.runTransaction(async tx=>{
-      const at=now();await access(tx,actor,org,'partners:read',at);const r=await partner(tx,org,key),events=await rows(tx,col('msaServiceEvents').where('organizationId','==',org));
-      await access(tx,actor,org,'partners:read',at);const history=events.filter(e=>e.partnerId===key).sort((a,b)=>(b.startDate??'').localeCompare(a.startDate??'')).map(eventView);
+      const at=now();await access(tx,actor,org,'partners:read',at);const r=await partner(tx,org,key),events=await rows(tx,col('msaServiceEvents').where('organizationId','==',org).where('partnerId','==',key),serviceLimit);
+      await access(tx,actor,org,'partners:read',at);const history=events.sort((a,b)=>(b.startDate??'').localeCompare(a.startDate??'')).map(eventView);
       return {partner:{...partnerView(r),serviceCount:history.length,lastServiceDate:history[0]?.startDate??null},history};
     });},
     async save(actor,org,key,value){enabled();coreMutationInput(value,['name','kind','area','addressNote','status']);

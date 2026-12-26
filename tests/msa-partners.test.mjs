@@ -125,3 +125,10 @@ test('authentication installs the lazy partner service only behind both flags',a
   const wired=create();t.after(()=>wired.close());assert.ok(wired.partners);assert.equal((await wired.partners.kinds(f.actor,'org-a')).kinds.length,5);
   process.env.ABC_MSA_AUTHZ_M3='0';const off=create();t.after(()=>off.close());assert.equal(off.partners,undefined);assert.throws(()=>wired.partners.enabled(),e=>e.status===503);
 });
+
+test('partners: more than 200 services keep the list, the counts and the history of one partner complete',async t=>{
+  const f=fixture(t);await f.api.save(f.actor,'org-a','p1',value());
+  for(let i=0;i<450;i++)f.put('msaServiceEvents','e'+i,{id:'e'+i,organizationId:'org-a',partnerId:i<250?'p1':null,name:'Pelayanan Fiktif',startDate:i===7?'2026-11-16':'2020-01-01',status:'draft'});
+  const [row]=(await f.api.list(f.actor,'org-a')).partners;assert.deepEqual([row.serviceCount,row.lastServiceDate],[250,'2026-11-16']);
+  const detail=await f.api.detail(f.actor,'org-a','p1');assert.deepEqual([detail.history.length,detail.history[0].id],[250,'e7']);
+});

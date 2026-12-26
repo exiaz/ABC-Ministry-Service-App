@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
 import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
 import {primary} from './msa-stage8-fixture.mjs';
+import {coreMembershipId} from '../../backend/msa-core.mjs';
 import {effectiveMentor} from '../../assignments.js';
 import {jakartaToday} from '../../dates.js';
 
@@ -142,4 +143,21 @@ test('Kelompok-program link HTTP: Admin maps a group to a program; the program s
   assert.equal((await asAdmin(program,control({programId:null,effectiveFrom:today,expectedRevision:1}))).status,200);
   assert.equal((await asProgram(path+'/mentors')).status,403);assert.equal((await asProgram(group,control({mentorId:'mentor-lupi',effectiveFrom:date(3)}))).status,403);
   assert.equal((await f.root.collection('msaGroupProgramLinks').get()).size,2);
+});
+
+test('more than 200 services in one organization: portal, service list, dashboard, partners and assignments stay open',async t=>{
+  for(const key of ['ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1','ABC_MSA_STAGE9B2']){const prior=process.env[key];process.env[key]='1';t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});}
+  const f=await authzFixture(t),user=await f.account(),session=await f.signIn(user),events=f.root.collection('msaServiceEvents'),pic=coreMembershipId(coreOrgA,f.uid);
+  await f.root.collection('msaAccounts').doc(user.uid).update({category:'supervisor'});for(const role of ['supervisor','org-manager'])await f.putGrant('many-'+role,user.uid,role,f.orgScope(coreOrgA));
+  const day=new Date(Date.now()+7*3600000+3*86400000).toISOString().slice(0,10),row=(id,patch)=>({id,organizationId:coreOrgA,programId:null,partnerId:'mitra-fiktif',name:'Riwayat fiktif '+id,startDate:'2024-01-02',startTime:'09:00',timezone:'Asia/Jakarta',startAt:Date.parse('2024-01-02T02:00:00Z'),venue:'Aula fiktif',picMembershipId:'',status:'draft',revision:1,createdAt:1,updatedAt:1,...patch});
+  const writer=f.db.batch();for(let i=0;i<250;i++)writer.set(events.doc('riwayat-'+i),row('riwayat-'+i));
+  for(let i=0;i<210;i++)writer.set(events.doc('terbit-'+i),row('terbit-'+i,{status:'published',startDate:day,startAt:Date.parse(day+'T02:00:00Z'),picMembershipId:i?'':pic}));
+  await writer.commit();
+  for(const account of [user,{username:'stage8.owner',password:f.password}])assert.equal((await f.portalLogin(account)).response.status,200,'the portal opens');
+  const read=async(path,token=session.token)=>{const r=await f.request(path,undefined,token);assert.equal(r.status,200,path+' '+JSON.stringify(await r.clone().json()).slice(0,200));return r.json();};
+  const all=(await read(base(coreOrgA)+'/events')).events;assert.equal(all.length,460);assert.equal(all[0].startDate,day,'the next services come before the history');assert.equal((await read(base(coreOrgA)+'/events?from='+day)).events.length,210);
+  const board=await read('/api/stage9b2/dashboard',f.token);assert.deepEqual([board.upcoming.length,board.assigned.length,board.drafts.length],[210,1,250]);
+  assert.equal((await read(base(coreOrgA)+'/assignments/catalog')).events.length,460);
+  await f.root.collection('msaPartners').doc('mitra-fiktif').set({id:'mitra-fiktif',organizationId:coreOrgA,name:'Mitra Fiktif',kind:'church',area:'Kota Fiktif',status:'active',revision:1});
+  assert.equal((await read(base(coreOrgA)+'/partners')).partners[0].serviceCount,460);assert.equal((await read(base(coreOrgA)+'/partners/mitra-fiktif')).history.length,460);
 });

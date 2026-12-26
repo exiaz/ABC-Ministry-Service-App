@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {eventInput,eventDate,eventPermissions,picName,createMsaEvents} from '../backend/msa-events.mjs';
+import {eventInput,eventDate,eventPermissions,nextFirst,picName,createMsaEvents} from '../backend/msa-events.mjs';
 import {coreMembershipId} from '../backend/msa-core.mjs';
 import {seedEventGrant} from './fixtures/msa-events.mjs';
 import {migrationCheckpoint} from '../backend/msa-migration.mjs';
@@ -17,6 +17,11 @@ test('Stage 9A validates strict draft fields, calendar date, explicit Indonesian
 test('Stage 9A fixture refuses operational scope and checkpoint detects event grant revocation while preserving old empty digest',async()=>{
   await assert.rejects(seedEventGrant({root:{id:'operational'},config:{projectId:'demo-abc-attendance'}},{uid:'f',fictional:true,confirmed:true}),e=>e.status===403);
   const digest=t=>migrationCheckpoint(t,[],hash('history')).securityDigest;assert.equal(digest({}),digest({msaEventGrants:[],msaServiceEvents:[],msaEventAudit:[]}));assert.notEqual(digest({msaEventGrants:[{id:'x',status:'active'}]}),digest({msaEventGrants:[{id:'x',status:'revoked'}]}));
+});
+test('long lists start with the next service, then go back from the most recent past one',()=>{
+  const at=Date.parse('2026-12-26T00:00:00Z'),day=86400000,row=(id,offset)=>({id,startAt:offset===null?null:at+offset*day}),rows=[row('last-year',-365),row('next-week',7),row('b-same',7),row('last-week',-7),row('this-morning',-0.5),row('no-time',null)];
+  assert.deepEqual(nextFirst(rows,at).map(r=>r.id),['this-morning','b-same','next-week','last-week','last-year','no-time']);
+  assert.deepEqual(nextFirst(rows.slice(0,1),at).map(r=>r.id),['last-year']);assert.deepEqual(nextFirst([],at),[]);assert.equal(rows[0].id,'last-year','the given rows keep their order');
 });
 test('PIC label is the account name only, with the masked membership ID as fallback',async()=>{
   const rows={'msaCoreMemberships/m1':{uid:'u1'},'msaCoreMemberships/m2':{uid:'u2'},'msaAccounts/u1':{fullName:'Nama Fiktif',phone:'0800'}};

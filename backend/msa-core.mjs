@@ -22,6 +22,9 @@ const metadata=value=>{
 const organization=r=>({id:r.id,name:r.name,status:r.status,metadata:r.metadata,revision:r.revision,ownership:'explicit-test-policy'});
 const program=r=>({id:r.id,organizationId:r.organizationId,name:r.name,description:r.description,status:r.status,revision:r.revision});
 
+// Services of one organization. One history import may add 2,000 of them, so every read that needs them all shares the ceiling of the
+// recap and the import, not the 200 of the small pilot lists.
+export const serviceLimit=5000;
 export function createMsaCore({db,root,auth,repository,assertEnabled,now=Date.now}){
   const col=n=>root.collection(n),orgs=col('msaCoreOrganizations'),programs=col('msaCorePrograms'),members=col('msaCoreMemberships');
   const enabled=()=>{assertEnabled();if(process.env.ABC_MSA_STAGE8!=='1'||!root.id.startsWith('test-'))fail(503,'Fondasi MSA uji tidak aktif.');};
@@ -47,7 +50,7 @@ export function createMsaCore({db,root,auth,repository,assertEnabled,now=Date.no
     if(!id(organizationId))denied();const s=await principal(tx,actor),[o,m]=(await tx.getAll(orgs.doc(organizationId),members.doc(coreMembershipId(organizationId,s.uid)))).map(d=>d.data());
     if(o?.id!==organizationId||o.status!=='active'||!Number.isSafeInteger(o.revision)||o.revision<1||!/^[-\w]{1,128}$/.test(o.ownerUid??'')||!bound(m,s)||m.organizationId!==organizationId||!coreRoles[m.role]?.includes(action)||!same(m.permissions,coreRoles[m.role])||m.role==='owner'&&o.ownerUid!==s.uid)denied();return {s,o,m};
   }
-  async function bounded(tx,query){const rows=await tx.get(query.limit(201));if(rows.size>200)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');return rows.docs.map(d=>d.data());}
+  async function bounded(tx,query,max=200){const rows=await tx.get(query.limit(max+1));if(rows.size>max)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');return rows.docs.map(d=>d.data());}
   const event=(tx,actor,operation,organizationId,reason,previous,next)=>tx.create(col('msaCoreAudit').doc(randomUUID()),{actorUid:actor.uid,operation,organizationId,reason:reason.trim(),previous,next,at:now()});
   async function mutate(actor,operation,organizationId,value,authorize,fn,targetId=organizationId){
     enabled();return db.runTransaction(async tx=>{

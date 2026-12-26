@@ -4,7 +4,7 @@ import http from 'node:http';
 import {once} from 'node:events';
 import {createMsaAccess,inspectPermissions} from '../backend/msa-access.mjs';
 import {createPortalSessions} from '../backend/msa-portal-session.mjs';
-import {createMsaCore,coreMembershipId} from '../backend/msa-core.mjs';
+import {createMsaCore,coreMembershipId,serviceLimit} from '../backend/msa-core.mjs';
 import {createMsaEvents} from '../backend/msa-events.mjs';
 import {createMsaAuthentication} from '../backend/msa-auth.mjs';
 import {evaluate,permissionCatalog} from '../backend/msa-authz.mjs';
@@ -168,4 +168,19 @@ test('HTTP inspector denies non-Superadmin without target data',async t=>{
   for(const path of ['/api/portal/access/accounts?q=fi','/api/portal/access/accounts/fictional-super/organizations/fictional-org']){
     const response=await api(path);assert.equal(response.status,403);assert.deepEqual(Object.keys(response.body),['error']);
   }
+});
+
+test('more than 200 services in one organization close neither the portal profile nor the service list',async t=>{
+  environment(t);const r=runtime();
+  for(let i=0;i<250;i++)for(const org of ['fictional-org','outside'])r.put('msaServiceEvents',org+'-'+i,{id:org+'-'+i,organizationId:org,picMembershipId:null,programId:null,name:'Riwayat Fiktif '+i,startDate:'2020-01-01',startAt:i,status:'draft'});
+  r.put('msaServiceEvents','other-pic',{id:'other-pic',organizationId:'fictional-org',picMembershipId:coreMembershipId('fictional-org',r.owner.uid),programId:null,name:'Milik PIC lain',startDate:'2027-01-01',startAt:NOW,status:'published'});
+  const profile=await r.access.profile(r.actor);
+  assert.deepEqual(profile.organizations[0].assignments.map(a=>a.label),['PIC Pelayanan Natal Fiktif'],'the own duty is still found, and only that one');
+  assert.equal((await r.access.profile(r.owner)).organizations.length,3);
+  const list=(await r.events.list(r.actor,'fictional-org')).events;assert.equal(list.length,252);
+  assert.equal((await r.events.list(r.actor,'fictional-org',{from:'2020-01-01',to:'2020-01-01'})).events.length,250);
+  // The ceiling is higher, not gone: past it the list says so, and the portal still opens.
+  for(let i=252;i<=serviceLimit;i++)r.put('msaServiceEvents','more-'+i,{id:'more-'+i,organizationId:'fictional-org',picMembershipId:null,programId:null,name:'Riwayat',startDate:'2020-01-01',startAt:i,status:'draft'});
+  await assert.rejects(()=>r.events.list(r.actor,'fictional-org'),e=>e.status===409);assert.equal((await r.access.profile(r.actor)).organizations.length,1);
+  r.data.delete('msaServiceEvents/more-252');assert.equal((await r.events.list(r.actor,'fictional-org')).events.length,serviceLimit);
 });

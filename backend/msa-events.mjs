@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {hash,fail} from './msa-accounts.mjs';
-import {coreMembershipId,coreMutationInput,authProvider} from './msa-core.mjs';
+import {coreMembershipId,coreMutationInput,authProvider,serviceLimit} from './msa-core.mjs';
 import {validRosterScope} from './access-control.mjs';
 import {defaultMentorAt} from '../assignments.js';
 
@@ -8,6 +8,11 @@ import {defaultMentorAt} from '../assignments.js';
 export const eventPermissions=Object.freeze(['events:read','events:create','events:edit','events:pic']);
 export const calendarPermissions=Object.freeze(['events:calendar:read','events:publish','events:cancel']);
 export const eventTimezones=Object.freeze({'Asia/Jakarta':7,'Asia/Makassar':8,'Asia/Jayapura':9});
+// Long lists open at what comes next: from yesterday on in date order, then the past from the most recent one back.
+export function nextFirst(rows,at){
+  const sorted=[...rows].sort((a,b)=>(a.startAt??0)-(b.startAt??0)||a.id.localeCompare(b.id)),next=sorted.filter(r=>r.startAt>=at-86400000);
+  return [...next,...sorted.slice(0,sorted.length-next.length).reverse()];
+}
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
 const clean=(v,max)=>typeof v==='string'&&v.trim().length>=2&&v.length<=max&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(v);
 // Display name only (never profile or phone); falls back to the masked membership ID when the membership or account is gone.
@@ -212,11 +217,11 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
       if(filter.from!==undefined)eventDate(filter.from);if(filter.to!==undefined)eventDate(filter.to);if(filter.from&&filter.to&&filter.from>filter.to)fail(400,'Rentang tanggal tidak valid.');
       return db.runTransaction(async tx=>{
         await readScope(tx,actor,org);if(filter.programId!==undefined)await selectedProgram(tx,org,filter.programId===''?null:filter.programId);
-        let rows=await bounded(tx,events.where('organizationId','==',org));const scope=await readScope(tx,actor,org);
+        let rows=await bounded(tx,events.where('organizationId','==',org),serviceLimit);const scope=await readScope(tx,actor,org);
         let editable=new Set();
         if(scope!==null)({visible:rows,editable}=await dutyRows(tx,actor,org,scope,rows));
         else if(await canEdit(tx,actor,org))rows.forEach(r=>editable.add(r.id));
-        const sizes=editable.size?await teamSizes(tx,org):null,shown=rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)&&(filter.contentType===undefined||(r.contentType??'')===filter.contentType)).sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id)),teams=groupsOn()?await teamStatuses(tx,shown):new Map();
+        const sizes=editable.size?await teamSizes(tx,org):null,shown=nextFirst(rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)&&(filter.contentType===undefined||(r.contentType??'')===filter.contentType)),now()),teams=groupsOn()?await teamStatuses(tx,shown):new Map();
         return {events:shown.map(r=>({...(editable.has(r.id)?editorView(r,teamOf(sizes,r.id)):view(r)),...(teams.has(r.id)?{teamStatus:teams.get(r.id)}:{})}))};
       });
     },

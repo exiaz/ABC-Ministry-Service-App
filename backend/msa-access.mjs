@@ -1,5 +1,6 @@
 import {evaluate,explainSources,mapLegacy,permissionCatalog,systemRoles} from './msa-authz.mjs';
 import {loadSnapshot} from './msa-authz-store.mjs';
+import {coreMembershipId,serviceLimit} from './msa-core.mjs';
 
 const fail=(status,message,code)=>{throw Object.assign(Error(message),{status,...(code?{code}:{})});};
 const id=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -189,12 +190,13 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
       // R10: same absolute Superadmin check as the roles endpoints; A1 authority alone does not show it.
       if(managesRoles)modules.push(rolesModule);
       if(isSuper&&process.env.ABC_MSA_AUTHZ_M3==='1')modules.push({href:'/msa-partner-kinds.html',label:'Jenis mitra'});
-      if(snap.event){
-        const picEvents=(await tx.get(col('msaServiceEvents').where('organizationId','==',organizationId).limit(201)));
-        if(picEvents.size>200)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');
-        const mapped=mapLegacy({actor:snap.base.input.actor,now:at,organizations:[organization],memberships:snap.base.m?[snap.base.m]:[],eventGrants:snap.event.g?[snap.event.g]:[],picEvents:picEvents.docs.map(d=>d.data()),switches:{eventGrants:true,picEvents:true,calendar}});
+      // The recorded PIC needs both a membership and an event grant, and only the services that name this membership can be a duty.
+      if(snap.event?.g&&snap.base.m){
+        const picEvents=await core.authority.bounded(tx,col('msaServiceEvents').where('organizationId','==',organizationId).where('picMembershipId','==',coreMembershipId(organizationId,actor.uid)),serviceLimit);
+        const mapped=mapLegacy({actor:snap.base.input.actor,now:at,organizations:[organization],memberships:[snap.base.m],eventGrants:[snap.event.g],picEvents,switches:{eventGrants:true,picEvents:true,calendar}});
         for(const a of mapped.assignments){
-          const event=picEvents.docs.map(d=>d.data()).find(e=>e.id===a.resource.id);
+          if(a.validUntil<=at)continue;
+          const event=picEvents.find(e=>e.id===a.resource.id);
           const resource={type:'event',id:event.id,organizationId,organization,event,programId:event.programId,program:event.programId?(await tx.get(col('msaCorePrograms').doc(event.programId))).data():undefined};
           const decision=evaluate({...snap.event.input,assignments:[a],resource,permission:'events:read'});
           if(decision.allowed&&decision.reasons.includes('Penugasan: '+a.id))keepDuty(duties,'PIC Pelayanan ',event.id,event.name,a.validUntil,eventHref(organizationId,event.id));

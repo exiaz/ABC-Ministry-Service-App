@@ -18,6 +18,14 @@ test('Stage 9A Chrome draft creation/edit/retry/conflict, organization filters, 
     const isList=url=>url.pathname.endsWith('/organizations/'+coreOrgA+'/events'),reason='Batas data pilot tercapai. Hubungi operator untuk peninjauan.';
     await page.route(isList,route=>route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:reason})}));await page.locator('#event-filters').evaluate(n=>n.requestSubmit());
     await page.locator('#event-list .ui-state__text',{hasText:reason}).waitFor();await page.unroute(isList);await page.locator('[data-list-retry]').click();await page.locator('#event-list',{hasText:'Belum ada pelayanan'}).waitFor();await idle();
+    // A long list is drawn a hundred cards at a time; the button keeps the place and moves on to the first added card.
+    const many=Array.from({length:230},(_,i)=>({id:'banyak-'+i,organizationId:coreOrgA,name:'Pelayanan fiktif '+i,startDate:'2026-11-08',startTime:'09:00',timezone:'Asia/Jakarta',startAt:i,venue:'Aula Fiktif',picMembershipId:null,programId:null,status:i<120?'draft':'published',revision:1})),submit=()=>page.locator('#event-filters').evaluate(n=>n.requestSubmit()),cards=page.locator('#event-list .event-card'),more=page.locator('[data-list-more]');
+    await page.route(isList,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({events:many})}));await submit();await more.waitFor();await idle();
+    assert.equal(await cards.count(),100);assert.equal(await more.textContent(),'Tampilkan 100 lagi dari 230 pelayanan');await capture('long');
+    await more.click();assert.equal(await cards.count(),200);assert.equal(await cards.nth(100).evaluate(n=>n===document.activeElement),true);assert.equal(await more.textContent(),'Tampilkan 30 lagi dari 230 pelayanan');
+    await more.click();assert.equal(await cards.count(),230);assert.equal(await more.count(),0);
+    await page.locator('[data-list-status=draft]').click();assert.equal(await cards.count(),100);assert.equal(await more.textContent(),'Tampilkan 20 lagi dari 120 pelayanan');await page.locator('[data-list-status=""]').click();
+    await page.unroute(isList);await submit();await page.locator('#event-list',{hasText:'Belum ada pelayanan'}).waitFor();await idle();
     await page.locator('#event-new').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#draft-name').evaluate(n=>n===document.activeElement),true);
     await page.locator('#draft-name').fill('Pelayanan Ad Hoc Fiktif');await page.locator('#draft-date').fill('2026-11-08');await page.locator('#draft-time').fill('18:30');await page.locator('#draft-venue').fill('Aula Fiktif');await page.locator('#draft-pic').selectOption({index:1});assert.equal(await page.locator('#draft-program').inputValue(),'');assert.equal(await page.locator('#draft-timezone').inputValue(),'Asia/Jakarta');
     // One letter and a space look long enough to the browser, but the server trims them.

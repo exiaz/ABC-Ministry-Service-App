@@ -301,3 +301,12 @@ test('Kelompok-program link: Admin sets an append-only effective-dated link; pro
   // A program that is archived later stops granting access (fail closed).
   f.data.get('msaCorePrograms/program').status='archived';await rejects(()=>a.mentors(prog,'org-a'),403);
 });
+
+test('2C catalogue stays complete, next service first and cheap with more than 200 services',async t=>{
+  const f=fixture(t);for(let i=0;i<250;i++)f.put('msaServiceEvents','e'+i,{id:'e'+i,name:'Riwayat fiktif',organizationId:'org-a',programId:i%2?'program':null,startAt:i,status:'draft'});
+  f.put('msaCorePrograms','closed',{id:'closed',organizationId:'org-a',name:'Program tutup',status:'archived'});f.put('msaServiceEvents','in-closed',{id:'in-closed',name:'Tertutup',organizationId:'org-a',programId:'closed',startAt:NOW+1,status:'draft'});
+  let checks=0;const actor={...f.actor,check:async()=>{checks++;return true;}},all=(await f.api.catalog(actor,'org-a')).events;
+  assert.equal(all.length,252,'a service of a closed program stays out');assert.deepEqual([all[0].startAt,all.at(-1).id],[NOW,'e0']);assert.ok(checks<20,'authority is loaded once, not per service: '+checks);
+  assert.equal((await f.api.catalog(f.actor,'org-a',{programId:'program'})).events.length,127);
+  let open=true;await rejects(()=>f.api.catalog({...f.actor,check:async()=>{const now=open;open=false;return now;}},'org-a'),403);
+});
