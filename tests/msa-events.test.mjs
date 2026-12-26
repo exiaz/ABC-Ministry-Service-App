@@ -46,11 +46,11 @@ function stub2b(t){
   const keys=['ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1','ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3'],prior=keys.map(k=>process.env[k]);process.env.ABC_MSA_STAGE9A='1';process.env.ABC_MSA_STAGE9B1='1';delete process.env.ABC_MSA_AUTHZ;delete process.env.ABC_MSA_AUTHZ_M3;
   t.after(()=>keys.forEach((k,i)=>prior[i]===undefined?delete process.env[k]:process.env[k]=prior[i]));
   const data=new Map(),put=(n,k,r)=>data.set(n+'/'+k,structuredClone(r)),at=(o,p)=>p.split('.').reduce((x,k)=>x?.[k],o);
-  const query=(name,filters=[])=>({name,filters,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>query(name,[...filters,[k,v]]),limit:()=>query(name,filters)});
+  const query=(name,filters=[])=>({name,filters,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>{if(op==='in')assert.ok(v.length>0&&v.length<=30,'Firestore takes 1 to 30 values');return query(name,[...filters,[k,v,op]]);},limit:()=>query(name,filters)});
   const root={id:'test-events-2b',collection:n=>query(n)},snap=(p,id)=>({id,data:()=>structuredClone(data.get(p))});
-  const db={runTransaction:async fn=>{const w=[];const tx={get:async ref=>{if(ref.path)return snap(ref.path,ref.id);const f=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([f,x])=>at(v,f)===x));return {size:f.length,docs:f.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},set:(r,row)=>w.push([r.path,row]),create:(r,row)=>w.push([r.path,row])};const out=await fn(tx);for(const [k,r] of w)data.set(k,structuredClone(r));return out;}};
+  const db={runTransaction:async fn=>{const w=[];const tx={get:async ref=>{if(ref.path)return snap(ref.path,ref.id);const f=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([f,x,op])=>op==='in'?x.includes(at(v,f)):at(v,f)===x));return {size:f.length,docs:f.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},set:(r,row)=>w.push([r.path,row]),create:(r,row)=>w.push([r.path,row])};const out=await fn(tx);for(const [k,r] of w)data.set(k,structuredClone(r));return out;}};
   const member=async(tx,actor,org)=>({m:{id:coreMembershipId(org,actor.uid),uid:actor.uid,organizationId:org,revision:1,accountRevision:1},s:{},o:{name:'Org'}});
-  const core={enabled(){},authority:{member,bound:()=>true,bounded:async(tx,q)=>(await tx.get(q)).docs.map(d=>({...d.data(),id:d.id})),selectedProgram:async()=>{},subject:async()=>({})},catalog:async()=>({organizations:[]})};
+  const core={enabled(){},authority:{member,bound:()=>true,bounded:async(tx,q,max=200)=>{const r=await tx.get(q);if(r.size>max)throw Object.assign(Error('Batas data pilot tercapai.'),{status:409});return r.docs.map(d=>({...d.data(),id:d.id}));},selectedProgram:async()=>{},subject:async()=>({})},catalog:async()=>({organizations:[]})};
   return {data,put,api:createMsaEvents({db,root,auth:{getUser:async uid=>({uid,disabled:false})},core})};
 }
 test('2B save and projections: snapshot set/kept/cleared, contact and story references checked, editor-only fields, computed teamSize',async t=>{
@@ -76,7 +76,7 @@ test('2B save and projections: snapshot set/kept/cleared, contact and story refe
   f.data.get('msaServiceEvents/e1').evaluation='Evaluasi internal';f.data.get('msaServiceEvents/e1').partnerId='p1';
   let d=await f.api.detail(actor,org,'e1');assert.equal(d.event.evaluation,'Evaluasi internal');assert.equal(d.event.teamSize,null);assert.equal(d.event.childrenServed,null);assert.deepEqual(d.event.storyIds,['s1']);
   const team=(id,uid,type,extra={})=>f.put('msaAssignments',id,{uid,type,resource:{type:'event',id:extra.event??'e1',organizationId:org},status:extra.status??'active',validFrom:0,validUntil:far});
-  team('a1','u1','event-team');team('a2','u1','event-division');team('a3','u2','event-team',{status:'revoked'});team('a4','u3','event-team',{event:'other'});
+  team('a1','u1','event-team');team('a2','u1','event-division');team('a3','u2','event-team',{status:'revoked'});team('a4','u3','event-team',{event:'other'});for(let i=0;i<250;i++)team('lain-'+i,'u9','event-team',{event:'lain-'+i});
   d=await f.api.detail(actor,org,'e1');assert.equal(d.event.teamSize,1);assert.ok(!JSON.stringify(d).includes('u1'));assert.equal((await f.api.list(actor,org)).events[0].teamSize,1);assert.ok(d.history.every(h=>'partnerId' in h.next));
   const old=f.api.authority.view(row());for(const k of ['partnerId','partnerSnapshot','evaluation','storyIds','teamSize','documentationUrl'])assert.ok(!(k in old),'calendar projection must not carry '+k);
   const reader={uid:'reader',revision:1,check:async()=>true},readerId=coreMembershipId(org,'reader'),grant=permissions=>f.put('msaEventGrants',readerId,{uid:'reader',organizationId:org,membershipRevision:1,permissions,status:'active'});

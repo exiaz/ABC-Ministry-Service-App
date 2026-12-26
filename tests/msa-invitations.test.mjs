@@ -15,7 +15,7 @@ function fixture(t,{role='org-manager',category='staff',namespace='test-invitati
   const root={id:namespace,collection:name=>query(name)},auth={getUser:async uid=>({uid,disabled:false})};
   const db={runTransaction:async fn=>{
     const writes=[],snap=(path,id)=>({id,data:()=>structuredClone(data.get(path))});
-    const tx={get:async ref=>{assert.equal(writes.length,0,'all reads precede writes');if(ref.path)return snap(ref.path,ref.id);const found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want,op])=>op==='array-contains'?v[field]?.includes(want):v[field]===want)).slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>{assert.ok(!data.has(ref.path));writes.push([ref.path,row]);}};
+    const tx={get:async ref=>{assert.equal(writes.length,0,'all reads precede writes');if(ref.path)return snap(ref.path,ref.id);const found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want,op])=>{const have=field.split('.').reduce((value,key)=>value?.[key],v);return op==='array-contains'?have?.includes(want):op==='in'?want.includes(have):have===want;})).slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>{assert.ok(!data.has(ref.path));writes.push([ref.path,row]);}};
     const result=await fn(tx);for(const [key,row] of writes)data.set(key,structuredClone(row));return result;
   }};
   const account=(uid,patch={})=>put('msaAccounts',uid,{uid,state:'active',provisioning:'ready',revision:1,identity:{state:'verified',revision:1},category:'volunteer',username:uid,fullName:'Relawan '+uid,...patch});
@@ -62,6 +62,7 @@ test('invitations: full manual flow with separate message, invitation, assignmen
   await act(f,'create',{channel:'email'},'v3');const mailto=(await a.open(u,'org-a','e1','v3',control({expectedRevision:1}))).url;assert.ok(mailto.startsWith('mailto:'+mail+'?subject=Undangan%20pelayanan'));
   // Daftar: empat status terpisah, tanpa kontak.
   f.put('msaAssignments','tim',{id:'tim',uid:'v1',type:'event-team',resource:{type:'event',id:'e1',organizationId:'org-a'},status:'active',validFrom:1});
+  for(let i=0;i<250;i++)f.put('msaAssignments','lama-'+i,{id:'lama-'+i,uid:'v1',type:'event-team',resource:{type:'event',id:'lama-'+i,organizationId:'org-a'},status:'active',validFrom:1});
   const list=await a.list(u,'org-a','e1'),r1=list.invitations.find(r=>r.volunteerUid==='v1');
   assert.deepEqual([r1.messageStatus,r1.invitationStatus,r1.assignment,r1.attendance],['marked-sent','declined',{id:'tim',type:'event-team',status:'active'},'not-recorded']);assert.equal(list.invitations.find(r=>r.volunteerUid==='v2').assignment,null);
   assert.equal(list.counts.declined,1);assert.equal(list.counts.pending,2);

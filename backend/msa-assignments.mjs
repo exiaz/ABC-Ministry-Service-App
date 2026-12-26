@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {hash,fail} from './msa-accounts.mjs';
-import {coreMutationInput,authProvider,serviceLimit} from './msa-core.mjs';
+import {accountDutyLimit,coreMutationInput,authProvider,serviceLimit} from './msa-core.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {nextFirst} from './msa-events.mjs';
 import {evaluate,checkAssignment,assignmentTypes,permissionCatalog,assignmentGrantSources,hasOrganizationSource} from './msa-authz.mjs';
@@ -70,6 +70,14 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
       tx.set(ref,next);tx.create(col('msaAssignmentAudit').doc(randomUUID()),{collection,targetId:key,organizationId:type==='platform'?null:org,actorUid:actor.uid,reason:value.reason.trim(),previous:old??null,next,at});
       tx.create(receipt,{fingerprint,result});return result;
     });
+  }
+  // Every duty of one service or program, ended ones included. Nothing reads all duties of an organization, so only these and a person's own are capped.
+  const resourceDuties=(tx,org,key)=>rows(tx,col('msaAssignments').where('resource.organizationId','==',org).where('resource.id','==',key));
+  async function roomFor(tx,org,v){
+    if((await resourceDuties(tx,org,v.resourceId)).length>=200)fail(409,'Pelayanan atau program ini sudah punya 200 penugasan, termasuk yang berakhir.');
+    // Counts over all organizations, so it runs only after the recipient has proved to belong to this one.
+    const held=await tx.get(col('msaAssignments').where('uid','==',v.uid).where('status','==','active').limit(accountDutyLimit));
+    if(held.size>=accountDutyLimit)fail(409,'Orang ini sudah punya '+accountDutyLimit.toLocaleString('id-ID')+' penugasan, termasuk yang sudah lewat. Hubungi operator untuk merapikannya.');
   }
   function assignmentInput(v){
     if(!v||Object.keys(v).some(k=>!['type','resourceId','uid','validFrom','validUntil','divisionId'].includes(k))||!types.includes(v.type)||!id(v.resourceId)||!id(v.uid)||v.divisionId!==undefined&&!id(v.divisionId)||v.validFrom!==undefined&&!time(v.validFrom)||v.validUntil!==undefined&&!time(v.validUntil))fail(400,'Isi penugasan tidak valid.');
@@ -168,13 +176,13 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
       if(!['active','revoked','ended'].includes(status))fail(400,'Status penugasan tidak valid.');
       return mutate(actor,org,'msaAssignments',key,value,'assignments:manage',async(tx,old,at,input)=>{
         if(old&&(old.uid!==v.uid||old.resource?.id!==v.resourceId||old.resource.type!==type||old.type!==v.type&&![old.type,v.type].every(t=>['event-team','event-division'].includes(t))))fail(409,'Penerima dan sumber daya tidak dapat dipindah.');
-        const existing=await rows(tx,col('msaAssignments').where('resource.organizationId','==',org));if(!old&&existing.length>=200)fail(409,'Batas penugasan pilot tercapai.');
         if(status!=='active'){
           if(!old||old.status!=='active')fail(409,'Penugasan aktif tidak ditemukan.');
           return {fields:{...old,status,validUntil:Math.min(old.validUntil,at)}};
         }
         if(old&&old.status!=='active')fail(409,'Buat penugasan baru untuk penugasan yang telah berakhir.');
         const {a,recipient}=await prepareAssignment(tx,input,v,at,key,expectedRevision+1);
+        if(!old)await roomFor(tx,org,v);
         return {fields:{...a,divisionId:a.divisionId??null,assignedBy:actor.uid,reason:reason.trim()},recheck:async fresh=>{if(!await provider(v.uid)||!checkAssignment({...fresh,target:recipient.actor,assignment:a}).allowed)denied();}};
       },{type,resourceId:v.resourceId});
     },
@@ -182,8 +190,8 @@ export function createMsaAssignments({db,root,auth,core,assertLocal=()=>{},now=D
       const at=now(),input=await context(tx,actor,org,at,resourceType,resourceId);
       const manager=evaluate({...input,permission:'assignments:manage'}).allowed;
       if(!manager&&!evaluate({...input,permission:'team:read'}).allowed)denied();
-      const all=await rows(tx,col('msaAssignments').where('resource.organizationId','==',org)),result=[];
-      for(const a of all.filter(a=>a.resource?.id===resourceId&&a.resource.type===resourceType)){
+      const all=await resourceDuties(tx,org,resourceId),result=[];
+      for(const a of all.filter(a=>a.resource.type===resourceType)){
         let statusLabel=a.status==='revoked'?'Dicabut':a.status==='ended'||a.validUntil<=at?'Berakhir':'Perlu ditugaskan ulang';
         if(a.status==='active'&&a.validUntil>at){try{
           const recipient=await target(tx,a.uid,org,at),permission=a.type==='program-pic'?'programs:read':'events:read';

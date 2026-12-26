@@ -36,7 +36,7 @@ const volunteers=[
 const detailsByUid={
   'v-budi':{
     volunteer:{...volunteers[0],consent:{contact:true,note:'Setuju via formulir',recordedAt:1760000000000,recordedByReference:'ref123'},createdAt:1750000000000},
-    assignments:[{id:'asg-1',type:'event-team',resource:{type:'event',id:'evt-1',organizationId:org},validFrom:1760000000000,validUntil:1762000000000,status:'active'}],
+    assignments:Array.from({length:12},(_,i)=>({id:'asg-'+(i+1),type:'event-team',resource:{type:'event',id:'evt-'+(i+1),organizationId:org},validFrom:1760000000000-i*86400000,validUntil:1762000000000,status:'active'})),
     invitations:[{id:'inv-1',eventId:'evt-1',channel:'whatsapp',messageStatus:'marked-sent',invitationStatus:'accepted',updatedAt:1760500000000}]
   },
   'v-siti':{
@@ -138,6 +138,10 @@ try{
   await page.getByText('Status pesan').waitFor();
   await page.getByText('Ditandai terkirim').waitFor();
   await page.getByText('Status undangan').waitFor();
+  // A long history shows the newest ten; the rest opens on request, so the invitations stay within reach.
+  const duties=page.locator('section[aria-labelledby="vol-assignments-heading"] li'),older=page.locator('section[aria-labelledby="vol-assignments-heading"] summary');
+  assert.equal(await duties.filter({visible:true}).count(),10);assert.equal(await older.textContent(),'Lihat 2 penugasan sebelumnya');assert.ok((await older.boundingBox()).height>=48);
+  await older.focus();await page.keyboard.press('Enter');assert.equal(await duties.filter({visible:true}).count(),12);
   await page.getByText('Bersedia').waitFor();
   assert.equal(await page.locator('a[href="/msa-invitations.html?org=test-org&event=evt-1"]').count(),1);
   await layout('Detail');

@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {hash,fail} from './msa-accounts.mjs';
-import {coreMutationInput,authProvider} from './msa-core.mjs';
+import {coreMutationInput,authProvider,serviceLimit} from './msa-core.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {evaluate,hasOrganizationSource} from './msa-authz.mjs';
 import {expiredStatus} from './msa-invitations.mjs';
@@ -20,7 +20,7 @@ const assignmentView=a=>Object.fromEntries(['id','type','resource','validFrom','
 export function createMsaVolunteers({db,root,auth,core,assertLocal=()=>{},now=Date.now}){
   const col=n=>root.collection(n),provider=authProvider(auth);
   const enabled=()=>{assertLocal();if(!m3Enabled(root))fail(503,'Direktori Volunteer uji tidak aktif.');core.enabled();};
-  async function rows(tx,q){const r=await tx.get(q.limit(201));if(r.size>200)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');return r.docs.map(d=>({...d.data(),id:d.id}));}
+  async function rows(tx,q,max=200){const r=await tx.get(q.limit(max+1));if(r.size>max)fail(409,'Batas data pilot tercapai. Hubungi operator untuk peninjauan.');return r.docs.map(d=>({...d.data(),id:d.id}));}
   async function context(tx,actor,org,at){
     enabled();if(!id(org)||!await actor.check()||!await provider(actor.uid))denied();
     return (await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck:provider})).input;
@@ -77,11 +77,9 @@ export function createMsaVolunteers({db,root,auth,core,assertLocal=()=>{},now=Da
         // D4: leaders read these counts through reports:organization:read; volunteer rows stay closed to them.
         const check=async()=>{try{await access(tx,actor,org,'volunteers:read',at);}catch(e){if(e.status!==403)throw e;await access(tx,actor,org,'reports:organization:read',at);}};
         await check();
-        const assigned=(await rows(tx,col('msaAssignments').where('resource.organizationId','==',org)))
-          .filter(a=>(a.type==='event-team'||a.type==='event-division')&&a.resource?.type==='event'&&a.status!=='revoked');
-        const events=new Map();
-        for(const id of new Set(assigned.map(a=>a.resource.id))){const e=(await tx.get(col('msaServiceEvents').doc(id))).data();if(e?.organizationId===org)events.set(id,e);}
-        const inMonth=assigned.filter(a=>events.get(a.resource.id)?.startDate?.startsWith(filter.month));
+        const keys=(await rows(tx,col('msaServiceEvents').where('organizationId','==',org),serviceLimit)).filter(e=>e.startDate?.startsWith(filter.month)).map(e=>e.id),duties=[];
+        for(let i=0;i<keys.length;i+=30)duties.push(rows(tx,col('msaAssignments').where('resource.organizationId','==',org).where('resource.id','in',keys.slice(i,i+30)),30*200));
+        const inMonth=(await Promise.all(duties)).flat().filter(a=>(a.type==='event-team'||a.type==='event-division')&&a.resource?.type==='event'&&a.status!=='revoked');
         await check();
         return {month:filter.month,distinct:new Set(inMonth.map(a=>a.uid)).size,slots:inMonth.length,events:new Set(inMonth.map(a=>a.resource.id)).size};
       });
@@ -94,14 +92,14 @@ export function createMsaVolunteers({db,root,auth,core,assertLocal=()=>{},now=Da
       });
     },
     async detail(actor,org,uid){enabled();return db.runTransaction(async tx=>{
-      const at=now();await access(tx,actor,org,'volunteers:read',at);const r=await profile(tx,org,uid),assigned=await rows(tx,col('msaAssignments').where('uid','==',uid));
+      const at=now();await access(tx,actor,org,'volunteers:read',at);const r=await profile(tx,org,uid),assigned=await rows(tx,col('msaAssignments').where('uid','==',uid).where('resource.organizationId','==',org),serviceLimit);
       // 2E: read-only invitation summary (no message text, note or contact); "expired" is derived from the event start.
       const invitations=[];for(const inv of (await rows(tx,col('msaInvitations').where('volunteerUid','==',uid))).filter(i=>i.organizationId===org).sort((a,b)=>b.updatedAt-a.updatedAt)){
         const event=(await tx.get(col('msaServiceEvents').doc(inv.eventId))).data();
         invitations.push({id:inv.id,eventId:inv.eventId,channel:inv.channel,messageStatus:inv.messageStatus,invitationStatus:event?expiredStatus(inv,event,at):inv.invitationStatus,updatedAt:inv.updatedAt});
       }
       const input=await access(tx,actor,org,'volunteers:read',at);
-      return {canWrite:evaluate({...input,permission:'volunteers:write'}).allowed,volunteer:{...listView(r),consent:{contact:r.consent.contact,note:r.consent.note,recordedAt:r.consent.recordedAt,recordedByReference:hash(r.consent.recordedBy).slice(0,16)},createdAt:r.createdAt},assignments:assigned.filter(a=>a.resource?.organizationId===org).sort((a,b)=>(b.validFrom??0)-(a.validFrom??0)).map(assignmentView),invitations};
+      return {canWrite:evaluate({...input,permission:'volunteers:write'}).allowed,volunteer:{...listView(r),consent:{contact:r.consent.contact,note:r.consent.note,recordedAt:r.consent.recordedAt,recordedByReference:hash(r.consent.recordedBy).slice(0,16)},createdAt:r.createdAt},assignments:assigned.sort((a,b)=>(b.validFrom??0)-(a.validFrom??0)).map(assignmentView),invitations};
     });},
     async candidates(actor,org,{q=''}={}){enabled();if(!text(q,2,120))fail(400,'Isi pencarian minimal dua karakter.');
       return db.runTransaction(async tx=>{

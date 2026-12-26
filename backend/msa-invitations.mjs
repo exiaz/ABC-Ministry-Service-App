@@ -84,10 +84,10 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
   return {
     enabled,
     async list(actor,org,eventId){enabled();return db.runTransaction(async tx=>{
-      const at=now(),event=await gate(tx,actor,org,eventId,at),all=await rows(tx,col('msaInvitations').where('organizationId','==',org).where('eventId','==',eventId)),names=new Map(),assigned=new Map();
+      const at=now(),event=await gate(tx,actor,org,eventId,at),all=await rows(tx,col('msaInvitations').where('organizationId','==',org).where('eventId','==',eventId)),team=await rows(tx,col('msaAssignments').where('resource.organizationId','==',org).where('resource.id','==',eventId)),names=new Map(),assigned=new Map();
       for(const inv of all){
         names.set(inv.volunteerUid,(await tx.get(col('msaVolunteers').doc(inv.volunteerUid))).data()?.displayName);
-        const mine=(await rows(tx,col('msaAssignments').where('uid','==',inv.volunteerUid))).filter(a=>a.resource?.type==='event'&&a.resource.id===eventId&&['event-team','event-division','event-pic'].includes(a.type)).sort((a,b)=>(a.status==='active'?0:1)-(b.status==='active'?0:1)||(b.validFrom??0)-(a.validFrom??0))[0];
+        const mine=team.filter(a=>a.uid===inv.volunteerUid&&a.resource.type==='event'&&['event-team','event-division','event-pic'].includes(a.type)).sort((a,b)=>(a.status==='active'?0:1)-(b.status==='active'?0:1)||(b.validFrom??0)-(a.validFrom??0))[0];
         assigned.set(inv.volunteerUid,mine?{id:mine.id,type:mine.type,status:mine.status}:null);
       }
       await gate(tx,actor,org,eventId,at);

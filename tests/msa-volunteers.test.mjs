@@ -10,11 +10,11 @@ function fixture(t,{role='org-manager',category='staff',namespace='test-voluntee
   const keys=['ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3','ABC_MSA_STAGE8'],prior=keys.map(k=>process.env[k]);keys.forEach(k=>process.env[k]='1');
   t.after(()=>keys.forEach((k,i)=>prior[i]===undefined?delete process.env[k]:process.env[k]=prior[i]));
   const data=new Map(),put=(name,key,row)=>data.set(name+'/'+key,structuredClone(row));
-  const query=(name,filters=[],max=Infinity)=>({name,filters,max,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>{assert.ok(['==','array-contains'].includes(op));return query(name,[...filters,[k,v,op]],max);},limit:n=>query(name,filters,n)});
+  const query=(name,filters=[],max=Infinity)=>({name,filters,max,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>{assert.ok(['==','array-contains','in'].includes(op));if(op==='in')assert.ok(v.length>0&&v.length<=30,'Firestore takes 1 to 30 values');return query(name,[...filters,[k,v,op]],max);},limit:n=>query(name,filters,n)});
   const root={id:namespace,collection:name=>query(name)},disabled=new Set(),auth={getUser:async uid=>({uid,disabled:disabled.has(uid)})};
   const db={runTransaction:async fn=>{
     const writes=[],snap=(path,id)=>({id,data:()=>structuredClone(data.get(path))});
-    const tx={get:async ref=>{assert.equal(writes.length,0,'all reads precede writes');if(ref.path)return snap(ref.path,ref.id);const found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want,op])=>op==='array-contains'?v[field]?.includes(want):v[field]===want)).slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>{assert.ok(!data.has(ref.path));writes.push([ref.path,row]);}};
+    const tx={get:async ref=>{assert.equal(writes.length,0,'all reads precede writes');if(ref.path)return snap(ref.path,ref.id);const found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want,op])=>{const have=field.split('.').reduce((value,key)=>value?.[key],v);return op==='array-contains'?have?.includes(want):op==='in'?want.includes(have):have===want;})).slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>{assert.ok(!data.has(ref.path));writes.push([ref.path,row]);}};
     const result=await fn(tx);for(const [key,row] of writes)data.set(key,structuredClone(row));return result;
   }};
   const account=(uid,patch={})=>put('msaAccounts',uid,{uid,state:'active',provisioning:'ready',revision:1,identity:{state:'verified',revision:1},category:'volunteer',username:uid,fullName:'Relawan '+uid,...patch});
@@ -110,6 +110,19 @@ test('volunteers: contact is separate, staff-category only and never appears in 
   f.data.get('msaAccounts/user').category='volunteer';
   await rejects(()=>a.contact(u,'org-a','v1'),403);await rejects(()=>a.saveContact(u,'org-a','v1',control({expectedRevision:1,whatsapp:phone})),403);
   assert.equal((await a.list(u,'org-a')).volunteers.length,1,'profil tanpa kontak tetap terbaca oleh peran pengelola');
+});
+
+test('volunteers: the monthly summary and a personal history work past 200 assignments in the organization',async t=>{
+  const f=fixture(t),a=f.api,u=f.actor;withVolunteer(f);await a.save(u,'org-a','v1',profile());
+  const event=(id,startDate,organizationId='org-a')=>f.put('msaServiceEvents',id,{id,organizationId,startDate}),duty=(id,uid,eventId,patch={},organizationId='org-a')=>f.put('msaAssignments',id,{id,uid,type:'event-team',resource:{type:'event',id:eventId,organizationId},status:'active',validFrom:5,validUntil:9,...patch});
+  assert.deepEqual(await a.aggregate(u,'org-a',{month:'2026-12'}),{month:'2026-12',distinct:0,slots:0,events:0});
+  for(let i=0;i<250;i++){event('now-'+i,'2026-12-05');duty('n-'+i,'v1','now-'+i);}
+  for(let i=0;i<250;i++){event('old-'+i,'2026-11-05');duty('o-'+i,'v'+i,'old-'+i);}
+  duty('second','v2','now-0');duty('division','v2','now-1',{type:'event-division',status:'ended'});duty('revoked','v3','now-2',{status:'revoked'});duty('pic','v4','now-3',{type:'event-pic'});event('empty','2026-12-06');
+  event('foreign','2026-12-05','org-b');duty('foreign','v5','foreign',{},'org-b');duty('mismatch','v6','now-4',{},'org-b');
+  assert.deepEqual(await a.aggregate(u,'org-a',{month:'2026-12'}),{month:'2026-12',distinct:2,slots:252,events:250});
+  assert.deepEqual(await a.aggregate(u,'org-a',{month:'2026-11'}),{month:'2026-11',distinct:250,slots:250,events:250});
+  assert.equal((await a.detail(u,'org-a','v1')).assignments.length,251);
 });
 
 test('volunteers: permissions, tenant isolation, history, limits and gates',async t=>{

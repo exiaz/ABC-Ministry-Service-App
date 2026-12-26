@@ -106,7 +106,10 @@ test('2B HTTP: event 2B fields on the real transaction (editor save, null counts
   assert.equal((await save('ev-new',{teamSize:3})).status,400);assert.equal((await save('ev-new',{partnerSnapshot:{name:'X'}})).status,400);
   // 3. teamSize: null with no assignment, number after one event assignment
   await f.root.collection('msaAssignments').doc('asg-2b').set({id:'asg-2b',uid:reader.uid,type:'event-team',status:'active',validFrom:Date.now()-60000,validUntil:Date.now()+86400000,resource:{type:'event',id:'ev-2b',organizationId:coreOrgA}});
-  assert.equal((await (await events('/ev-2b')).json()).event.teamSize,1);assert.equal((await (await events()).json()).events.find(x=>x.id==='ev-2b').teamSize,1);
+  assert.equal((await (await events('/ev-2b')).json()).event.teamSize,1);
+  // The list counts the teams of services that still run or ended less than seven days ago.
+  const stored=f.root.collection('msaServiceEvents').doc('ev-2b'),{startAt}=(await stored.get()).data();await stored.update({startAt:Date.now()});
+  assert.equal((await (await events()).json()).events.find(x=>x.id==='ev-2b').teamSize,1);await stored.update({startAt});
   assert.ok(!JSON.stringify(await (await events('/ev-2b')).json()).includes(reader.uid),'only a count, never a uid');
   // 4. reader without events:edit sees none of the 2B keys
   const rdetail=await events('/ev-2b',rd.token);assert.equal(rdetail.status,200);const rj=await rdetail.json();

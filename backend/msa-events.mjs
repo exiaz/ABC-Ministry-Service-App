@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {hash,fail} from './msa-accounts.mjs';
-import {coreMembershipId,coreMutationInput,authProvider,serviceLimit} from './msa-core.mjs';
+import {accountDutyLimit,coreMembershipId,coreMutationInput,authProvider,serviceLimit} from './msa-core.mjs';
 import {validRosterScope} from './access-control.mjs';
 import {defaultMentorAt} from '../assignments.js';
 
@@ -106,7 +106,7 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
   // Organizations where this account holds an active duty; every duty is still evaluated afterwards.
   async function dutyOrganizations(tx,actor){
     if(!programAuthz())return [];
-    return [...new Set((await bounded(tx,col('msaAssignments').where('uid','==',actor.uid).where('status','==','active'))).filter(a=>dutyTypes.includes(a.type)&&a.resource?.type===(a.type==='program-pic'?'program':'event')&&id(a.resource.organizationId)).map(a=>a.resource.organizationId))];
+    return [...new Set((await bounded(tx,col('msaAssignments').where('uid','==',actor.uid).where('status','==','active'),accountDutyLimit)).filter(a=>dutyTypes.includes(a.type)&&a.resource?.type===(a.type==='program-pic'?'program':'event')&&id(a.resource.organizationId)).map(a=>a.resource.organizationId))];
   }
   // The only row filter for a partial scope: list, calendar agenda and history recap share it.
   async function dutyRows(tx,actor,org,scope,rows){
@@ -120,9 +120,12 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
   }
   // Catalog entry of an organization reached only through duties. The permissions are the union over all duties, for the page only; every request is checked again for its own event.
   async function dutyOrganization(tx,actor,org){
-    const scope=await readScope(tx,actor,org),views=[];
-    for(const ctx of scope===null?[undefined]:[...scope.programs.slice(0,1).map(programId=>({programId})),...scope.events.map(e=>({eventId:e.row.id}))])views.push(await access(tx,actor,org,'events:read',ctx));
-    return {id:org,name:views[0].o.name,permissions:[...new Set(views.flatMap(v=>v.g.permissions))].filter(p=>p!=='events:pic'),scope};
+    const scope=await readScope(tx,actor,org);
+    if(scope===null){const v=await access(tx,actor,org,'events:read');return {id:org,name:v.o.name,permissions:v.g.permissions.filter(p=>p!=='events:pic'),scope};}
+    // One snapshot for all duties: loading it again per duty reads the whole duty history of the account each time.
+    const snap=await authzSnapshot(tx,actor,org),programs=new Map(),resources=[];
+    for(const duty of [...scope.programs.slice(0,1).map(programId=>({programId})),...scope.events.map(e=>({row:e.row}))])resources.push(await eventResource(tx,snap,org,duty,programs));
+    return {id:org,name:snap.o.name,permissions:[...eventPermissions,...(process.env.ABC_MSA_STAGE9B1==='1'?calendarPermissions:[])].filter(p=>p!=='events:pic'&&resources.some(r=>viaDuty(snap,r,p))),scope};
   }
   // ctx ({eventId} | {programId} | {eventId,programId,create}) adds the duty path after the unchanged organization path denies.
   async function access(tx,actor,org,action,ctx){
@@ -144,9 +147,10 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
   }
   const canEdit=async(tx,actor,org,ctx)=>{try{await access(tx,actor,org,'events:edit',ctx);return true;}catch(e){if(e.status!==403)throw e;return false;}};
   // Distinct holders of an active event-level assignment (count only, never names); null = no team assigned.
-  async function teamSizes(tx,org){
-    const at=now(),sizes=new Map();
-    for(const a of await bounded(tx,col('msaAssignments').where('resource.organizationId','==',org)))if(a.resource?.type==='event'&&typeof a.type==='string'&&a.type.startsWith('event-')&&a.status==='active'&&(typeof a.validFrom!=='number'||a.validFrom<=at)&&a.validUntil>at){if(!sizes.has(a.resource.id))sizes.set(a.resource.id,new Set());sizes.get(a.resource.id).add(a.uid);}
+  async function teamSizes(tx,org,services){
+    const at=now(),sizes=new Map(),keys=services.map(r=>r.id),duties=[];
+    for(let i=0;i<keys.length;i+=30)duties.push(bounded(tx,col('msaAssignments').where('resource.organizationId','==',org).where('resource.id','in',keys.slice(i,i+30)),30*200));
+    for(const a of (await Promise.all(duties)).flat())if(a.resource?.type==='event'&&typeof a.type==='string'&&a.type.startsWith('event-')&&a.status==='active'&&(typeof a.validFrom!=='number'||a.validFrom<=at)&&a.validUntil>at){if(!sizes.has(a.resource.id))sizes.set(a.resource.id,new Set());sizes.get(a.resource.id).add(a.uid);}
     return sizes;
   }
   const teamOf=(sizes,eventId)=>sizes.get(eventId)?.size||null;
@@ -221,7 +225,8 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
         let editable=new Set();
         if(scope!==null)({visible:rows,editable}=await dutyRows(tx,actor,org,scope,rows));
         else if(await canEdit(tx,actor,org))rows.forEach(r=>editable.add(r.id));
-        const sizes=editable.size?await teamSizes(tx,org):null,shown=nextFirst(rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)&&(filter.contentType===undefined||(r.contentType??'')===filter.contentType)),now()),teams=groupsOn()?await teamStatuses(tx,shown):new Map();
+        // No duty grants anything later than seven days after its service starts (eventGraceDays), so the list reads no teams of older services.
+        const shown=nextFirst(rows.filter(r=>(filter.programId===undefined||r.programId===(filter.programId||null))&&(!filter.from||r.startDate>=filter.from)&&(!filter.to||r.startDate<=filter.to)&&(filter.contentType===undefined||(r.contentType??'')===filter.contentType)),now()),sizes=await teamSizes(tx,org,shown.filter(r=>editable.has(r.id)&&!(r.startAt<now()-7*86400000))),teams=groupsOn()?await teamStatuses(tx,shown):new Map();
         return {events:shown.map(r=>({...(editable.has(r.id)?editorView(r,teamOf(sizes,r.id)):view(r)),...(teams.has(r.id)?{teamStatus:teams.get(r.id)}:{})}))};
       });
     },
@@ -234,7 +239,7 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     async detail(actor,org,eventId){
       if(!id(eventId))fail(400,'ID pelayanan tidak valid.');return db.runTransaction(async tx=>{await access(tx,actor,org,'events:read',{eventId});const row=(await tx.get(events.doc(eventId))).data();if(!row||row.organizationId!==org)denied();const history=await bounded(tx,col('msaEventAudit').where('eventId','==',eventId));await access(tx,actor,org,'events:read',{eventId});
         const editor=await canEdit(tx,actor,org,{eventId}),project=editor?editorView:view;
-        return {event:editor?editorView(row,teamOf(await teamSizes(tx,org),eventId)):view(row),history:history.filter(h=>h.organizationId===org).sort((a,b)=>a.next.revision-b.next.revision).map(h=>({revision:h.next.revision,actorReference:hash(h.actorUid).slice(0,16),at:h.at,previous:h.previous?project(h.previous):null,next:project(h.next)}))};});
+        return {event:editor?editorView(row,teamOf(await teamSizes(tx,org,[row]),eventId)):view(row),history:history.filter(h=>h.organizationId===org).sort((a,b)=>a.next.revision-b.next.revision).map(h=>({revision:h.next.revision,actorReference:hash(h.actorUid).slice(0,16),at:h.at,previous:h.previous?project(h.previous):null,next:project(h.next)}))};});
     },
     async save(actor,org,eventId,value){
       enabled();if(!id(eventId))fail(400,'ID pelayanan tidak valid.');const fields=eventInput(value),action=value.expectedRevision===0?'events:create':'events:edit';

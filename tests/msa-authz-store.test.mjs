@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMsaCore,coreRoles,coreMembershipId,authProvider} from '../backend/msa-core.mjs';
+import {accountDutyLimit,createMsaCore,coreRoles,coreMembershipId,authProvider} from '../backend/msa-core.mjs';
 import {createMsaEvents} from '../backend/msa-events.mjs';
 import {loadSnapshot,m3Enabled} from '../backend/msa-authz-store.mjs';
 import {evaluate,permissionCatalog,systemRoles} from '../backend/msa-authz.mjs';
@@ -280,13 +280,13 @@ test('1G: wired member/access forward the Auth-provider check; delegated assignm
   assert.ok(r.providerCalls.includes('fictional-supervisor'),'events.access meneruskan providerCheck');
 });
 
-test('per-UID query limit is 200 and fails explicitly with 409 instead of truncating',async t=>{
+test('per-UID query limit is 200 (1,000 for duties) and fails explicitly with 409 instead of truncating',async t=>{
   m3env(t);
-  for(const name of ['msaRoleGrants','msaAssignments','msaRestrictions']){
+  for(const [name,limit] of [['msaRoleGrants',200],['msaAssignments',accountDutyLimit],['msaRestrictions',200]]){
     const r=withQueries(runtime());
-    for(let i=0;i<200;i++)put(r,name,'row-'+i,gdoc({id:'row-'+i}));
+    for(let i=0;i<limit;i++)put(r,name,'row-'+i,gdoc({id:'row-'+i}));
     await snap(r);
-    put(r,name,'row-200',gdoc({id:'row-200'}));
+    put(r,name,'row-'+limit,gdoc({id:'row-'+limit}));
     await assert.rejects(()=>snap(r),e=>e.status===409,name);
   }
 });

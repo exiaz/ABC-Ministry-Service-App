@@ -1,4 +1,4 @@
-import {coreMembershipId} from './msa-core.mjs';
+import {accountDutyLimit,coreMembershipId} from './msa-core.mjs';
 import {mapLegacy,systemRoles} from './msa-authz.mjs';
 
 const LIMIT=200;
@@ -22,15 +22,16 @@ async function activeTags(tx,root,subject,organizationId){
   return [...new Set(tags)];
 }
 
-async function owned(tx,root,name,uid){
-  const result=await tx.get(root.collection(name).where('uid','==',uid).where('status','==','active').limit(LIMIT+1));
-  if(result.size>LIMIT)throw limited();
+async function owned(tx,root,name,uid,max=LIMIT){
+  const result=await tx.get(root.collection(name).where('uid','==',uid).where('status','==','active').limit(max+1));
+  if(result.size>max)throw limited();
   return result.docs.map(d=>{const row=d.data();return {...row,id:d.id??row.id};}).filter(row=>!reserved.test(row.id??''));
 }
 
 // New-model sources of one UID, read in the caller's transaction. Reads only; callers evaluate and never cache.
-export async function loadAuthority(tx,{root,uid,subject,providerCheck,nested=false}){
-  const grants=await owned(tx,root,'msaRoleGrants',uid),assignments=await owned(tx,root,'msaAssignments',uid),restrictions=await owned(tx,root,'msaRestrictions',uid);
+// Duties that ended before `now` can never grant anything, so they are left out before each one costs its own reads. Nested callers use no duties.
+export async function loadAuthority(tx,{root,uid,subject,providerCheck,now,nested=false}){
+  const grants=await owned(tx,root,'msaRoleGrants',uid),assignments=nested?[]:(await owned(tx,root,'msaAssignments',uid,accountDutyLimit)).filter(a=>!(a.validUntil<=now)),restrictions=await owned(tx,root,'msaRestrictions',uid);
   const roleIds=[...new Set(grants.map(g=>g.roleId))].filter(r=>idLike(r)&&!Object.hasOwn(systemRoles,r)&&!reserved.test(r));
   const roles=roleIds.length?(await tx.getAll(...roleIds.map(r=>root.collection('msaRoles').doc(r)))).map((d,i)=>{const row=d.data();return row&&{...row,id:roleIds[i]};}).filter(Boolean):[];
   const grantors=[];
@@ -59,7 +60,7 @@ export async function loadSnapshot(tx,{root,actor,organizationId,subject,now=Dat
   const input={actor:principal,resource,now:at,...mapped};
   if(m3){
     principal.tags=await activeTags(tx,root,s,organizationId);
-    const added=await loadAuthority(tx,{root,uid:s.uid,subject,providerCheck});
+    const added=await loadAuthority(tx,{root,uid:s.uid,subject,providerCheck,now:at});
     input.grants=[...mapped.grants,...added.grants];input.assignments=[...mapped.assignments,...added.assignments];
     input.roles=[...mapped.roles,...added.roles];input.restrictions=added.restrictions;input.grantors=added.grantors;
   }

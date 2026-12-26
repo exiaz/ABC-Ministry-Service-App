@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
 import {once} from 'node:events';
-import {createMsaCore} from '../backend/msa-core.mjs';
+import {accountDutyLimit,createMsaCore} from '../backend/msa-core.mjs';
 import {createMsaAssignments} from '../backend/msa-assignments.mjs';
 import {createMsaAuthentication} from '../backend/msa-auth.mjs';
 import {createMsaAccess} from '../backend/msa-access.mjs';
@@ -68,7 +68,7 @@ test('2C rejects second delegation, invalid recipients, unrelated orgs, oversize
   await rejects(()=>a.candidates(u,'org-b',{q:'Fiktif'}),403);
   const found=await a.candidates(u,'org-a',{q:'Fiktif'});assert.deepEqual(found.accounts.map(a=>a.uid),['supervisor','recipient']);assert.ok(!JSON.stringify(found).includes('PRIVATE'));
   let checks=0;u.check=async()=>++checks<2;await rejects(()=>a.save(u,'org-a','failed',control(spec())),403);assert.equal(f.data.has('msaAssignments/failed'),false);u.check=async()=>true;
-  for(let n=0;n<201;n++)f.put('msaAssignments','a'+n,{resource:{organizationId:'org-a'}});await rejects(()=>a.list(u,'org-a',{resourceType:'event',resourceId:'event'}),409);
+  for(let n=0;n<201;n++)f.put('msaAssignments','a'+n,{resource:{type:'event',id:'event',organizationId:'org-a'}});await rejects(()=>a.list(u,'org-a',{resourceType:'event',resourceId:'event'}),409);
 });
 
 test('2C tags are scoped, tiered, revision-bound, audited, and cannot be self-assigned; definitions require Superadmin',async t=>{
@@ -239,6 +239,28 @@ test('2C catalogue works for program-only supervisors and fails closed without a
   await rejects(()=>a.catalog(u,'org-a'),403);
   f.data.get('msaRoleGrants/giver').status='revoked';
   await rejects(()=>a.catalog(u,'org-a'),403);
+});
+
+test('2C more than 200 assignments in one organization: saving, team lists and the holder stay open; the ceilings are per service and per person',async t=>{
+  const f=fixture(t),{api:a,actor:u}=f,duty=(id,uid,event,patch={})=>f.put('msaAssignments',id,{id,uid,type:'event-team',resource:{type:'event',id:event,organizationId:'org-a'},scope:{type:'resource',resourceType:'event',id:event,organizationId:'org-a'},status:'active',revision:1,accountRevision:1,identityRevision:1,validFrom:0,validUntil:NOW-1,authority:'delegated',grantorUid:'supervisor',grantorSourceIds:['giver'],...patch});
+  const snapshot=()=>f.db.runTransaction(async tx=>(await loadSnapshot(tx,{root:f.root,actor:{uid:'recipient',revision:1},organizationId:'org-a',subject:f.core.authority.subject,now:()=>NOW,providerCheck:async()=>true})).input);
+  // One person served in 250 past services that nobody ended by hand; another service has 199 rows of its own.
+  for(let n=0;n<250;n++)duty('lapsed-'+n,'recipient','past-'+n);
+  for(let n=0;n<199;n++)duty('full-'+n,'someone-'+n,'event-2');
+  await a.save(u,'org-a','pic',control(spec()));
+  const team=await a.list(u,'org-a',{resourceType:'event',resourceId:'event'});assert.deepEqual([team.assignments.map(r=>r.id),team.teamSize],[['pic'],1]);
+  assert.equal(await decision(f,'recipient','events:read'),true);assert.deepEqual((await snapshot()).assignments.map(r=>r.id),['pic'],'past duties are not judged again on every request');
+  // Per service: the 200th fits, the 201st is refused with the reason, and the list still opens.
+  await a.save(u,'org-a','last-seat',control(spec({resourceId:'event-2'})));
+  await assert.rejects(()=>a.save(u,'org-a','one-more',control(spec({type:'event-team',resourceId:'event-2'}))),e=>e.status===409&&/200 penugasan/.test(e.message));
+  assert.equal((await a.list(u,'org-a',{resourceType:'event',resourceId:'event-2'})).assignments.length,200);
+  // Per person: refused before the account itself would stop opening; ending a duty makes room again.
+  for(let n=250;n<accountDutyLimit-2;n++)duty('lapsed-'+n,'recipient','past-'+n);
+  await assert.rejects(()=>a.save(u,'org-a','over',control(spec({type:'event-team'}))),e=>e.status===409&&/1\.000 penugasan/.test(e.message));
+  assert.equal(f.data.has('msaAssignments/over'),false);assert.equal(await decision(f,'recipient','events:read'),true);
+  await a.save(u,'org-a','last-seat',control(spec({resourceId:'event-2',expectedRevision:1,status:'ended'})));await a.save(u,'org-a','over',control(spec({type:'event-team'})));
+  // Another organization's duties of the same person count too, and an unknown extra row still fails closed.
+  duty('foreign','recipient','elsewhere',{resource:{type:'event',id:'elsewhere',organizationId:'org-b'}});await rejects(()=>snapshot(),409);
 });
 
 test('2C mentor tab reports canChange per group; a group-level restriction does not fail the tab or the server re-check',async t=>{

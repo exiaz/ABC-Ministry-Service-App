@@ -145,6 +145,30 @@ test('Kelompok-program link HTTP: Admin maps a group to a program; the program s
   assert.equal((await f.root.collection('msaGroupProgramLinks').get()).size,2);
 });
 
+test('more than 200 assignments in one organization: saving, lists, history and the holder of a long history keep working',async t=>{
+  for(const key of ['ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1','ABC_MSA_STAGE9B2']){const prior=process.env[key];process.env[key]='1';t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});}
+  const f=await authzFixture(t),lead=await f.account(),member=await f.account(),session=await f.signIn(lead),own=await f.signIn(member),org=base(coreOrgA),now=Date.now(),day=new Date(now+7*3600000+3*86400000).toISOString().slice(0,10);
+  await f.root.collection('msaAccounts').doc(lead.uid).update({category:'supervisor'});for(const role of ['supervisor','org-manager'])await f.putGrant('lead-'+role,lead.uid,role,f.orgScope(coreOrgA));
+  await f.putGrant('member',member.uid,'volunteer',f.orgScope(coreOrgA));
+  const event=(id,startDate,status='published')=>[f.root.collection('msaServiceEvents').doc(id),{id,organizationId:coreOrgA,programId:null,name:'Pelayanan fiktif '+id,startDate,startTime:'09:00',timezone:'Asia/Jakarta',startAt:Date.parse(startDate+'T02:00:00Z'),venue:'Aula fiktif',picMembershipId:'fictional-pic',status,revision:1}];
+  const {accountRevision,identityRevision}=await f.bind(member.uid),duty=(id,uid,eventId,validUntil)=>[f.root.collection('msaAssignments').doc(id),{id,uid,type:'event-team',resource:{type:'event',id:eventId,organizationId:coreOrgA},scope:{type:'resource',resourceType:'event',id:eventId,organizationId:coreOrgA},organizationId:coreOrgA,status:'active',revision:1,accountRevision,identityRevision,validFrom:0,validUntil,authority:'superadmin'}];
+  const writer=f.db.batch(),add=([ref,row])=>writer.set(ref,row);
+  for(let i=0;i<40;i++)add(event('depan-'+i,day));for(let i=0;i<150;i++)add(event('lama-'+i,'2024-01-02'));
+  for(let i=0;i<220;i++)add(duty('riwayat-'+i,member.uid,'lama-'+i%150,Date.parse('2024-01-09T02:00:00Z')));for(let i=0;i<80;i++)add(duty('tim-'+i,'fictional-'+i,'depan-'+i%40,now+86400000));
+  await writer.commit();
+  const send=async(path,v,token=session.token)=>{const r=await f.request(path,v,token),body=await r.json();assert.equal(r.status,200,path+' '+JSON.stringify(body).slice(0,200));return body;};
+  await send(org+'/assignments/baru',control({uid:member.uid,type:'event-team',resourceId:'depan-0'}));
+  const team=await send(org+'/assignments?resourceType=event&resourceId=depan-0');assert.equal(team.assignments.length,3);assert.equal(team.assignments.find(a=>a.id==='baru').statusLabel,'Aktif');
+  const {events}=await send(org+'/events');assert.equal(events.length,190);assert.deepEqual([events.find(e=>e.id==='depan-0').teamSize,events.find(e=>e.id==='depan-39').teamSize,events.find(e=>e.id==='lama-0').teamSize],[3,2,null]);
+  assert.equal((await send(org+'/events/depan-0')).event.teamSize,3);
+  // The holder: signs in, and sees only the duty that still runs.
+  const portal=await f.portalLogin(member);assert.equal(portal.response.status,200);assert.deepEqual(portal.body.organizations.find(o=>o.id===coreOrgA).assignments.map(a=>a.label),['Tim Pelayanan fiktif depan-0']);
+  assert.deepEqual((await send(org+'/events',undefined,own.token)).events.map(e=>e.id),['depan-0']);
+  assert.deepEqual((await send('/api/stage9b2/dashboard',undefined,own.token)).assigned.map(e=>e.id),['depan-0']);assert.deepEqual((await send('/api/stage9b1/calendar?from='+day+'&to='+day,undefined,own.token)).events.map(e=>e.id),['depan-0']);
+  await send(org+'/volunteers/'+member.uid,control({status:'active',interests:[],skills:[],preferredChannel:'none',consent:{contact:false,note:''}}));
+  assert.equal((await send(org+'/volunteers/'+member.uid)).assignments.length,221);
+});
+
 test('more than 200 services in one organization: portal, service list, dashboard, partners and assignments stay open',async t=>{
   for(const key of ['ABC_MSA_STAGE9A','ABC_MSA_STAGE9B1','ABC_MSA_STAGE9B2']){const prior=process.env[key];process.env[key]='1';t.after(()=>{if(prior===undefined)delete process.env[key];else process.env[key]=prior;});}
   const f=await authzFixture(t),user=await f.account(),session=await f.signIn(user),events=f.root.collection('msaServiceEvents'),pic=coreMembershipId(coreOrgA,f.uid);

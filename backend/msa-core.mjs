@@ -25,6 +25,9 @@ const program=r=>({id:r.id,organizationId:r.organizationId,name:r.name,descripti
 // Services of one organization. One history import may add 2,000 of them, so every read that needs them all shares the ceiling of the
 // recap and the import, not the 200 of the small pilot lists.
 export const serviceLimit=5000;
+// Stored duties of one account over all organizations. A past duty keeps the status "active" until someone ends it, and leaving those out
+// in the query needs a composite index. Every request of the account reads them, so new duties stop here instead of the account.
+export const accountDutyLimit=1000;
 export function createMsaCore({db,root,auth,repository,assertEnabled,now=Date.now}){
   const col=n=>root.collection(n),orgs=col('msaCoreOrganizations'),programs=col('msaCorePrograms'),members=col('msaCoreMemberships');
   const enabled=()=>{assertEnabled();if(process.env.ABC_MSA_STAGE8!=='1'||!root.id.startsWith('test-'))fail(503,'Fondasi MSA uji tidak aktif.');};

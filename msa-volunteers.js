@@ -273,13 +273,15 @@ function contactBlockHtml(uid){
 
 function assignmentsHtml(assignments){
   if(!assignments?.length)return `<p class="vol-muted">Belum ada riwayat penugasan.</p>`;
-  return `<ul class="vol-list">${assignments.map(a=>`<li class="vol-card">
+  const list=rows=>`<ul class="vol-list">${rows.map(a=>`<li class="vol-card">
     <dl class="vol-facts">
       <div><dt>Jenis</dt><dd>${uiEsc(a.type||'—')}</dd></div>
       <div><dt>Status</dt><dd>${uiEsc(a.status||'—')}</dd></div>
       <div><dt>Periode</dt><dd>${uiEsc(formatPeriod(a.validFrom,a.validUntil))}</dd></div>
     </dl>
   </li>`).join('')}</ul>`;
+  // Newest first; years of duties must not push the invitations out of reach.
+  return list(assignments.slice(0,10))+(assignments.length>10?`<details><summary>Lihat ${assignments.length-10} penugasan sebelumnya</summary>${list(assignments.slice(10))}</details>`:'');
 }
 
 function invitationsHtml(invitations){
