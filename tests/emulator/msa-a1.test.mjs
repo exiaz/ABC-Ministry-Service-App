@@ -76,6 +76,8 @@ test('A1 Superadmin scoped multi-role changes, idempotency, stale sessions, elig
   assert.equal((await f.request('/api/a1/session',undefined,pic.token)).status,401);
   const list=await f.request('/api/a1/accounts?search='+encodeURIComponent(other.username));assert.equal((await list.json()).accounts.length,1);
   const audit=await f.request('/api/a1/audit'),events=(await audit.json()).events;assert.equal(events.length,5);assert.ok(events.every(e=>e.actorUid===f.uid&&e.previous.revision+1===e.next.revision&&e.reason&&e.at));
+  // Names for the page; the admin of this fixture has no profile, so the role stands for the name.
+  assert.ok(events.every(e=>e.actorName==='Superadmin'&&/ \(@.+\)$/.test(e.targetName)&&!e.targetName.includes(e.targetUid)));
   assert.equal((await f.request('/api/a1/accounts',undefined,f.token,{Origin:'https://evil.example'})).status,403);
   assert.equal((await f.request('/api/a1/accounts/'+other.uid+'/change',value,'forged')).status,401);
 });

@@ -50,7 +50,7 @@ test('A2.2 review requires independent evidence, records pending/rejection reaso
   assert.deepEqual((await Promise.all([f.call(u.uid,'review',value),f.call(u.uid,'review',value)])).map(r=>r.status),[200,200]);
   assert.equal((await f.call(u.uid,'review',{...value,reason:'Replay berbeda ditolak.'})).status,409);
   const row=(await f.root.collection('msaAccounts').doc(u.uid).get()).data();assert.equal(row.state,'active');assert.equal(row.identity.state,'verified');assert.equal(row.revision,4);assert.deepEqual(row.roles,[]);assert.deepEqual(row.eligibleRoles,[]);assert.equal(row.phone.verifiedAt,null);
-  const events=(await (await f.call(u.uid)).json()).events;assert.equal(events.length,4);assert.ok(events.slice(1).every(e=>e.actorUid===f.uid&&e.scope.schoolId===scope.schoolId&&e.previousRevision+1===e.revision&&e.reason));
+  const events=(await (await f.call(u.uid)).json()).events;assert.equal(events.length,4);assert.ok(events.slice(1).every(e=>e.actorUid===f.uid&&e.scope.schoolId===scope.schoolId&&e.previousRevision+1===e.revision&&e.reason&&e.actorName==='Superadmin'));assert.notEqual(events[0].actorName,u.uid);assert.ok(events[0].actorName);
   assert.equal((await f.review(other,{state:'active'})).status,400);
 });
 

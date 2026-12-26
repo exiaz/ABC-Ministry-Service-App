@@ -96,6 +96,11 @@ test('a service past midnight: only the rows above the start of the service are 
   const night=read('Mulai: 22:00 | Berangkat: 20:30\nMULAI,SELESAI,MENIT,AGENDA,BREAKDOWN,PIC\n20:30,22:00,90,Persiapan,,ALL\n22:00,00:00,120,Ibadah,,Kak A\n00:00,00:30,30,Doa tahun baru,,Kak B');
   assert.equal(night.start,'22:00');assert.equal(night.prepIndex,0);
 });
+test('the PERSIAPAN column of the MSA workbook decides the preparation, not the start times',()=>{
+  const tab=marks=>[['Mulai pelayanan','09:00'],['URUT','AGENDA','PIC','MENIT','MULAI AUTO','STATUS','PERSIAPAN'],...['08:30','09:00','09:00'].map((start,i)=>[String(i+1),'Agenda '+i,'','10',start,'Draf',marks[i]])];
+  assert.equal(parseRundownSheet(tab(['Ya','Ya','Tidak'])).prepIndex,1);assert.equal(parseRundownSheet(tab(['Tidak','Tidak','Tidak'])).prepIndex,-1);
+  assert.equal(parseRundownSheet(tab(['','',''])).prepIndex,0,'without values the start times still decide');
+});
 test('sheet link: only a Google Sheets tab link is accepted',()=>{
   assert.equal(sheetLink(URL_FIELD).url,'https://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit#gid=11');
   for(const bad of ['http://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit#gid=1','https://docs.google.com.evil.test/spreadsheets/d/FictionalSheet_0123456789/edit#gid=1','https://evil.test/?u=https://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit#gid=1','https://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit',null])assert.throws(()=>sheetLink(bad),e=>e.status===400);

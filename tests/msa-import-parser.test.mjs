@@ -4,7 +4,7 @@ import {buildWorkbook} from '../xlsx.js';
 import {readWorkbook} from '../xlsx-reader.js';
 import {parseWorkbookXml} from '../backend/workbook-xml.mjs';
 import {historyHeaders} from '../backend/msa-sheet-templates.mjs';
-import {columnIds,parseHistoryWorkbook,parseDate,parseTime,derivePeriod,errorReport,errorReportCsv} from '../backend/msa-import-parser.mjs';
+import {columnIds,parseHistoryWorkbook,parseDate,parseTime,derivePeriod} from '../backend/msa-import-parser.mjs';
 
 const line=o=>columnIds.map(id=>o[id]??'');
 const sheet=(name,rows,hidden=false)=>({name,rows,hidden});
@@ -34,7 +34,6 @@ test('errors are explicit: bad date, count, url, too long, missing name; nothing
   const [a,b]=out.tabs[0].rows;
   assert.equal(a.status,'galat');assert.deepEqual(a.errors.map(e=>e.code).sort(),['count-invalid','count-invalid','date-invalid','text-too-long','url-invalid']);
   assert.deepEqual(b.errors,[{column:'service_name',code:'required'}]);
-  const csv=errorReportCsv(out);assert.ok(csv.startsWith('tab,row,column,code'));assert.equal(csv.includes('Kontak Fiktif'),false);assert.equal(errorReport(out).length,6);
 });
 test('missing date and period mismatch need review; empty participants stay null',async()=>{
   const out=await load([sheet('R',[historyHeaders,line({...good,service_date:'',children_count:''}),line({...good,service_date:'05/12/2025',period:'Natal 2024',service_name:'Natal B',partner_name:'Lain'})])]);
@@ -67,4 +66,10 @@ test('date, time and period helpers',()=>{
   assert.equal(derivePeriod('2025-08-01','ABC Goes to School').value,'TA 2025/2026');
   assert.equal(derivePeriod('2026-02-01','Goes to School').value,'TA 2025/2026');
   assert.equal(derivePeriod('2026-02-01','Pojok Ceria').value,'2026');
+});
+test('a service noted as cancelled needs a choice and does not make its replacement a duplicate',async()=>{
+  const day={...good,location:'Aula Fiktif'},rows=[line({...day,notes:'Dibatalkan. Hujan'}),line({...day,service_name:'Pengganti'}),line({...day,service_name:'Kembar'})];
+  const [batal,ganti,kembar]=(await load([sheet('Riwayat',[historyHeaders,...rows])])).tabs[0].rows;
+  assert.equal(batal.status,'perlu-ditinjau');assert.deepEqual(batal.review,[{column:'notes',code:'cancelled'}]);assert.equal(ganti.status,'baru');assert.equal(kembar.status,'duplikat');
+  const tabs=(await load([sheet('Satu',[historyHeaders,rows[0]]),sheet('Dua',[historyHeaders,rows[1]])])).tabs;assert.deepEqual(tabs.map(t=>t.rows[0].status),['perlu-ditinjau','baru']);
 });

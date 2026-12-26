@@ -33,7 +33,7 @@ export const names={
   'reports:organization:read':'Baca laporan bulanan organisasi (jumlah saja)'
 };
 export const category=code=>code.startsWith('office:')?'Absensi kantor':code.startsWith('inventory:')?'Inventaris':code.startsWith('finance:')?'Keuangan':code.startsWith('system:')?'Sistem':/^(organization|programs|memberships|legacy):/.test(code)?'Organisasi':code.startsWith('assignments:')?'Penugasan':/^(attendance|students):/.test(code)?'Kehadiran & data anak':code.startsWith('devices:')?'Perangkat':'Pelayanan';
-const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}).format(value);
+const date=value=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(value);
 const typeLabels={'event-pic':'PIC Pelayanan','event-team':'Tim Pelayanan',mentor:'Mentor','inventory-custodian':'Kustodian inventaris'};
 const scopeText=(scope,organizationName)=>({platform:'platform',organization:'organisasi '+organizationName,program:'program '+scope?.programId,event:'pelayanan '+scope?.eventId,location:'lokasi '+scope?.locationId,group:'kelompok '+scope?.groupId,resource:'sumber daya '+scope?.id}[scope?.type]??'organisasi '+organizationName);
 const eventModule={href:'/msa-events.html',label:'Beranda pelayanan & kalender'};

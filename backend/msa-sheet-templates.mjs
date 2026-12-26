@@ -60,7 +60,7 @@ function planning(customAgendas=[]){
     'FIELD: tujuh kolom seperti referensi. Pilih A1:G sampai butir terakhir → Cetak > Sel terpilih > A4 > Lanskap > Sesuaikan lebar > ulangi 7 baris dibekukan. XLSX: area awal A1:G41 (34 agenda), perluas sesuai isi.',
     'Tersedia 1.000 agenda (baris 9–1008). Untuk lebih banyak, salin baris terakhir beserta rumus/validasi dan perluas rentang serta area cetak. Tambah pilihan di DAFTAR (Tampilan > Sheet tersembunyi).',
     'Daftarkan ID sesi di SESI pada workbook Absensi. Salin satu ID sesi utama ke B41; untuk beberapa sesi gunakan SESI, jangan gandakan baris event.',
-    'Ubah URUT, bukan ID butir (kolom O). Dilewati = Skip: tidak masuk waktu/FIELD. Persiapan Tim memakai Jam berangkat B22 dan tidak menggeser Mulai pelayanan B10. Isi PIC, brief, support dan cue; periksa panel rapat.',
+    'Ubah URUT, bukan ID butir (kolom O). Dilewati = Skip: tidak masuk waktu/FIELD. Butir dengan PERSIAPAN = Ya (kolom S, bawaannya Persiapan Tim) memakai Jam berangkat B22 dan tidak menggeser Mulai pelayanan B10. Isi PIC, brief, support dan cue; periksa panel rapat.',
     'KELOMPOK: isi mentor dan aktivitas kelas. Pojok Ceria menyiapkan Orang Tua, PG/TK/Kelas 1, Kelas 2–3 SD, Kelas 4–6 SD. Kelas berjalan paralel; menit Mentoring diisi sekali, ringkasan kelas muncul di FIELD.'
   ]);
   const summary=sheet('RINGKASAN',4,['Data pelayanan','Isi'],[48,80]);
@@ -69,7 +69,7 @@ function planning(customAgendas=[]){
   labels.forEach((v,i)=>at(summary,i+5,1,[v]));at(summary,5,2,['ABC Movement']);at(summary,6,2,['Goes to School']);at(summary,25,2,['DRAF']);
   at(summary,7,2,[formula('IF(B9="","",IF(B6="Natal",IF(OR(MONTH(B9)=12,MONTH(B9)=1),"Natal "&(YEAR(B9)-IF(MONTH(B9)=1,1,0)),"Perlu diperiksa: musim Natal"),IF(B6="Goes to School","TA "&(YEAR(B9)-IF(MONTH(B9)<7,1,0))&"/"&(YEAR(B9)+IF(MONTH(B9)>=7,1,0)),TEXT(B9,"yyyy"))))')]);
   ['Terhitung otomatis','Durasi pelayanan tanpa persiapan (menit)','Jam selesai pelayanan','Agenda perlu diperiksa','Jumlah anggota tim','Anggaran estimasi (Rp)','Anggaran realisasi (Rp)'].forEach((v,i)=>at(summary,i+28,1,[v]));
-  [[29,'SUMIFS(RUNDOWN!F9:F1008,RUNDOWN!R9:R1008,">0",RUNDOWN!B9:B1008,"<>Persiapan Tim")'],[30,'IF(B10="","",B10+B29/1440)'],[31,'SUMPRODUCT(--(LEN(RUNDOWN!B9:B1008)>0),--(RUNDOWN!M9:M1008<>"OK"),--(RUNDOWN!N9:N1008<>"Dilewati"))'],[32,'COUNTA(TIM!B4:B1003)'],[33,'SUM(ANGGARAN!C4:C1003)'],[34,'SUM(ANGGARAN!D4:D1003)']].forEach(([r,f])=>at(summary,r,2,[formula(f,r===30?'time':undefined)]));
+  [[29,'SUMIFS(RUNDOWN!F9:F1008,RUNDOWN!R9:R1008,">0",RUNDOWN!S9:S1008,"<>Ya")'],[30,'IF(B10="","",B10+B29/1440)'],[31,'SUMPRODUCT(--(LEN(RUNDOWN!B9:B1008)>0),--(RUNDOWN!M9:M1008<>"OK"),--(RUNDOWN!N9:N1008<>"Dilewati"))'],[32,'COUNTA(TIM!B4:B1003)'],[33,'SUM(ANGGARAN!C4:C1003)'],[34,'SUM(ANGGARAN!D4:D1003)']].forEach(([r,f])=>at(summary,r,2,[formula(f,r===30?'time':undefined)]));
   ['Detail program (semua program)','Cerita panggung boneka','Jenis kegiatan','Tautan workbook','Keterangan jam','ID sesi utama (opsional)','Zona waktu','Nama gereja / mitra (dari B11)','PIC gereja / mitra (dari B12)'].forEach((v,i)=>at(summary,36+i,1,[v]));
   at(summary,42,2,['Asia/Jakarta']);at(summary,43,2,[formula('B11&""')]);at(summary,44,2,[formula('B12&""')]);
   list(summary,'B5','Organizations');list(summary,'B6','Programs');list(summary,'B25','EventStatus');date(summary,'B9');time(summary,'B10');time(summary,'B22');integer(summary,'B23:B24');
@@ -77,7 +77,7 @@ function planning(customAgendas=[]){
   at(groups,1,1,['Pembagian kelompok / kelas kecil']);groups.merges=['A1:E1'];
   ['Orang Tua','PG / TK / Kelas 1','Kelas 2–3 SD','Kelas 4–6 SD'].forEach((label,i)=>at(groups,i+4,2,[formula(`IF(RINGKASAN!$B$6="Pojok Ceria","${label}","")`)]));
   for(let r=4;r<=103;r++){at(groups,r,1,[formula(`IF(B${r}="","",ROW()-3)`)]);at(groups,r,5,[formula(`IF(B${r}="","",B${r}&": "&IF(C${r}="","Mentor belum ditentukan",C${r})&IF(D${r}="",""," — "&D${r}))`)]);}
-  const rundown=sheet('RUNDOWN',8,['URUT','AGENDA','BREAKDOWN / INSTRUKSI DETAIL','PIC','SUPPORT','MENIT','NEEDS / PERLENGKAPAN','FIELD CUE / TRANSISI','MULAI AUTO','SELESAI AUTO','BRIEF SESI','LOKASI','CEK PER SESI','STATUS','ID BUTIR','EVALUASI','SOLUSI','URUT FIELD'],[8,24,55,26,30,12,38,38,14,14,55,25,32,22,27,35,35,15]);rundown.hiddenColumns=[17];
+  const rundown=sheet('RUNDOWN',8,['URUT','AGENDA','BREAKDOWN / INSTRUKSI DETAIL','PIC','SUPPORT','MENIT','NEEDS / PERLENGKAPAN','FIELD CUE / TRANSISI','MULAI AUTO','SELESAI AUTO','BRIEF SESI','LOKASI','CEK PER SESI','STATUS','ID BUTIR','EVALUASI','SOLUSI','URUT FIELD','PERSIAPAN'],[8,24,55,26,30,12,38,38,14,14,55,25,32,22,27,35,35,15,15]);rundown.hiddenColumns=[17];
   at(rundown,1,1,[formula('RINGKASAN!B5&" • "&RINGKASAN!B6')]);at(rundown,2,1,[formula('"MASTER RUNDOWN | "&RINGKASAN!B8')]);
   at(rundown,3,1,['Tanggal',formula('IF(RINGKASAN!B9="","",RINGKASAN!B9)','date')]);at(rundown,3,4,['Mitra / lokasi',formula('RINGKASAN!B11&IF(RINGKASAN!B13="",""," — "&RINGKASAN!B13)')]);at(rundown,3,8,['Status',formula('RINGKASAN!B25&""')]);
   at(rundown,4,1,['Tema',formula('RINGKASAN!B17&""')]);at(rundown,4,4,['Ayat / nilai',formula('RINGKASAN!B19&""')]);
@@ -90,9 +90,9 @@ function planning(customAgendas=[]){
     at(rundown,r,1,[formula(`IF(B${r}="","",ROW()-8)`),formula(`IF(RINGKASAN!$B$6="Goes to School",IF(INDEX(DAFTAR!$AH$2:$AH$1001,ROW()-8)="","",INDEX(DAFTAR!$AH$2:$AH$1001,ROW()-8)),IF(RINGKASAN!$B$6="Pojok Ceria",IF(INDEX(DAFTAR!$AJ$2:$AJ$1001,ROW()-8)="","",INDEX(DAFTAR!$AJ$2:$AJ$1001,ROW()-8)),""))`)]);
     at(rundown,r,6,[formula(`IF(AND(RINGKASAN!$B$6="Goes to School",ROW()-8<=9),INDEX(DAFTAR!$AI$2:$AI$10,ROW()-8),"")`)]);
     const prior=`$A$9:$A$1008,"<"&A${r},$R$9:$R$1008,">0"`;
-    at(rundown,r,9,[formula(`IF(OR(A${r}="",NOT(ISNUMBER(A${r})),A${r}<=0,B${r}="",F${r}="",NOT(ISNUMBER(F${r})),F${r}<0,N${r}="Dilewati",IF(B${r}="Persiapan Tim",RINGKASAN!$B$22,RINGKASAN!$B$10)=""),"",IF(B${r}="Persiapan Tim",RINGKASAN!$B$22+SUMIFS($F$9:$F$1008,${prior},$B$9:$B$1008,"Persiapan Tim")/1440,RINGKASAN!$B$10+SUMIFS($F$9:$F$1008,${prior},$B$9:$B$1008,"<>Persiapan Tim")/1440))`,'time'),formula(`IF(I${r}="","",I${r}+F${r}/1440)`,'time'),formula(`IF(B${r}="Mentoring",TEXTJOIN(CHAR(10),TRUE,KELOMPOK!$E$4:$E$103),"")`)]);
+    at(rundown,r,9,[formula(`IF(OR(A${r}="",NOT(ISNUMBER(A${r})),A${r}<=0,B${r}="",F${r}="",NOT(ISNUMBER(F${r})),F${r}<0,N${r}="Dilewati",IF(S${r}="Ya",RINGKASAN!$B$22,RINGKASAN!$B$10)=""),"",IF(S${r}="Ya",RINGKASAN!$B$22+SUMIFS($F$9:$F$1008,${prior},$S$9:$S$1008,"Ya")/1440,RINGKASAN!$B$10+SUMIFS($F$9:$F$1008,${prior},$S$9:$S$1008,"<>Ya")/1440))`,'time'),formula(`IF(I${r}="","",I${r}+F${r}/1440)`,'time'),formula(`IF(B${r}="Mentoring",TEXTJOIN(CHAR(10),TRUE,KELOMPOK!$E$4:$E$103),"")`)]);
     at(rundown,r,13,[formula(`IF(B${r}="","",IF(N${r}="Dilewati","Dilewati",IF(OR(A${r}="",NOT(ISNUMBER(A${r})),A${r}<=0),"Urutan kosong / tidak valid",IF(OR(F${r}="",NOT(ISNUMBER(F${r})),F${r}<0),"Durasi kosong / tidak valid",IF(COUNTIFS($A$9:$A$1008,A${r},$R$9:$R$1008,">0")>1,"Urutan ganda",IF(D${r}="","PIC belum diisi",IF(AND(RINGKASAN!$B$25="FINAL",O${r}=""),"ID butir belum diisi",IF(I${r}="","Jam belum diisi","OK"))))))))`)]);
-    at(rundown,r,18,[formula(`IF(OR(B${r}="",NOT(ISNUMBER(A${r})),A${r}<=0,N${r}="Dilewati"),"",A${r}+ROW()/1000000)`)]);
+    at(rundown,r,18,[formula(`IF(OR(B${r}="",NOT(ISNUMBER(A${r})),A${r}<=0,N${r}="Dilewati"),"",A${r}+ROW()/1000000)`),formula(`IF(B${r}="","",IF(B${r}="Persiapan Tim","Ya","Tidak"))`)]);
     at(rundown,r,14,[formula(`IF(B${r}="","","Draf")`)]);
   }
   integer(rundown,'A9:A1008');number(rundown,'F9:F1008');list(rundown,'B9:B1008','Segments');list(rundown,'N9:N1008','ItemStatus');
@@ -105,12 +105,12 @@ function planning(customAgendas=[]){
   for(let r=8;r<=1007;r++){
     const get=c=>`INDEX(RUNDOWN!${c}$9:${c}$1008,$H${r})`;
     at(field,r,8,[formula(`IFERROR(MATCH(SMALL(RUNDOWN!$R$9:$R$1008,ROW()-7),RUNDOWN!$R$9:$R$1008,0),"")`)]);
-    ['I','J','F','B',null,'D','H'].forEach((c,i)=>at(field,r,i+1,[formula(`IF($H${r}="","",${c?`IF(${get(c)}="","",${get(c)})`:`IF(RINGKASAN!$B$6="Pojok Ceria",IF(${get('B')}="Mentoring",${get('K')},${get('C')}&IF(${get('G')}="","",CHAR(10)&"Perlengkapan: "&${get('G')})&IF(${get('K')}="","",CHAR(10)&${get('K')})),IF(${get('K')}="",${get('C')},${get('K')}))`})`,i<2?'time':undefined)]));
+    ['I','J','F','B',null,'D','H'].forEach((c,i)=>at(field,r,i+1,[formula(`IF($H${r}="","",${c?`IF(${get(c)}="","",${get(c)})`:`IF(RINGKASAN!$B$6="Pojok Ceria",IF(${get('B')}="Mentoring",${get('K')}&"",${get('C')}&IF(${get('G')}="","",CHAR(10)&"Perlengkapan: "&${get('G')})&IF(${get('K')}="","",CHAR(10)&${get('K')})),IF(${get('K')}="",${get('C')}&"",${get('K')}))`})`,i<2?'time':undefined)]));
   }
   // shortcut: initial print area covers 34 activities; extend Print Area for longer XLSX rundowns.
   field.print={area:'A1:G41',repeatRows:'$1:$7',orientation:'landscape'};
   const team=sheet('TIM',3,['No','Mover','Divisi / peran','Tugas','Konfirmasi','ID penugasan'],[7,28,25,45,23,26]);
-  const needs=sheet('KEBUTUHAN',3,['No','Barang','Jumlah','Satuan','Sumber','PIC','Status','ID kebutuhan'],[7,35,14,16,22,28,22,26]);
+  const needs=sheet('KEBUTUHAN',3,['No','Barang','Jumlah','Satuan','Sumber','PIC','Status','ID kebutuhan','Dibawa oleh'],[7,35,14,16,22,28,22,26,28]);
   const budget=sheet('ANGGARAN',3,['No','Pos','Estimasi (Rp)','Realisasi (Rp)','Tautan nota','Catatan','ID anggaran'],[7,35,22,22,45,45,26]);
   for(const s of [team,needs,budget]){at(s,1,1,[s.name]);s.merges=[`A1:${columnName(s.widths.length-1)}1`];for(let r=4;r<=1003;r++)at(s,r,1,[formula(`IF(B${r}="","",COUNTA(B$4:B${r}))`)]);}
   list(team,'E4:E1003','Confirmation');number(needs,'C4:C1003');list(needs,'E4:E1003','Sources');list(needs,'G4:G1003','RequirementStatus');number(budget,'C4:D1003');
@@ -206,32 +206,35 @@ export function templateSheets(kind){
   return {schemaVersion,format:`${kind==='history'?'riwayat':kind==='attendance'?'absensi':'planning'}-v2`,definedNames:names,sheets:({planning,history,attendance})[kind]()};
 }
 
+// Typed cells, so a spreadsheet sorts and counts them and the history import reads them back.
+export const timeCell=v=>{const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(v??'');return m?{value:(Number(m[1])*60+Number(m[2]))/1440,format:'time'}:null;};
+export const dateCell=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v??'');return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])):null;};
 // Fills the planning template with one event (spec 2H-b §2). Pure: no Firestore, no contact data is ever read.
 // data: {event, organizationName, programName, picLabel, storyNames[], rundown|null, team|null}
-//   event: msaServiceEvents fields (id,name,startDate,startTime,venue,theme,partnerSnapshot{name},documentationUrl,activityType,targetChildren,targetAdults,childrenServed,adultsServed,evaluation,followUp,timeNotes)
-//   rundown: {header,itemOrder,items,groups,supplies,evaluation}; team: [{name,role,id}]
+//   event: msaServiceEvents fields (id,name,startDate,startTime,timezone,venue,theme,partnerSnapshot{name},documentationUrl,activityType,targetChildren,targetAdults,childrenServed,adultsServed,evaluation,followUp,timeNotes)
+//   rundown: {header,prepUntilItemId,itemOrder,items,groups,supplies,evaluation}; team: [{name,role,id}]
 export function planningWorkbook(data){
   const txt=v=>typeof v==='string'&&v.trim()?v:null,num=v=>Number.isFinite(v)&&v>=0?v:null;
-  const clock=v=>{const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(v??'');return m?{value:(Number(m[1])*60+Number(m[2]))/1440,format:'time'}:null;};
-  const day=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v??'');return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])):null;};
   const put=(s,r,c,v)=>at(s,r,c,[v===undefined||v===''?null:v]);
   const e=data.event??{},r=data.rundown,h=r?.header??{};
   const order=r?.itemOrder??[];
   const customAgendas=order.map(id=>txt(r.items[id]?.agenda)).filter(Boolean);
   const sheets=planning(customAgendas),by=n=>sheets.find(s=>s.name===n);
   const sum=by('RINGKASAN');
-  [[5,txt(data.organizationName)],[6,txt(data.programName)],[8,txt(e.name)],[9,day(e.startDate)],[10,clock(e.startTime)],[11,txt(e.partnerSnapshot?.name)],[12,null],[13,txt(e.venue)],[14,txt(data.picLabel)],[15,txt(h.timekeeper)],[16,txt(e.documentationUrl)??txt(h.documentation)],[17,txt(e.theme)],[19,txt(h.verse)],[21,txt(h.departurePlace)],[22,clock(h.departureTime)],[23,num(e.targetChildren)],[24,num(e.targetAdults)],[25,'DRAF'],[26,txt(e.id)],[37,(data.storyNames??[]).filter(txt).join(', ')],[38,txt(e.activityType)],[40,txt(e.timeNotes)]].forEach(([row,v])=>put(sum,row,2,v));
-  const run=by('RUNDOWN'),status={pending:'Draf',approved:'Disetujui',skipped:'Dilewati'};
+  [[5,txt(data.organizationName)],[6,txt(data.programName)],[8,txt(e.name)],[9,dateCell(e.startDate)],[10,timeCell(e.startTime)],[11,txt(e.partnerSnapshot?.name)],[12,null],[13,txt(e.venue)],[14,txt(data.picLabel)],[15,txt(h.timekeeper)],[16,txt(h.documentation)],[17,txt(e.theme)],[19,txt(h.verse)],[21,txt(h.departurePlace)],[22,timeCell(h.departureTime)],[23,num(e.targetChildren)],[24,num(e.targetAdults)],[25,'DRAF'],[26,txt(e.id)],[37,(data.storyNames??[]).filter(txt).join(', ')],[38,txt(e.activityType)],[40,txt(e.timeNotes)],[42,txt(e.timezone)??'Asia/Jakarta']].forEach(([row,v])=>put(sum,row,2,v));
+  const run=by('RUNDOWN'),status={pending:'Draf',approved:'Disetujui',skipped:'Dilewati'},boundary=order.indexOf(r?.prepUntilItemId);
   for(let row=9;row<=1008;row++){
     const i=row-9,item=i<order.length?r.items[order[i]]:null;
     if(!item){[1,2,6,14].forEach(c=>put(run,row,c,null));continue;}
     put(run,row,1,i+1);put(run,row,2,txt(item.agenda));put(run,row,3,txt(item.detail));put(run,row,4,(item.pics??[]).map(p=>p.label).filter(txt).join(', '));put(run,row,5,txt(item.support));put(run,row,6,num(item.minutes));put(run,row,7,txt(item.needs));put(run,row,8,txt(item.cue));put(run,row,11,txt(item.brief));put(run,row,14,status[item.approval]??'Draf');put(run,row,15,order[i]);
+    // MSA marks preparation by its last item, not by the agenda name. Where both agree the formula stays, so a later edit in the sheet still counts.
+    if((i<=boundary)!==(txt(item.agenda)==='Persiapan Tim'))put(run,row,19,i<=boundary?'Ya':'Tidak');
   }
   const groups=by('KELOMPOK'),g=r?.groups??[];
   g.forEach((x,i)=>{put(groups,4+i,2,txt(x.name));put(groups,4+i,3,txt(x.mentor));});
   for(let row=4+g.length;row<=7;row++)put(groups,row,2,null);
   (data.team??[]).forEach((m,i)=>{const s=by('TIM');put(s,4+i,2,txt(m.name));put(s,4+i,3,txt(m.role));put(s,4+i,6,txt(m.id));});
-  (r?.supplies??[]).forEach((x,i)=>{const s=by('KEBUTUHAN');put(s,4+i,2,txt(x.item));put(s,4+i,6,txt(x.preparedBy));put(s,4+i,7,x.ready?'Disiapkan':'Belum');put(s,4+i,8,txt(x.id));});
+  (r?.supplies??[]).forEach((x,i)=>{const s=by('KEBUTUHAN');put(s,4+i,2,txt(x.item));put(s,4+i,6,txt(x.preparedBy));put(s,4+i,7,x.ready?'Disiapkan':'Belum');put(s,4+i,8,txt(x.id));put(s,4+i,9,txt(x.broughtBy));});
   const recap=by('REKAP'),ev=r?.evaluation??[];
   const joined=(first,lines)=>[txt(first),...lines].filter(Boolean).join('\n');
   [[5,num(e.childrenServed)],[6,num(e.adultsServed)],[11,joined(e.evaluation,ev.map(x=>txt(x.aspect)&&txt(x.note)?`${x.aspect}: ${x.note}`:txt(x.aspect)??txt(x.note)))],[12,joined(e.followUp,ev.map(x=>txt(x.followUp)))],[13,txt(e.documentationUrl)]].forEach(([row,v])=>put(recap,row,2,v));

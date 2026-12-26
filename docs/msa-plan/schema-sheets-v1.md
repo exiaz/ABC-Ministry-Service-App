@@ -45,7 +45,7 @@ Field perencanaan tambahan (bukan kolom Riwayat):
 
 | ID stabil | Label | Tipe | Wajib | Nilai / sumber | Padanan model |
 |---|---|---|---|---|---|
-| time_zone | Zona waktu | text | ya | Asia/Jakarta, konstanta | serviceEvents.timeZone |
+| time_zone | Zona waktu | text | ya | Asia/Jakarta di template kosong; zona pelayanan di ekspor MSA | serviceEvents.timeZone |
 | event_status | Status | enum | ya | DRAF/FINAL; input | serviceEvents.status (pemetaan final belum ditetapkan) |
 | timekeeper | Timekeeper | text | opsional | input | serviceAssignments |
 | subtitle | Sub-tema | text | opsional | input | rundown/dokumen |
@@ -70,7 +70,7 @@ Semua ID diisi sekali saat item didaftarkan; tidak berubah saat urutan/tanggal b
 |---|---|---|---|---|---|
 | rundown · item_id | ID butir | text | saat terdaftar | literal unik dalam event; input | rundown event, item.id |
 | rundown · display_order | URUT | integer | ya | angka positif unik; preset rumus, dapat ditimpa; FIELD diurutkan menurut nilai ini | ordered item IDs; bukan ID item |
-| rundown · start_time / end_time | MULAI AUTO / SELESAI AUTO | time | rumus | jam pelayanan + menit agenda aktif dengan URUT lebih kecil; Persiapan Tim memakai Jam berangkat terpisah | versi rundown |
+| rundown · start_time / end_time | MULAI AUTO / SELESAI AUTO | time | rumus | jam pelayanan + menit agenda aktif dengan URUT lebih kecil; butir persiapan (kolom PERSIAPAN = Ya) memakai Jam berangkat terpisah | versi rundown |
 | rundown · duration_minutes | Durasi (menit) | number | ya | ≥0; input | item.durationMinutes |
 | rundown · segment | AGENDA | text | ya | preset sesuai Program, dapat ditimpa; pilihan DAFTAR dapat ditambah | template/metode rundown |
 | rundown · activity | BREAKDOWN / INSTRUKSI DETAIL | text | opsional | input | item.content |

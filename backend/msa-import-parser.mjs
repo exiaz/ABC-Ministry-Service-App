@@ -110,12 +110,14 @@ export function parseRiwayatRows(rows,headerIndex,{date1904=false,existingKeys=n
       if(!row.period){row.period=derived.value;}
       else if(derived.value&&row.period!==derived.value)review.push({column:'period',code:'period-mismatch'});
     }
+    // The recap export notes a cancelled service. It needs a choice, and it must not make its replacement a duplicate.
+    const cancelled=/^dibatalkan\b/i.test(row.notes??'');if(cancelled)review.push({column:'notes',code:'cancelled'});
     const {partner_contact:contact,...event}=row;
     const key=duplicateKey(row);
     let status=errors.length?'galat':review.length?'perlu-ditinjau':'baru';
     if(!errors.length&&key){
       if(seen.has(key)||existingKeys.has(key))status='duplikat';
-      else seen.set(key,i+1);
+      else if(!cancelled)seen.set(key,i+1);
     }
     out.push({row:i+1,status,event,contact,duplicateKey:key,errors,review});
   }
@@ -137,17 +139,9 @@ export function parseHistoryWorkbook(workbook,{includeHidden=new Set(),existingK
   for(const tab of tabs)for(const r of tab.rows){
     if(r.status==='galat'||!r.duplicateKey)continue;
     if(r.status==='duplikat'){continue;}
-    if(seen.has(r.duplicateKey))r.status='duplikat';else seen.add(r.duplicateKey);
+    if(seen.has(r.duplicateKey))r.status='duplikat';else if(!r.review.some(x=>x.code==='cancelled'))seen.add(r.duplicateKey);
   }
   const summary={baru:0,'perlu-ditinjau':0,duplikat:0,galat:0};
   for(const tab of tabs)for(const r of tab.rows)summary[r.status]++;
   return {tabs,summary};
 }
-
-// Error report rows: location and reason code only; no cell values, so no contact data can leak.
-export function errorReport(parsed){
-  const lines=[];
-  for(const tab of parsed.tabs)for(const r of tab.rows)for(const e of r.errors)lines.push({tab:tab.name,row:r.row,column:e.column,code:e.code});
-  return lines;
-}
-export const errorReportCsv=parsed=>['tab,row,column,code',...errorReport(parsed).map(l=>[l.tab,l.row,l.column,l.code].map(v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"').join(','))].join('\r\n');

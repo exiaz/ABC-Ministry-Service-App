@@ -7,6 +7,7 @@ import {hash,devicePublicKey,validDeviceProof} from './device-proof.mjs';
 import {SCHOOL_CONFIG,GROUP_CONFIG} from '../group-config.js';
 import {toRosterContext} from './roster.mjs';
 import {adminPolicy} from './admin-accounts.mjs';
+import {personNames} from './msa-accounts.mjs';
 
 export class PairingError extends Error{
   constructor(status,message){super(message);this.status=status;}
@@ -167,6 +168,9 @@ export function createEmulatorDevicePairing({db,root,config,repository,now,prepa
           const classification=process.env.ABC_MSA_A2_4A==='1'&&config.namespace.startsWith('test-')?{accountLinkState:linked&&entry.msaAccountBinding&&linked.uid===entry.msaAccountBinding.uid?'account-linked':linked||entry.msaAccountBinding?'inconsistent':'unresolved-legacy'}:{};
           devices.push({deviceId:entry.id,state:entry.state==='revoked'?'revoked':entry.expiresAt<=now()?'expired':'active',expiresAt:entry.expiresAt,createdAt:entry.createdAt,revokedAt:entry.revokedAt,grants:copy(entry.grants),lastEvent:last?{event:last.event,at:last.at,actor:last.actor}:null,...classification});
         }
+        // An activation is done by the device itself; only a revocation has a person.
+        const revoked=devices.map(d=>d.lastEvent).filter(e=>e&&e.event!=='pairing-redeemed'),names=await personNames(tx,root,revoked.map(e=>e.actor));
+        for(const e of revoked)e.actorName=names.get(e.actor)?.name;
         assertAdminLocal();await currentAdmin(stillAuthorized);
         return {devices:devices.sort((a,b)=>b.createdAt-a.createdAt||a.deviceId.localeCompare(b.deviceId))};
       });

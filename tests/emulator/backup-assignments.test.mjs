@@ -28,9 +28,10 @@ test('Superadmin assigns multiple backup groups atomically and idempotently; rev
   for(const s of [hagai,one,two])assert.equal((await f.call(f.device,target(s,'roster'))).status,200);
   assert.equal((await f.admin(path,body(f.device))).status,409);assert.equal((await f.admin(path,{...command,reason:'Alasan berbeda'})).status,409);
   const stored=(await f.root.collection('devices').doc(f.device.deviceId).get()).data();assert.deepEqual(stored.grants,[hagai]);
-  const list=await (await f.admin(path)).json();assert.equal(list.assignments[0].state,'active');assert.equal(JSON.stringify(list).includes(f.device.credential),false);assert.equal(JSON.stringify(list).includes('credentialId'),false);
+  const list=await (await f.admin(path)).json();assert.equal(list.assignments[0].state,'active');assert.equal('closedByName' in list.assignments[0],false);assert.equal(JSON.stringify(list).includes(f.device.credential),false);assert.equal(JSON.stringify(list).includes('credentialId'),false);
   const close=await f.admin(path+'/'+a.id+'/close',{reason:'Mentor utama kembali',status:'revoked'});assert.equal(close.status,200);
   for(const s of [one,two])assert.equal((await f.call(f.device,target(s))).status,403);assert.equal((await f.call(f.device,target(hagai))).status,200);
+  const closed=(await (await f.admin(path)).json()).assignments[0];assert.deepEqual([closed.actorName,closed.closedByName],['Superadmin','Superadmin']);
   const replay=await assign(f,command);assert.equal(replay.state,'revoked');assert.equal((await f.call(f.device,target(one))).status,403);
   const next=await assign(f);assert.notEqual(next.id,a.id);assert.equal((await f.admin(path+'/'+next.id+'/close',{reason:'Pelayanan selesai',status:'ended'})).status,200);assert.equal((await f.call(f.device,target(one))).status,403);
   assert.equal(await snapshot(f,names),before);assert.equal((await f.root.collection('sessions').get()).size,0);

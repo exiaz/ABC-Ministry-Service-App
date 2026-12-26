@@ -136,7 +136,7 @@ test('draft isolation: Field and rundown:read see only the published version wit
   const field=await f.api.field(staff,'org-a','ev-1');
   assert.equal(field.version,1);assert.deepEqual(field.items.map(i=>i.agenda),['Ice Breaker','Penutup']);
   assert.deepEqual([field.items[0].start,field.items[0].end,field.items[1].start,field.items[1].end],['11:00','11:10','11:10','11:15']);
-  assert.equal(field.header.total,15);assert.equal(field.header.end,'11:15');assert.equal(field.header.eventName,'Pelayanan Fiktif');assert.equal(field.header.theme,'Tema Fiktif');assert.equal(field.header.picLabel,'Anggota aaaaaaaa');
+  assert.equal(field.header.total,15);assert.equal(field.header.end,'11:15');assert.equal(field.header.eventName,'Pelayanan Fiktif');assert.equal(field.header.timezone,'Asia/Jakarta');assert.equal(field.header.theme,'Tema Fiktif');assert.equal(field.header.picLabel,'Anggota aaaaaaaa');
   assert.deepEqual(field.items[1].pics,['Ibu Fiktif','Tim Doa']);
   const text=JSON.stringify(field);for(const secret of ['rahasia rapat','pendukung','kebutuhan','Kertas','baik','approval','approvedBy','supplies','evaluation','checks','contact'])assert.ok(!text.includes(secret),secret);
   // draft change after publish stays invisible until the next publish

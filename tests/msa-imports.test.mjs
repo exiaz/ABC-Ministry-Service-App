@@ -76,7 +76,7 @@ test('imports commit & rollback: idempotent, chunks >100 rows, keeps edited even
   // Simulate editing the first event before rollback.
   data.set(eventKeys[0],{...first,revision:2});
   const rolled=await api.rollback(actor,'org-a',committed.batchId,{requestId:randomUUID(),expectedRevision:2,reason:'Uji batal impor',confirmed:true});
-  assert.equal(rolled.status,'rolled-back');assert.equal(rolled.removed,104);assert.deepEqual(rolled.kept,[first.id]);
+  assert.equal(rolled.status,'rolled-back');assert.equal(rolled.removed,104);assert.deepEqual(rolled.kept,[first.id]);assert.deepEqual(rolled.keptEvents,[{id:first.id,name:first.name,startDate:first.startDate}]);
   assert.equal([...data.keys()].filter(k=>k.startsWith('msaServiceEvents/')).length,1);
   assert.equal((await api.list(actor,'org-a')).imports[0].status,'rolled-back');
 });

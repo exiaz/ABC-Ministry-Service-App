@@ -38,6 +38,20 @@ test('planningWorkbook puts event, rundown, groups, team, supplies and recap in 
   assert.ok(b.DAFTAR&&b.FIELD&&b.MULAI,'template tabs stay');
 });
 
+test('planningWorkbook marks preparation by the item MSA stores, and keeps the time zone, who brings an item and the documentation person',async()=>{
+  const prep={...rundown,prepUntilItemId:'i1',supplies:[{id:'s1',item:'Kertas',preparedBy:'Ani',broughtBy:'Budi Fiktif',ready:true}]};
+  const b=await parse(planningWorkbook({...base,event:{...event,timezone:'Asia/Makassar',documentationUrl:'https://contoh.test/foto'},rundown:prep}));
+  // "Ya" is written where the agenda name says something else; the other cells keep the formula of the template.
+  assert.equal(val(b,'RUNDOWN','S9'),'Ya');for(const r of ['S10','S11'])assert.equal(cell(b,'RUNDOWN',r).type,'formula');
+  const named={...rundown,items:{...rundown.items,i1:{...rundown.items.i1,agenda:'Persiapan Tim'}}};
+  assert.equal(cell(await parse(planningWorkbook({...base,rundown:{...named,prepUntilItemId:'i1'}})),'RUNDOWN','S9').type,'formula');
+  assert.equal(val(await parse(planningWorkbook({...base,rundown:named})),'RUNDOWN','S9'),'Tidak');
+  assert.equal(val(b,'RINGKASAN','B42'),'Asia/Makassar');assert.equal(val(b,'KEBUTUHAN','I4'),'Budi Fiktif');
+  assert.equal(val(b,'RINGKASAN','B16'),'Dok Fiktif');assert.equal(val(b,'REKAP','B13'),'https://contoh.test/foto');
+  // Without a boundary every item belongs to the service.
+  const none=await parse(planningWorkbook(base));assert.deepEqual(['S9','S10'].map(r=>cell(none,'RUNDOWN',r).type),['formula','formula']);assert.equal(val(none,'RINGKASAN','B42'),'Asia/Jakarta');
+});
+
 test('planningWorkbook adds each exported custom agenda once to the dropdown options',async()=>{
   const withRepeatedAgenda={...rundown,itemOrder:['i1','i2','i3'],items:{...rundown.items,i3:item('Sambutan',5)}};
   const b=await parse(planningWorkbook({...base,rundown:withRepeatedAgenda}));
@@ -84,7 +98,7 @@ function fixture(t,{flags=true}={}){
   }
   put('msaAssignments','asg-tm',{id:'asg-tm',uid:'tm',type:'event-team',resource:{type:'event',id:'ev-1',organizationId:'org-a'},scope:{type:'resource',resourceType:'event',id:'ev-1',organizationId:'org-a'},status:'active',revision:1,accountRevision:1,identityRevision:1,validFrom:0,validUntil:1796529600000+86400000,authority:'superadmin'}); // fixed: must stay within the event's grace window, not wall-clock
   put('msaCorePrograms','prog-1',{id:'prog-1',organizationId:'org-a',name:'Goes to School',status:'active',revision:1});
-  put('msaStories','st-1',{id:'st-1',organizationId:'org-a',name:'Cerita Fiktif'});
+  put('msaStories','st-1',{id:'st-1',organizationId:'org-a',title:'Cerita Fiktif'});
   put('msaServiceEvents','ev-1',{id:'ev-1',organizationId:'org-a',programId:'prog-1',status:'published',name:'Pelayanan Fiktif',startDate:'2026-12-06',startTime:'11:00',timezone:'Asia/Jakarta',startAt:1796529600000,theme:'Tema Fiktif',storyIds:['st-1'],partnerSnapshot:{name:'Gereja Fiktif',contact:CONTACT},picMembershipId:'a'.repeat(64),revision:1});
   const core=createMsaCore({db,root,auth,assertEnabled:()=>{}});
   return {data,put,users,api:createMsaRundown({db,root,auth,core,now:()=>1000})};

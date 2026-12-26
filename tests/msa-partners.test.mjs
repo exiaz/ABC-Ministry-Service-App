@@ -44,6 +44,11 @@ test('partners: tenant isolation, safe views, soft duplicates, history survives 
   assert.equal(listing.activeCount,2);assert.equal(listing.partners[0].serviceCount,1);assert.ok(!JSON.stringify(listing).includes('hidden'));
   await a.save(u,'org-a','p1',value({expectedRevision:1,status:'archived'}));
   const detail=await a.detail(u,'org-a','p1');assert.equal(detail.history.length,1);assert.equal(detail.partner.lastServiceDate,'2026-11-16');assert.ok(!JSON.stringify(detail).includes('hidden'));
+  // Neither a planned nor a cancelled service is the last service.
+  const at=day=>Date.parse(day+'T03:00:00Z'),later=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+  f.put('msaServiceEvents','rencana',{id:'rencana',organizationId:'org-a',partnerId:'p1',name:'Rencana Fiktif',startDate:later,startAt:at(later),status:'published'});
+  f.put('msaServiceEvents','batal',{id:'batal',organizationId:'org-a',partnerId:'p1',name:'Batal Fiktif',startDate:'2026-11-20',startAt:at('2026-11-20'),status:'cancelled'});
+  assert.deepEqual([(await a.detail(u,'org-a','p1')).partner,(await a.list(u,'org-a',{status:'archived'})).partners[0]].map(p=>[p.serviceCount,p.lastServiceDate]),[[3,'2026-11-16'],[3,'2026-11-16']]);
   assert.equal((await a.list(u,'org-a')).activeCount,1);
   await rejects(()=>a.save(u,'org-a','p1',value({expectedRevision:1})),409);
   await a.save(u,'org-a','p1',value({expectedRevision:2}));assert.equal((await a.detail(u,'org-a','p1')).partner.status,'active');

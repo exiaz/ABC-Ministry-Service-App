@@ -138,7 +138,7 @@ export function fieldView(version,event,picLabel){
   const times=new Map(version.times.items.map(t=>[t.id,t]));
   return {
     version:version.version,publishedAt:version.publishedAt,
-    header:keep({eventName:event.name,startDate:event.startDate,theme:event.theme??undefined,verse:version.header.verse,start:event.startTime,total:version.times.totals.serviceMinutes,end:version.times.totals.end,departure:version.header.departureTime,picLabel,documentation:version.header.documentation,timekeeper:version.header.timekeeper}),
+    header:keep({eventName:event.name,startDate:event.startDate,timezone:event.timezone,theme:event.theme??undefined,verse:version.header.verse,start:event.startTime,total:version.times.totals.serviceMinutes,end:version.times.totals.end,departure:version.header.departureTime,picLabel,documentation:version.header.documentation,timekeeper:version.header.timekeeper}),
     items:version.itemOrder.filter(k=>version.items[k].approval!=='skipped').map(k=>{const i=version.items[k],t=times.get(k);return keep({id:k,start:t.start??undefined,end:t.end??undefined,minutes:i.minutes??undefined,agenda:i.agenda,brief:i.brief,pics:(i.pics??[]).map(p=>p.label),cue:i.cue});})
   };
 }
@@ -328,7 +328,7 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
         if(editor&&!published)rundown=own;
         else{const n=own?.publishedVersion,v=n?(await tx.get(col('msaRundownVersions').doc(eventId+'__v'+n))).data():null;if(!v||v.organizationId!==org)fail(404,'Susunan acara belum terbit.');rundown=v;}
         const name=async(c,key)=>key?(await tx.get(col(c).doc(key))).data()?.name:undefined;
-        const storyNames=[];for(const s of Array.isArray(event.storyIds)?event.storyIds.slice(0,50):[]){const n=id(s)?await name('msaStories',s):undefined;if(typeof n==='string')storyNames.push(n);}
+        const storyNames=[];for(const s of Array.isArray(event.storyIds)?event.storyIds.slice(0,50):[]){const n=id(s)?(await tx.get(col('msaStories').doc(s))).data()?.title:undefined;if(typeof n==='string')storyNames.push(n);}
         const out={event,organizationName:await name('msaCoreOrganizations',org),programName:event.programId?await name('msaCorePrograms',event.programId):undefined,picLabel:event.picMembershipId?await picName(tx,root,event.picMembershipId):undefined,storyNames,rundown,team:null};
         if(team){
           const q=col('msaAssignments').where('resource.organizationId','==',org).where('resource.id','==',eventId),rows=await tx.get(q.limit(201));

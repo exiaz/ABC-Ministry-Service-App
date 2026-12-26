@@ -7,7 +7,8 @@ import {authProvider} from './msa-core.mjs';
 import {loadSnapshot} from './msa-authz-store.mjs';
 import {evaluate} from './msa-authz.mjs';
 import {CONTENT_TYPES,contentTypesOn,picName} from './msa-events.mjs';
-import {historyHeaders} from './msa-sheet-templates.mjs';
+import {historyHeaders,dateCell,timeCell} from './msa-sheet-templates.mjs';
+import {derivePeriod} from './msa-import-parser.mjs';
 
 export const recapLimits=Object.freeze({events:5000});
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
@@ -65,14 +66,18 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
     if(readable===all){
       contacts=await orgAllows(tx,actor,org,'partner-contact:read');
     }
+    // A service made in MSA has no imported text: its organization, period and stories come from its own fields.
+    const organizationName=(await tx.get(col('msaCoreOrganizations').doc(org))).data()?.name??null;
+    const storyIds=[...new Set(readable.flatMap(e=>Array.isArray(e.storyIds)?e.storyIds.filter(id):[]))];
+    const stories=new Map((storyIds.length?await tx.getAll(...storyIds.map(s=>col('msaStories').doc(s))):[]).map((d,i)=>[storyIds[i],d.data()?.title]));
     const pics=new Map(),rows=[];
     for(const e of readable.sort((a,b)=>(a.startAt??0)-(b.startAt??0)||a.id.localeCompare(b.id))){
-      const f=e.importedFields??{};
+      const f=e.importedFields??{},program=programs.get(e.programId)??f.programName??null,made=!e.imported;
       if(e.picMembershipId&&!pics.has(e.picMembershipId))pics.set(e.picMembershipId,await picName(tx,root,e.picMembershipId));
       const row={
         id:e.id,year:/^\d{4}/.test(e.startDate??'')?Number(e.startDate.slice(0,4)):null,date:e.startDate??null,weekday:weekday(e.startDate),time:e.startTime??null,
-        organization:f.organizationName??null,program:programs.get(e.programId)??f.programName??null,programId:e.programId??null,period:f.period??null,name:e.name??null,
-        partner:e.partnerSnapshot?.name??f.partnerName??null,location:f.location??e.venue??null,theme:e.theme??null,puppetStory:f.puppetStory??null,activityType:e.activityType??null,
+        organization:f.organizationName??(made?organizationName:null),program,programId:e.programId??null,period:f.period??(made&&e.startDate?derivePeriod(e.startDate,program).value:null),name:e.name??null,
+        partner:e.partnerSnapshot?.name??f.partnerName??null,location:f.location??e.venue??null,theme:e.theme??null,puppetStory:f.puppetStory??(e.storyIds?.map(s=>stories.get(s)).filter(Boolean).join(', ')||null),activityType:e.activityType??null,
         pic:f.internalPic??pics.get(e.picMembershipId)??null,team:f.teamNames??null,teamCount:f.teamCount??null,
         children:typeof e.childrenServed==='number'?e.childrenServed:null,adults:typeof e.adultsServed==='number'?e.adultsServed:null,
         documentationUrl:e.documentationUrl??null,notes:e.notes??null,workbookUrl:f.workbookUrl??null,timeNotes:e.timeNotes??null,sessionId:f.attendanceSessionId??null,imported:Boolean(e.imported),status:e.status??null,
@@ -116,10 +121,11 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
         if(snap.size>recapLimits.events)fail(409,'Data pelayanan organisasi melebihi batas rekap.');
         const programs=new Map((await core.authority.bounded(tx,col('msaCorePrograms').where('organizationId','==',org))).map(p=>[p.id,p.name]));
         rows=snap.docs.map(d=>d.data()).map(e=>({date:e.startDate??null,program:programs.get(e.programId)??e.importedFields?.programName??null,
-          children:typeof e.childrenServed==='number'?e.childrenServed:null,adults:typeof e.adultsServed==='number'?e.adultsServed:null,imported:Boolean(e.imported),contentType:e.contentType??null}));
+          children:typeof e.childrenServed==='number'?e.childrenServed:null,adults:typeof e.adultsServed==='number'?e.adultsServed:null,imported:Boolean(e.imported),contentType:e.contentType??null,status:e.status}));
         if(!await actor.check()||!await orgAllows(tx,actor,org,'reports:organization:read'))fail(403,'Akses rekap riwayat ditolak.');
       }else{rows=(await load(tx,actor,org)).rows;await readableRows(tx,actor,org,[]);}
-      const held=rows.filter(r=>typeof r.date==='string'&&r.date.startsWith(month)),byProgram=new Map();
+      // A cancelled service did not take place.
+      const held=rows.filter(r=>r.status!=='cancelled'&&typeof r.date==='string'&&r.date.startsWith(month)),byProgram=new Map();
       for(const r of held)byProgram.set(r.program??null,(byProgram.get(r.program??null)??0)+1);
       const counted=key=>{const values=held.map(r=>r[key]),recorded=values.filter(v=>typeof v==='number');return {total:recorded.reduce((a,b)=>a+b,0),recorded:recorded.length,blank:values.length-recorded.length};};
       return {count:held.length,imported:held.filter(r=>r.imported).length,
@@ -134,12 +140,13 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
     aggregate,
     async list(actor,org,filter={}){
       const {rows,contacts,filters}=await query(actor,org,filter);
-      return {rows:rows.map(publicRow),totals:{services:rows.length,children:total(rows,'children'),adults:total(rows,'adults')},filters,contactsIncluded:contacts};
+      const held=rows.filter(r=>r.status!=='cancelled');
+      return {rows:rows.map(publicRow),totals:{services:held.length,cancelled:rows.length-held.length,children:total(held,'children'),adults:total(held,'adults')},filters,contactsIncluded:contacts};
     },
-    // Contacts are never exported: column H stays blank.
+    // Contacts are never exported: column H stays blank. The columns are exactly those of the Riwayat template, so a cancelled service says so in Catatan.
     async exportXlsx(actor,org,filter={}){
       const {rows}=await query(actor,org,filter);
-      const sheetRows=rows.map(r=>[r.date,r.time,r.organization,r.program,r.period,r.name,r.partner,null,r.location,r.theme,r.puppetStory,r.activityType,r.pic,r.team,r.teamCount,r.children,r.adults,r.documentationUrl,r.workbookUrl,r.notes,r.id,r.timeNotes,r.sessionId].map(safe));
+      const sheetRows=rows.map(r=>[dateCell(r.date),timeCell(r.time),...[r.organization,r.program,r.period,r.name,r.partner,null,r.location,r.theme,r.puppetStory,r.activityType,r.pic,r.team,r.teamCount,r.children,r.adults,r.documentationUrl,r.workbookUrl,r.status==='cancelled'?['Dibatalkan',r.notes].filter(Boolean).join('. '):r.notes,r.id,r.timeNotes,r.sessionId].map(safe)]);
       const book=await buildWorkbook([],{sheets:[{name:'Riwayat',rows:[historyHeaders,...sheetRows]}]});
       return Buffer.from(await book.arrayBuffer());
     }

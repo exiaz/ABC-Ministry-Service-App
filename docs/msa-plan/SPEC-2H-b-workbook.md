@@ -16,16 +16,16 @@ User decision (6 December 2026): 2H-b = one filled planning workbook per service
 
 ## 2. Cell mapping (template row/column numbers)
 
-RINGKASAN (column B): 5 organization name · 6 program name · 8 event name · 9 date (date cell) · 10 start time (time cell) · 11 partner (`partnerSnapshot.name`) · 12 blank · 13 venue · 14 PIC (`picName`) · 15 timekeeper (rundown header) · 16 documentation (`event.documentationUrl` else rundown header) · 17 theme · 19 verse (rundown header) · 21 departure place · 22 departure time (time cell) · 23/24 target children/adults · 25 `DRAF` · 26 event ID · 37 story names (active or archived `msaStories` of `storyIds`, joined `, `) · 38 activity type · 40 time notes. Rows 7, 29–34, 42–44 keep their formulas.
+RINGKASAN (column B): 5 organization name · 6 program name · 8 event name · 9 date (date cell) · 10 start time (time cell) · 11 partner (`partnerSnapshot.name`) · 12 blank · 13 venue · 14 PIC (`picName`) · 15 timekeeper (rundown header) · 16 documentation person (rundown header; the documentation link is only in REKAP B13) · 17 theme · 19 verse (rundown header) · 21 departure place · 22 departure time (time cell) · 23/24 target children/adults · 25 `DRAF` · 26 event ID · 42 time zone (`event.timezone`) · 37 story names (active or archived `msaStories` of `storyIds`, joined `, `) · 38 activity type · 40 time notes. Rows 7, 29–34, 42–44 keep their formulas.
 
 RUNDOWN (row 9 + index, in `itemOrder`): A order number · B agenda · C detail · D PIC labels joined `, ` · E support · F minutes · G needs · H cue · K brief · N status (`pending`→`Draf`, `approved`→`Disetujui`, `skipped`→`Dilewati`) · O item ID. I, J, M, R keep formulas. Rows after the last item: clear the preset formulas in A, B, F and N.
-- shortcut: the template computes the preparation block from agenda `Persiapan Tim`, while MSA uses `prepUntilItemId`; the XLSX times can differ from MSA for a custom preparation boundary. Upgrade when the template reads a prep flag.
+- Column S `PERSIAPAN` decides whether an item counts from B22 (departure) or B10 (service start). The template fills it with a formula (`Ya` for agenda `Persiapan Tim`, else `Tidak`). The export writes `Ya` or `Tidak` only where `prepUntilItemId` says something else than that formula, so the XLSX times agree with MSA and a later edit in the sheet still counts. `rundown-sheet.js` reads the column back (26 December 2026).
 
 KELOMPOK (row 4 + index): B group name · C mentor. Rows 4–7 without a group: clear the Pojok Ceria preset formula in B.
 
 TIM (row 4 + index, only with `team:read`): B name (account `fullName`, else username, else `Anggota` + 8 chars) · C assignment type label · E blank · F assignment ID. Active event-level assignments only (same rule as `teamSizes` in `msa-events.mjs`).
 
-KEBUTUHAN (row 4 + index, rundown `supplies`): B item · F `preparedBy` · G `Disiapkan` when `ready`, else `Belum` · H supply ID. C, D, E blank.
+KEBUTUHAN (row 4 + index, rundown `supplies`): B item · F `preparedBy` · G `Disiapkan` when `ready`, else `Belum` · H supply ID · I `broughtBy`. C, D, E blank.
 
 REKAP (column B): 5 children served · 6 adults served · 11 general evaluation (`event.evaluation`, then rundown `evaluation` lines `aspect: note`) · 12 follow-up (`event.followUp`, then rundown `followUp` lines) · 13 documentation URL. Blank stays blank (never 0).
 

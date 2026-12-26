@@ -83,6 +83,10 @@ test('invitations: contact appears only in the open link; never in lists, previe
   const v=control({expectedRevision:4});await a.open(u,'org-a','e1','v1',v).catch(e=>assert.equal(e.status,409));
   const g=fixture(t);await act(g,'create',{channel:'whatsapp'});const o=control({expectedRevision:1}),first=await g.api.open(g.actor,'org-a','e1','v1',o),again=await g.api.open(g.actor,'org-a','e1','v1',o);
   assert.deepEqual(again,first);await rejects(()=>g.api.open(g.actor,'org-a','e1','v1',{...o,reason:'Alasan lain untuk uji'}),409);
+  // A number with + keeps its country; one without + is Indonesian.
+  for(const [stored,sent] of [['+819012345678','819012345678'],['+6281234500','6281234500'],['081234500','6281234500'],['81234500','6281234500'],['6281234500','6281234500']]){
+    g.data.get('msaVolunteerContacts/v1').whatsapp=stored;assert.ok((await g.api.open(g.actor,'org-a','e1','v1',o)).url.startsWith('https://wa.me/'+sent+'?'),stored);
+  }
   g.data.get('msaVolunteerContacts/v1').whatsapp='';await rejects(()=>g.api.open(g.actor,'org-a','e1','v1',o),409);
 });
 

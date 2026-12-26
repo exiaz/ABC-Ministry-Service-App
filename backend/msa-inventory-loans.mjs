@@ -17,6 +17,8 @@ const readPermissions=['inventory:stock:read','inventory:loans:read'];
 const actionPermissions={request:['inventory:loans:request'],cancel:['inventory:loans:request'],approve:['inventory:loans:approve'],
   reject:['inventory:loans:approve'],checkout:['inventory:loans:release','inventory:stock:record'],return:['inventory:loans:release','inventory:stock:record']};
 
+const jakartaDate=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(at);
+
 function validateInput(key,value){
   if(key===undefined){
     coreMutationInput(value,requestFields);
@@ -88,6 +90,8 @@ export function createInventoryLoans({db,root,now,orgRef,enabled:stockEnabled,ac
       if(action==='request'){
         if(old)fail(409,'Peminjaman sudah ada.');
         const {itemId,locationId,quantity,dueOn,eventId}=value;
+        // After the receipt check: a repeated request that was saved yesterday still gets its answer.
+        if(dueOn<jakartaDate(at))fail(400,'Tanggal kembali sudah lewat. Pilih hari ini atau sesudahnya.');
         next={id,organizationId:org,itemId,locationId,quantity,dueOn,...(eventId?{eventId}:{}),...(value.unitIds?{unitIds:[...value.unitIds].sort()}:{}),status:'requested',
           borrowerUid:actor.uid,good:0,damaged:0,lost:0,createdAt:at};
       }else{

@@ -4,6 +4,8 @@ import {randomUUID} from 'node:crypto';
 import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
 
 // Fictional data only. 3J-1 per-unit asset registry (SPEC-3J, K60-K64).
+// The server refuses a return date in the past (26 Dec 2026; old: the fixed date 2027-01-10).
+const nextWeek=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
 const flags=['ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_UNITS','ABC_MSA_INVENTORY_CUSTODIAN'];
 const meta=expectedRevision=>({requestId:randomUUID(),expectedRevision,confirmed:true,reason:'Uji unit aset fiktif'});
 const base=(resource,org=coreOrgA)=>'/api/stage9a/organizations/'+org+'/inventory-'+resource;
@@ -117,7 +119,7 @@ test('3J-2: per-unit loan checkout and inspected return update each unit without
   const itemId=(await request({resource:'items',value:{...projector,...meta(0)}})).id;
   const unit=async tag=>(await request({value:{...meta(0),itemId,locationId:hall,condition:'good',tag}})).id;
   const [a,b,c]=[await unit('PRJ-A'),await unit('PRJ-B'),await unit('PRJ-C')];
-  const ask=(value,status)=>request({resource:'loans',value:{...meta(0),itemId,locationId:hall,dueOn:'2027-01-10',...value},token:borrower,status});
+  const ask=(value,status)=>request({resource:'loans',value:{...meta(0),itemId,locationId:hall,dueOn:nextWeek,...value},token:borrower,status});
   await ask({quantity:2,unitIds:[a]},400);
   await ask({quantity:2,unitIds:[a,a]},400);
   await ask({quantity:1},409);
@@ -174,7 +176,7 @@ test('3J-3: unit transfer in transit, separate receiver, locks and incoming list
   await request({path,value:{...meta(1),action:'dispatch',locationId:store}});
   for(const value of [{action:'move',locationId:store},{action:'condition',condition:'damaged'},{action:'retire'},{action:'dispatch',locationId:store}])
     await request({path,value:{...meta(2),...value},status:409});
-  await request({resource:'loans',value:{...meta(0),itemId,locationId:hall,dueOn:'2027-01-10',quantity:1,unitIds:[id]},token:receiver});
+  await request({resource:'loans',value:{...meta(0),itemId,locationId:hall,dueOn:nextWeek,quantity:1,unitIds:[id]},token:receiver});
   const incoming=await request({path:'?toLocationId='+store});
   assert.deepEqual(incoming.units.map(u=>[u.tag,u.locationId,u.transit.locationId]),[['PRJ-T1',hall,store]]);
   // Both endpoints stay protected from archiving while the unit travels.

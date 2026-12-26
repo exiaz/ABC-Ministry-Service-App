@@ -82,7 +82,7 @@ function table(rows,contacts){
 function results(){
   const {rows,totals,contactsIncluded}=data;
   if(!rows.length)return stateHtml(hasFilter()?'Tidak ada hasil':'Belum ada riwayat pelayanan',hasFilter()?'Tidak ada pelayanan yang cocok dengan filter.':'');
-  return `<section class="ui-card recap-totals" aria-label="Total"><dl><div><dt>Pelayanan</dt><dd>${uiEsc(totals.services)}</dd></div>${totalLine('Anak',totals.children)}${totalLine('Dewasa',totals.adults)}</dl></section>
+  return `<section class="ui-card recap-totals" aria-label="Total"><dl><div><dt>Pelayanan</dt><dd>${uiEsc(totals.services)}${totals.cancelled?` <span>(${uiEsc(totals.cancelled)} dibatalkan tidak dihitung)</span>`:''}</dd></div>${totalLine('Anak',totals.children)}${totalLine('Dewasa',totals.adults)}</dl></section>
     ${cards(rows)}${table(rows,contactsIncluded)}`;
 }
 

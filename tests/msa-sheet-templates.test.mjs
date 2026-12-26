@@ -92,8 +92,14 @@ test('All three templates package valid XML and preserve cross-workbook schema',
   assert.match(field.rows[7][7].formula,/SMALL\(RUNDOWN!\$R\$9:\$R\$1008/);
   assert.match(field.rows[7][4].formula,/Pojok Ceria/);
   assert.match(field.rows[7][4].formula,/Mentoring/);
+  // &"" keeps an empty brief empty; a formula shows an empty cell as 0.
+  assert.match(field.rows[7][4].formula,/="",INDEX\(RUNDOWN!C\$9:C\$1008,\$H8\)&"",/);
   assert.match(rundown.rows[8][17].formula,/Dilewati/);
   assert.match(rundown.rows[8][8].formula,/RINGKASAN!\$B\$22/);
+  // Start times and the service total follow the PERSIAPAN column (old: the agenda name "Persiapan Tim").
+  assert.equal(rundown.rows[7][18],'PERSIAPAN');assert.match(rundown.rows[8][18].formula,/B9="Persiapan Tim","Ya"/);
+  assert.match(rundown.rows[8][8].formula,/IF\(S9="Ya"/);assert.doesNotMatch(rundown.rows[8][8].formula,/Persiapan Tim/);
+  assert.match(plan.sheets.find(s=>s.name==='RINGKASAN').rows[28][1].formula,/RUNDOWN!S9:S1008,"<>Ya"/);
   assert.match(rundown.rows[8][10].formula,/KELOMPOK!\$E\$4:\$E\$103/);
   assert.match(plan.sheets.find(s=>s.name==='RINGKASAN').rows[30][1].formula,/LEN\(RUNDOWN!B9:B1008\)/);
   const choices=plan.sheets.find(s=>s.name==='DAFTAR');

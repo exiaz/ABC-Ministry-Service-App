@@ -8,7 +8,7 @@ import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {evaluate} from './msa-authz.mjs';
 import {readWorkbook} from '../xlsx-reader.js';
 import {parseWorkbookXml} from './workbook-xml.mjs';
-import {parseHistoryWorkbook,errorReportCsv} from './msa-import-parser.mjs';
+import {parseHistoryWorkbook} from './msa-import-parser.mjs';
 
 export const importLimits=Object.freeze({bytes:5*1024*1024,tabs:40,rows:2000,existingEvents:5000,chunk:100});
 const PERMISSION='history:import';
@@ -17,7 +17,7 @@ const norm=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase();
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const denied=()=>fail(403,'Akses impor riwayat ditolak.');
 const rowRef=(tab,row)=>tab+'|'+row;
-const batchView=b=>({id:b.id,status:b.status,fileName:b.fileName??null,created:b.created??0,kept:b.kept??[],removed:b.removed??0,notImported:b.notImported??0,contactsSkipped:b.contactsSkipped??0,revision:b.revision,createdAt:b.createdAt,updatedAt:b.updatedAt});
+const batchView=b=>({id:b.id,status:b.status,fileName:b.fileName??null,created:b.created??0,kept:b.kept??[],keptEvents:b.keptEvents??[],removed:b.removed??0,notImported:b.notImported??0,contactsSkipped:b.contactsSkipped??0,revision:b.revision,createdAt:b.createdAt,updatedAt:b.updatedAt});
 
 // Venue is required by the event model (2+ chars): location, then partner, then service name.
 const venueOf=e=>[e.location,e.partner_name,e.service_name].find(v=>typeof v==='string'&&v.trim().length>=2);
@@ -108,7 +108,7 @@ export function createMsaImports({db,root,auth,core,assertLocal=()=>{},now=Date.
         const at=now();await access(tx,actor,org,at);
         const known=await existing(tx,org),programs=await programList(tx,org),parsed=analyse(book,known,opts);
         await access(tx,actor,org,at);
-        return {tabs:publicRows(parsed),summary:parsed.summary,errorReport:errorReportCsv(parsed),programs,limits:importLimits};
+        return {tabs:publicRows(parsed),summary:parsed.summary,programs,limits:importLimits};
       });
     },
     async commit(actor,org,value){
@@ -174,21 +174,24 @@ export function createMsaImports({db,root,auth,core,assertLocal=()=>{},now=Date.
       let removed=0;const kept=[];
       for(let i=0;i<batch.planned.length;i+=importLimits.chunk){
         const part=batch.planned.slice(i,i+importLimits.chunk);
-        await db.runTransaction(async tx=>{
-          const at=now();await access(tx,actor,org,at);
+        // Counted per attempt: Firestore runs the body again after a conflict.
+        const done=await db.runTransaction(async tx=>{
+          const at=now(),result={removed:0,kept:[]};await access(tx,actor,org,at);
           const docs=await tx.getAll(...part.map(p=>events.doc(p.id)));
           await access(tx,actor,org,at);
           part.forEach((p,n)=>{
             const old=docs[n].data();if(!old||old.imported?.batchId!==batchId)return;
-            if(old.revision!==1||old.status!=='draft'){kept.push(p.id);return;}
-            tx.delete(events.doc(p.id));removed++;
+            if(old.revision!==1||old.status!=='draft'){result.kept.push({id:p.id,name:old.name,startDate:old.startDate});return;}
+            tx.delete(events.doc(p.id));result.removed++;
             tx.create(col('msaEventAudit').doc(randomUUID()),{eventId:p.id,organizationId:org,actorUid:actor.uid,operation:'import-rolled-back',reason:batch.rollbackReason,previous:old,next:null,at});
           });
+          return result;
         });
+        removed+=done.removed;kept.push(...done.kept);
       }
       return db.runTransaction(async tx=>{
         const at=now();await access(tx,actor,org,at);const old=(await tx.get(ref)).data();
-        const next={...old,status:'rolled-back',removed,kept,revision:old.revision+1,updatedAt:at};
+        const next={...old,status:'rolled-back',removed,kept:kept.map(e=>e.id),keptEvents:kept,revision:old.revision+1,updatedAt:at};
         tx.set(ref,next);tx.create(col('msaImportAudit').doc(randomUUID()),{batchId,organizationId:org,actorUid:actor.uid,operation:'rolled-back',reason:old.rollbackReason,removed,kept:kept.length,at});
         return {batchId,...batchView(next)};
       });

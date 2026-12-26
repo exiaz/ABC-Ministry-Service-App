@@ -31,7 +31,7 @@ test('2G HTTP: preview, idempotent commit, rollback keeping edited events, permi
   // Preview: separates contact, detects matrix tab
   const prevRes=await req(base(coreOrgA)+'/preview',{file},m.token);assert.equal(prevRes.status,200);
   const prev=await prevRes.json();
-  assert.equal(prev.summary.baru,2);assert.equal(prev.summary['perlu-ditinjau'],1);
+  assert.equal(prev.summary.baru,2);assert.equal('errorReport' in prev,false,'the page writes the error file');assert.equal(prev.summary['perlu-ditinjau'],1);
   assert.equal(prev.tabs[0].rows[0].hasContact,true);
   assert.equal(JSON.stringify(prev).includes('Kontak Fiktif Rahasia'),false);
   assert.equal(prev.tabs[1].kind,'matrix');
@@ -53,7 +53,7 @@ test('2G HTTP: preview, idempotent commit, rollback keeping edited events, permi
   await f.root.collection('msaServiceEvents').doc(editedId).update({revision:2});
   const rbRes=await req(base(coreOrgA)+'/'+c1Json.batchId+'/rollback',{requestId:randomUUID(),expectedRevision:2,reason:'Uji batal 2G-5',confirmed:true},m.token);
   assert.equal(rbRes.status,200);const rb=await rbRes.json();
-  assert.equal(rb.status,'rolled-back');assert.equal(rb.removed,1);assert.deepEqual(rb.kept,[editedId]);
+  assert.equal(rb.status,'rolled-back');assert.equal(rb.removed,1);assert.deepEqual(rb.kept,[editedId]);assert.deepEqual(rb.keptEvents,[{id:editedId,name:storedEvents[0].name,startDate:storedEvents[0].startDate}]);
   assert.equal((await f.root.collection('msaServiceEvents').doc(editedId).get()).exists,true);
 
   // List batches

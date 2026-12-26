@@ -58,7 +58,19 @@ $('msa-detail').onsubmit=e=>{e.preventDefault();if(busy)return;const a=data.acco
 };
 $('msa-cancel').onclick=()=>{$('msa-confirm').close();pending=undefined;$('msa-change')?.querySelector('button')?.focus();};
 $('msa-apply').onclick=()=>void action(async()=>{if(!pending)return;const p=pending;await request('/api/a1/accounts/'+p.uid+'/change',p.value);pending=undefined;$('msa-confirm').close();await load();feedback('Perubahan tersimpan. Sesi lama akun tersebut tidak berlaku lagi.');});
-$('msa-audit').onclick=()=>void action(async()=>{const result=await request('/api/a1/audit');$('msa-history').innerHTML='<h3>Audit perubahan terakhir</h3>'+result.events.map(e=>`<article class="ui-card"><p>${esc(new Date(e.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB</p><p>Pelaku: <code>${esc(e.actorUid)}</code><br>Target: <code>${esc(e.targetUid)}</code></p><p>${esc(e.reason)}</p><details><summary>Lihat perubahan sebelum dan sesudah</summary><pre>${esc(JSON.stringify({sebelum:e.previous,sesudah:e.next},null,2))}</pre></details></article>`).join('');});
+const auditTitles={'legacy-username-bound':'Username ditautkan','role-created':'Peran dibuat','role-updated':'Peran diubah','role-archived':'Peran diarsipkan','role-restored':'Peran dipakai lagi','role-change-denied':'Perubahan peran ditolak'};
+const denials={'not-superadmin':'bukan Superadmin','reauth-failed':'kata sandi tidak cocok','rate-limited':'terlalu banyak percobaan','read-only':'peran bawaan tidak dapat diubah','identity-changed':'identitas akun berubah'};
+// An account event holds status and roles, a role event the role itself. Only what changed is shown.
+const auditFields=[['Status akun',v=>labels[v.state]??v.state],['Peran aktif',v=>v.roles?.filter(g=>g.status==='active').map(g=>labels[g.role]+' · '+scopeText(g.scope)).join(', ')||'tidak ada'],['Username',v=>v.username],['Nama peran',v=>v.label],['Keterangan',v=>v.description]];
+function auditChanges(e){
+  const from=e.previous??{},to=e.next??{},missing=(list,other)=>(list??[]).filter(p=>!(other??[]).includes(p)).length;
+  const lines=auditFields.map(([label,read])=>[label,read(from),read(to)]).filter(([,a,b])=>(a??'')!==(b??'')).map(([label,a,b])=>`${label}: ${a?'dari '+a+' menjadi ':''}${b||'kosong'}`);
+  const added=missing(to.permissions,from.permissions),removed=missing(from.permissions,to.permissions);
+  if(added||removed)lines.push(`Izin: ${added} ditambah, ${removed} dicabut`);
+  if(e.cause)lines.push(`Sebab: ${denials[e.cause]??'tidak diizinkan'}${e.count>1?' · '+e.count+' kali':''}`);
+  return lines.map(line=>`<li>${esc(line)}</li>`).join('');
+}
+$('msa-audit').onclick=()=>void action(async()=>{const result=await request('/api/a1/audit');$('msa-history').innerHTML='<h3>Audit perubahan terakhir</h3>'+result.events.map(e=>{const changes=auditChanges(e);return `<article class="ui-card"><h4>${esc(auditTitles[e.event]??'Akun diubah')}</h4><p>${esc(new Date(e.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB</p><p>Oleh: ${esc(e.actorName)}<br>${e.targetName?(e.targetUid?'Akun: ':'Peran: ')+esc(e.targetName):''}</p>${e.reason?`<p>Alasan: ${esc(e.reason)}</p>`:''}${changes?`<ul>${changes}</ul>`:''}</article>`;}).join('');});
 const verify=()=>{if(token&&!busy)void action(()=>request('/api/a1/session'));};
 window.addEventListener('focus',verify);setInterval(verify,45000);
 

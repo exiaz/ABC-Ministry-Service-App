@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon,zoneName} from './msa-session.js';
 
 // Field susunan acara (2F-4): hanya versi TERBIT terbaru dari GET …/rundown/field. Waktu, total dan PIC dipakai persis seperti dari server.
 // Penanda "sekarang/berikutnya" hanya membaca jam perangkat; tidak mengubah data dan tidak membuat permintaan. Saat halaman dibuka lagi, versi terbit terbaru diperiksa ke server.
@@ -38,8 +38,10 @@ async function load(quiet=false){
 function toast(text){document.querySelector('.ptn-toast')?.remove();const t=document.createElement('div');t.className='ptn-toast';t.setAttribute('role','status');t.textContent=text;document.body.append(t);setTimeout(()=>t.remove(),5000);}
 
 // ---------- E2: sekarang / berikutnya (jam perangkat) ----------
+// The times of the rundown are local to the service, so the clock is too.
+const zone=()=>d.header.timezone??'Asia/Jakarta';
 function deviceNow(){
-  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone(),year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
   return {date:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute};
 }
 const minute=t=>{const [h,m]=String(t).split(':');return Number(h)*60+Number(m);};
@@ -57,7 +59,7 @@ function marks(){
 function nowHtml(m){
   const row=(label,ic,item)=>'<p class="fld-now__row">'+chip(label,ic,'ok')+'<span>'+(item?'<button type="button" class="ui-btn ui-btn--text fld-jump" data-jump="'+esc(item.id)+'">'+esc(item.agenda)+'</button> <span class="fld-range">'+range(item)+'</span>':'tidak ada')+'</span></p>';
   const by=id=>d.items.find(i=>i.id===id);
-  return '<div class="rdn-notice" role="status"><span>'+icon('history')+'</span><span><strong>Menurut jam perangkat (<span id="fld-clock" aria-live="off">'+dots(m.time)+'</span> WIB)</strong>'
+  return '<div class="rdn-notice" role="status"><span>'+icon('history')+'</span><span><strong>Menurut jam perangkat (<span id="fld-clock" aria-live="off">'+dots(m.time)+'</span> '+esc(zoneName(zone()))+')</strong>'
     +(m.sameDay?row('Sekarang','history',by(m.now))+row('Berikutnya','chevron-right',by(m.next)):'<br>Tanggal pelayanan bukan hari ini, jadi penanda sekarang dan berikutnya tidak ditampilkan.')+'</span></div>';
 }
 

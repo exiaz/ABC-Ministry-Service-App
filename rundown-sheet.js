@@ -35,14 +35,14 @@ export function parseRundownSheet(rows){
   const head=rows.findIndex(r=>find(r,'AGENDA')>=0&&find(r,'MENIT')>=0&&find(r,'PIC')>=0);
   if(head<0)throw Error('Format tab tidak dikenali. Pakai tab MASTER atau FIELD yang memiliki kolom AGENDA, PIC dan MENIT.');
   const h=rows[head],kind=find(h,'STATUS')>=0?'master':'field',top=rows.slice(0,head);
-  const col={agenda:find(h,'AGENDA'),pic:find(h,'PIC'),minutes:find(h,'MENIT'),start:find(h,'MULAI'),status:find(h,'STATUS'),support:find(h,'SUPPORT'),needs:find(h,'NEEDS','PERLENGKAPAN'),cue:find(h,'CUE','FIELD CUE'),
+  const col={agenda:find(h,'AGENDA'),pic:find(h,'PIC'),minutes:find(h,'MENIT'),start:find(h,'MULAI'),status:find(h,'STATUS'),support:find(h,'SUPPORT'),needs:find(h,'NEEDS','PERLENGKAPAN'),cue:find(h,'CUE','FIELD CUE'),prep:find(h,'PERSIAPAN'),
     // In FIELD the text column is what the group reads, so it always becomes the brief.
     brief:kind==='field'?find(h,'BRIEF','BREAKDOWN','DETAILS'):find(h,'BRIEF'),detail:kind==='field'?-1:find(h,'BREAKDOWN')};
   const at=(row,i)=>i<0?'':row[i]??'';
   // Value to the right of a label, or after "Label:" inside a combined FIELD line.
   const after=label=>{for(const r of top){const i=r.findIndex(c=>norm(c)===label);if(i>=0&&!blank(r[i+1]))return r[i+1];}return '';};
   const inline=label=>{for(const r of top)for(const c of r)for(const part of String(c).split('|')){const m=/^\s*([^:]+):\s*(.*)$/s.exec(part);if(m&&norm(m[1]).startsWith(label)&&!blank(m[2]))return m[2].trim();}return '';};
-  const items=[];let notice=line(after('PERHATIKAN'),300),end=rows.length;
+  const items=[];let marked=-1,marks=false;let notice=line(after('PERHATIKAN'),300),end=rows.length;
   for(let n=head+1;n<rows.length;n++){
     const r=rows[n];if(find(r,'PERSIAPAN BARANG','EVALUASI PELAYANAN')===0){end=n;break;}
     const agenda=line(at(r,col.agenda),80);if(!agenda)continue;
@@ -53,6 +53,8 @@ export function parseRundownSheet(rows){
       // Only columns that the tab has: a missing one must not empty the MSA value.
       ...(col.brief>=0?{brief:multi(at(r,col.brief),500)}:{}),...(col.cue>=0?{cue:line(at(r,col.cue),200)}:{}),
       ...(kind==='master'?{...(col.detail>=0?{detail:multi(at(r,col.detail),1000)}:{}),...(col.support>=0?{support:line(at(r,col.support),200)}:{}),...(col.needs>=0?{needs:multi(at(r,col.needs),300)}:{}),approval:/^(SKIP|DILEWATI)/.test(status)?'skipped':/^(APPROVED|DISETUJUI)/.test(status)?'approved':'pending'}:{})});
+    // The MSA workbook says per item whether it is preparation.
+    const mark=norm(at(r,col.prep));marks||=!!mark;if(mark==='YA')marked=items.length-1;
   }
   if(!items.length)throw Error('Tab ini belum berisi agenda.');
   if(items.length>60)throw Error('Tab ini berisi lebih dari 60 agenda.');
@@ -63,7 +65,7 @@ export function parseRundownSheet(rows){
   const theme=top.flat().map(String).find(c=>/^\s*TEMA\s*:/i.test(c))?.split('|')??[];
   const header={verse:line(after('AYAT')||theme[1]||'',300),notice,departureTime:departure,timekeeper:line(after('TIMEKEEPER'),80),documentation:line(after('DOKUMENTASI')||inline('DOKUMENTASI'),80)};
   const out={kind,master:line(after('SUMBER MASTER'),200),date:isoDate(after('TANGGAL'))||isoDate(top.flat().find(c=>/RUNDOWN\s*\|/i.test(c))),start,header,
-    prepIndex:named>=0?named:first>=0?first-1:start?items.findLastIndex(i=>i.start&&i.start<start):-1,items,groups:[],supplies:[],evaluation:[]};
+    prepIndex:marks?marked:named>=0?named:first>=0?first-1:start?items.findLastIndex(i=>i.start&&i.start<start):-1,items,groups:[],supplies:[],evaluation:[]};
   const table=(test,each)=>{const n=rows.findIndex((r,k)=>k>=end&&test(r));if(n<0)return;for(const r of rows.slice(n+1)){if(find(r,'EVALUASI PELAYANAN')===0)break;each(rows[n],r);}};
   table(r=>find(r,'BARANG')>0,(t,r)=>{
     const item=line(at(r,find(t,'BARANG')),80),name=line(at(r,find(t,'KELOMPOK')),80);

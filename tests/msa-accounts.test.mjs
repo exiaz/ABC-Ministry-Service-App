@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeUsername,normalizePhone} from '../backend/msa-accounts.mjs';
+import {normalizeUsername,normalizePhone,personNames} from '../backend/msa-accounts.mjs';
 
 test('A1 username ASCII boundaries, case normalization and reserved names',()=>{
   assert.deepEqual(normalizeUsername(' Kak.Louis '),{display:'Kak.Louis',canonical:'kak.louis'});
@@ -19,4 +19,12 @@ test('A1 rejects non-ASCII characters before Unicode lowercase can turn Kelvin s
   assert.throws(()=>normalizeUsername('\u212Aak.Fiktif'),e=>e.status===400);
   assert.throws(()=>normalizeUsername('ka\u212A.fiktif'),e=>e.status===400);
   assert.deepEqual(normalizeUsername(' KAK.Fiktif '),{display:'KAK.Fiktif',canonical:'kak.fiktif'});
+});
+
+test('person names: full name, role of an older admin, and never the UID or the sign-in name',async()=>{
+  const rows={'msaAccounts/a':{fullName:'Ani Fiktif',username:'ani'},'msaLegacyUsernameLinks/b':{username:'budi'},'adminAccounts/b':{role:'pic'},'adminAccounts/c':{role:'superadmin'}};
+  const root={collection:name=>({doc:uid=>name+'/'+uid})},tx={getAll:async(...refs)=>refs.map(ref=>({data:()=>rows[ref]}))};
+  const names=await personNames(tx,root,['a','b','c','hilang','a',undefined,null]);
+  assert.deepEqual([...names].map(([uid,p])=>[uid,p.name,p.username]),[['a','Ani Fiktif','ani'],['b','Admin','budi'],['c','Superadmin',undefined],['hilang','Nama tidak tersedia',undefined]]);
+  assert.equal((await personNames({},root,[undefined])).size,0,'no read without a person');
 });

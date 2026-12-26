@@ -4,6 +4,8 @@ import {randomUUID} from 'node:crypto';
 import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
 
 // Fictional data only.
+// The server refuses a return date in the past (26 Dec 2026; old: the fixed date 2027-01-10).
+const nextWeek=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
 const flag='ABC_MSA_INVENTORY_LOANS';
 const meta=expectedRevision=>({requestId:randomUUID(),expectedRevision,confirmed:true,reason:'Uji pinjam fiktif'});
 const base=(org,resource)=>'/api/stage9a/organizations/'+org+'/inventory-'+resource;
@@ -34,13 +36,15 @@ async function fixture(t){
   const itemId=(await request({as:'keeper',resource:'items',value:{...mic,...meta(0)}})).id;
   await request({as:'keeper',resource:'stock',value:{...meta(0),itemId,locationId,direction:'in',quantity:4,acquisitionSource:'purchased'}});
   const stock=()=>request({as:'keeper',resource:'stock',path:'?itemId='+itemId+'&locationId='+locationId});
-  const draft=()=>({...meta(0),itemId,locationId,quantity:3,dueOn:'2027-01-10',eventId:'event-fiktif'});
+  const draft=()=>({...meta(0),itemId,locationId,quantity:3,dueOn:nextWeek,eventId:'event-fiktif'});
   return {raw,request,stock,draft,itemId,locationId,staff,keeper};
 }
 
 test('3G: request, approval, checkout, inspected return with damage and loss, last used by',async t=>{
   const {request,stock,draft,itemId,locationId,staff}=await fixture(t);
   const value=draft();
+  const jakarta=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(at);
+  assert.match((await request({value:{...draft(),dueOn:jakarta(Date.now()-86400000)},status:400})).error,/sudah lewat/);
   const loan=await request({value});
   assert.deepEqual(await request({value}),loan);
   assert.equal(loan.status,'requested');

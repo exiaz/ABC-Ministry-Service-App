@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
-import {normalizeUsername,normalizePhone,reserveUsername,hash,fail} from './msa-accounts.mjs';
+import {normalizeUsername,normalizePhone,reserveUsername,hash,fail,personNames} from './msa-accounts.mjs';
 import {adminPolicy} from './admin-accounts.mjs';
 import {validRosterScope,SCOPE_KEYS} from './access-control.mjs';
 
@@ -147,8 +147,8 @@ export function createMsaRegistration({db,root,auth,assertEnabled,verifyPassword
     async detail(actor,uid){
       await limit('review',actor.uid,120);
       return db.runTransaction(async tx=>{
-        const r=await read(tx,uid);await reviewer(tx,actor,r);const warnings=await duplicates(tx,r),events=await tx.get(col('msaIdentityEvents').where('targetUid','==',uid).limit(100));
-        await reviewer(tx,actor,r);return {account:project(r),warnings,events:events.docs.map(d=>d.data()).sort((a,b)=>a.at-b.at)};
+        const r=await read(tx,uid);await reviewer(tx,actor,r);const warnings=await duplicates(tx,r),events=(await tx.get(col('msaIdentityEvents').where('targetUid','==',uid).limit(100))).docs.map(d=>d.data()),names=await personNames(tx,root,events.map(e=>e.actorUid));
+        await reviewer(tx,actor,r);return {account:project(r),warnings,events:events.sort((a,b)=>a.at-b.at).map(e=>({...e,actorName:names.get(e.actorUid)?.name}))};
       });
     },
     async delegate(actor,uid,value){

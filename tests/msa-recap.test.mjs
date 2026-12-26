@@ -5,6 +5,7 @@ import {createMsaCore} from '../backend/msa-core.mjs';
 import {createMsaEvents} from '../backend/msa-events.mjs';
 import {createMsaRecap} from '../backend/msa-recap.mjs';
 import {historyHeaders} from '../backend/msa-sheet-templates.mjs';
+import {parseHistoryWorkbook} from '../backend/msa-import-parser.mjs';
 import {readWorkbook} from '../xlsx-reader.js';
 import {parseWorkbookXml} from '../backend/workbook-xml.mjs';
 import {createRosterServer} from '../backend/server.mjs';
@@ -25,7 +26,7 @@ function fixture(t,{namespace='test-recap',role='reader',category='staff'}={}){
     return fn(tx);
   }};
   put('msaAccounts','user',{uid:'user',state:'active',provisioning:'ready',revision:1,identity:{state:'verified',revision:1},category,fullName:'Ani Fiktif'});
-  put('msaCoreOrganizations','org-a',{id:'org-a',status:'active',revision:1,ownerUid:'owner'});
+  put('msaCoreOrganizations','org-a',{id:'org-a',name:'Organisasi Fiktif',status:'active',revision:1,ownerUid:'owner'});
   put('msaCorePrograms','prog-natal',{id:'prog-natal',organizationId:'org-a',name:'Natal',status:'active',revision:1});
   put('msaCorePrograms','prog-gts',{id:'prog-gts',organizationId:'org-a',name:'Goes to School',status:'active',revision:1});
   // 'reader' = org-viewer (organization:read, required by the core member check) + staff (events:read, partner-contact:read for staff-like categories).
@@ -57,9 +58,10 @@ test('recap list: live and imported rows, blank is not zero, weekday, sort, filt
   assert.equal(imp.children,null);assert.equal(imp.adults,null);assert.equal(live.adults,0);
   assert.equal(imp.partner,'Gereja Impor');assert.equal(imp.location,'Aula Fiktif');assert.equal(imp.pic,'Budi Fiktif');assert.equal(imp.teamCount,2);assert.equal(imp.program,'Natal');
   assert.equal(live.partner,'Gereja Contoh');assert.equal(live.location,'Tempat Fiktif');
-  assert.deepEqual(res.totals,{services:3,children:{sum:42,recorded:2,blank:1},adults:{sum:3,recorded:2,blank:1}});
+  assert.deepEqual(res.totals,{services:3,cancelled:0,children:{sum:42,recorded:2,blank:1},adults:{sum:3,recorded:2,blank:1}});
   assert.deepEqual(res.filters.years,[2025,2026]);assert.deepEqual(res.filters.programs.map(p=>p.id),['prog-gts','prog-natal']);
-  assert.deepEqual(res.filters.periods,['Natal 2025']);assert.deepEqual(res.filters.partners,['Gereja Contoh','Gereja Impor']);
+  // A service made in MSA gets its period from the date (26 Dec 2026; old: only the imported 'Natal 2025').
+  assert.deepEqual(res.filters.periods,['Natal 2025','TA 2025/2026']);assert.deepEqual(res.filters.partners,['Gereja Contoh','Gereja Impor']);
   assert.equal('programId' in imp,false);
 });
 
@@ -91,8 +93,32 @@ test('recap contacts: only with partner-contact:read at organization scope; expo
   assert.equal(JSON.stringify(rows).includes(SECRET),false);assert.equal(JSON.stringify(rows).includes('081234'),false);
   for(const r of rows.slice(1))assert.equal(r[7],'');
   const imp=rows.find(r=>r[20]==='e-imp');
-  assert.equal(imp[0],'2025-12-07');assert.equal(Number(imp[14]),2);assert.equal(imp[15],'');assert.equal(imp[16],'');assert.equal(imp[22],'sesi-1');assert.equal(imp[18],'https://contoh.test/wb');
+  // A real date cell (26 Dec 2026; old: the text '2025-12-07', which the import refuses).
+  assert.equal(Number(imp[0]),Date.UTC(2025,11,7)/86400000+25569);assert.equal(Number(imp[14]),2);assert.equal(imp[15],'');assert.equal(imp[16],'');assert.equal(imp[22],'sesi-1');assert.equal(imp[18],'https://contoh.test/wb');
   assert.equal(Number(rows.find(r=>r[20]==='e-live')[15]),30);
+});
+
+test('recap: a service made in MSA has its organization, period and stories; the export passes the import check',async t=>{
+  const f=fixture(t);seed(f);
+  f.put('msaStories','cerita-1',{id:'cerita-1',organizationId:'org-a',title:'Domba Fiktif'});f.put('msaStories','cerita-2',{id:'cerita-2',organizationId:'org-a',title:'Perahu Fiktif'});
+  Object.assign(f.data.get('msaServiceEvents/e-live'),{startDate:'2026-12-04',storyIds:['cerita-1','cerita-2']});
+  const rows=(await f.api.list(f.actor,'org-a')).rows,live=rows.find(r=>r.id==='e-live'),imp=rows.find(r=>r.id==='e-imp');
+  assert.deepEqual([live.organization,live.period,live.puppetStory],['Organisasi Fiktif','Natal 2026','Domba Fiktif, Perahu Fiktif']);
+  assert.deepEqual([imp.organization,imp.period,imp.puppetStory],['ABC Movement','Natal 2025',null]);
+  // An imported row keeps an empty period: the sheet did not say it.
+  delete f.data.get('msaServiceEvents/e-imp').importedFields.period;assert.equal((await f.api.list(f.actor,'org-a')).rows.find(r=>r.id==='e-imp').period,null);
+  const book=await readWorkbook(new Blob([await f.api.exportXlsx(f.actor,'org-a')]),{parseXml:parseWorkbookXml,cellTypes:true,allSheets:true});
+  const read=(await parseHistoryWorkbook(book)).tabs[0].rows;
+  assert.deepEqual(read.map(r=>r.errors),[[],[],[]]);assert.deepEqual(read.map(r=>r.event.service_date),['2025-08-10','2025-12-07','2026-12-04']);
+  assert.equal(read[2].event.start_time,'09:00');assert.equal(read[2].event.puppet_story,'Domba Fiktif, Perahu Fiktif');
+});
+
+test('recap: a cancelled service stays in the list, but the totals and the monthly report leave it out',async t=>{
+  const f=fixture(t);seed(f);f.event('e-batal',{name:'Batal Fiktif',startDate:'2026-03-05',programId:'prog-natal',childrenServed:99,adultsServed:9,notes:'Hujan',status:'cancelled'});
+  const res=await f.api.list(f.actor,'org-a');
+  assert.equal(res.rows.length,4);assert.deepEqual(res.totals,{services:3,cancelled:1,children:{sum:42,recorded:2,blank:1},adults:{sum:3,recorded:2,blank:1}});
+  const month=await f.api.aggregate(f.actor,'org-a',{month:'2026-03'});assert.equal(month.count,1);assert.equal(month.children.total,30);
+  const rows=await sheetRows(await f.api.exportXlsx(f.actor,'org-a'));assert.deepEqual(rows.slice(1).map(r=>r[19]??''),['','','','Dibatalkan. Hujan']);assert.ok(rows.every(r=>r.length<=23),'the columns of the Riwayat template');
 });
 
 test('recap export neutralizes formula injection',async t=>{

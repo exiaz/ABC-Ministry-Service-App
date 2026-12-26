@@ -37,9 +37,9 @@ const rows=[
   row('e3',{status:'cancelled',adults:null,partnerContact:{name:'Kontak Fiktif'}})
 ];
 const filters={years:[2026,2025],programs:[{id:'program-uji',name:'Program Uji'}],periods:['Natal 2026'],partners:['Mitra Uji'],organizations:['Organisasi Uji']};
-const payload=(contactsIncluded,list=rows)=>({rows:list,totals:{services:list.length,children:{sum:40,recorded:2,blank:1},adults:{sum:7,recorded:2,blank:1}},filters,contactsIncluded});
+const payload=(contactsIncluded,list=rows)=>({rows:list,totals:{services:list.length,cancelled,children:{sum:40,recorded:2,blank:1},adults:{sum:7,recorded:2,blank:1}},filters,contactsIncluded});
 const requests=[];
-let contacts=false,denied=false,empty=false,browser;
+let contacts=false,denied=false,empty=false,cancelled=0,browser;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 try{
@@ -123,12 +123,13 @@ try{
   assert.equal(download.suggestedFilename(),'rekap-riwayat.xlsx');
   assert.ok(requests.includes(base+'/export?programId=program-uji&period=Natal+2026'));
 
-  contacts=true;
+  contacts=true;cancelled=1;
   await page.reload();
   await page.getByRole('heading',{name:'Rekap riwayat',exact:true}).waitFor();
   await page.setViewportSize({width:1365,height:900});
   assert.equal(await page.locator('.recap-table th',{hasText:'Kontak mitra'}).count(),1);
   assert.equal(await page.locator('.recap-table td',{hasText:'Kontak Fiktif'}).count(),1);
+  await totals.getByText('(1 dibatalkan tidak dihitung)',{exact:true}).waitFor();
   await layout('Tabel');
 
   contacts=false;empty=true;

@@ -77,7 +77,7 @@ export function createMsaVolunteers({db,root,auth,core,assertLocal=()=>{},now=Da
         // D4: leaders read these counts through reports:organization:read; volunteer rows stay closed to them.
         const check=async()=>{try{await access(tx,actor,org,'volunteers:read',at);}catch(e){if(e.status!==403)throw e;await access(tx,actor,org,'reports:organization:read',at);}};
         await check();
-        const keys=(await rows(tx,col('msaServiceEvents').where('organizationId','==',org),serviceLimit)).filter(e=>e.startDate?.startsWith(filter.month)).map(e=>e.id),duties=[];
+        const keys=(await rows(tx,col('msaServiceEvents').where('organizationId','==',org),serviceLimit)).filter(e=>e.status!=='cancelled'&&e.startDate?.startsWith(filter.month)).map(e=>e.id),duties=[];
         for(let i=0;i<keys.length;i+=30)duties.push(rows(tx,col('msaAssignments').where('resource.organizationId','==',org).where('resource.id','in',keys.slice(i,i+30)),30*200));
         const inMonth=(await Promise.all(duties)).flat().filter(a=>(a.type==='event-team'||a.type==='event-division')&&a.resource?.type==='event'&&a.status!=='revoked');
         await check();

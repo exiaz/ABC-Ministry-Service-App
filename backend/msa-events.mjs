@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {hash,fail} from './msa-accounts.mjs';
+import {hash,fail,personNames} from './msa-accounts.mjs';
 import {accountDutyLimit,coreMembershipId,coreMutationInput,authProvider,serviceLimit} from './msa-core.mjs';
 import {validRosterScope} from './access-control.mjs';
 import {defaultMentorAt} from '../assignments.js';
@@ -238,8 +238,9 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     },
     async detail(actor,org,eventId){
       if(!id(eventId))fail(400,'ID pelayanan tidak valid.');return db.runTransaction(async tx=>{await access(tx,actor,org,'events:read',{eventId});const row=(await tx.get(events.doc(eventId))).data();if(!row||row.organizationId!==org)denied();const history=await bounded(tx,col('msaEventAudit').where('eventId','==',eventId));await access(tx,actor,org,'events:read',{eventId});
-        const editor=await canEdit(tx,actor,org,{eventId}),project=editor?editorView:view;
-        return {event:editor?editorView(row,teamOf(await teamSizes(tx,org,[row]),eventId)):view(row),history:history.filter(h=>h.organizationId===org).sort((a,b)=>a.next.revision-b.next.revision).map(h=>({revision:h.next.revision,actorReference:hash(h.actorUid).slice(0,16),at:h.at,previous:h.previous?project(h.previous):null,next:project(h.next)}))};});
+        const editor=await canEdit(tx,actor,org,{eventId}),project=editor?editorView:view,own=history.filter(h=>h.organizationId===org),names=editor?await personNames(tx,root,own.map(h=>h.actorUid)):new Map();
+        return {event:editor?editorView(row,teamOf(await teamSizes(tx,org,[row]),eventId)):view(row),// Only an editor sees who made a change.
+          history:own.sort((a,b)=>a.next.revision-b.next.revision).map(h=>({revision:h.next.revision,actorReference:hash(h.actorUid).slice(0,16),...(editor?{actorName:names.get(h.actorUid)?.name}:{}),at:h.at,previous:h.previous?project(h.previous):null,next:project(h.next)}))};});
     },
     async save(actor,org,eventId,value){
       enabled();if(!id(eventId))fail(400,'ID pelayanan tidak valid.');const fields=eventInput(value),action=value.expectedRevision===0?'events:create':'events:edit';

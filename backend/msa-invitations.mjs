@@ -50,7 +50,7 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
     const p=await volunteer(tx,org,uid),c=(await tx.get(col('msaVolunteerContacts').doc(uid))).data(),message=renderMessage(inv.messageKind,event,p.displayName);
     if(inv.channel==='email'){if(!c?.email)fail(409,'Kontak Volunteer untuk kanal ini belum ada.');return 'mailto:'+c.email+'?subject='+encodeURIComponent(message.subject)+'&body='+encodeURIComponent(message.text);}
     if(!c?.whatsapp)fail(409,'Kontak Volunteer untuk kanal ini belum ada.');
-    const digits=c.whatsapp.replace(/^\+/,'').replace(/^0/,'62');if(!/^[1-9][0-9]{6,19}$/.test(digits))fail(409,'Nomor WhatsApp Volunteer tidak valid.');
+    const digits=c.whatsapp.replace(/^\+?0|^(?=8)/,'62').replace(/^\+/,'');if(!/^[1-9][0-9]{6,19}$/.test(digits))fail(409,'Nomor WhatsApp Volunteer tidak valid.');
     return 'https://wa.me/'+digits+'?text='+encodeURIComponent(message.text);
   }
   async function mutate(actor,org,eventId,uid,value,action,orgPermissions,fn){

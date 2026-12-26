@@ -52,7 +52,7 @@ if($('registration')){
     for(const [field,key] of [['school','schoolId'],['group','groupId'],['service','serviceSessionId']])$(field).value=scope?.[key]??'';
     // Not awaited: the form below must be ready first. Reloaded per account, so another login never sees old names.
     markScope();void loadScopes();
-    $('history').innerHTML=data.events.map(e=>`<p>${esc(new Date(e.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · ${e.actorUid===uid?'Pendaftar':'Pelaku '+esc(e.actorUid)} · Revisi ${e.revision}<br>${esc(e.reason)}</p>`).join('');
+    $('history').innerHTML=data.events.map(e=>`<p>${esc(new Date(e.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · ${e.actorUid===uid?'Pendaftar':'Peninjau '+esc(e.actorName)} · Revisi ${e.revision}<br>${esc(e.reason)}</p>`).join('');
     $('defaults').textContent='';if(a.mentorLink){const r=await request(base(uid)+'/defaults');$('defaults').textContent=`Penugasan tetap yang cocok: ${r.assignments.length}. Akses absensi dan perangkat tetap memerlukan otorisasi terpisah.`;}
     $('reason').value='';$('evidence-reference').value='';$('evidence-confirmed').checked=false;$('operation').value='pending';operation();
   }

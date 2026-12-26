@@ -46,7 +46,7 @@ test('2H-c HTTP: recap list, filters, XLSX export without contacts, scopes, port
   const body=await res.json();
   assert.equal(body.contactsIncluded,true);assert.equal(body.rows.length,4);
   assert.deepEqual(body.rows.map(r=>r.imported),[true,true,false,false]);
-  assert.deepEqual(body.totals,{services:4,children:{sum:35,recorded:2,blank:2},adults:{sum:14,recorded:4,blank:0}});
+  assert.deepEqual(body.totals,{services:4,cancelled:0,children:{sum:35,recorded:2,blank:2},adults:{sum:14,recorded:4,blank:0}});
   assert.equal(body.rows.find(r=>r.name==='Live Dua').children,null);
   assert.equal(body.rows.find(r=>r.name==='Live Satu').partnerContact.name,secret);
   assert.deepEqual(body.filters.years,[2025,2026]);

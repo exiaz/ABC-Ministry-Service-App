@@ -15,6 +15,9 @@ const contactView=r=>Object.fromEntries(['id','partnerId','organizationId','name
 const eventView=r=>({id:r.id,name:r.name,startDate:r.startDate,status:r.status});
 const duplicates=(rows,name,area,exclude)=>rows.filter(r=>r.id!==exclude&&normalized(r.area)===normalized(area)&&(normalized(r.name).includes(normalized(name))||normalized(name).includes(normalized(r.name)))).map(partnerView);
 
+// Cancelled services and services that did not start yet are in the history, but the last service is one that took place.
+const lastDate=(history,at)=>history.filter(e=>e.status!=='cancelled'&&!(e.startAt>at)).map(e=>e.startDate).filter(Boolean).sort().at(-1)??null;
+
 export function createMsaPartners({db,root,auth,core,assertLocal=()=>{},now=Date.now}){
   const col=n=>root.collection(n);
   const enabled=()=>{assertLocal();if(!m3Enabled(root))fail(503,'Direktori mitra uji tidak aktif.');core.enabled();};
@@ -75,14 +78,14 @@ export function createMsaPartners({db,root,auth,core,assertLocal=()=>{},now=Date
         const partners=await rows(tx,col('msaPartners').where('organizationId','==',org)),events=await rows(tx,col('msaServiceEvents').where('organizationId','==',org),serviceLimit);
         await access(tx,actor,org,'partners:read',at);
         return {activeCount:partners.filter(r=>r.status==='active').length,partners:partners.filter(r=>(!filter.q||normalized(r.name).includes(normalized(filter.q)))&&(!filter.kind||r.kind===filter.kind)&&(!filter.area||normalized(r.area).includes(normalized(filter.area)))&&(!filter.status||r.status===filter.status)).map(r=>{
-          const history=events.filter(e=>e.partnerId===r.id);return {...partnerView(r),serviceCount:history.length,lastServiceDate:history.map(e=>e.startDate).filter(Boolean).sort().at(-1)??null};
+          const history=events.filter(e=>e.partnerId===r.id);return {...partnerView(r),serviceCount:history.length,lastServiceDate:lastDate(history,at)};
         }).sort((a,b)=>a.name.localeCompare(b.name,'id'))};
       });
     },
     async detail(actor,org,key){enabled();return db.runTransaction(async tx=>{
       const at=now();await access(tx,actor,org,'partners:read',at);const r=await partner(tx,org,key),events=await rows(tx,col('msaServiceEvents').where('organizationId','==',org).where('partnerId','==',key),serviceLimit);
-      await access(tx,actor,org,'partners:read',at);const history=events.sort((a,b)=>(b.startDate??'').localeCompare(a.startDate??'')).map(eventView);
-      return {partner:{...partnerView(r),serviceCount:history.length,lastServiceDate:history[0]?.startDate??null},history};
+      await access(tx,actor,org,'partners:read',at);events.sort((a,b)=>(b.startDate??'').localeCompare(a.startDate??''));
+      return {partner:{...partnerView(r),serviceCount:events.length,lastServiceDate:lastDate(events,at)},history:events.map(eventView)};
     });},
     async save(actor,org,key,value){enabled();coreMutationInput(value,['name','kind','area','addressNote','status']);
       if(!text(value.name,2,120)||!id(value.kind)||!text(value.area,1,120)||!text(value.addressNote??'',0,300)||!['active','archived'].includes(value.status))fail(400,'Data mitra tidak valid.');

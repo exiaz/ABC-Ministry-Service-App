@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {SCOPE_KEYS,validRosterScope} from './access-control.mjs';
 import {adminPolicy} from './admin-accounts.mjs';
+import {personNames} from './msa-accounts.mjs';
 import {adminAuthConfig} from './admin-auth.mjs';
 import {emulatorConfig} from './emulator-config.mjs';
 import {PairingError,sameActivationAssignment,activationAccessEnd} from './device-pairing.mjs';
@@ -63,7 +64,8 @@ export function createBackupAssignments({db,root,repository,now,config,linkedDev
         for(const doc of devices.docs){const d=await deviceFor(tx,doc.id);if(d&&permitted(p,[d.primary]))candidates.push({deviceId:d.deviceId,assignment:d.primary,expiresAt:d.expiresAt});}
         const rows=await tx.get(col('backupAssignments')),assignments=[];
         for(const doc of rows.docs){const row=doc.data();if(!permitted(p,[row.primary,...row.assignments]))continue;const d=await deviceFor(tx,row.deviceId);assignments.push(project(row,row.state!=='active'?row.state:row.expiresAt<=now()?'expired':await valid(tx,row,d)?'active':'invalid'));}
-        await check(stillAuthorized);return {candidates,assignments};
+        const names=await personNames(tx,root,assignments.flatMap(a=>[a.actor,a.closedBy]));
+        await check(stillAuthorized);return {candidates,assignments:assignments.map(a=>({...a,actorName:names.get(a.actor)?.name,closedByName:names.get(a.closedBy)?.name}))};
       });
     },
     async saveBackup(uid,{deviceId,grants,reason:why,idempotencyKey},stillAuthorized=async()=>true){

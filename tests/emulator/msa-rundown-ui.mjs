@@ -218,6 +218,9 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
       await nightPage.clock.setFixedTime(midnight+time*60000);await nightPage.goto(f.portalBase+'/msa-rundown-field.html?'+query);await nightPage.locator('#fld-now').waitFor();
       const rows=await nightPage.locator('.fld-now__row').allInnerTexts();assert.ok(rows[0].includes(now)&&rows[1].includes(next),time+' '+rows.join(' | '));
     }
+    // A service in Makassar runs on its own clock: 23.00 WIB is 00.00 WITA.
+    night.header.timezone='Asia/Makassar';await nightPage.clock.setFixedTime(midnight-60*60000);await nightPage.goto(f.portalBase+'/msa-rundown-field.html?'+query);await nightPage.locator('#fld-now').waitFor();
+    assert.match(await nightPage.locator('#fld-now').innerText(),/00[.:]00 WITA/);assert.match(await nightPage.locator('.fld-now__row').first().innerText(),/Doa Tahun Baru/);
     await nightPage.close();
 
     // The first save is stored but its answer is lost. What is typed afterwards is saved as well, without a conflict with the first save.

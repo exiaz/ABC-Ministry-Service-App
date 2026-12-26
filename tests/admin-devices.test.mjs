@@ -16,6 +16,11 @@ test('Device projections discard keys, codes and private extras and reject malfo
   for(const patch of [{deviceId:'../private'},{state:'unknown'},{expiresAt:{}},{grants:[scope,scope]},{lastEvent:{...device.lastEvent,actor:{secret:'PRIVAT'}}}])assert.throws(()=>devicesFrom({devices:[{...device,...patch}]}));
   assert.throws(()=>deviceContextsFrom({contexts:[context,context]}));
 });
+test('A revoked device names the person, never the stored account ID',async()=>{
+  const f=fixture(),revoked=actorName=>({...device,state:'revoked',revokedAt:2,lastEvent:{event:'pairing-device-revoked',at:2,actor:'uid-fiktif-rahasia',...(actorName?{actorName}:{})}});
+  f.client.readDevices=async()=>({devices:[revoked('Ani Fiktif')]});await f.panel.load();assert.match(f.panel.view(),/ · Ani Fiktif/);assert.equal(f.panel.view().includes('uid-fiktif-rahasia'),false);
+  f.client.readDevices=async()=>({devices:[revoked()]});await f.panel.load();assert.equal(f.panel.view().includes('uid-fiktif-rahasia'),false);
+});
 test('Issuance selects exact permitted scope, blocks duplicate clicks and reveals code once without putting it in state',async()=>{
   const f=fixture();await f.panel.load();f.select();let resume;const issue=f.client.issuePairingCode;
   f.client.issuePairingCode=async body=>{await new Promise(r=>{resume=r;});return issue(body);};

@@ -19,11 +19,12 @@ test('Authorized issuance is single-use, mentor proof/scopes remain compatible, 
   assert.equal((await f.redeem(code.code)).status,400);assert.equal((await f.mentor(device.credential)).status,200);assert.equal((await f.mentor(device.credential,{...hagai,groupId:'g1'})).status,403);
   await f.root.collection('devices').doc(device.deviceId).update({rawCode:'SHOULD_NOT_LEAK',guardianName:'PRIVAT_DILARANG'});
   const r=await f.admin('/api/admin/devices');assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');assert.equal(r.headers.get('access-control-allow-origin'),null);
-  const list=await r.json();assert.equal(list.devices.length,1);assert.deepEqual(list.devices[0].grants,[hagai]);assert.equal(list.devices[0].state,'active');assert.equal(list.devices[0].lastEvent.event,'pairing-redeemed');
+  const list=await r.json();assert.equal(list.devices.length,1);assert.deepEqual(list.devices[0].grants,[hagai]);assert.equal(list.devices[0].state,'active');assert.equal(list.devices[0].lastEvent.event,'pairing-redeemed');assert.equal('actorName' in list.devices[0].lastEvent,false);
   assert.deepEqual(Object.keys(list.devices[0]).sort(),['deviceId','state','expiresAt','createdAt','revokedAt','grants','lastEvent'].sort());
   const text=JSON.stringify(list);for(const secret of [code.code,device.credential,'SHOULD_NOT_LEAK','PRIVAT_DILARANG','publicKey','credentialId'])assert.equal(text.includes(secret),false);
   const revoked=await f.admin('/api/admin/devices/'+device.deviceId+'/revoke',{});assert.equal(revoked.status,200);assert.equal((await f.mentor(device.credential)).status,401);
-  const after=await (await f.admin('/api/admin/devices')).json();assert.equal(after.devices[0].state,'revoked');assert.equal(after.devices[0].lastEvent.actor,f.uid);assert.ok(Number.isSafeInteger(after.devices[0].revokedAt));
+  const after=await (await f.admin('/api/admin/devices')).json();assert.equal(after.devices[0].state,'revoked');assert.equal(after.devices[0].lastEvent.actor,f.uid);assert.equal(after.devices[0].lastEvent.actorName,'Nama tidak tersedia');assert.ok(Number.isSafeInteger(after.devices[0].revokedAt));
+  await f.root.collection('msaLegacyUsernameLinks').doc(f.uid).set({username:'admin.fiktif'});assert.equal(JSON.stringify(await (await f.admin('/api/admin/devices')).json()).includes('admin.fiktif'),false,'a sign-in name is not for every admin');
   assert.equal((await f.root.collection('students').get()).size,1);assert.equal((await f.root.collection('sessions').get()).size,0);
 });
 test('Unauthenticated, unauthorized and partially scoped operators cannot issue or revoke another scope',async t=>{

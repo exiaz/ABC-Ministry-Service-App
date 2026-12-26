@@ -14,6 +14,11 @@ test('Backup UI requires confirmation and retries an uncertain assignment with t
   const f=fixture(t);await f.panel.load();f.choose();globalThis.confirm=()=>false;f.panel.submit({});assert.equal(f.calls.length,0);globalThis.confirm=()=>true;f.panel.submit({});await tick();assert.equal(f.panel.phase,'error');assert.match(f.panel.view(),/Coba lagi penugasan yang sama/);
   f.panel.reset({preserveIntent:true});await f.panel.load();f.choose();f.panel.submit({});assert.equal(f.calls.length,1);await f.panel.click({dataset:{backup:'retry'}});assert.equal(f.calls.length,2);assert.deepEqual(f.calls[0],f.calls[1]);assert.equal(f.panel.phase,'ready');
 });
+test('Backup history names the people, never their stored account IDs',async t=>{
+  const f=fixture(t),row={id:'a'.repeat(64),deviceId:'fictional-device',actor:'uid-pembuat',state:'revoked',reason:'Mentor berhalangan',createdAt:1,expiresAt:Date.now()+3600000,closedAt:2,closedBy:'uid-penutup',closeReason:'Mentor kembali',primary,assignments:[backup]};
+  f.client.readBackups=async()=>({candidates:[],assignments:[{...row,actorName:'Ani Fiktif',closedByName:'Budi Fiktif'}]});await f.panel.load();
+  assert.match(f.panel.view(),/Oleh Ani Fiktif/);assert.match(f.panel.view(),/oleh Budi Fiktif/);assert.doesNotMatch(f.panel.view(),/uid-pembuat|uid-penutup/);
+});
 test('Definitively rejected backup commands allow a fresh choice; malformed metadata and late reads fail closed',async t=>{
   const f=fixture(t);f.client.saveBackup=async command=>{f.calls.push(command);throw Object.assign(Error(),{status:403});};await f.panel.load();f.choose();f.panel.submit({});await tick();assert.doesNotMatch(f.panel.view(),/data-backup="retry"/);
   f.client.readBackups=async()=>({candidates:[{}],assignments:[]});await f.panel.load();assert.equal(f.panel.phase,'error');assert.doesNotMatch(f.panel.view(),/id="backup-form"/);

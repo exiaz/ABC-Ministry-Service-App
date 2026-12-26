@@ -35,7 +35,6 @@ const file=Buffer.from(await buildWorkbook([],{
     {name:'Cadangan Uji',hidden:true,rows:[['service_date'],['12/11/2026']]},
     {name:'Kehadiran Uji',rows:[['Nama','10/11/2026']]}]
 }).arrayBuffer());
-const report='row,tab,column,code\r\n5,Pelayanan Uji,service_date,date-invalid\r\n';
 const row=(number,ref,status,date,issues={})=>({
   row:number,ref,status,event:{service_date:date},hasContact:false,errors:[],review:[],...issues
 });
@@ -75,7 +74,7 @@ try{
           {name:'Kehadiran Uji',kind:'matrix',hidden:false,skipped:true,rows:[]}
         ],
         summary:{baru:includeHidden?2:1,'perlu-ditinjau':2,duplikat:1,galat:1},
-        errorReport:report,programs:[{id:'program-uji',name:'Program Uji'}]
+        programs:[{id:'program-uji',name:'Program Uji'}]
       });
     }
     if(pathname===base+'/commit'){
@@ -84,7 +83,7 @@ try{
       return json(route,200,batch);
     }
     if(pathname===base+'/batch-uji/rollback'){
-      const batch={...batches[0],status:'rolled-back',removed:2,kept:['event-uji-diedit'],revision:2};
+      const batch={...batches[0],status:'rolled-back',removed:2,kept:['event-uji-diedit'],keptEvents:[{id:'event-uji-diedit',name:'Natal Uji <b>',startDate:'2026-11-10'}],revision:2};
       batches=[batch];
       return json(route,200,batch);
     }
@@ -149,7 +148,8 @@ try{
   await button('Unduh laporan galat CSV').click();
   const download=await downloadPromise;
   assert.equal(download.suggestedFilename(),'laporan-galat-impor.csv');
-  assert.equal(await readFile(await download.path(),'utf8'),report);
+  // Words and semicolons for Excel in Indonesian (26 Dec 2026; old: the server file "row,tab,column,code").
+  assert.equal(await readFile(await download.path(),'utf8'),'\ufeff"Tab";"Baris";"Kolom";"Masalah"\r\n"Pelayanan Uji";"5";"Tanggal";"bukan tanggal yang benar; pakai hari/bulan/tahun, misalnya 24/12/2026"');
   await layout('Pratinjau');
 
   await button('Lanjut ke konfirmasi').click();
@@ -179,7 +179,8 @@ try{
   await dialog.getByLabel('Alasan pembatalan').fill('Batalkan data fiktif');
   await layout('Pembatalan');
   await dialog.getByRole('button',{name:'Batalkan impor ini',exact:true}).click();
-  await page.getByText('event-uji-diedit',{exact:true}).waitFor();
+  // The kept service by name and date (26 Dec 2026; old: its ID "event-uji-diedit").
+  await page.getByText('Natal Uji <b> · 10 November 2026',{exact:true}).waitFor();assert.equal(await page.getByText('event-uji-diedit').count(),0);
   const {requestId:rollbackId,...rollback}=posts[4].body;
   assert.equal(posts[4].pathname,base+'/batch-uji/rollback');
   assert.match(rollbackId,/^[a-f0-9-]{36}$/);

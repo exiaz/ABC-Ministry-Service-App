@@ -119,6 +119,8 @@ test('volunteers: the monthly summary and a personal history work past 200 assig
   for(let i=0;i<250;i++){event('now-'+i,'2026-12-05');duty('n-'+i,'v1','now-'+i);}
   for(let i=0;i<250;i++){event('old-'+i,'2026-11-05');duty('o-'+i,'v'+i,'old-'+i);}
   duty('second','v2','now-0');duty('division','v2','now-1',{type:'event-division',status:'ended'});duty('revoked','v3','now-2',{status:'revoked'});duty('pic','v4','now-3',{type:'event-pic'});event('empty','2026-12-06');
+  // A cancelled service did not take place, although its duties stay.
+  f.put('msaServiceEvents','batal',{id:'batal',organizationId:'org-a',startDate:'2026-12-07',status:'cancelled'});duty('batal','v7','batal');
   event('foreign','2026-12-05','org-b');duty('foreign','v5','foreign',{},'org-b');duty('mismatch','v6','now-4',{},'org-b');
   assert.deepEqual(await a.aggregate(u,'org-a',{month:'2026-12'}),{month:'2026-12',distinct:2,slots:252,events:250});
   assert.deepEqual(await a.aggregate(u,'org-a',{month:'2026-11'}),{month:'2026-11',distinct:250,slots:250,events:250});

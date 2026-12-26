@@ -7,6 +7,16 @@ const id=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
 const roles=['superadmin','admin','pic','volunteer'];
 const states=['pending','active','rejected','suspended','disabled'];
 const reserved=new Set(['admin','administrator','superadmin','root','system','support','api','msa','abc','login','register','null','undefined']);
+// People behind the UIDs of a history: uid -> {name, username}. An older admin account has no name, only a role.
+// The username is a sign-in name: send it to a Superadmin only.
+export async function personNames(tx,root,uids){
+  const people=[...new Set(uids)].filter(id),sources=['msaAccounts','msaLegacyUsernameLinks','adminAccounts'];
+  const rows=people.length?await tx.getAll(...people.flatMap(uid=>sources.map(name=>root.collection(name).doc(uid)))):[];
+  return new Map(people.map((uid,i)=>{
+    const [account,link,admin]=rows.slice(i*3,i*3+3).map(d=>d.data()),username=account?.username??link?.username;
+    return [uid,{name:account?.fullName??{superadmin:'Superadmin',pic:'Admin'}[admin?.role]??'Nama tidak tersedia',username}];
+  }));
+}
 export function normalizeUsername(value){
   if(typeof value!=='string')fail(400,'Username tidak valid.');
   const display=value.trim(),canonical=display.toLowerCase();
@@ -140,7 +150,12 @@ export function createMsaAccounts({db,root,auth,assertLocal,now=Date.now}){
         const result={updated:true,revision:next.revision};tx.create(receipt,{fingerprint,result});return result;
       });
     },
-    async audit(actor){return db.runTransaction(async tx=>{await manager(tx,actor);const rows=await tx.get(root.collection('msaAuthorizationEvents').orderBy('at','desc').limit(100));await manager(tx,actor);return {events:rows.docs.map(d=>d.data())};});},
+    async audit(actor){return db.runTransaction(async tx=>{await manager(tx,actor);const rows=await tx.get(root.collection('msaAuthorizationEvents').orderBy('at','desc').limit(100)),events=rows.docs.map(d=>d.data());
+      // Two people can share a name, so the audit adds the username.
+      const people=await personNames(tx,root,events.flatMap(e=>[e.actorUid,e.targetUid])),label=uid=>{const p=people.get(uid);return p&&p.name+(p.username?' (@'+p.username+')':'');};
+      // A denied change stores only the ID of the role.
+      const roleIds=[...new Set(events.filter(e=>!e.next&&id(e.targetRoleId)).map(e=>e.targetRoleId))],roles=new Map((roleIds.length?await tx.getAll(...roleIds.map(r=>root.collection('msaRoles').doc(r))):[]).map((d,i)=>[roleIds[i],d.data()?.label]));
+      await manager(tx,actor);return {events:events.map(e=>({...e,actorName:label(e.actorUid),targetName:label(e.targetUid)??e.next?.label??roles.get(e.targetRoleId)}))};});},
     async profile(uid,revision){return db.runTransaction(async tx=>{assertLocal();const row=await read(tx,uid);active(row);if(row.revision!==revision)fail(401,'Sesi akun berubah. Masuk kembali.');return publicAccount(row);});},
     async access(uid,revision,{role,scope}){
       return db.runTransaction(async tx=>{
