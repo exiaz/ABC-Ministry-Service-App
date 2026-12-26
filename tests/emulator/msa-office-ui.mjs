@@ -106,7 +106,17 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     const late=await s.page.context().newPage(),midnight=Date.parse(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now())+'T00:00:00+07:00');
     await late.clock.install({time:midnight-10000});await late.goto(f.portalBase+'/msa-office.html');
     await late.locator('.of-today__title',{hasText:'Belum check-in'}).waitFor({timeout:30000});await late.clock.fastForward(31000);
-    await late.locator('.of-today__title',{hasText:'Masuk'}).waitFor({timeout:30000});await late.close();
+    await late.locator('.of-today__title',{hasText:'Masuk'}).waitFor({timeout:30000});
+    // Leaving after midnight: until 05.00 the open evening of yesterday can still be closed, and the new day can be started as well.
+    const yesterday=new Date(midnight-86400000+7*3600000).toISOString().slice(0,10);let evening;
+    await late.route('**/api/**',async route=>{
+      if(route.request().method()!=='GET'||!/attendance(\?|%3F)uid/.test(route.request().url()))return route.fallback();
+      const response=await route.fetch(),body=await response.json();for(const row of body.records){row.date=yesterday;evening=row.id;}return route.fulfill({response,json:body});
+    });
+    await late.clock.setFixedTime(midnight+1800000);await late.reload();await late.locator('.of-today__title',{hasText:'Masuk kemarin'}).waitFor({timeout:30000});
+    assert.deepEqual(await late.locator('.of-today__card [data-act=step]').evaluateAll(b=>b.map(x=>[x.innerText.trim(),x.dataset.id])),[['Check-out kemarin',evening],['Check-in hari ini','']]);
+    await noOverflow(late,'after midnight');
+    await late.clock.setFixedTime(midnight+6*3600000);await late.reload();await late.locator('.of-today__title',{hasText:'Belum check-in'}).waitFor({timeout:30000});await late.close();
 
     // Supervisor reviews in the queue; the staff member sees the decision.
     const v=await open(await login(supervisor));

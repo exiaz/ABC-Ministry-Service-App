@@ -207,7 +207,7 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     assert.equal(await balance(store.id),5);
     // Loan: A requests 2 cables, B approves, releases and inspects the return.
     await goto(a.page,'pinjam');
-    await a.page.locator('[data-flow=loan-add]').click();await a.page.locator('dialog #ln-item').selectOption(cable.id);await a.page.locator('dialog #ln-loc').selectOption(castle.id);await a.page.locator('dialog [role=status]',{hasText:/Tidak ada stok barang ini|Tersedia di lokasi ini: \d+ /}).waitFor();await a.page.locator('dialog #ln-loc').selectOption(store.id);await a.page.locator('dialog [role=status]',{hasText:/Tersedia di lokasi ini: [1-9]\d* /}).waitFor();await a.page.locator('dialog #ln-qty').fill('2');await a.page.locator('dialog #ln-due').fill('2027-01-10');
+    await a.page.locator('[data-flow=loan-add]').click();await a.page.locator('dialog #ln-item').selectOption(cable.id);await a.page.locator('dialog #ln-loc').selectOption(castle.id);await a.page.locator('dialog [role=status]',{hasText:/Tidak ada stok barang ini|Tersedia di lokasi ini: \d+ /}).waitFor();await a.page.locator('dialog #ln-loc').selectOption(store.id);await a.page.locator('dialog [role=status]',{hasText:/Tersedia di lokasi ini: [1-9]\d* /}).waitFor();await a.page.locator('dialog #ln-qty').fill('2');assert.equal(await a.page.locator('dialog #ln-due').getAttribute('min'),day(0),'a loan cannot be due in the past');await a.page.locator('dialog #ln-due').fill(day(15));
     await submit(a.page,'Pinjam untuk pelayanan fiktif');await waitText(a.page,/Diminta/);
     await noOverflow(a.page,'loan');
     await goto(b.page,'pinjam');
@@ -404,7 +404,7 @@ test('3J-2 Chrome: request a per-unit loan by ticking units and inspect the retu
     await b.page.locator('dialog input[name=unitIds][value="'+unit.id+'"]').check({timeout:30000});
     assert.equal(await boxes.first().evaluate(n=>n.validationMessage),'');
     assert.equal(await b.page.locator('dialog #ln-qty').isHidden(),true,'quantity is hidden for per-unit items');
-    await b.page.locator('dialog #ln-due').fill('2027-01-10');
+    await b.page.locator('dialog #ln-due').fill(day(15));
     await submit(b.page,'Pinjam proyektor untuk pelayanan fiktif');await waitText(b.page,/Unit: PRJ-001/);
     const loan=(await (await f.request(base('loans'),undefined,token)).json()).loans[0];
     assert.deepEqual([loan.quantity,loan.unitIds,loan.unitTags[unit.id]],[1,[unit.id],'PRJ-001']);

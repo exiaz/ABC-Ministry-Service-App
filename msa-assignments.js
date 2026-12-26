@@ -144,7 +144,9 @@ const mentorName=id=>st.mentorData?.mentors?.find(m=>m.id===id)?.name??'Mentor t
 async function tabMentor(host,mine){
   loading(host);const res=await call('/assignments/mentors');if(stale(mine))return;
   if(!res.ok)return failView(host,res);
-  st.mentorData=res.data;const groups=res.data.groups??[],canChange=res.data.canChange===true,canLink=res.data.canLink===true,mentors=res.data.mentors??[],today=isoDay(Date.now());host.removeAttribute('aria-busy');
+  st.mentorData=res.data;const groups=res.data.groups??[],by=k=>(a,b)=>String(a[k]).localeCompare(String(b[k])),canChange=res.data.canChange===true,canLink=res.data.canLink===true,mentors=res.data.mentors??[],today=isoDay(Date.now());host.removeAttribute('aria-busy');
+  // The server sends these in ID order.
+  for(const g of groups){g.sessions?.sort(by('date'));g.history?.sort(by('effectiveFrom'));g.programLinks?.sort(by('effectiveFrom'));}
   const why=(gid,kind,text)=>'<p class="ui-caption asg-why" id="asg-why-'+kind+'-'+uiEsc(gid)+'">'+uiIcon('info')+uiEsc(text)+'</p>';
   host.innerHTML='<div class="asg-card asg-summary"><div><h2>Mentor tetap per kelompok</h2><p class="ui-caption">'+(canChange?'Mentor tetap berlaku mulai tanggal efektif; pengganti hanya untuk satu sesi. Riwayat lama tetap tersimpan.':'Anda dapat melihat penugasan Mentor, tetapi tidak dapat mengubahnya.')+'</p></div>'+(canChange?'':'<span class="asg-pill">'+uiIcon('eye')+'Hanya baca</span>')+'</div>'
     +(res.data.notice?'<p class="asg-note" role="note">'+uiIcon('info')+uiEsc(res.data.notice)+'</p>':'')
@@ -291,7 +293,7 @@ function dialogMsg(text,near){const m=$('asg-form-msg');if(!m)return;if(near)nea
 
 // Dialog tugaskan (M3B): kandidat, pratinjau dan batas dari server; klien tidak menyusun teks batas atau dampak.
 function assignDialog({type,resourceType,resources,resourceId,title,divisions=[],after}){
-  const hasDivision=['event-team','event-division'].includes(type);let timer,seqPreview=0,pick,pv,untilTouched=false,reasonOk=false;
+  const hasDivision=['event-team','event-division'].includes(type);let timer,seqPreview=0,pick,pv,lastDay,untilTouched=false,reasonOk=false;
   const currentResource=()=>resources?$('asg-res').value:resourceId;
   openDialog({title,submit:'Tugaskan',ready:false,
     fields:(resources?selectField('asg-res','Program',resources.map(r=>[r.id,r.name]),resources[0]?.id):'')
@@ -307,11 +309,11 @@ function assignDialog({type,resourceType,resources,resourceId,title,divisions=[]
       const body=()=>({uid:pick.uid,type:hasDivision&&$('asg-div').value?'event-division':type,resourceId:currentResource(),...(hasDivision&&$('asg-div').value?{divisionId:$('asg-div').value}:{})});
       async function preview(){
         pv=undefined;sync();if(!pick)return;const mine=++seqPreview,until=$('asg-until');
-        const extra=untilTouched&&until.value?{validUntil:endOfDay(until.value)}:{};
+        const extra=untilTouched&&until.value?{validUntil:Math.min(endOfDay(until.value),lastDay)}:{};
         const res=await call('/assignments/preview',{method:'POST',body:{...body(),...extra}});
         if(mine!==seqPreview)return;
         if(!res.ok){$('asg-impact').innerHTML='<strong>Dampak</strong><p>Penerima ini belum dapat ditugaskan.</p>';$('asg-limit').textContent=errText(res);$('asg-limit').classList.add('is-error');until.disabled=true;dialogMsg(errText(res));return;}
-        dialogMsg('');$('asg-limit').classList.remove('is-error');pv=res.data;
+        dialogMsg('');$('asg-limit').classList.remove('is-error');pv=res.data;lastDay=pv.maxValidUntil;
         $('asg-from').value=fmtDate(pv.validFrom);$('asg-limit').textContent=pv.limitText;
         until.disabled=false;until.max=isoDay(pv.maxValidUntil);until.min=isoDay(pv.validFrom);if(!untilTouched)until.value=isoDay(pv.maxValidUntil);
         $('asg-impact').innerHTML='<strong>Dampak</strong><ul>'+(pv.impact??[]).map(t=>'<li>'+uiEsc(t)+'</li>').join('')+'</ul>';sync();

@@ -33,6 +33,8 @@ test('A1 Chrome real emulator: scoped promotion/revoke confirmations, search, re
       await page.screenshot({path:'screenshots/msa-a1-users-'+width+'.png',fullPage:true});
     }
     await page.locator('#msa-query').fill('no-such-user');await page.locator('#msa-search button').click();await page.waitForFunction(()=>document.querySelector('#msa-list').textContent.includes('Tidak ada akun'));
+    // A screen reader hears one sentence, not every account of the list.
+    await page.locator('#msa-announce',{hasText:/^Tidak ada hasil$/}).waitFor({state:'attached'});assert.equal(await page.locator('#msa-list[aria-live]').count(),0);
     await page.locator('#msa-query').fill(user.username);await page.locator('#msa-search button').click();await page.waitForSelector('[data-user]');await page.locator('[data-user]').click();
     await page.getByRole('listitem').filter({hasText:'Program program-org-a'}).locator('[data-grant]').click();await page.locator('#msa-reason').fill('Pencabutan PIC fiktif melalui antarmuka');await page.locator('#msa-change button').click();await page.locator('#msa-apply').click();
     await page.waitForFunction(()=>document.querySelector('#msa-detail').textContent.includes('Dicabut'));

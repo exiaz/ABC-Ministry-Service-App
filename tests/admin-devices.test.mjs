@@ -21,6 +21,8 @@ test('Issuance selects exact permitted scope, blocks duplicate clicks and reveal
   f.client.issuePairingCode=async body=>{await new Promise(r=>{resume=r;});return issue(body);};
   const pending=f.panel.issue();assert.equal(f.panel.state.phase,'issuing');await f.panel.issue();assert.equal(f.calls.length,0);resume();await pending;
   assert.match(f.calls[0].idempotencyKey,/^[a-f0-9-]{36}$/);assert.deepEqual(f.calls,[{grants:[scope],codeTtlMs:300000,grantTtlMs:3600000,idempotencyKey:f.calls[0].idempotencyKey}]);assert.equal(f.panel.view().includes(f.code),true);assert.equal(JSON.stringify(f.panel.state).includes(f.code),false);
+  // An activation has no person to name, and dates are written out.
+  assert.equal(f.panel.view().includes('device-pairing'),false);assert.match(f.panel.view(),/Kak Louis · Jumat, 9 Oktober 2026</);
   f.panel.hideCode();assert.equal(f.panel.view().includes(f.code),false);f.panel.choose('group','g13',true);assert.equal(f.panel.view().includes(f.code),false);
   f.panel.choose('group','g1',true);assert.deepEqual(f.panel.state.groups,['g13']);
 });

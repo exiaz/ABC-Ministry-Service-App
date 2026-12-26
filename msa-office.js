@@ -164,8 +164,11 @@ function minePanel(){
   if(mine.error)return stateHtml('Absensi tidak dapat ditampilkan',mine.error,{alert:true,retry:true});
   const now=mine.rows.find(r=>r.date===today());
   const open=now&&now.checkIn&&!now.checkOut;
-  const title=!now?'Belum check-in':now.kind==='leave'?(LEAVE[now.leave.type]??now.leave.type)+' hari ini':open?'Masuk '+clock(now.checkIn.at):'Selesai '+spanOf(now);
-  const main=!now?'<button type="button" class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" data-act="step" data-id="">'+uiIcon('map-pin')+'Check-in</button>'
+  // Until 05.00 WIB an evening that is still open can be closed here; after that a forgotten check-out goes through Koreksi.
+  const late=!now&&Date.now()-Date.parse(today()+'T00:00:00+07:00')<5*3600000&&mine.rows.find(r=>r.date===dayOf(Date.now()-86400000)&&r.checkIn&&!r.checkOut);
+  const title=late?'Masuk kemarin '+clock(late.checkIn.at):!now?'Belum check-in':now.kind==='leave'?(LEAVE[now.leave.type]??now.leave.type)+' hari ini':open?'Masuk '+clock(now.checkIn.at):'Selesai '+spanOf(now);
+  const main=late?'<button type="button" class="ui-btn ui-btn--dark ui-btn--lg ui-btn--block" data-act="step" data-id="'+uiEsc(late.id)+'">'+uiIcon('log-out')+'Check-out kemarin</button><button type="button" class="ui-btn ui-btn--secondary ui-btn--block" data-act="step" data-id="">'+uiIcon('map-pin')+'Check-in hari ini</button>'
+    :!now?'<button type="button" class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" data-act="step" data-id="">'+uiIcon('map-pin')+'Check-in</button>'
     :open?'<button type="button" class="ui-btn ui-btn--dark ui-btn--lg ui-btn--block" data-act="step" data-id="'+uiEsc(now.id)+'">'+uiIcon('log-out')+'Check-out</button>':'';
   const rows=[...mine.rows].sort((a,b)=>b.date.localeCompare(a.date));
   return '<section class="ptn-section of-today" aria-labelledby="of-h-today"><h2 id="of-h-today" tabindex="-1" class="ui-sr-only">Hari ini, '+uiEsc(dateText(today()))+'</h2>'
@@ -333,7 +336,7 @@ function exceptionSheet(){
     if(q.length<2){err.textContent='Ketik minimal 2 huruf untuk mencari.';err.hidden=false;return;}
     pick.innerHTML='<option value="">Mencari akun…</option>';
     try{const rows=await findAccounts(q);if(mine!==search)return;pick.innerHTML=rows.length?rows.map(a=>'<option value="'+uiEsc(a.uid)+'">'+uiEsc(a.displayName+(a.username?' ('+a.username+')':''))+'</option>').join(''):'<option value="">Tidak ada akun yang cocok</option>';pick.focus();}
-    catch(error){if(mine!==search)return;pick.innerHTML='<option value="">Belum ada hasil pencarian</option>';err.textContent=error.message;err.hidden=false;}
+    catch(error){if(mine!==search)return;pick.innerHTML='<option value="">Belum ada hasil pencarian</option>';err.textContent=error instanceof TypeError||error.name==='TimeoutError'?'Server tidak menjawab. Coba lagi.':error.message;err.hidden=false;}
   };
   d.querySelector('[data-find]').addEventListener('click',find);
   d.querySelector('#ex-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void find();}});

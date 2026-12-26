@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaAnnounce,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Direktori mitra (2A). Semua data, hitungan dan kontak dipakai apa adanya dari API; menyembunyikan elemen bukan kontrol akses,
 // server tetap menolak dengan 403. Detail mitra memakai rute hash (#mitra/ID) di halaman yang sama.
@@ -13,8 +13,8 @@ const base=()=>API+'organizations/'+encodeURIComponent(org)+'/partners';
 const route=()=>{const m=/^#mitra\/(.+)$/.exec(location.hash);return m?decodeURIComponent(m[1]):'';};
 const opt=(k,v)=>v?{[k]:v}:{};
 const meta=(revision,{requestId,reason})=>({requestId,expectedRevision:revision,reason,confirmed:true});
-// WhatsApp: hanya mengubah format nomor dari API menjadi tautan wa.me (0812… → 62812…); nilai nomor tidak disusun dari sumber lain.
-const waLink=n=>{const d=String(n).replace(/\D/g,'');return 'https://wa.me/'+(d.startsWith('0')?'62'+d.slice(1):d);};
+// WhatsApp: hanya mengubah format nomor dari API menjadi tautan wa.me (0812… atau 812… → 62812…); nilai nomor tidak disusun dari sumber lain.
+const waLink=n=>{const d=String(n).replace(/\D/g,'');return 'https://wa.me/'+d.replace(/^\s*\+/.test(n)?/^0/:/^0?(?=8)|^0/,'62');};
 
 async function api(path,options={}){
   const response=await msaFetch(path,{...options,signal:AbortSignal.timeout(15000)});
@@ -123,7 +123,7 @@ function showList(){
   root.removeAttribute('aria-busy');
   root.innerHTML=head('Mitra','Direktori mitra pelayanan','/')+'<div id="ptn-hero"></div>'
     +'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="add">'+uiIcon('plus')+'Tambah mitra</button>'
-    +'<div class="ui-field" role="search"><label class="ui-field__label" for="ptn-q">Cari mitra</label><span class="ui-search">'+uiIcon('search')+'<input id="ptn-q" class="ui-input" type="search" autocomplete="off" maxlength="120" placeholder="Nama mitra" value="'+uiEsc(filters.q)+'"></span></div><details id="ptn-filter" class="ptn-filter"'+(matchMedia('(min-width:768px)').matches||filtered()?' open':'')+'><summary>Filter<span id="ptn-filter-n"></span></summary><div id="ptn-chips"></div></details></div><div id="ptn-list" aria-live="polite"></div>';
+    +'<div class="ui-field" role="search"><label class="ui-field__label" for="ptn-q">Cari mitra</label><span class="ui-search">'+uiIcon('search')+'<input id="ptn-q" class="ui-input" type="search" autocomplete="off" maxlength="120" placeholder="Nama mitra" value="'+uiEsc(filters.q)+'"></span></div><details id="ptn-filter" class="ptn-filter"'+(matchMedia('(min-width:768px)').matches||filtered()?' open':'')+'><summary>Filter<span id="ptn-filter-n"></span></summary><div id="ptn-chips"></div></details></div><div id="ptn-list"></div>';
   $('ptn-q').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{filters.q=$('ptn-q').value.trim();void loadList();},350);});
   renderChips();void loadList();
 }
@@ -150,7 +150,7 @@ async function loadList(){
     activeCount=Number.isInteger(data.activeCount)?data.activeCount:undefined;
     data.partners.forEach(p=>{if(p.area)areas.add(p.area);});
     $('ptn-hero').innerHTML=activeCount===undefined?'':'<div class="ui-card ptn-hero" role="status"><strong class="ptn-hero__n">'+activeCount+'</strong><span>mitra aktif</span></div>';
-    renderChips();renderList(data.partners);
+    renderChips();renderList(data.partners);msaAnnounce(data.partners.length?data.partners.length+' mitra':'Tidak ada mitra');
   }catch{if(mine===seqList){host.removeAttribute('aria-busy');host.innerHTML=stateHtml('Daftar mitra gagal dimuat','Server tidak menjawab. Coba lagi.',{alert:true,retry:'retry-list'});}}
 }
 function renderList(list){

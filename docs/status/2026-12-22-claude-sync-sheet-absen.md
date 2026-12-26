@@ -311,6 +311,18 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - Tanggal mengikuti izin yang sama dengan nama pelayanan: tanpa izin itu, nama dan tanggal sama-sama tidak dikirim. Penugasan program tidak punya tanggal pelayanan.
 - Urutan kartu tidak berubah: menurut awal masa berlaku penugasan, bukan menurut tanggal pelayanan.
 
+### Tambahan: sheet, malam tahun baru, kode mentah dan pembaca layar (sesudah 1fb7b76, tampilan saja)
+Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, berkas ekspor) dan sweep semua halaman dengan tiga peran. Yang bisa dibetulkan tanpa `backend/`:
+- **Sheet rundown:** kolom yang tidak ada di tab tidak lagi mengosongkan brief, isyarat, rincian, pendukung atau kebutuhan di MSA. Kolom "DETAILS / TOOLS" (FIELD Pojok Ceria, juga di workbook unduhan MSA) dibaca sebagai brief.
+- **Lewat tengah malam:** pelayanan yang selesai sesudah 24.00 tidak lagi dianggap seluruhnya persiapan saat diambil dari FIELD. Penanda "Sekarang/Berikutnya" di Field tetap jalan sampai butir terakhir selesai, juga pada tanggal berikutnya.
+- **Absensi kantor:** staf yang masuk kemarin dan belum check-out melihat "Check-out kemarin" sampai pukul 05.00 WIB, di samping "Check-in hari ini". Sesudah itu lewat Koreksi seperti biasa.
+- **Pengganti Mentor:** sesi, riwayat dan rencana urut tanggal; sesi terdekat yang terpilih, bukan sesi acak.
+- **Penugasan:** tanggal batas terakhir yang ditawarkan dialog tidak lagi ditolak oleh pratinjaunya sendiri.
+- **Pinjaman:** "Kembali paling lambat" tidak bisa tanggal yang sudah lewat (hanya di formulir; server belum memeriksa).
+- **WhatsApp:** nomor yang tersimpan tanpa 0 di depan (`812…`) di kontak mitra membuka nomor Indonesia, bukan +81. Formulir kontak Volunteer menolak nomor seperti itu.
+- **Teks:** masalah dan tanggal pada pratinjau impor memakai nama kolom dan kalimat, bukan kode. Kartu pelayanan menyebut tahun bila bukan tahun ini, dan "jam belum dicatat" bila jamnya kosong (hasil impor). "Asia/Jakarta" menjadi WIB, tanggal perangkat ditulis lengkap, `device-pairing` hilang, ID lokasi atau barang yang diarsipkan diganti kalimat, dan galat jaringan pada pencarian akun kantor berbahasa Indonesia.
+- **Pembaca layar:** daftar rekap, Volunteer, mitra, pelayanan dan pengguna tidak lagi dibacakan seluruhnya setiap kali filter berubah; hanya jumlahnya ("12 mitra").
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -375,6 +387,10 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - Teks yang dibaca tes, lama → baru: riwayat penugasan Volunteer `event-pic` → "PIC pelayanan" (`tests/emulator/msa-volunteers-ui.mjs`). API tidak berubah.
 
 - `GET …/volunteers/:uid`: field baru opsional `assignments[].name`, `assignments[].date`, `invitations[].eventName` dan `invitations[].eventDate` (tanggal `YYYY-MM-DD`); semuanya tidak ada bila pembaca tidak berizin atau dokumennya hilang. Field lama tidak berubah.
+
+- Baru: `msaAnnounce(text)` di `msa-session.js` (`#msa-announce`, `role=status`). `aria-live` dilepas dari `#recap-results`, `#vol-results`, `#ptn-list`, `#event-list` dan `#msa-list`.
+- `parseRundownSheet`: `brief`, `cue`, `detail`, `support` dan `needs` hanya ada di butir bila kolomnya ada di tab (dulu selalu ada, kosong bila tidak ada kolom).
+- Teks yang dibaca tes, lama → baru: pratinjau impor "service_date (day-mismatch)" → "Tanggal: belum diisi" (kode palsu di tes diganti kode asli server); alasan impor terlalu pendek "Tulis alasan impor minimal 3 karakter." → "Isi minimal 3 karakter." di kolomnya. Yang kedua sudah berubah sejak aa1c74d; `tests/msa-import-browser.mjs` tidak dijalankan waktu itu dan gagal sampai sekarang. Hasil siapkan salinan kalender "(Asia/Jayapura)" → "WIT" (`tests/emulator/msa-stage9b1-ui.mjs`). Tanggal pinjaman di `tests/emulator/msa-inventory-ui.mjs`: `2027-01-10` → 15 hari dari hari ini.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -451,9 +467,19 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - Nama di riwayat Volunteer (sesudah 91c59c0): check ok, npm test 494/494 (satu tes izin baru, gagal pada kode lama). Emulator (API): Volunteer dan penugasan (221 baris riwayat, semua bernama) pada kode akhir; undangan dan laporan organisasi sebelum pengetatan izin. Chrome di emulator: Volunteer pada kode akhir, undangan sebelum pengetatan izin. Browser: `tests/msa-volunteers-browser.mjs`, `tests/msa-invitations-browser.mjs`. Semua lulus. Dilihat pada 360 px, termasuk nama panjang.
 - Dua peninjau read-only: satu temuan diterima dan dibetulkan (peran yang hanya mencakup satu program bisa membaca nama yang ditolak daftar Pelayanan dan daftar program). 1.000 penugasan: hitungan nama sekitar 0,1 detik di memori; belum diukur di Firestore asli. Belum dicek di HP.
 - Tanggal di riwayat Volunteer (sesudah 2ffa890): check ok, npm test 494/494. Emulator (API): Volunteer, undangan, laporan organisasi, penugasan. Chrome di emulator: Volunteer. Browser: `tests/msa-volunteers-browser.mjs`, `tests/msa-invitations-browser.mjs`. Semua lulus; pemeriksaan tanggal yang baru gagal pada kode lama. Dilihat pada 360 px. Belum dicek di HP atau di Firestore asli.
+- Sheet, malam tahun baru, kode mentah, pembaca layar (sesudah 1fb7b76): check ok, npm test 497/497. Chrome di emulator: kantor, Volunteer, rundown, inventaris (5 tes), 9A, 9B.1, 9B.2, A1, A2.2, A2.4A, impor, rekap, data terburuk. Browser: impor, rekap, Volunteer, mitra, Penugasan, akses, fokus portal, portal (auth, owner, pic). API: susunan acara. Semua lulus pada kode akhir, kecuali yang tidak menyentuh dua suntingan terakhir (`msa-users.js`, `msa-import.js`) dan karena itu tidak diulang.
+- Pemeriksaan baru yang dibuktikan gagal pada 1fb7b76: kolom sheet, tengah malam di sheet, kartu pelayanan, perangkat, pratinjau impor, pengumuman rekap. Pemeriksaan baru untuk kantor, penanda Field, pinjaman, pengganti Mentor, batas tanggal, nomor mitra dan nomor Volunteer hanya dijalankan pada kode baru.
+- Dilihat pada 360 px: pratinjau impor, kartu pelayanan (tahun lain, tanpa jam), absensi kantor pukul 00.30. Belum dicek di HP. Pengumuman untuk pembaca layar belum didengar dengan TalkBack; hanya teks dan `role`-nya yang diperiksa.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
+- **Temuan audit 26 Des yang perlu `backend/`, belum dikerjakan (menunggu izin):**
+  - Workbook unduhan rundown: jam di RUNDOWN dan FIELD berbeda dari aplikasi bila butir persiapan tidak bernama persis "Persiapan Tim" (rumus tidak membaca `prepUntilItemId`); zona selalu Asia/Jakarta; "Dibawa oleh" tidak ikut; Dokumentasi bisa terganti tautan.
+  - Laporan organisasi menghitung pelayanan yang dibatalkan. XLSX rekap tidak menandai pelayanan yang dibatalkan, tanggalnya teks `YYYY-MM-DD` sehingga ditolak saat diimpor lagi, dan kolom Organisasi, Periode, Cerita dan Tim kosong untuk pelayanan yang dibuat di MSA.
+  - Tautan undangan WhatsApp ke Volunteer masih memakai nomor lama tanpa 0 apa adanya (+81). Nomor baru sudah ditolak formulir.
+  - Laporan galat impor (CSV) masih berisi kode Inggris dengan pemisah koma. Pembatalan impor menyebut ID pelayanan yang dipertahankan, bukan namanya.
+  - Mitra: "Terakhir" bisa berupa pelayanan yang akan datang, draf atau dibatalkan. Akses efektif: "berakhir 26 Des" tanpa tahun. Field: penanda memakai WIB walau pelayanannya WITA atau WIT. Pinjaman dengan tanggal kembali yang sudah lewat masih diterima API.
+  - UID atau potongan kode masih tampil sebagai pelaku di audit Pengguna (juga JSON), riwayat pelayanan, riwayat pendaftaran, Perangkat Mentor dan backup; namanya perlu dikirim server.
 - **Index produksi:** Beranda (`organizationId`, `status`, rentang `startDate`) dan kalender (`organizationId`, `status`, rentang `startDate`, kadang `programId`) memakai kesamaan ditambah rentang pada field lain. Firestore asli memerlukan composite index untuk bentuk itu, sedangkan `firestore.indexes.json` masih kosong dan emulator tidak memeriksanya. Pernyataan di `2026-12-17-claude-p1-p3-langkah-produksi.md` bahwa query yang ada tidak memerlukannya jadi tidak tepat. Ini sudah begitu sebelum perubahan ini.
 - Daftar Pelayanan tetap membaca semua pelayanan organisasi pada setiap permintaan, juga saat difilter. Pada 2.000 pelayanan itu 2.000 pembacaan Firestore per bukaan. Jalan keluarnya filter tanggal di query, yang memerlukan composite index di atas.
 - Perangkat lambat saat beberapa permintaan datang bersamaan: sudah dibetulkan untuk satu proses server (lihat "Perangkat lambat"). Empat tab Chrome desktop sekaligus di Mode Uji: semua siap dalam 3,3–8,7 detik (tiga putaran, dihitung dari membuka halaman). Belum diuji di Firestore asli. Beberapa proses server masih bisa bertabrakan pada dokumen `pairingLimits` yang sama; batasnya tetap dijaga oleh transaction. `listDevices` masih membaca riwayat tiap perangkat satu per satu (sekitar 0,05 detik untuk empat perangkat).

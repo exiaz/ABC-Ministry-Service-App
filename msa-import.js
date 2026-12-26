@@ -101,8 +101,14 @@ function mappingStep(){
 }
 
 const rows=()=>activeTabs().flatMap(tab=>tab.rows.map(row=>({tab:tab.name,...row})));
+// The file is not checked yet, so a value that is not a date stays as it was typed.
+const dayText=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value))?new Date(value+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):value;
 const eligible=row=>row.status==='perlu-ditinjau'&&Boolean(row.event?.service_date);
 const csvButton=()=>draft?.preview.summary.galat&&draft.preview.errorReport?button('csv','Unduh laporan galat CSV'):'';
+// The server names columns and problems with codes; the headers are those of the workbook.
+const COLUMNS={service_date:'Tanggal',start_time:'Jam mulai',organization_name:'Organisasi',program_name:'Program',period:'Periode',service_name:'Nama pelayanan',partner_name:'Mitra / yang mengundang',partner_contact:'PIC mitra (kontak)',location:'Lokasi',theme:'Tema',puppet_story:'Cerita panggung boneka',activity_type:'Jenis kegiatan',internal_pic:'PIC ABC',team_names:'Tim',team_count:'Jumlah tim',children_count:'Peserta anak',adults_count:'Peserta dewasa',documentation_url:'Dokumentasi',workbook_url:'Tautan workbook',notes:'Catatan',event_id:'ID event MSA',time_notes:'Keterangan jam',attendance_session_id:'ID sesi'};
+const PROBLEMS={'required':'wajib diisi','date-missing':'belum diisi','date-invalid':'bukan tanggal yang benar; pakai hari/bulan/tahun, misalnya 24/12/2026','time-invalid':'bukan jam yang benar; pakai misalnya 09:00','count-invalid':'harus angka bulat dari 0 sampai 100.000','url-invalid':'bukan tautan lengkap yang diawali https://','id-invalid':'bukan ID yang benar','text-invalid':'berisi karakter atau pindah baris yang tidak dapat disimpan','text-too-long':'terlalu panjang','text-too-short':'minimal 2 huruf','period-natal-month':'program Natal biasanya pada Desember atau Januari; periksa tanggalnya','period-mismatch':'tidak cocok dengan tanggal pelayanan'};
+const issueText=({column,code})=>(COLUMNS[column]??'Baris ini')+': '+(PROBLEMS[code]??'perlu diperiksa');
 const STATUS_REASONS={duplikat:'Pelayanan yang sama sudah ditemukan.',galat:'Baris ini mengandung galat.'};
 
 function previewRows(){
@@ -112,8 +118,8 @@ function previewRows(){
     const issues=[...(row.errors??[]),...(row.review??[])];
     return `<li class="import-item">
       <div class="ptn-card__top"><strong>${uiEsc(row.tab)} · Baris ${uiEsc(row.row)}</strong>${badge(...STATUS[row.status])}</div>
-      ${row.event?.service_date?`<p>Tanggal pelayanan ${uiEsc(row.event.service_date)}</p>`:''}
-      ${issues.length?`<ul>${issues.map(issue=>`<li>${uiEsc(issue.column)} (${uiEsc(issue.code)})</li>`).join('')}</ul>`:STATUS_REASONS[row.status]?`<p>${STATUS_REASONS[row.status]}</p>`:''}
+      ${row.event?.service_date?`<p>Tanggal pelayanan ${uiEsc(dayText(row.event.service_date))}</p>`:''}
+      ${issues.length?`<ul>${issues.map(issue=>`<li>${uiEsc(issueText(issue))}</li>`).join('')}</ul>`:STATUS_REASONS[row.status]?`<p>${STATUS_REASONS[row.status]}</p>`:''}
       ${eligible(row)?`<label class="import-check"><input type="checkbox" data-confirm="${uiEsc(row.ref)}" ${draft.confirm.has(row.ref)?'checked':''}>Sertakan baris ${uiEsc(row.row)} dari ${uiEsc(row.tab)}</label>`:row.status==='perlu-ditinjau'?'<p>Baris ini perlu tanggal pelayanan sebelum dapat diimpor.</p>':''}
     </li>`;
   }));

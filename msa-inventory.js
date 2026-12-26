@@ -294,7 +294,7 @@ function outSheet(){
 }
 // 3F-R: monthly donation and usage report for the open item+location (flag ABC_MSA_INVENTORY_REPORTS on the server).
 const pairKey=()=>pick.itemId+'|'+pick.locationId;
-const thisMonth=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date()).slice(0,7);
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date()),thisMonth=()=>today().slice(0,7);
 const ISSUED={distribute:'Dibagikan',dispose:'Dimusnahkan',transfer:'Ditransfer',loan:'Dipinjamkan',other:'Lainnya'};
 const parts=(labels,group)=>Object.entries(group).filter(([,n])=>n>0).map(([k,n])=>(labels[k]??k)+' '+n).join(' · ')||'tidak ada';
 function reportSection(i){
@@ -388,9 +388,10 @@ function browseView(){
 }
 
 // ---------- Transfer, opname, pinjam (3I-b) ----------
-const nameOf=id=>items.find(i=>i.id===id)?.name??id;
+// An archived room hides the shelves inside it, so an old loan can point to a place that is not in the list.
+const nameOf=id=>items.find(i=>i.id===id)?.name??'Barang tidak ada di daftar';
 const unitOf=id=>items.find(i=>i.id===id)?.unit??'';
-const placeOf=id=>{const l=locations.find(x=>x.id===id);return l?pathOf(l):id;};
+const placeOf=id=>{const l=locations.find(x=>x.id===id);return l?pathOf(l):'Lokasi tidak ada di daftar';};
 const pathText=path=>Array.isArray(path)?path.map(p=>p.name).join(' › '):'';
 const STATUS={
   requested:['Diminta','history','draft'],in_transit:['Dalam perjalanan','arrow-right','draft'],received:['Diterima','circle-check','published'],
@@ -523,7 +524,7 @@ function flowAction(kind,id){
     case 'loan-add':return openSheet({title:'Ajukan pinjaman',label:'Kirim pengajuan',send:v=>{
         const unitIds=items.find(x=>x.id===v.itemId)?.tracking==='individual'?checkedUnits():null;
         return post(base('loans'),{...v.meta,expectedRevision:0,itemId:v.itemId,locationId:v.locationId,dueOn:v.dueOn,...(unitIds?{unitIds,quantity:unitIds.length}:{quantity:Number(v.quantity)})});},
-      fields:field('Barang','ln-item',select('ln-item','itemId',loanItemOptions()))+field('Lokasi','ln-loc',select('ln-loc','locationId',locationOptions()))+qty('ln-qty')+'<div class="inv-units" hidden></div>'+field('Kembali paling lambat','ln-due','<input id="ln-due" name="dueOn" class="ui-input" type="date" required>'),
+      fields:field('Barang','ln-item',select('ln-item','itemId',loanItemOptions()))+field('Lokasi','ln-loc',select('ln-loc','locationId',locationOptions()))+qty('ln-qty')+'<div class="inv-units" hidden></div>'+field('Kembali paling lambat','ln-due','<input id="ln-due" name="dueOn" class="ui-input" type="date" min="'+today()+'" required>'),
       setup:form=>{unitPicker(form);stockHint(form,form.locationId);}});
     case 'loan-approve':if(!l)return;return sheet('Setujui pinjaman','Setujui',step('loans',l,'approve',none),'','Peminjam tidak dapat menyetujui pinjamannya sendiri.');
     case 'loan-reject':if(!l)return;return sheet('Tolak pinjaman','Tolak',step('loans',l,'reject',none));

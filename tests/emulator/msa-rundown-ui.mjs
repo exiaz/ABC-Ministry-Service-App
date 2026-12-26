@@ -209,6 +209,16 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     await reopen();assert.match(await field.locator('#fld-updated').innerText(),/Data pelayanan diperbarui/);assert.match(await field.locator('.fld-meta').innerText(),/PIC Fiktif Pengganti/);assert.equal(await confirmation.isChecked(),false);
     const told=await page.locator('.ptn-toast').boundingBox();assert.ok(told.y>=0&&told.y+told.height<=viewports.at(-1).height,'the notice is on the screen, not only at the top of the page');
     await page.unroute('**/rundown/field');
+    // A service past midnight keeps its marks: the item that crosses 24.00, and the ones after it on the next date.
+    // The clock goes back to last midnight (WIB): a clock ahead of the server would end the session.
+    const midnight=Date.parse(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now())+'T00:00:00+07:00');
+    const item=(id,agenda,start,end)=>({id,agenda,start,end,minutes:30,pics:[]}),night={...published,version:published.version+2,header:{...published.header,startDate:new Date(midnight-86400000+7*3600000).toISOString().slice(0,10),start:'22:00',end:'00:30'},items:[item('n1','Ibadah Malam','22:00','23:45'),item('n2','Doa Tahun Baru','23:45','00:15'),item('n3','Penutup Malam','00:15','00:30')]};
+    const nightPage=await context.newPage();await nightPage.route('**/rundown/field',route=>route.fulfill({json:night}));
+    for(const [time,now,next] of [[-10,'Doa Tahun Baru','Penutup Malam'],[5,'Doa Tahun Baru','Penutup Malam'],[20,'Penutup Malam','tidak ada']]){
+      await nightPage.clock.setFixedTime(midnight+time*60000);await nightPage.goto(f.portalBase+'/msa-rundown-field.html?'+query);await nightPage.locator('#fld-now').waitFor();
+      const rows=await nightPage.locator('.fld-now__row').allInnerTexts();assert.ok(rows[0].includes(now)&&rows[1].includes(next),time+' '+rows.join(' | '));
+    }
+    await nightPage.close();
 
     // The first save is stored but its answer is lost. What is typed afterwards is saved as well, without a conflict with the first save.
     await page.setViewportSize(viewports[0]);await page.goto(f.portalBase+'/msa-rundown.html?'+query);

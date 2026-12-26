@@ -536,6 +536,13 @@ function checkNumber(n,done=false){
 }
 // Form values as trimmed text; number fields without their thousand separators.
 export const uiFormValues=form=>Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,form.elements.namedItem(k)?.dataset?.number===undefined||!v.trim()?String(v).trim():String(readNumber(v))]));
+// One short sentence for a screen reader. A live region around a whole list would read every card after each filter change.
+export function msaAnnounce(text){
+  let line=document.getElementById('msa-announce');
+  if(!line){line=document.createElement('p');line.id='msa-announce';line.className='ui-sr-only';line.setAttribute('role','status');document.body.append(line);}
+  // The same sentence twice is only read again when the text really changes.
+  line.textContent='';setTimeout(()=>{line.textContent=text;},150);
+}
 // After "load more" the first added entry takes focus, so reading goes on where the list ended.
 export function msaFocusAdded(root,selector,shown,more){
   const next=root.querySelectorAll(selector)[shown]??root.querySelector(more);if(!next)return;
@@ -550,6 +557,8 @@ export const zoneName=zone=>({'Asia/Jakarta':'WIB','Asia/Makassar':'WITA','Asia/
 // Kartu boarding-pass. `action` adalah HTML tombol/tautan tepercaya milik pemanggil; seluruh kartu menjadi area klik lewat CSS.
 export function serviceCardHtml(e,{action='',className=''}={}){
   const day=new Date(e.startDate+'T12:00:00Z'),part=o=>day.toLocaleDateString('id-ID',{timeZone:'UTC',...o}),status=e.status==='cancelled'||e.status==='draft'?' ui-service-card--'+e.status:'';
+  // The year shows only when it is not the current one (WIB).
+  const thisYear=String(new Date(Date.now()+7*3600000).getUTCFullYear());
   const org=[e.organizationName,e.programName].filter(Boolean).map(uiEsc).join(' · ');
-  return '<article class="ui-service-card'+status+(className?' '+className:'')+'"><span class="ui-service-card__stub" aria-hidden="true">'+uiEsc(part({weekday:'short'}))+'<strong>'+uiEsc(part({day:'numeric'}))+'</strong>'+uiEsc(part({month:'short'}))+'</span><div class="ui-service-card__body"><div class="ui-service-card__top"><span class="ui-service-card__org">'+(org||'&nbsp;')+'</span>'+statusBadge(e.status)+'</div><h4 class="ui-service-card__title">'+uiEsc(e.name)+'</h4><p class="ui-service-card__meta">'+uiIcon('calendar')+uiEsc(part({weekday:'long',day:'numeric',month:'long'}))+' · '+uiEsc(e.startTime)+' '+uiEsc(zoneName(e.timezone))+'</p><p class="ui-service-card__meta">'+uiIcon('map-pin')+uiEsc(e.venue)+'</p>'+(e.teamStatus?'<p class="ui-service-card__meta"><span class="ui-badge ui-badge--'+(e.teamStatus.withoutMentor===0?'published':'draft')+'">'+(e.teamStatus.withoutMentor===0?uiIcon('circle-check')+'Tim lengkap':uiIcon('circle-alert')+uiEsc(e.teamStatus.withoutMentor)+' Kelompok tanpa Mentor')+'</span></p>':'')+(e.contentType==='kristen'||e.contentType==='umum'?'<p class="ui-service-card__meta">'+uiIcon('book-open')+'Materi '+(e.contentType==='kristen'?'Kristen':'umum')+'</p>':'')+(action?'<div class="ui-service-card__action">'+action+'</div>':'')+'</div></article>';
+  return '<article class="ui-service-card'+status+(className?' '+className:'')+'"><span class="ui-service-card__stub" aria-hidden="true">'+uiEsc(part({weekday:'short'}))+'<strong>'+uiEsc(part({day:'numeric'}))+'</strong>'+uiEsc(part({month:'short'}))+'</span><div class="ui-service-card__body"><div class="ui-service-card__top"><span class="ui-service-card__org">'+(org||'&nbsp;')+'</span>'+statusBadge(e.status)+'</div><h4 class="ui-service-card__title">'+uiEsc(e.name)+'</h4><p class="ui-service-card__meta">'+uiIcon('calendar')+uiEsc(part({weekday:'long',day:'numeric',month:'long',...(e.startDate.slice(0,4)===thisYear?{}:{year:'numeric'})}))+' · '+(e.startTime?uiEsc(e.startTime+' '+zoneName(e.timezone)):'jam belum dicatat')+'</p><p class="ui-service-card__meta">'+uiIcon('map-pin')+uiEsc(e.venue)+'</p>'+(e.teamStatus?'<p class="ui-service-card__meta"><span class="ui-badge ui-badge--'+(e.teamStatus.withoutMentor===0?'published':'draft')+'">'+(e.teamStatus.withoutMentor===0?uiIcon('circle-check')+'Tim lengkap':uiIcon('circle-alert')+uiEsc(e.teamStatus.withoutMentor)+' Kelompok tanpa Mentor')+'</span></p>':'')+(e.contentType==='kristen'||e.contentType==='umum'?'<p class="ui-service-card__meta">'+uiIcon('book-open')+'Materi '+(e.contentType==='kristen'?'Kristen':'umum')+'</p>':'')+(action?'<div class="ui-service-card__action">'+action+'</div>':'')+'</div></article>';
 }

@@ -115,6 +115,9 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     await noOverflow(page,'Relawan detail');
     assert.deepEqual([await contactForm.locator('#contact-wa').inputValue(),await contactForm.locator('textarea[name="reason"]').inputValue()],['0812-3450 999','Nomor baru fiktif']);
     // The usual way to write a phone number is accepted and stored as digits.
+    // Without its first 0 the number would open a chat in Japan (+81), so it is refused before sending.
+    await contactForm.locator('input[name="confirmed"]').check();await contactForm.locator('#contact-wa').fill('812-3450-999');await contactForm.getByRole('button',{name:'Simpan kontak',exact:true}).click();
+    await page.getByText('Awali nomor WhatsApp dengan 0 atau +62, misalnya 08123450999.').waitFor();await contactForm.locator('#contact-wa').fill('0812-3450 999');
     await contactForm.locator('input[name="confirmed"]').check();await contactForm.getByRole('button',{name:'Simpan kontak',exact:true}).click();
     await page.getByText('Kontak Volunteer berhasil disimpan.').waitFor();
     assert.equal((await (await f.request(vPath+'/contact',undefined,session.token)).json()).contact.whatsapp,'08123450999');

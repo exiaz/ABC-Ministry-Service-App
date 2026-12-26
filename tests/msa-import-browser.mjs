@@ -35,16 +35,16 @@ const file=Buffer.from(await buildWorkbook([],{
     {name:'Cadangan Uji',hidden:true,rows:[['service_date'],['12/11/2026']]},
     {name:'Kehadiran Uji',rows:[['Nama','10/11/2026']]}]
 }).arrayBuffer());
-const report='row,tab,column,code\r\n5,Pelayanan Uji,service_date,invalid-date\r\n';
+const report='row,tab,column,code\r\n5,Pelayanan Uji,service_date,date-invalid\r\n';
 const row=(number,ref,status,date,issues={})=>({
   row:number,ref,status,event:{service_date:date},hasContact:false,errors:[],review:[],...issues
 });
 const rows=[
   row(2,'main-2','baru','2026-11-10',{hasContact:true}),
-  row(3,'main-3','perlu-ditinjau','2026-11-11',{review:[{column:'service_date',code:'day-mismatch'}]}),
+  row(3,'main-3','perlu-ditinjau','2026-11-11',{review:[{column:'service_date',code:'date-missing'}]}),
   row(4,'main-4','duplikat','2026-11-09'),
-  row(5,'main-5','galat',null,{errors:[{column:'service_date',code:'invalid-date'}]}),
-  row(6,'main-6','perlu-ditinjau',null,{review:[{column:'service_date',code:'missing-date'}]})
+  row(5,'main-5','galat',null,{errors:[{column:'service_date',code:'date-invalid'}]}),
+  row(6,'main-6','perlu-ditinjau',null,{review:[{column:'service_date',code:'date-missing'}]})
 ];
 const posts=[];
 let batches=[],denied=false,browser;
@@ -139,7 +139,9 @@ try{
   await page.getByLabel('Saring status').selectOption('perlu-ditinjau');
   const confirmations=page.locator('[data-confirm]');
   assert.equal(await confirmations.count(),1);
-  await page.getByText('service_date (day-mismatch)',{exact:true}).waitFor();
+  // Columns and problems in words (26 Dec 2026; old: the codes, "service_date (day-mismatch)").
+  await page.getByText('Tanggal: belum diisi',{exact:true}).first().waitFor();
+  await page.getByText('Tanggal pelayanan 11 November 2026',{exact:true}).waitFor();
   await confirmations.check();
   await page.getByLabel('Saring status').selectOption('');
   assert.equal(await confirmations.isChecked(),true);
@@ -156,7 +158,8 @@ try{
   assert.ok(posts.every(post=>post.pathname===base+'/preview'));
   await page.getByLabel('Alasan impor',{exact:true}).fill('  a  ');
   await button('Impor sekarang').click();
-  await page.getByRole('alert').getByText('Tulis alasan impor minimal 3 karakter.').waitFor();
+  // Spaces do not count; the message is at the field (old: "Tulis alasan impor minimal 3 karakter." above the buttons).
+  assert.equal(await page.getByLabel('Alasan impor',{exact:true}).evaluate(n=>n.validationMessage),'Isi minimal 3 karakter.');
   await page.getByLabel('Alasan impor',{exact:true}).fill('Impor data fiktif');
   await layout('Konfirmasi');
   await button('Impor sekarang').click();

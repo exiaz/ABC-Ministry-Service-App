@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaAnnounce,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const NETWORK_ERROR='Server tidak menjawab. Silakan coba lagi.';
@@ -121,7 +121,7 @@ async function loadRows(){
     const next=await response.json();
     if(mine!==seq)return;
     data=next;
-    out.innerHTML=results();
+    out.innerHTML=results();msaAnnounce(data.rows.length?data.rows.length+' pelayanan':'Tidak ada hasil');
   }catch(error){
     if(mine!==seq)return;
     if(error.denied)return denied();
@@ -139,7 +139,7 @@ async function initialize(){
     const response=await request('?'+query());
     data=await response.json();
     root.removeAttribute('aria-busy');
-    root.innerHTML=head()+formHtml(data.filters)+exportBar()+`<div id="recap-results" aria-live="polite">${results()}</div>`;
+    root.innerHTML=head()+formHtml(data.filters)+exportBar()+`<div id="recap-results">${results()}</div>`;
   }catch(error){
     if(error.denied)return denied();
     root.removeAttribute('aria-busy');

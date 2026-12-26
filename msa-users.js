@@ -1,4 +1,4 @@
-import {askThenClose,historyStep,msaFetch,resumeMsaSession,uiIcon} from './msa-session.js';
+import {askThenClose,historyStep,msaAnnounce,msaFetch,resumeMsaSession,uiIcon} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 import {usernameFields} from './username-login.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,6 +22,7 @@ async function load(){
   $('msa-list').innerHTML=stateHtml('Memuat daftar pengguna…',{busy:true});
   try{data=await request('/api/a1/accounts?'+params);}catch(e){$('msa-list').innerHTML=stateHtml('Daftar belum dapat dimuat. Periksa koneksi atau izin, lalu coba lagi.',{alert:true});$('msa-detail').replaceChildren();selected='';if(![401,403].includes(e.status))$('msa-management').hidden=false;throw e;}$('msa-management').hidden=false;
   $('msa-list').innerHTML=data.accounts.map(a=>`<article class="account-card ui-card"><h3>${esc(a.fullName)}</h3><p>@${esc(a.username)} · <span class="msa-user-status ui-badge" data-state="${esc(a.state)}">${esc(labels[a.state]??a.state)}</span></p><p>Identitas: ${a.identity.state==='verified'?'Terverifikasi':'Belum terverifikasi'}</p><ul>${a.roles.filter(g=>g.status==='active').map(g=>`<li>${esc(labels[g.role])} · ${esc(scopeText(g.scope))}</li>`).join('')||'<li>Belum memiliki peran aktif</li>'}</ul><button class="ui-btn ui-btn--secondary" data-user="${esc(a.uid)}">Kelola ${esc(a.username)}</button></article>`).join('')||stateHtml('Tidak ada akun yang cocok.');
+  msaAnnounce(data.accounts.length?data.accounts.length+' pengguna':'Tidak ada hasil');
   if(selected)detail(selected);
 }
 function detail(uid,focus=false){

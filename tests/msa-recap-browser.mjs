@@ -109,6 +109,8 @@ try{
   await page.getByLabel('Periode',{exact:true}).selectOption('Natal 2026');
   await page.waitForTimeout(200);
   assert.equal(requests.at(-1),base+'?year=2026&programId=&period=Natal+2026');
+  // A screen reader hears one sentence, not every card of the list.
+  await page.locator('#msa-announce',{hasText:/^(\d+ pelayanan|Tidak ada hasil)$/}).waitFor({state:'attached'});assert.equal(await page.locator('#recap-results[aria-live]').count(),0);
   assert.match(await page.locator('.ptn-filter summary').innerText(),/Filter\s*· 3 aktif/);
   await page.getByLabel('Program',{exact:true}).selectOption('program-uji');
   await page.getByLabel('Tahun',{exact:true}).selectOption('');

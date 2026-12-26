@@ -44,11 +44,14 @@ function deviceNow(){
 }
 const minute=t=>{const [h,m]=String(t).split(':');return Number(h)*60+Number(m);};
 function marks(){
-  const n=deviceNow(),out={now:null,next:null,time:n.time,sameDay:d.header.startDate===n.date};
+  // The server sends only the time of day. A jump back of more than 12 hours is midnight; a smaller one is preparation that runs late.
+  let last=minute(d.header.start);const near=t=>{let m=minute(t);while(m<last-720)m+=1440;while(m>last+720)m-=1440;return last=m;};
+  const n=deviceNow(),days=(Date.parse(n.date)-Date.parse(d.header.startDate))/86400000,at=days*1440+minute(n.time);
+  const timed=d.items.filter(i=>i.start).map(i=>({id:i.id,start:near(i.start),end:i.end?near(i.end):null}));
+  const out={now:null,next:null,time:n.time,sameDay:days===0||timed.length>0&&timed[0].start<=at&&at<last};
   if(!out.sameDay)return out;
-  const at=minute(n.time),timed=d.items.filter(i=>i.start);
-  timed.forEach((i,k)=>{const end=i.end?minute(i.end):timed[k+1]?minute(timed[k+1].start):Infinity;if(!out.now&&minute(i.start)<=at&&at<end)out.now=i.id;});
-  out.next=timed.find(i=>minute(i.start)>at)?.id??null;
+  out.now=timed.find((i,k)=>i.start<=at&&at<(i.end??timed[k+1]?.start??Infinity))?.id??null;
+  out.next=timed.find(i=>i.start>at)?.id??null;
   return out;
 }
 function nowHtml(m){

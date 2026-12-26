@@ -1,4 +1,4 @@
-import {historyStep,isMsaPortal,lockControls,msaActiveOrganization,msaConfirm,msaFetch,msaFocusAdded,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
+import {historyStep,isMsaPortal,lockControls,msaActiveOrganization,msaAnnounce,msaConfirm,msaFetch,msaFocusAdded,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('event-brand').innerHTML=msaBrand();let token='',busy=false,organizations=[],options={programs:[],pics:[]},editing=null,pending,focusAfter,calendarOrganizations=[],calendarEvents=[],calendarCurrent,calendarPending,calendarAvailable=false,schedulingAvailable=false,seriesPending;
@@ -123,7 +123,7 @@ const picText=label=>!label?'':/^Anggota [0-9a-f]{8}$/.test(label)?'':/^Anggota 
 // Server hanya mengirim "Anggota <8 hex>" (backend/msa-calendar.mjs:26); nama PIC menunggu Codex. Jangan tampilkan potongan ID mentah.
 const picDetail=label=>!label||/^Anggota [0-9a-f]{8}$/.test(label)?'Nama PIC tidak tersedia':/^Anggota [0-9a-f]{8} \(Anda\)$/.test(label)?'Anda':label;
 const eventCard=(e,settings)=>serviceCardHtml({...e,venue:[e.venue,picText(e.picLabel)].filter(Boolean).join(' · ')},settings);
-const when=r=>new Date(r.startDate+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+r.startTime+' '+zoneName(r.timezone);
+const when=r=>new Date(r.startDate+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+(r.startTime?r.startTime+' '+zoneName(r.timezone):'jam belum dicatat');
 const listFilters=()=>[$('filter-program').value!=='*',!!$('filter-from').value,!!$('filter-to').value,!$('filter-content-wrap').hidden&&$('filter-content').value!=='*'].filter(Boolean).length;
 async function list(){
   const active=listFilters();$('event-filter-n').textContent=active?' · '+active+' aktif':'';
@@ -139,7 +139,7 @@ function renderList(){
   const count=k=>listRows.filter(e=>e.status===k).length;
   $('event-status').hidden=!listRows.length;
   $('event-status').innerHTML=LIST_STATUS.map(([k,l])=>`<button type="button" class="ui-chip" data-list-status="${k}" aria-pressed="${k===listStatus}">${l}${k==='draft'&&count(k)?' · '+count(k):''}</button>`).join('');
-  const rows=listRows.filter(e=>!listStatus||e.status===listStatus);
+  const rows=listRows.filter(e=>!listStatus||e.status===listStatus);msaAnnounce(rows.length?rows.length+' pelayanan':'Tidak ada pelayanan');
   $('event-list').innerHTML=rows.length?rows.slice(0,listShown).map(e=>eventCard({...e,organizationName:org().name,programName:programName(e.programId),picLabel:options.pics.find(p=>p.id===e.picMembershipId)?.label},{className:'event-card',action:`<button class="ui-btn ui-btn--text" data-event="${esc(e.id)}">Lihat detail<span class="sr-only"> ${esc(e.name)}</span></button>`})).join('')+(rows.length>listShown?`<button type="button" class="ui-btn ui-btn--secondary" data-list-more>Tampilkan ${Math.min(LIST_STEP,rows.length-listShown)} lagi dari ${rows.length} pelayanan</button>`:''):emptyState('calendar',listRows.length?'Tidak ada pelayanan dengan status ini.':'Belum ada pelayanan yang sesuai dengan filter dan izin Anda.');
 }
 $('event-status').onclick=e=>{const b=e.target.closest('[data-list-status]');if(!b||b.dataset.listStatus===listStatus)return;listStatus=b.dataset.listStatus;listShown=LIST_STEP;renderList();$('event-status').querySelector(`[data-list-status="${listStatus}"]`)?.focus();};
@@ -306,7 +306,7 @@ function exportCalendar(event){
       if(format==='google')popup.location.replace(v.googleUrl);
       else{const url=URL.createObjectURL(new Blob([v.ics],{type:'text/calendar;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download=v.filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),0);}
       note('');
-      $('calendar-export-result').textContent='Salinan disiapkan sampai '+new Date(v.endAt).toLocaleString('id-ID',{timeZone:v.timezone})+' ('+v.timezone+'). Perubahan MSA tidak tersinkron otomatis.';
+      $('calendar-export-result').textContent='Salinan disiapkan sampai '+new Date(v.endAt).toLocaleString('id-ID',{timeZone:v.timezone})+' '+zoneName(v.timezone)+'. Perubahan MSA tidak tersinkron otomatis.';
     }catch(error){popup?.close();throw error;}
   });
 }
@@ -396,7 +396,7 @@ async function previewSeries(){
   note('');
   const weekly=$('recurrence-frequency').value==='weekly',schedule={name:$('draft-name').value,startDate:$('draft-date').value,startTime:$('draft-time').value,timezone:$('draft-timezone').value,venue:$('draft-venue').value,picMembershipId:$('draft-pic').value,programId:$('draft-program').value||null,...contentPayload(),frequency:weekly?'weekly':'once',weekday:weekly?Number($('recurrence-weekday').value):new Date($('draft-date').value+'T00:00:00Z').getUTCDay(),endDate:weekly?$('recurrence-end').value:$('draft-date').value};
   const r=await request(schedulingPath()+'/preview',schedule);seriesPending={path:schedulingPath()+'/series/series-'+crypto.randomUUID(),value:{requestId:crypto.randomUUID(),expectedRevision:0,reason:'Pembuatan seri draf setelah pratinjau dan konfirmasi pengguna',confirmed:true,schedule,previewToken:r.previewToken}};
-  $('recurrence-copy').textContent=schedule.name+' · '+org().name+' · '+schedule.startTime+' · '+r.timezone+' · '+schedule.venue;
+  $('recurrence-copy').textContent=schedule.name+' · '+org().name+' · '+schedule.startTime+' '+zoneName(r.timezone)+' · '+schedule.venue;
   $('recurrence-dates').innerHTML=r.dates.map(date=>'<li>'+esc(new Date(date+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</li>').join('');$('recurrence-title').textContent='Tinjau '+r.dates.length+' tanggal pelayanan';$('recurrence-feedback').textContent='';$('recurrence-back').disabled=false;$('recurrence-confirm').showModal();focusAfter='recurrence-back';
 }
 $('recurrence-back').onclick=()=>{if(!busy&&!seriesPending?.sent){clearRecurrence();$('event-save').focus();}};

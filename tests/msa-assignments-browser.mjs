@@ -56,7 +56,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     const S={mode:'ok',candidatesFail:false,canManageDivisions:true,posts:[],
       programs:[{id:'pg-uji',name:'Program Uji Fiktif'}],events:[{id:'ev-uji',name:'Kebaktian Anak Uji',programId:'pg-uji',startAt:now+3*DAY}],
       assignments:[],divisions:[{id:'dv-musik',programId:null,label:'Musik',order:0,status:'active',revision:1},{id:'dv-sambut',programId:null,label:'Penyambutan',order:1,status:'active',revision:1}],
-      mentorCanChange:true,mentorCanLink:false,mentorMode:'ok',mentorGroup:{id:'g1',schoolId:'s1',name:'Kelompok Uji A',programId:null,programName:null,programLinks:[],programRevision:0,mentor:{mentorId:'m1',name:'Mentor Uji',effectiveFrom:'2026-08-01'},history:[{id:'h1',mentorId:'m1',effectiveFrom:'2026-08-01',disabledFrom:null,revision:0}],sessions:[{id:'ss1',date:new Date(Date.now()+7*3600000+5*86400000).toISOString().slice(0,10),override:[]}]},
+      mentorCanChange:true,mentorCanLink:false,mentorMode:'ok',mentorGroup:{id:'g1',schoolId:'s1',name:'Kelompok Uji A',programId:null,programName:null,programLinks:[],programRevision:0,mentor:{mentorId:'m1',name:'Mentor Uji',effectiveFrom:'2026-08-01'},history:[{id:'h1',mentorId:'m1',effectiveFrom:'2026-08-01',disabledFrom:null,revision:0}],sessions:[{id:'ss2',date:new Date(Date.now()+7*3600000+12*86400000).toISOString().slice(0,10),override:[]},{id:'ss1',date:new Date(Date.now()+7*3600000+5*86400000).toISOString().slice(0,10),override:[]}]},
       tags:[{id:'fulltimer',label:'Fulltimer',color:'blue',description:'Staf penuh waktu',assignableBy:'supervisor',order:0,status:'active',revision:1,canAssign:true}],accountTags:[],canDefineTags:true,
       candidates:[{uid:'u-budi',displayName:'Budi Uji',username:'budi-uji',accountRevision:3},{uid:'u-tolak',displayName:'Tolak Uji',username:'tolak-uji',accountRevision:2}]};
     const seed=(id,uid,name,type,extra={})=>({id,uid,displayName:name,type,resource:{type:'event',id:'ev-uji',organizationId:'o'},validFrom:now,validUntil:now+10*DAY,status:'active',statusLabel:'Aktif',revision:1,...extra});
@@ -71,7 +71,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
       if(sub==='/assignments'&&!post){const rid=url.searchParams.get('resourceId'),rows=S.assignments.filter(a=>a.resource.id===rid);return json(route,200,{assignments:rows,teamSize:new Set(rows.filter(a=>a.statusLabel==='Aktif'&&a.type.startsWith('event-')).map(a=>a.uid)).size});}
       if(sub==='/assignments/candidates'&&S.candidatesFail)return json(route,500,{error:'Galat uji kandidat.'});
       if(sub==='/assignments/candidates'){const q=url.searchParams.get('q').toLowerCase();if(q===S.slow)await new Promise(resolve=>setTimeout(resolve,1200));return json(route,200,{accounts:[...S.candidates,{uid:meUid,displayName:'Saya Sendiri',username:'saya',accountRevision:1}].filter(c=>c.displayName.toLowerCase().includes(q))});}
-      if(sub==='/assignments/preview'){if(post.uid==='u-tolak')return json(route,403,{error:'Penerima belum mempunyai sumber aktif di organisasi ini.'});return json(route,200,{validFrom:now,maxValidUntil:now+7*DAY,limitText:'Paling lambat tujuh hari dari sekarang karena batas kewenangan Anda.',impact:['Melihat pelayanan ini','Melihat tim pelayanan ini']});}
+      if(sub==='/assignments/preview'){if(post.uid==='u-tolak')return json(route,403,{error:'Penerima belum mempunyai sumber aktif di organisasi ini.'});if(post.validUntil>now+7*DAY)return json(route,403,{error:'Batas akhir melewati batas.'});return json(route,200,{validFrom:now,maxValidUntil:now+7*DAY,limitText:'Paling lambat tujuh hari dari sekarang karena batas kewenangan Anda.',impact:['Melihat pelayanan ini','Melihat tim pelayanan ini']});}
       if(sub==='/assignments/mentors'&&!post)return json(route,200,{groups:[S.mentorGroup],mentors:[{id:'m1',name:'Mentor Uji'},{id:'m2',name:'Mentor Dua'}],canChange:S.mentorCanChange,canLink:S.mentorCanLink,notice:S.mentorCanChange?undefined:'Anda hanya dapat melihat penugasan Mentor.'});
       if(sub==='/assignments/groups/g1/program'&&post){
         const g=S.mentorGroup;g.programId=post.programId;g.programName=post.programId?S.programs.find(p=>p.id===post.programId).name:null;g.programRevision+=1;
@@ -123,6 +123,8 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     assert.match(await page.locator('#asg-impact').innerText(),/Melihat pelayanan ini[\s\S]*Melihat tim pelayanan ini/);
     assert.equal(await page.locator('#asg-from').getAttribute('readonly'),'');
     assert.equal(await page.locator('#asg-submit').isDisabled(),true,'alasan wajib sebelum menugaskan');
+    // The last day that the dialog offers is accepted, also when it ends before midnight.
+    {const until=page.locator('#asg-until'),last=await until.getAttribute('max');await until.fill(new Date(now+7*3600000+5*DAY).toISOString().slice(0,10));await until.fill(last);await page.waitForTimeout(300);assert.equal(await until.isDisabled(),false);assert.equal(await page.locator('#asg-limit.is-error').count(),0);}
     await capture('penugasan-dialog');
     await page.locator('#asg-reason').fill('Menambah tim musik.');
     assert.equal(await page.locator('#asg-submit').textContent(),'Tugaskan Budi Uji');assert.equal(await page.locator('#asg-submit').isDisabled(),false);
@@ -200,6 +202,8 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     {const b=lastPost('/assignments/mentors/g1/permanent');assert.equal(b.existingId,'h2');assert.equal(b.expectedRevision,1);assert.equal(b.effectiveFrom,future(12));}
     // 7c. Pengganti satu sesi: jalur sesi, tanpa tanggal efektif.
     await page.getByRole('button',{name:'Pengganti untuk satu sesi'}).click();await dialog.waitFor({state:'visible'});
+    // The server sends sessions in ID order: the nearest one comes first and is chosen.
+    assert.deepEqual(await page.locator('#asg-sess option').evaluateAll(o=>o.map(x=>x.value)),['ss1','ss2']);assert.equal(await page.locator('#asg-sess').inputValue(),'ss1');
     await page.locator('#asg-mentor').selectOption('m2');await page.locator('#asg-reason').fill('Mentor tetap berhalangan.');await page.locator('#asg-confirm').check();
     await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
     {const p=[...S.posts].reverse().find(x=>x.sub.endsWith('/sessions/ss1/temporary'));assert.ok(p,'jalur pengganti sesi');assert.equal(p.body.mentorId,'m2');assert.equal(p.body.effectiveFrom,undefined);assert.equal(p.body.expectedRevision,0);assert.equal(p.body.existingId,undefined);}

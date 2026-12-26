@@ -83,6 +83,19 @@ test('merge keeps IDs and MSA-only values, follows the sheet order, and is stabl
 const URL_FIELD='https://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit?gid=11#gid=11';
 const csv=t=>new Response(t,{headers:{'content-type':'text/csv; charset=utf-8'}});
 const move=to=>new Response(null,{status:307,headers:{location:to}});
+test('a column that the tab does not have keeps the MSA value; the exported FIELD header is read as the brief',()=>{
+  const stored=mergeSheet(empty(),read(MASTER),counter()).doc,rows='08:30,08:50,20,Persiapan Tim,Bawa sound,ALL\n09:00,09:10,10,PAW,Naikkan pujian,Kak A';
+  const brief=d=>d.items.map(i=>i.brief);
+  assert.deepEqual(brief(mergeSheet(stored,read('MULAI,SELESAI,MENIT,AGENDA,DETAILS / TOOLS,PIC\n'+rows),counter()).doc),['Bawa sound','Naikkan pujian']);
+  const none=mergeSheet(stored,read('MULAI,SELESAI,MENIT,AGENDA,PIC\n08:30,08:50,20,Persiapan Tim,ALL\n10:00,10:05,5,Doa Baru,Kak B'),counter()).doc;
+  assert.deepEqual(none.items.map(i=>[i.agenda,i.brief,i.cue]),[['Persiapan Tim','Cek alat',''],['Doa Baru','','']]);
+  const master=mergeSheet(stored,read('AGENDA,PIC,MENIT,STATUS\nPersiapan Tim,ALL,20,Approved'),counter()).doc.items[0];
+  assert.deepEqual([master.brief,master.detail,master.needs],['Cek alat','Rapikan ruang','Sound, mic']);
+});
+test('a service past midnight: only the rows above the start of the service are preparation',()=>{
+  const night=read('Mulai: 22:00 | Berangkat: 20:30\nMULAI,SELESAI,MENIT,AGENDA,BREAKDOWN,PIC\n20:30,22:00,90,Persiapan,,ALL\n22:00,00:00,120,Ibadah,,Kak A\n00:00,00:30,30,Doa tahun baru,,Kak B');
+  assert.equal(night.start,'22:00');assert.equal(night.prepIndex,0);
+});
 test('sheet link: only a Google Sheets tab link is accepted',()=>{
   assert.equal(sheetLink(URL_FIELD).url,'https://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit#gid=11');
   for(const bad of ['http://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit#gid=1','https://docs.google.com.evil.test/spreadsheets/d/FictionalSheet_0123456789/edit#gid=1','https://evil.test/?u=https://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit#gid=1','https://docs.google.com/spreadsheets/d/FictionalSheet_0123456789/edit',null])assert.throws(()=>sheetLink(bad),e=>e.status===400);

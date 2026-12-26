@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaAnnounce,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const NETWORK_ERROR='Server tidak menjawab. Silakan coba lagi.';
@@ -181,7 +181,7 @@ function renderList(){
   root.innerHTML=head()
     +`<div class="vol-toolbar"><p class="vol-summary"><strong>${uiEsc(listData.activeCount??0)}</strong> Volunteer aktif</p>${addBtn}</div>`
     +filtersHtml()
-    +`<div id="vol-results" aria-live="polite">${listResultsHtml()}</div>`;
+    +`<div id="vol-results">${listResultsHtml()}</div>`;
 }
 
 function feedbackHtml(fb,id,reloadAct=''){
@@ -394,7 +394,7 @@ async function loadList(){
     if(mine!==seq)return;
     listData=next;
     canWrite=next.canWrite===true;
-    renderList();
+    renderList();msaAnnounce(next.volunteers.length?next.volunteers.length+' Volunteer':'Tidak ada Volunteer');
   }catch(error){
     if(mine!==seq)return;
     if(error.denied)return denied();
@@ -547,6 +547,8 @@ async function submitContact(form){
   if(whatsapp&&!/^\+?[0-9]{7,20}$/.test(whatsapp)){
     return showContactError('Nomor WhatsApp harus 7–20 angka, misalnya 0812-3456-7890.');
   }
+  // Excel drops the first 0; without it the WhatsApp link opens a number in Japan (+81).
+  if(whatsapp.startsWith('8'))return showContactError('Awali nomor WhatsApp dengan 0 atau +62, misalnya 0'+whatsapp+'.');
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
     return showContactError('Format email tidak valid.');
   }

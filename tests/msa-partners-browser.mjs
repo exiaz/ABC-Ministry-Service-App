@@ -96,6 +96,10 @@ test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{tim
     await page.locator('[data-act=contact-primary]').click();await sheetDone();
     await page.waitForSelector('.ptn-contact .ui-badge:has-text("Kontak utama")');
     await capture('mitra-detail');
+    // A number stored without its first 0 (Excel drops it) still opens an Indonesian chat, not +81.
+    const noZero=/\/partners\/[^/]+(\/contacts)?(\?.*)?$/;await page.route(noZero,async route=>{if(route.request().method()!=='GET')return route.fallback();const response=await route.fetch();return route.fulfill({response,body:(await response.text()).replaceAll('"081234567890"','"81234567890"')});});
+    await page.reload();await page.locator('.ptn-contact a',{hasText:'WhatsApp 81234567890'}).waitFor();assert.equal(await page.locator('.ptn-contact a[href="https://wa.me/6281234567890"]').count(),1);
+    await page.unroute(noZero);await page.reload();await page.waitForSelector('.ptn-contact .ui-badge:has-text("Kontak utama")');
 
     // 3b. Two people edit the same partner: the later save is refused, its input stays, and reopening the sheet shows the current data and saves.
     const other=await context.newPage();await other.goto(page.url());await other.waitForSelector('[data-act=edit]');
