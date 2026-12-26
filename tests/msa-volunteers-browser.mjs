@@ -209,6 +209,24 @@ try{
   assert.deepEqual(savePosts.at(-1).body.interests,['Musik','Boneka']);
   assert.equal(savePosts.at(-1).body.expectedRevision,0);
   assert.equal(savePosts.at(-1).body.listedHere,true);
+  // Typed input is not dropped by Back without a question.
+  const typed=page.locator('form[data-form=profile] textarea').first(),leave=page.locator('.msa-confirm');
+  await typed.fill('Catatan fiktif');await page.goBack();await leave.locator('[value="0"]').click();await leave.waitFor({state:'detached'});assert.equal(await typed.inputValue(),'Catatan fiktif');
+  await page.goBack();await leave.locator('[value="1"]').click();await page.locator('[data-act=open-add]').waitFor();await page.goForward();await typed.waitFor();assert.notEqual(await typed.inputValue(),'Catatan fiktif');
+  // A save that is refused after the user went back is still reported, also once the list has loaded.
+  let refuse;const refused=new Promise(resolve=>{refuse=resolve;}),late=async route=>{if(route.request().method()!=='POST')return route.fallback();await refused;return route.fulfill({status:503,json:{error:'Server uji lambat.'}});};
+  await page.route('**/volunteers/**',late);await page.getByLabel('Alasan perubahan',{exact:true}).fill('Perubahan yang ditinggal');await page.locator('form[data-form=profile] [name=confirmed]').check();await page.getByRole('button',{name:'Simpan profil',exact:true}).click();
+  await page.goBack();await page.locator('.vol-card').first().waitFor();refuse();await page.locator('#vol-left-feedback',{hasText:'belum pasti tersimpan'}).waitFor();
+  await page.evaluate(()=>window.dispatchEvent(new HashChangeEvent('hashchange')));await page.locator('.vol-card').first().waitFor();assert.equal(await page.locator('#vol-left-feedback').count(),1);
+  await page.unroute('**/volunteers/**',late);await page.goForward();await typed.waitFor();
+  // A save still on its way blocks nothing outside its own form, and its answer leaves alone what is typed in the list.
+  let answerLate;const lateAnswer=new Promise(resolve=>{answerLate=resolve;}),slow=async route=>{if(route.request().method()==='POST')await lateAnswer;return route.fallback();};
+  await page.route('**/volunteers/**',slow);await page.getByLabel('Alasan perubahan',{exact:true}).fill('Simpan yang lambat');await page.locator('form[data-form=profile] [name=confirmed]').check();await page.getByRole('button',{name:'Simpan profil',exact:true}).click();
+  await page.getByRole('button',{name:'Kembali ke daftar',exact:true}).click();await page.getByRole('button',{name:'Detail Budi Santoso',exact:true}).click();await page.getByRole('heading',{name:'Budi Santoso',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Tampilkan kontak',exact:true}).click();await page.getByText('Kontak hanya untuk akun berizin.').waitFor();await page.goBack();
+  await page.locator('.vol-card').first().waitFor();const search=page.locator('#vol-q');await search.fill('Bud');
+  const stored=page.waitForResponse(r=>r.request().method()==='POST');answerLate();await stored;await page.waitForTimeout(200);assert.deepEqual([await search.inputValue(),await search.evaluate(n=>n===document.activeElement),await page.locator('#vol-left-feedback').count()],['Bud',true,0]);
+  await page.unroute('**/volunteers/**',slow);await page.goForward();await typed.waitFor();
   // Back goes to the list, not to an empty form; the arrow of a detail leaves nothing behind for Back to reopen.
   await page.goBack();await page.locator('[data-act=open-add]').waitFor();assert.equal(await page.evaluate(()=>location.hash),'');
 

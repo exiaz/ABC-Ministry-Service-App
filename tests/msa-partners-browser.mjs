@@ -151,6 +151,8 @@ test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{tim
     // The arrow is a real Back: the history does not grow, so the phone's Back button does not reopen the partner.
     const steps=await page.evaluate(()=>history.length);await page.locator('a.ptn-card,.ptn-card a').first().click();await page.locator('a[aria-label="Kembali ke daftar mitra"]').click();await page.waitForSelector('.ptn-card');
     assert.equal(await page.evaluate(()=>history.state?.fromList),undefined);await page.goForward();await page.locator('a[aria-label="Kembali ke daftar mitra"]').waitFor();await page.goBack();await page.waitForSelector('.ptn-card');assert.ok(await page.evaluate(()=>history.length)<=steps+1);
+    // The list is loaded again and returns to the partner that was opened.
+    await page.waitForFunction(()=>document.activeElement?.matches('#ptn-list a[href^="#mitra/"]'));
     await capture('mitra-daftar');
     await page.locator('#ptn-q').fill('zzz-tidak-ada');await page.waitForSelector('#ptn-list [data-act=clear]');
     assert.match(await page.locator('#ptn-list').innerText(),/Tidak ada mitra yang cocok/);

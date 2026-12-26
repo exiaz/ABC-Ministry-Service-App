@@ -115,10 +115,11 @@ function head(){
   const sub=event?[event.startDate?longDate(event.startDate):'',event.startTime?'mulai '+dots(event.startTime):'',event.venue].filter(Boolean).join(' · '):'';
   return '<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="'+esc(serviceHref(org,eventId))+'" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="rdn-h1" tabindex="-1">Susunan acara</h1><p>'+esc(titleOf())+(sub?' · '+esc(sub):'')+'</p></div></header>'+(st?'<div class="rdn-tags">'+st+(srv?chip('Revisi draf '+srv.revision,'history'):'')+(srv?.publishedVersion?'<a class="ui-btn ui-btn--gray" href="/msa-rundown-field.html?org='+encodeURIComponent(org)+'&event='+encodeURIComponent(eventId)+'">Buka Field versi '+srv.publishedVersion+'</a>':'')+'</div>':'');
 }
+const offlineNotice=()=>notice('Koneksi terputus atau server tidak menjawab. Perubahan Anda masih ada di layar, tetapi belum pasti tersimpan.','circle-x','error','<br><button type="button" class="ui-btn ui-btn--secondary" data-act="save">Coba simpan lagi</button>');
 function banners(){
   let h='';
   if(readOnly())h+=notice('Pelayanan ini dibatalkan. Susunan acara hanya dapat dibaca.','ban','warn');
-  if(flags.offline)h+=notice('Koneksi terputus atau server tidak menjawab. Perubahan Anda masih ada di layar, tetapi belum pasti tersimpan.','circle-x','error','<br><button type="button" class="ui-btn ui-btn--secondary" data-act="save">Coba simpan lagi</button>');
+  if(flags.offline)h+=offlineNotice();
   if(flags.denied)h+=notice('Akun Anda tidak punya izin untuk tindakan ini. Perubahan Anda masih ada di layar dan belum tersimpan.','eye-off','error');
   if(flags.conflict)h+=notice('Susunan acara sudah diubah orang lain. Perubahan Anda masih ada di layar, tetapi tidak dapat disimpan di atas versi baru. Muat ulang untuk melihat versi terbaru; perubahan Anda di layar akan dibuang.','circle-alert','error','<br><button type="button" class="ui-btn ui-btn--primary" data-act="reload">Muat ulang versi terbaru</button>');
   if(flags.message&&!flags.conflict&&!flags.offline&&!flags.denied)h+=notice(flags.message,'circle-alert','error');
@@ -195,7 +196,7 @@ function savebar(){
   return '<div class="rdn-savebar" id="rdn-savebar"><span class="rdn-savebar__state" role="status">'+icon(st[1])+' '+esc(st[0])+'</span><button type="button" class="ui-btn ui-btn--'+(due?'primary':'gray')+'" data-act="review">Tinjau & terbitkan</button><button type="button" class="ui-btn ui-btn--'+(due?'gray':'primary')+'" data-act="save"'+(dirty&&!flags.busy&&!flags.conflict?'':' disabled')+'>Simpan</button></div>';
 }
 function render(){
-  root.removeAttribute('aria-busy');
+  const infoOpen=root.querySelector('.rdn-info')?.open;root.removeAttribute('aria-busy');
   if(phase==='loading')root.innerHTML='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat susunan acara…</p></div>';
   else if(phase==='missing')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Pelayanan belum dipilih','Buka halaman ini dari detail pelayanan, lewat tombol susunan acara.',{alert:true,back:true});
   else if(phase==='denied')root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+icon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin menyunting susunan acara pelayanan ini. Tidak ada data yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a></div>';
@@ -203,11 +204,13 @@ function render(){
   else if(phase==='error')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="'+esc(serviceHref(org,eventId))+'" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Susunan acara gagal dimuat',flags.message||'Server tidak menjawab. Coba lagi.',{alert:true,retry:true});
   else if(phase==='create')root.innerHTML=createHtml();
   else root.innerHTML=main();
+  if(infoOpen&&root.querySelector('.rdn-info'))root.querySelector('.rdn-info').open=true;
   const f=focusKey&&root.querySelector('[data-k="'+focusKey+'"]:not([disabled])');focusKey='';
   if(f)f.focus();
   if(flags.busy)lock();
 }
 // Perbarui hanya bilah simpan (saat mengetik) agar fokus isian tidak hilang.
+const showProblem=()=>root.querySelector('.rdn-notice--error')?.scrollIntoView({block:'center'});
 function refreshBar(){
   const old=$('rdn-savebar');if(!old)return;
   old.outerHTML=savebar();
@@ -360,7 +363,7 @@ function confirmDelete(item,parent){
 async function save(){
   if(!dirty||flags.busy||flags.conflict||readOnly())return;
   const empty=doc.items.some(i=>!i.agenda?.trim())||['groups','supplies','evaluation'].some(n=>doc[n].some(r=>!String(r[LISTS[n].fields[0][0]]??'').trim()));
-  if(empty){flags.message='Isi nama pada semua butir, kelompok, barang dan aspek evaluasi, atau hapus baris yang kosong.';return render();}
+  if(empty){flags.message='Isi nama pada semua butir, kelompok, barang dan aspek evaluasi, atau hapus baris yang kosong.';render();return showProblem();}
   let body=buildBody();flags={...flags,busy:true,offline:false,denied:false,message:''};refreshBar();lock();
   try{
     // After more typing, first ask for the result of the lost save. If it was stored, the draft has a new revision, and saving on the old one would look like a change by someone else.
@@ -382,7 +385,8 @@ async function save(){
     else if(response.status===403)flags.denied=true;
     else flags.message=data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.';
   }catch{flags.busy=false;flags.offline=true;}
-  render();
+  // The save bar is fixed at the bottom; the reason is at the top of a long page.
+  render();showProblem();
 }
 async function reload(){
   // In-app confirmation instead of window.confirm, so it matches the other sheets and works in installed PWAs.
@@ -518,7 +522,8 @@ root.addEventListener('keydown',e=>{
   const tabs=[...root.querySelectorAll('[role=tab]')],n=tabs[(tabs.indexOf(t)+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.click();root.querySelector('#'+n.id).focus();
 });
 wide.addEventListener('change',()=>{if(phase==='ready')render();});
-window.addEventListener('offline',()=>{if(dirty){flags.offline=true;render();}});
+// Only the notice is added: a redraw would take the keyboard away in the middle of a word.
+window.addEventListener('offline',()=>{if(dirty&&!flags.offline){flags.offline=true;$('rdn-dirty')?.insertAdjacentHTML('beforebegin',offlineNotice());}});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 
 // Opens as a sub-page of the events module (msa-session.js subPages); the server decides rundown access (403 = denied state).

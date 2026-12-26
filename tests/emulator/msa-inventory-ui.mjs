@@ -77,6 +77,8 @@ test('3I-a Chrome: inventory nav, locations, items, stock with FEFO exception, d
     await page.waitForSelector('#inv-h-batch');
     // Back undoes the last choice first.
     await page.goBack();await page.waitForFunction(id=>document.querySelector('#pick-item')?.value===''&&document.querySelector('#pick-loc').value===id,castle.id,{timeout:30000});
+    // The opened place is still open after a reload or Back from another page.
+    await page.reload();await page.waitForFunction(id=>document.querySelector('#pick-loc')?.value===id,castle.id,{timeout:30000});await page.waitForFunction(()=>!document.querySelector('#partners-root').hasAttribute('aria-busy'));
     await page.locator('#pick-item').selectOption(milk.id);await page.waitForSelector('#inv-h-batch');
     const batches=await page.locator('#partners-root').innerText();
     assert.match(batches,/35 dus/);assert.match(batches,/LOT-AWAL/);assert.match(batches,/Pakai dulu \(FEFO\)/);assert.match(batches,/Segera kedaluwarsa/);
@@ -367,7 +369,8 @@ test('3J-1 Chrome: register a unit at a location, move it, and hide the section 
     const units=await (await f.request(base('units')+'?locationId='+store.id,undefined,token)).json();
     assert.deepEqual(units.units.map(u=>[u.tag,u.locationId]),[['PRJ-001',store.id]]);
     delete process.env.ABC_MSA_INVENTORY_UNITS;
-    await page.reload();await page.locator('[data-act=loc-open][data-id="'+hall.id+'"]').click();
+    // The opened place is still open after a reload (26 Dec 2026; old: all locations).
+    await page.reload();await page.locator('#pick-loc').waitFor({timeout:30000});await page.locator('#pick-loc').selectOption(hall.id);
     await page.locator('#inv-h-sini').waitFor({timeout:30000});
     assert.equal(await page.locator('#inv-h-unit').count(),0,'section hidden while the registry is off');
     assert.deepEqual(errors,[]);

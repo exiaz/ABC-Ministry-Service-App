@@ -29,6 +29,18 @@ test('A backup refused for its content keeps the form and says why next to the b
   const view=f.panel.view();assert.equal(f.panel.phase,'ready');assert.match(view,/value="g1" checked/);assert.match(view,/value="Mentor berhalangan"/);assert.match(view,/role="alert">Server menolak penugasan/);assert.doesNotMatch(view,/data-backup="retry"/);
   f.panel.choose('group',backup.groupId,false);assert.doesNotMatch(f.panel.view(),/Server menolak penugasan/);
 });
+test('Marks lost with the connection are reported at their own group, also while another group is open',async()=>{
+  const client={state:{phase:'active',assignment:primary},async readContexts(){return {contexts:[primary,backup]};},async readRoster(s){return {...s,students:[{id:'siswa-1',name:'Siswa Fiktif',schoolClass:null}]};},async readAttendance(s){return {...s,batchId:null,state:'not-started',revision:0,updatedAt:null,finalizedAt:null,records:[{studentId:'siswa-1',status:'unmarked',updatedAt:null}]};},async saveAttendance(){throw TypeError('Respons hilang');}};
+  const panel=createSecureMentor({client,render:()=>{},icon:()=>'',steps:()=>'',art:()=>'',openModal:()=>{},closeModal:()=>{}});await panel.refresh();await tick();
+  const open=async id=>{panel.action('select-group',id,primary.serviceSessionId);await tick();};
+  await open('g1');panel.action('secure-present','siswa-1');await tick();assert.equal(panel.unsent(),true);panel.reset();await panel.refresh();await tick();
+  // The page opens the primary group again and names the other one.
+  assert.doesNotMatch(panel.view(),/id="attendance-lost"/);assert.match(panel.view(),/data-lost-group="g1"[^>]*>Absensi terakhir Hosea belum pasti tersimpan/);
+  await open('g1');assert.match(panel.view(),/id="attendance-lost"/);assert.doesNotMatch(panel.view(),/data-lost-group/);
+  // Once that group was open with the warning, the other group does not repeat it.
+  await open('g13');assert.doesNotMatch(panel.view(),/attendance-lost|data-lost-group/);
+  panel.action('secure-present','siswa-1');await tick();panel.reset(true);await panel.refresh();await tick();assert.doesNotMatch(panel.view(),/attendance-lost|data-lost-group/);
+});
 test('A resolved Mentor switches only explicit server groups, labels primary/backup separately and returns to primary after revocation',async()=>{
   let contexts=[primary,backup],reads=[];const client={state:{phase:'active',assignment:primary},async readContexts(){return {contexts};},async readRoster(s){reads.push(s.groupId);return {...s,students:[]};},async readAttendance(s){return {...s,batchId:null,state:'not-started',revision:0,updatedAt:null,finalizedAt:null,records:[]};}};
   const panel=createSecureMentor({client,render:()=>{},icon:()=>'',steps:()=>'',art:()=>'',openModal:()=>{},closeModal:()=>{}});await panel.refresh();await tick();assert.deepEqual(reads,['g13']);assert.match(panel.view(),/Kelompok utama[\s\S]*Hagai[\s\S]*Kelompok backup[\s\S]*Hosea/);

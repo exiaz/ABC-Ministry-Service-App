@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaConflictText,msaFetch,msaFocusAdded,msaUnsureText,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaFocusAdded,msaUnsureText,reopened,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
 
 // Inventaris Fase 3 (3I-a): lokasi, katalog barang dan stok per barang+lokasi (saldo, batch FEFO, riwayat, catat masuk/keluar).
 // Server memeriksa izin pada setiap permintaan; tombol yang tampil bukan jaminan izin, jawaban 403 ditampilkan sebagai teks.
@@ -561,8 +561,9 @@ function loadFailed(error){
   root.removeAttribute('aria-busy');
   root.innerHTML=head()+stateHtml('Inventaris gagal dimuat',error.status===503?'Fitur inventaris uji belum aktif di server ini.':'Server tidak menjawab. Coba lagi.',{alert:true,retry:true});
 }
+let loads=0;
 async function load(){
-  const mine=++seq;
+  const mine=++seq;loads++;
   root.setAttribute('aria-busy','true');
   if(!org){root.removeAttribute('aria-busy');root.innerHTML=head()+stateHtml('Organisasi belum dipilih','Pilih organisasi di bagian atas halaman, lalu muat ulang.',{alert:true});return;}
   try{
@@ -585,24 +586,26 @@ async function load(){
     items=rows;await loadStock(mine);if(FLOWS[tab])await loadFlow(tab);if(mine===seq)render();
   }catch(error){
     if(mine===seq)loadFailed(error);
-  }
+  }finally{loads--;}
 }
+// The opened place belongs to its history step, so it is open again after a reload or Back from another page. A place of another organization is ignored.
+const pickState=()=>({pick:{...pick},org}),pickOf=state=>state?.org===org&&state.pick?{...state.pick}:{itemId:'',locationId:''};
 root.addEventListener('change',async e=>{
   const key=e.target.dataset?.pick;if(!key)return;
   const mine=++seq;
-  pick[key]=e.target.value;history.pushState({pick:{...pick}},'');ledger=null;here=null;render();await loadStock(mine);if(mine!==seq)return;render();
+  pick[key]=e.target.value;history.pushState(pickState(),'');ledger=null;here=null;render();await loadStock(mine);if(mine!==seq)return;render();
   document.getElementById(key==='itemId'?'pick-item':'pick-loc')?.focus();
 });
 root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.tab){const mine=++seq;tab=t.dataset.tab;history.replaceState(null,'','#'+tab);if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine!==seq)return;render();document.getElementById('inv-tab-'+tab)?.focus();return;}
+  if(t.dataset.tab){const mine=++seq;tab=t.dataset.tab;history.replaceState(history.state,'','#'+tab);if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine!==seq)return;render();document.getElementById('inv-tab-'+tab)?.focus();return;}
   if(t.dataset.flow)return flowAction(t.dataset.flow,t.dataset.id);
   const act=t.dataset.act,byId=list=>list.find(x=>x.id===t.dataset.id);
   // Only the failed part is loaded again; load() would also rebuild the location tree and shrink it for a moment.
   if(act==='retry')return void(tab==='stok'&&[ledger,here,spread].some(x=>x?.error)?refresh():load());
   if(act==='loc-open'||act==='item-open'||act==='place-open'){
     const mine=++seq;if(act==='item-open')pick.itemId=t.dataset.id;else{pick.locationId=t.dataset.id;if(act==='loc-open')pick.itemId='';}
-    history.pushState({pick:{...pick}},'');
+    history.pushState(pickState(),'');
     ledger=null;here=null;render();await loadStock(mine);if(mine!==seq)return;render();
     (pick.itemId?document.getElementById('pick-item'):root.querySelector('.inv-crumb [aria-current],.inv-crumb button'))?.focus();return;}
   if(act==='loc-add')return locationSheet(null);
@@ -610,7 +613,7 @@ root.addEventListener('click',async e=>{
   if(act==='loc-archive'){const l=byId(locations);if(l)return archiveLocation(l);return;}
   if(act==='item-add')return itemSheet();
   if(act==='item-archive'){const i=byId(items);if(i)return archiveItem(i);return;}
-  if(act==='item-stock'){const mine=++seq;pick={itemId:t.dataset.id,locationId:''};ledger=null;here=null;spread=null;tab='stok';history.pushState({pick:{...pick}},'','#stok');render();await loadStock(mine);if(mine!==seq)return;render();const title=document.getElementById('inv-h-sebar');title?.focus();title?.scrollIntoView({block:'start'});return;}
+  if(act==='item-stock'){const mine=++seq;pick={itemId:t.dataset.id,locationId:''};ledger=null;here=null;spread=null;tab='stok';history.pushState(pickState(),'','#stok');render();await loadStock(mine);if(mine!==seq)return;render();const title=document.getElementById('inv-h-sebar');title?.focus();title?.scrollIntoView({block:'start'});return;}
   if(act?.startsWith('unit-'))return unitAction(act,t.dataset.id);
   if(act==='stock-report')return loadReport();
   if(act==='stock-in')return inSheet();
@@ -620,9 +623,11 @@ root.addEventListener('click',async e=>{
 tab=TABS.some(([k])=>'#'+k===location.hash)?location.hash.slice(1):'stok';
 // Android Back walks up through the opened locations and items before it leaves the page.
 addEventListener('popstate',async e=>{
-  const next=e.state?.pick??{itemId:'',locationId:''};
+  const next=pickOf(e.state);
   if(!org||next.itemId===pick.itemId&&next.locationId===pick.locationId)return;
-  pick={...next};ledger=null;here=null;
+  pick=next;ledger=null;here=null;
+  // Back during the first load: the page is loaded for the other place.
+  if(loads)return void load();
   // Back from another tab: hashchange follows and draws the tab.
   if(tab!=='stok')return;
   const mine=++seq;render();await loadStock(mine);if(mine===seq)render();
@@ -632,4 +637,4 @@ addEventListener('hashchange',async()=>{
   const next=location.hash.slice(1)||'stok';if(!tabs().some(([k])=>k===next)||next===tab||!org)return;
   const mine=++seq;tab=next;if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine===seq)render();
 });
-void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id??'';await load();},{onDenied:()=>denied()});
+void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id??'';pick=pickOf(reopened()?history.state:null);await load();},{onDenied:()=>denied()});

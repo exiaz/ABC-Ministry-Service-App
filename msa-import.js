@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {historyStep as pageStep,msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const STEPS=['Berkas','Pemetaan','Pratinjau','Konfirmasi','Hasil & Riwayat Impor'];
@@ -59,6 +59,8 @@ async function run(container,work){
     feedback(container);
   }catch(error){
     feedback(container,error instanceof TypeError||error.name==='TimeoutError'?NETWORK_ERROR:error.message);
+    // The pressed button can be far below the message.
+    container.querySelector('.import-feedback').scrollIntoView({block:'nearest'});
   }finally{
     busy=false;
     controls.forEach(control=>{control.disabled=false;});
@@ -181,6 +183,18 @@ function keepStep(){
   });
 }
 
+function toStart(){
+  if(result){draft=null;result=null;}
+  step=0;render(true);
+}
+// Android Back does what "Kembali" does; every step forward is a step in the history.
+const addStep=pageStep(()=>{
+  if(step===0)return null;
+  if(busy)return true;
+  if(step===4)toStart();else{keepStep();step--;render(true);}
+  return false;
+});
+
 function openRollback(batch){
   const opener=document.activeElement;
   const dialog=document.createElement('dialog');
@@ -240,7 +254,7 @@ root.addEventListener('submit',event=>{
       draft.programs=programs;
       draft.preview=preview;
       filter='';
-      step=2;
+      addStep(true);step=2;
     }else if(form.dataset.form==='commit'){
       const reason=values.get('reason').trim();
       if(reason.length<3)throw new Error('Tulis alasan impor minimal 3 karakter.');
@@ -284,16 +298,12 @@ root.addEventListener('click',event=>{
   const control=event.target.closest('button[data-act]');
   if(!control||busy)return;
   switch(control.dataset.act){
-    case 'next': step++;render(true);break;
+    case 'next': addStep(true);step++;render(true);break;
     case 'back': keepStep();step--;render(true);break;
-    case 'start':
-      if(result){draft=null;result=null;}
-      step=0;
-      render(true);
-      break;
+    case 'start': toStart();break;
     case 'history':
     case 'refresh':
-      void run(root,async()=>{await loadHistory();step=4;render(true);});
+      void run(root,async()=>{await loadHistory();if(step!==4)addStep(true);step=4;render(true);});
       break;
     case 'retry': void initialize();break;
     case 'rollback': openRollback(history[Number(control.dataset.batch)]);break;

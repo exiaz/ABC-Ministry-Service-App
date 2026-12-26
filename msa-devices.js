@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id),root=$('devices-root'),dialog=$('admin-d
 // Fixed on the screen: the panels are long, and the place where something happened is often out of view.
 let noteTimer;
 const say=text=>{clearTimeout(noteTimer);note.textContent=text;noteTimer=setTimeout(()=>{note.textContent='';},8000);};
-let devicePanel,backupPanel,calendarPanel,trigger='',editedService='';
+let devicePanel,backupPanel,calendarPanel,trigger='',editedService='',acted='';
 // Schedule and backup start folded on phones; the choice survives a redraw, and a failed panel is never hidden.
 const openFolds=new Set(matchMedia('(min-width:900px)').matches?['schedule','backup']:[]);
 const fold=(id,title,panel)=>`<details class="dev-fold" data-fold="${id}"${openFolds.has(id)||panel.phase==='error'?' open':''}><summary id="fold-${id}"><h2>${title}</h2></summary>${panel.view()}</details>`;
@@ -21,6 +21,7 @@ function render(state){
     const actions=(state.canVerify?'<button type="button" class="ui-btn ui-btn--secondary" data-admin="verify">Periksa kembali sesi</button>':'')+(wait?'':'<a class="ui-btn ui-btn--secondary" href="/">Beranda MSA / Masuk</a>');
     root.innerHTML=stateHtml(wait?'Memeriksa sesi MSA…':state.message,{alert,actions});return;
   }
+  const failed=()=>[...root.querySelectorAll('section[data-state=error]')],before=failed().map(s=>s.id);
   const codes='#pairing-code-once,[data-activation-code]',hadCode=!!root.querySelector(codes);
   const key=root.contains(document.activeElement)?focusKey(document.activeElement):'',reason=$('backup-reason')?.value;
   // Jadwal pelayanan di antara perangkat dan cadangan: jadwal menentukan cakupan kode aktivasi.
@@ -31,9 +32,14 @@ function render(state){
   if(key)root.querySelector(key)?.focus();
   // The code is shown once and sits below the form: bring it into view.
   if(!hadCode)root.querySelector(codes)?.scrollIntoView({block:'center'});
+  // The reason of a failure is at the top of its panel, often above the pressed button.
+  const near=acted&&root.querySelector('#'+acted);
+  if(near)failed().find(s=>!before.includes(s.id)&&near.contains(s))?.querySelector('.info-box,[role=status]')?.scrollIntoView({block:'center'});
 }
 const client=createAdminClient(state=>{
-  if(state.phase!=='active'){devicePanel?.reset({preserveIntent:state.phase==='checking'});backupPanel?.reset({preserveIntent:state.phase==='checking'});calendarPanel?.reset({preserveIntent:state.phase==='checking'});if(dialog.open)dialog.close();}
+  // After a failed check the same session can go on, so a request without an answer can still be sent again.
+  const keep={preserveIntent:['checking','error'].includes(state.phase)};
+  if(state.phase!=='active'){devicePanel?.reset(keep);backupPanel?.reset(keep);calendarPanel?.reset(keep);if(dialog.open)dialog.close();}
   render(state);
   if(state.phase==='active'){if(devicePanel.state.phase==='idle')void devicePanel.load();if(backupPanel.phase==='idle')void backupPanel.load();if(calendarPanel.phase==='idle')void calendarPanel.load();}
 });
@@ -57,6 +63,7 @@ function confirmActivation(pairingId){
   const row=devicePanel.activation.rows.find(r=>r.pairingId===pairingId);if(!row||devicePanel.activation.busy||!['pending','invalid','service-ended'].includes(row.state))return;
   ask('Cabut kode aktivasi?',`Kode untuk ${uiEsc(row.assignment.groupName)} · ${uiEsc(row.assignment.mentorName)} akan dicabut. Akses perangkat yang sudah aktif dan riwayat absensi tetap; cabut perangkat melalui daftar bila diperlukan.`,'Ya, cabut kode',`[data-activation="revoke"][data-pairing-id="${pairingId}"]`,()=>void devicePanel.activation.revoke(pairingId,true));
 }
+for(const type of ['submit','click'])root.addEventListener(type,e=>{acted=e.target.closest('section[data-state]')?.id??'';},true);
 root.addEventListener('submit',e=>{
   if(e.target.id==='backup-form'){e.preventDefault();backupPanel.submit(e.target);}
   if(e.target.id==='admin-service-form'){e.preventDefault();void calendarPanel.save();}

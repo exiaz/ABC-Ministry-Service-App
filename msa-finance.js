@@ -237,7 +237,9 @@ root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);render();await refresh();document.getElementById('fin-tab-'+tab)?.focus();return;}
   if(t.hasAttribute('data-filter')){status=t.dataset.filter;render();root.querySelector('[data-filter="'+status+'"]')?.focus();return;}
-  const a=t.dataset.act,r=receipts?.rows?.find(x=>x.id===t.dataset.id),x=funds?.rows?.find(y=>y.id===t.dataset.id)??fund?.fund;
+  const a=t.dataset.act,r=receipts?.rows?.find(x=>x.id===t.dataset.id),
+    // The open book is read again when it is opened, so its balance and revision are newer than those of the list.
+    x=fund?.fund?.revision&&fund.fund.id===t.dataset.id?fund.fund:funds?.rows?.find(y=>y.id===t.dataset.id);
   if(a==='retry')return void refresh();
   if(a==='rc-add')return receiptSheet(null);
   if(a==='rc-edit'){if(r)return receiptSheet(r);return;}

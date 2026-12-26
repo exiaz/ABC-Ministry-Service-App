@@ -1,4 +1,4 @@
-import {backToList,lockControls,msaActiveOrganization,msaAnnounce,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {backToList,hasUnsaved,lockControls,mayLeave,msaActiveOrganization,msaAnnounce,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const NETWORK_ERROR='Server tidak menjawab. Silakan coba lagi.';
@@ -33,7 +33,9 @@ const DUTY_TYPES={
 // A past duty keeps the stored status "active". The API does not say whether a running duty must be assigned again, so this is not "Aktif".
 const dutyStatus=a=>a.status==='revoked'?'Dicabut':a.status==='ended'||a.validUntil<=Date.now()?'Berakhir':'Belum berakhir';
 
-let org,canWrite=false,seq=0,saving=false;
+let org,canWrite=false,seq=0;
+// The view (seq) whose form is being saved. The user can leave it; the save then no longer blocks what they see.
+let saving=0;
 let filters={q:'',status:'',channel:'',interest:''};
 let listData={activeCount:0,volunteers:[]};
 let view='list',selectedUid=null,detailData=null;
@@ -46,7 +48,9 @@ const base=()=>'/api/stage9a/organizations/'+encodeURIComponent(org)+'/volunteer
 const badge=(label,icon,style)=>`<span class="ui-badge ui-badge--${style}">${uiIcon(icon)}${uiEsc(label)}</span>`;
 const stateHtml=(title,text='',error=false)=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}"><span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><h2 class="ui-state__title">${uiEsc(title)}</h2>${text?`<p class="ui-state__text">${uiEsc(text)}</p>`:''}</div>`;
 const loading=(text='Memuat data Volunteer…')=>`<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">${uiEsc(text)}</p></div>`;
-const head=inner=>`<header class="ptn-head">${inner?`<button type="button" class="ui-btn ui-btn--icon" data-act="back-list" aria-label="Kembali ke daftar">${uiIcon('arrow-left')}</button>`:`<a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a>`}<div class="ptn-title"><h1>Volunteer</h1><p>Direktori Volunteer organisasi ini.</p></div></header>`;
+// A save that fails after the user left its form has no message box there; the page they are on shows it until their next tap.
+let leftError='';
+const head=inner=>`<header class="ptn-head">${inner?`<button type="button" class="ui-btn ui-btn--icon" data-act="back-list" aria-label="Kembali ke daftar">${uiIcon('arrow-left')}</button>`:`<a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a>`}<div class="ptn-title"><h1>Volunteer</h1><p>Direktori Volunteer organisasi ini.</p></div></header>`+(leftError?feedbackHtml({type:'error',message:leftError},'vol-left-feedback'):'');
 const failText=error=>error instanceof TypeError||error.name==='TimeoutError'?NETWORK_ERROR:error.message;
 
 function formatDate(ms,withTime=false){
@@ -196,7 +200,7 @@ function feedbackHtml(fb,id,reloadAct=''){
 function profileFormHtml({uid,initial,isNew}){
   const v=initial??{status:'active',interests:[],skills:[],preferredChannel:'none',consent:{contact:false,note:''}};
   const prefix=isNew?'add':'edit';
-  return `<form class="ptn-form vol-panel" data-form="profile" data-uid="${uiEsc(uid)}" data-new="${isNew?'1':'0'}">
+  return `<form class="ptn-form vol-panel" data-form="profile" data-guard data-uid="${uiEsc(uid)}" data-new="${isNew?'1':'0'}">
     <h3>${isNew?'Daftarkan Volunteer':'Ubah profil Volunteer'}</h3>
     ${feedbackHtml(saveFeedback,'vol-profile-feedback',isNew?'':'reload-detail')}
     <div class="ui-field"><label class="ui-field__label" for="${prefix}-status">Status</label>
@@ -224,7 +228,7 @@ function profileFormHtml({uid,initial,isNew}){
       <p class="ui-field__hint" id="${prefix}-reason-hint">Minimal 5 karakter. Alasan dicatat di jejak perubahan.</p></div>
     <label class="vol-check"><input type="checkbox" name="confirmed" required><span>Saya mengonfirmasi perubahan data Volunteer ini.</span></label>
     <div class="ptn-actions">
-      <button type="submit" class="ui-btn ui-btn--primary"${saving?' disabled':''}>Simpan profil</button>
+      <button type="submit" class="ui-btn ui-btn--primary"${saving===seq?' disabled':''}>Simpan profil</button>
     </div>
   </form>`;
 }
@@ -254,7 +258,7 @@ function contactBlockHtml(uid){
     </section>`;
   }
   const c=contactState.data;
-  const editContact=canWrite?`<form class="ptn-form" data-form="contact" data-uid="${uiEsc(uid)}">
+  const editContact=canWrite?`<form class="ptn-form" data-form="contact" data-guard data-uid="${uiEsc(uid)}">
     <h4>Ubah kontak</h4>
     ${feedbackHtml(contactFeedback,'vol-contact-feedback','load-contact')}
     <div class="ui-field"><label class="ui-field__label" for="contact-wa">Nomor WhatsApp</label>
@@ -266,7 +270,7 @@ function contactBlockHtml(uid){
       <textarea class="ui-textarea" id="contact-reason" name="reason" rows="2" required minlength="5" maxlength="300" aria-describedby="contact-reason-hint"></textarea>
       <p class="ui-field__hint" id="contact-reason-hint">Minimal 5 karakter. Alasan dicatat di jejak perubahan.</p></div>
     <label class="vol-check"><input type="checkbox" name="confirmed" required><span>Saya mengonfirmasi perubahan kontak Volunteer ini.</span></label>
-    <div class="ptn-actions"><button type="submit" class="ui-btn ui-btn--primary"${saving?' disabled':''}>Simpan kontak</button></div>
+    <div class="ptn-actions"><button type="submit" class="ui-btn ui-btn--primary"${saving===seq?' disabled':''}>Simpan kontak</button></div>
   </form>`:'';
   return `<section class="vol-panel" aria-labelledby="vol-contact-heading">
     <h3 id="vol-contact-heading">Kontak Volunteer</h3>
@@ -417,7 +421,8 @@ async function openDetail(uid,{keepFeedback=false,focusId=''}={}){
     requestIds={profile:crypto.randomUUID(),contact:crypto.randomUUID()};
   }
   root.setAttribute('aria-busy','true');
-  root.innerHTML=head()+loading('Memuat detail Volunteer…');
+  // After a save the page stays until the new data is there, so an unsaved contact change stays guarded.
+  if(!keepFeedback)root.innerHTML=head(true)+loading('Memuat detail Volunteer…');
   try{
     const next=await api('/'+encodeURIComponent(uid));
     if(mine!==seq)return;
@@ -434,6 +439,8 @@ async function openDetail(uid,{keepFeedback=false,focusId=''}={}){
   }
 }
 
+// Leaving stays possible during a save, with the arrow as with Android Back.
+const LOCKED='#partners-root button:not([data-act="back-list"])';
 const CONTACT_BLOCK='section[aria-labelledby="vol-contact-heading"]';
 // Only this block is redrawn: a full redraw would empty the profile form.
 function renderContact(focusId=''){
@@ -476,8 +483,19 @@ function showError(id,feedback,reloadAct){
 }
 const showProfileError=(message,type='error')=>showError('vol-profile-feedback',saveFeedback={type,message},view==='add'?'':'reload-detail');
 const showContactError=(message,type='error')=>showError('vol-contact-feedback',contactFeedback={type,message},'load-contact');
+function reportLeft(message){
+  leftError=message;root.querySelector('#vol-left-feedback')?.remove();
+  root.querySelector('.ptn-head')?.insertAdjacentHTML('afterend',feedbackHtml({type:'error',message},'vol-left-feedback'));
+  if(!inField())root.querySelector('#vol-left-feedback')?.focus();
+}
+const inField=()=>document.activeElement?.matches('#partners-root :is(input,textarea,select)');
+// A save that arrives after the user left its form: what they see may be older than that save. What they type is left alone.
+function refreshLeft(uid){
+  if(view==='list'){if(!inField())void loadList();}
+  else if(view==='detail'&&selectedUid===uid&&!hasUnsaved())void openDetail(uid);
+}
 async function submitProfile(form){
-  if(saving)return;
+  if(saving===seq)return;
   const uid=form.dataset.uid;
   const isNew=form.dataset.new==='1';
   const data=new FormData(form);
@@ -497,7 +515,9 @@ async function submitProfile(form){
   }
 
   // One save at a time: every button waits, so a tap on the other form is not lost without a word.
-  saving=true;const unlock=lockControls('#partners-root button');
+  const mine=saving=seq,unlock=lockControls(LOCKED);
+  // What is being sent is not lost by leaving; the other form still asks.
+  form.removeAttribute('data-guard');
   try{
     const payload={
       requestId:requestIds.profile,
@@ -516,6 +536,8 @@ async function submitProfile(form){
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify(payload)
     });
+    // The user left while the save was on its way.
+    if(mine!==seq)return refreshLeft(uid);
     requestIds.profile=crypto.randomUUID();
     saveFeedback={type:'success',message:'Data Volunteer berhasil disimpan.'};
     addState={query:'',accounts:null,loading:false,error:'',selected:null};
@@ -525,16 +547,19 @@ async function submitProfile(form){
     if(contact)root.querySelector(CONTACT_BLOCK)?.replaceWith(contact);
     if(contactState.status==='loading')void loadContact();
   }catch(error){
-    showProfileError(failText(error),error.status===409?'conflict':'error');
+    form.setAttribute('data-guard','');
+    if(mine===seq)showProfileError(failText(error),error.status===409?'conflict':'error');
+    else reportLeft('Perubahan data Volunteer tadi belum pasti tersimpan. '+failText(error));
   }finally{
-    saving=false;unlock();
-    const submitBtn=root.querySelector('form[data-form="profile"] button[type="submit"]');
-    if(submitBtn)submitBtn.disabled=false;
+    if(saving===mine)saving=0;
+    unlock();
+    // Also a button that was drawn disabled during the save.
+    if(!saving)root.querySelectorAll('form button[type="submit"]').forEach(b=>{b.disabled=false;});
   }
 }
 
 async function submitContact(form){
-  if(saving)return;
+  if(saving===seq)return;
   const uid=form.dataset.uid;
   const data=new FormData(form);
   const whatsapp=String(data.get('whatsapp')??'').replace(/[\s().-]/g,'');
@@ -556,8 +581,7 @@ async function submitContact(form){
     return showContactError('Centang kotak konfirmasi sebelum menyimpan.');
   }
 
-  saving=true;
-  const mine=seq,unlock=lockControls('#partners-root button');
+  const mine=saving=seq,unlock=lockControls(LOCKED);form.removeAttribute('data-guard');
   try{
     const res=await api('/'+encodeURIComponent(uid)+'/contact',{
       method:'POST',
@@ -571,17 +595,19 @@ async function submitContact(form){
         email
       })
     });
-    if(mine!==seq)return;
+    if(mine!==seq)return refreshLeft(uid);
     requestIds.contact=crypto.randomUUID();
     contactState={status:'loaded',data:{uid,whatsapp,email,revision:res.revision},error:''};
     contactFeedback={type:'success',message:'Kontak Volunteer berhasil disimpan.'};
     renderContact('vol-contact-feedback');
   }catch(error){
-    showContactError(failText(error),error.status===409?'conflict':'error');
+    form.setAttribute('data-guard','');
+    if(mine===seq)showContactError(failText(error),error.status===409?'conflict':'error');
+    else reportLeft('Perubahan kontak Volunteer tadi belum pasti tersimpan. '+failText(error));
   }finally{
-    saving=false;unlock();
-    const submitBtn=root.querySelector('form[data-form="contact"] button[type="submit"]');
-    if(submitBtn)submitBtn.disabled=false;
+    if(saving===mine)saving=0;
+    unlock();
+    if(!saving)root.querySelectorAll('form button[type="submit"]').forEach(b=>{b.disabled=false;});
   }
 }
 
@@ -639,7 +665,8 @@ root.addEventListener('submit',event=>{
 
 root.addEventListener('click',event=>{
   const control=event.target.closest('button[data-act]');
-  if(!control||saving)return;
+  if(!control||saving===seq&&control.dataset.act!=='back-list')return;
+  leftError='';
   const act=control.dataset.act;
   if(act==='detail'){
     void openDetail(control.dataset.uid,{focusId:'vol-detail-name'});
@@ -675,7 +702,8 @@ function openAdd(){
   renderAdd();root.querySelector('#vol-add-heading').focus();
 }
 
-window.addEventListener('hashchange',()=>{
+window.addEventListener('hashchange',async e=>{
+  if(!await mayLeave(e,hasUnsaved,()=>root.querySelectorAll('form[data-guard]').forEach(f=>f.reset())))return;
   const uid=parseHashUid();
   if(location.hash==='#tambah'){
     if(view!=='add'&&canWrite)openAdd();

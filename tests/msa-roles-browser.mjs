@@ -217,11 +217,17 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     let drop;const dropped=new Promise(resolve=>{drop=resolve;});
     await page.route('**/api/portal/roles/custom',async r=>{if(r.request().method()!=='POST')return r.fallback();await dropped;await r.abort();});
     await page.locator('.rol-dialog [type=submit]').click();
-    await page.locator('.rol-dialog [data-close]').click();
+    await page.locator('.rol-dialog [data-close]').click();await ask.locator('[value="1"]').click();await ask.waitFor({state:'detached'});
     await page.evaluate(()=>{location.hash='';});
     await page.getByRole('button',{name:'Tinggalkan'}).click();
     await page.locator('.rol-row').first().waitFor();
     const failed=page.waitForEvent('requestfailed');drop();await failed;await page.waitForTimeout(200);
+    // The saved new role takes the place of its form: Back goes to the list, not to an empty form.
+    await page.route('**/api/portal/roles/**',r=>r.request().method()==='POST'?r.fulfill({json:{id:'custom',revision:2}}):r.fallback());
+    await page.locator('[data-act=create]').click();await page.locator('#rol-label').fill('Tim baru uji');await category.locator('summary').click();await page.locator('[data-perm=edit]').click();await page.locator('[data-act=save]').click();
+    await page.locator('#rol-reason').fill('Alasan uji');await page.locator('#rol-password').fill('fiktif');await page.locator('.rol-dialog [type=submit]').click();
+    await page.waitForFunction(()=>location.hash==='#peran/custom');await page.locator('.rol-head h1',{hasText:'Tim uji'}).waitFor();
+    await page.goBack();await page.locator('[data-act=create]').waitFor();assert.equal(await page.evaluate(()=>location.hash),'');
     assert.deepEqual(errors,[]);
   }finally{
     await browser?.close();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});

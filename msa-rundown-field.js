@@ -206,9 +206,11 @@ function render(){
     const m=marks();shown=markKey(m);
     root.innerHTML=backHead(d.header.eventName)+(updated?'<div id="fld-updated" class="rdn-notice"><span>'+icon('info')+'</span><span>'+esc(updated)+'</span></div>':'')+'<div id="fld-now" class="fld-now">'+nowHtml(m)+'</div><button type="button" class="ui-btn ui-btn--gray" data-act="to-share">Bagikan ke grup</button>'+sheetHtml(m)+wbHtml()+shareHtml();
     syncShare();timer=setInterval(tick,30000);
-    if(location.hash==='#bagikan')jump($('fld-sh'));
+    // Only on the first open: a later refresh must not move the reader.
+    if(location.hash==='#bagikan'&&!jumped){jumped=true;jump($('fld-sh'));}
   }
 }
+let jumped=false;
 const jump=el=>{if(!el)return;el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'center'});};
 const markKey=m=>JSON.stringify([m.sameDay,m.now,m.next]);
 // Only a changed marker draws the list again: a redraw takes the keyboard focus and a text selection, and is read out loud.

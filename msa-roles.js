@@ -1,4 +1,4 @@
-import {backToList,msaConfirm,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {backToList,mayLeave,msaConfirm,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Peran dan izin peran (khusus Superadmin, R10). Daftar, jumlah akun dan izin dipakai apa adanya dari server;
 // menyembunyikan halaman bukan kontrol akses: server memeriksa Superadmin dan kata sandi pada setiap simpan.
@@ -232,8 +232,8 @@ function openSave(){
         // The saved values are the new baseline while the role reloads.
         Object.assign(detail.role,payload);updateBar();filterPermissions(false);
         const target='#peran/'+encodeURIComponent(data.id);
-        // A new role changes the hash (hashchange reloads); an edited role reloads here.
-        if(location.hash!==target){catalog=[];location.hash=target;}else if(await loadList())await openRole(data.id);
+        // The saved role takes the place of the empty form, so Back does not open that form again.
+        if(location.hash!==target){catalog=[];history.replaceState(history.state,'',target);await route();}else if(await loadList())await openRole(data.id);
         return;
       }
       if(response.status===403&&data?.code==='reauth-failed'){show(data.error,pw);pw.focus();return;}
@@ -290,23 +290,11 @@ root.addEventListener('click',async e=>{
 });
 // A visible save bar means unsaved changes; a page hidden by an ended session never blocks leaving.
 const unsaved=()=>Boolean(root.querySelector('.rol-savebar')?.getClientRects().length);
-let asking=false;
+const discard=()=>{const bar=root.querySelector('.rol-savebar');if(bar)bar.hidden=true;};
+// The editor URL stays while asking, so a save in flight still matches its role.
 window.addEventListener('hashchange',async e=>{
-  if(unsaved()){
-    // Stay on the editor URL while asking, so a save in flight still matches its role.
-    const list=!location.hash;
-    history.pushState(list?{fromList:true}:null,'',e.oldURL);
-    if(asking)return;
-    asking=true;
-    const leave=await msaConfirm('Tinggalkan halaman ini?','Perubahan yang belum disimpan akan hilang.','Tinggalkan');
-    asking=false;
-    if(!leave)return;
-    // The list is the step below the editor: go back to it, so it is not in the history twice.
-    if(list){root.querySelector('.rol-savebar').hidden=true;history.back();return;}
-    history.replaceState(null,'',e.newURL);
-  }
-  void route();
+  if(await mayLeave(e,unsaved,discard,()=>msaConfirm('Tinggalkan halaman ini?','Perubahan yang belum disimpan akan hilang.','Tinggalkan')))void route();
 });
 window.addEventListener('beforeunload',e=>{if(unsaved())e.preventDefault();});
-window.addEventListener('msa-session-ended',()=>{const bar=root.querySelector('.rol-savebar');if(bar)bar.hidden=true;});
+window.addEventListener('msa-session-ended',discard);
 void resumeMsaSession(()=>route(),{onDenied:()=>denied()});

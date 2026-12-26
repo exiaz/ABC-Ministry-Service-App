@@ -186,6 +186,11 @@ function menuTile(item,tone){
   label.className='msa-tile-label';label.textContent=short??item.label;if(short)a.setAttribute('aria-label',item.label);
   const chevron=icon('chevron-right',true);chevron.classList.add('msa-tile-chevron');a.append(disc,label,chevron);return a;
 }
+// Android Back closes a sheet that is not a dialog, instead of leaving the page behind it. Returns the function that ends the watch.
+export function closeOnBack(close){
+  if(!('CloseWatcher' in window))return ()=>{};
+  const watcher=new CloseWatcher();watcher.onclose=close;return ()=>watcher.destroy();
+}
 // Lembar menu (Kelola dan tombol tengah): Escape menutup, Tab terkurung, gulir halaman dikunci di bawah 1101 px, fokus kembali ke tombol.
 // `always`: lembar tetap berlaku di desktop (tombol tengah); Kelola menjadi daftar tetap terbuka di desktop.
 function syncScrollLock(){document.body.style.overflow=!navigationMedia?.matches&&document.querySelector('#msa-navigation .msa-sheet[open]')?'hidden':'';}
@@ -199,21 +204,18 @@ function sheetBehavior(menu,always){
     if(at<0||(e.shiftKey&&at===0)||(!e.shiftKey&&at===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0].focus();}
   };
   const outside=e=>{if(active()&&!menu.contains(e.target))menu.open=false;};
-  let watcher;
+  let endWatch;
   const toggle=()=>{
-    watcher?.destroy();watcher=undefined;syncScrollLock();
+    endWatch?.();endWatch=undefined;syncScrollLock();
     if(!active())return;
     panel.querySelector('button,a')?.focus();
-    if('CloseWatcher' in window){
-      watcher=new CloseWatcher();
-      watcher.onclose=()=>{menu.open=false;summary.focus();};
-    }
+    endWatch=closeOnBack(()=>{menu.open=false;summary.focus();});
   };
   menu.addEventListener('toggle',toggle);
   // Tautan ke halaman yang sama (hash) tidak memuat ulang halaman: tutup lembar sendiri.
   panel.addEventListener('click',e=>{if(active()&&e.target.closest('a'))menu.open=false;});
   document.addEventListener('keydown',key);document.addEventListener('click',outside);
-  return ()=>{watcher?.destroy();menu.removeEventListener('toggle',toggle);document.removeEventListener('keydown',key);document.removeEventListener('click',outside);};
+  return ()=>{endWatch?.();menu.removeEventListener('toggle',toggle);document.removeEventListener('keydown',key);document.removeEventListener('click',outside);};
 }
 // Last action list for this account and organization, so the centre button looks the same on every page.
 // A display hint only: the server checks each action.
@@ -256,19 +258,29 @@ export function msaConfirm(title,text,action){
 }
 // Something opened inside a page has no address of its own. One history step lets Back (browser or phone) close it instead of
 // leaving the module. close() returns null when nothing is open, true when it stays open (the user is asked first), false when closed.
+// Steps are numbered: open(true) gives a part inside an opened part its own step, made by the tap that opens it. Chrome skips a step
+// that the page adds back by itself, so without this a second Back without a touch in between would leave the module.
 export function historyStep(close){
-  let url=history.state?.msaStep?location.href:'';
-  const open=()=>{if(history.state?.msaStep)return;history.pushState({msaStep:true},'');url=location.href;};
-  window.addEventListener('popstate',e=>{
-    if(!url||e.state?.msaStep||location.href!==url)return;
-    url='';const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
-    if(dialog){open();dialog.requestClose?.();return;}
+  const at=()=>Number(history.state?.msaStep)||0;
+  let depth,url;
+  const add=step=>{history.pushState({msaStep:step},'');open.sync();},open=nested=>{if(!at()||nested===true)add(at()+1);};
+  // For a page that replaces the address or the state of its current entry itself.
+  open.sync=()=>{depth=at();url=location.href;};
+  open.sync();
+  window.addEventListener('popstate',()=>{
+    const was=depth,from=url;open.sync();
+    // Another address is another view; the page follows its hash.
+    if(depth>=was||url!==from)return;
+    const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
+    if(dialog){add(was);dialog.requestClose?.();return;}
     const stays=close();
     // Already closed on the page itself: this step is spent, so go on to where the user wants to go.
-    if(stays===null)history.back();else if(stays)open();
+    if(stays===null)history.back();else if(stays)add(was);
   });
   return open;
 }
+// True after Back or a reload. The menu link of the same address keeps history.state as well, but it means the page itself.
+export const reopened=()=>performance.getEntriesByType('navigation')[0]?.type!=='navigate';
 // For close(): asks before typed input is dropped, and keeps the opened part (and its step) until then.
 export function askThenClose(close){void msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian').then(ok=>{if(ok)close();});return true;}
 // Form sheets: Android Back, Batal and an outside tap ask first when the sheet holds unsaved input.
@@ -279,7 +291,18 @@ const savingSheet=d=>d?.localName==='dialog'&&!!d.querySelector('form[aria-busy=
 const markEdited=e=>{const n=e.target;if(n.matches?.(':is(dialog,form[data-guard]) :is(input:not([type=search],[type=checkbox],[type=radio]),textarea,select)')){n.dataset.edited='';leaving=false;}};
 // Reloading or leaving the page asks as well, also for page forms marked data-guard. Selects in those keep their value after a reset, so typed text decides.
 const unsavedForm=f=>[...f.querySelectorAll(':is(input,textarea)[data-edited]')].some(n=>n.getClientRects().length&&n.value.trim()!==''&&n.value!==n.defaultValue);
-const hasUnsaved=()=>[...document.querySelectorAll('dialog[open]')].some(unsavedSheet)||[...document.querySelectorAll('form[data-guard]')].some(unsavedForm);
+export const hasUnsaved=()=>[...document.querySelectorAll('dialog[open]')].some(unsavedSheet)||[...document.querySelectorAll('form[data-guard]')].some(unsavedForm);
+// For views with their own hash. The address has already changed when the page hears of Back or a link; with unsaved input it goes
+// back until the user answers. discard() must make unsaved() false, because leaving is one more step back.
+let askingLeave=false;
+export async function mayLeave(e,unsaved,discard,ask=()=>msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian')){
+  if(!unsaved())return true;
+  history.pushState(location.hash?null:{fromList:true},'',e.oldURL);
+  if(askingLeave)return false;
+  askingLeave=true;const ok=await ask();askingLeave=false;
+  if(ok){discard();history.back();}
+  return false;
+}
 // Exits the app itself makes (session ended, confirmed sign-out, organization switch) are never held up.
 let leaving=false;
 const askDiscard=(d,e)=>{e.preventDefault();e.stopImmediatePropagation();void msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian').then(ok=>{if(ok)d.close();});};
@@ -393,13 +416,16 @@ function orgSwitcher(profile,media,main){
     if(!orgs.length){const none=document.createElement('p');none.className='msa-org-empty';none.textContent='Belum ada organisasi aktif. Hubungi Admin organisasi Anda.';group.append(none);}
   };
   const rows=()=>[...group.querySelectorAll('[role=radio]')],sheetMode=()=>!sheetEl.hidden&&!media.matches;
+  let endWatch;
   function open(text){
     renderRows();note.hidden=!text;note.textContent=text??'';sheetEl.hidden=false;backdrop.hidden=false;trigger?.setAttribute('aria-expanded','true');
     locked=sheetMode();document.body.style.overflow=locked?'hidden':'';
     (rows().find(r=>r.getAttribute('aria-checked')==='true')??rows()[0]??sheetEl).focus();
+    endWatch?.();endWatch=forced?undefined:closeOnBack(close);
   }
   function close(){
     if(forced)return;
+    endWatch?.();endWatch=undefined;
     sheetEl.hidden=true;backdrop.hidden=true;trigger?.setAttribute('aria-expanded','false');
     if(locked){locked=false;document.body.style.overflow='';}trigger?.focus();
   }

@@ -125,7 +125,12 @@ function showList(){
     +'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="add">'+uiIcon('plus')+'Tambah mitra</button>'
     +'<div class="ui-field" role="search"><label class="ui-field__label" for="ptn-q">Cari mitra</label><span class="ui-search">'+uiIcon('search')+'<input id="ptn-q" class="ui-input" type="search" autocomplete="off" maxlength="120" placeholder="Nama mitra" value="'+uiEsc(filters.q)+'"></span></div><details id="ptn-filter" class="ptn-filter"'+(matchMedia('(min-width:768px)').matches||filtered()?' open':'')+'><summary>Filter<span id="ptn-filter-n"></span></summary><div id="ptn-chips"></div></details></div><div id="ptn-list"></div>';
   $('ptn-q').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{filters.q=$('ptn-q').value.trim();void loadList();},350);});
-  renderChips();void loadList();
+  // After Back the list is loaded again; it returns to the partner that was opened.
+  const from=opened;opened='';
+  renderChips();void loadList().then(()=>{
+    const card=from&&[...root.querySelectorAll('#ptn-list a[href^="#mitra/"]')].find(a=>a.getAttribute('href')==='#mitra/'+encodeURIComponent(from));
+    if(card&&!document.activeElement?.matches('input,select')){card.focus({preventScroll:true});card.scrollIntoView({block:'center'});}
+  });
 }
 const chipGroup=(group,label,list,current)=>'<div class="ptn-group"><p class="ptn-group__label" id="ptn-g-'+group+'">'+label+'</p><div class="ui-chip-row" role="group" aria-labelledby="ptn-g-'+group+'">'+list.map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+group+'" data-value="'+uiEsc(v)+'" aria-pressed="'+(v===current)+'">'+uiEsc(l)+'</button>').join('')+'</div></div>';
 function renderChips(){
@@ -229,7 +234,8 @@ root.addEventListener('click',e=>{
   if(act==='contact-reactivate')return confirmSheet('Aktifkan kembali kontak '+c.name+'?','Kontak akan tampil lagi di daftar kontak aktif.','Aktifkan kembali',v=>saveContact(c,v,{status:'active'}),'Kontak diaktifkan kembali.');
 });
 window.addEventListener('hashchange',()=>{if(org)void render();});
-async function render(){const id=route();if(id)await showDetail(id);else showList();}
+let opened='';
+async function render(){const id=route();if(id){opened=id;await showDetail(id);}else showList();}
 
 async function loadKinds(){
   try{

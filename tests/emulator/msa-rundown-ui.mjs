@@ -227,6 +227,9 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     await page.setViewportSize(viewports[0]);await page.goto(f.portalBase+'/msa-rundown.html?'+query);
     const add=async agenda=>{await master.locator('[data-act=add]').first().click();await page.locator('#rdn-i-agenda').fill(agenda);await page.getByRole('button',{name:'Terapkan',exact:true}).click();await master.locator('.rdn-item__name').filter({hasText:agenda}).waitFor();};
     const lost=async route=>{if(route.request().method()!=='POST')return route.continue();await route.fetch();await route.abort();};
+    // A lost connection adds a notice but leaves the field in use alone: the next letters go on where the user was.
+    await page.locator('.rdn-info summary').click();const verse=page.locator('.rdn-info input[data-head]:not([type=time])').first(),old=await verse.inputValue();await verse.fill('Hal');await page.evaluate(()=>window.dispatchEvent(new Event('offline')));await page.getByText('belum pasti tersimpan').waitFor();await page.keyboard.type('o fiktif');assert.equal(await verse.inputValue(),'Halo fiktif');await verse.fill(old);
+    await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('Tersimpan. Waktu dan total diperbarui dari server.').waitFor();await page.locator('.ptn-toast').waitFor({state:'detached'});
     await add('Doa Fiktif Satu');await page.route(isSave,lost);await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('belum pasti tersimpan').waitFor();await page.unroute(isSave);
     const stored=(await json(rundownPath)).rundown;assert.ok(byName(stored,'Doa Fiktif Satu'));
     await add('Doa Fiktif Dua');

@@ -134,6 +134,9 @@ try{
   // "Kembali" keeps the choices.
   await button('Kembali').click();
   await button('Lanjut ke pemetaan').click();
+  // Back of the browser or phone does the same instead of leaving the wizard.
+  await page.goBack();await heading('Berkas');
+  await button('Lanjut ke pemetaan').click();
   assert.deepEqual(await page.locator('[name^=program-]').evaluateAll(list=>list.map(n=>n.selectedOptions[0].text)),['Program Uji','Tanpa program']);
   await layout('Pemetaan');
   await button('Lihat pratinjau').click();

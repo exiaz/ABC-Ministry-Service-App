@@ -343,6 +343,16 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - **Perangkat:** daftar perangkat dan kode aktivasi diperbarui sendiri saat admin kembali ke halaman. Dialog pencabutan selalu mulai kosong.
 - **Lain-lain:** rekap di halaman terbaru dulu (urutan ekspor tetap); pencarian Peran tetap sesudah membuka satu peran; kartu "Hasil impor" hilang sesudah impornya dibatalkan; formulir Volunteer terkunci selama menyimpan; teks tombol dialog konfirmasi tidak lagi patah jadi dua baris di layar sempit.
 
+### Tambahan: Kembali di HP dan isian yang diketik (sesudah 0e4b074, tampilan saja)
+- **Pelayanan:** Kembali di HP menutup yang terakhir dibuka: lembar filter, formulir kosong, "Sunting pelayanan", lalu detailnya. Kembali dari Kalender atau "+" menuju tampilan sebelumnya. Kembali dari Susunan acara, Field atau Undangan, dan reload, membuka lagi pelayanan yang sama. Pelayanan yang dibuka dari Kelola pelayanan punya "Kembali ke daftar".
+- **Isian:** Kembali atau menu saat formulir Pelayanan, Volunteer atau Peran sudah terisi bertanya "Buang isian?" lebih dulu. "Batal" menjaga isian dan halamannya.
+- **Volunteer:** Kembali saat menyimpan tidak menunggu server. Bila simpanannya kemudian gagal, pesannya tampil di halaman yang sedang dibuka sampai ketukan berikutnya.
+- **Mentor:** kode aktivasi yang baru diketik sebagian tetap ada, dengan keyboard terbuka, sesudah kembali dari aplikasi lain. Peringatan absensi yang belum pasti tersimpan tampil di kelompoknya; dari kelompok lain disebut namanya.
+- **Impor:** Kembali di HP mundur satu langkah di dalam impor, bukan keluar.
+- **Inventaris:** lokasi yang dibuka tetap terbuka sesudah reload atau kembali dari halaman lain.
+- **Posisi layar:** Mitra kembali ke kartu yang dibuka; profil Pengguna mulai di namanya; galat simpan di Susunan acara, impor dan Perangkat digulir ke layar; "Info Master" tidak menutup sendiri.
+- **Keuangan:** "Tambah nota" memakai data buku yang sedang dibuka, bukan salinan lama di daftar.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -422,6 +432,10 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - `msa-session.js`: ekspor baru `backToList()` dan `serviceHref(org,event)`. Detail yang dibuka dari daftar (hash kosong → hash terisi) ditandai `history.state.fromList`; halaman dengan panah `href="#"` memakai `backToList()` supaya langkahnya tidak ganda.
 - `createAdminDevices` dan `createAdminActivation`: metode baru `refresh()`. `msa-devices.js` memanggilnya saat jendela mendapat fokus; tidak ada permintaan baru selain `GET` yang sudah ada.
 - Judul dialog "Tugaskan ulang PIC <program>", label "Kembali ke Beranda" (tab Beranda di Pelayanan), alert "Penugasan belum tersimpan." di backup. ID, `data-*`, URL dan request/response API tetap.
+- `msa-session.js`: ekspor baru `closeOnBack(close)`, `hasUnsaved()`, `mayLeave(e,unsaved,discard,ask)` dan `reopened()`. `historyStep(close)` memberi nomor pada langkahnya: `history.state.msaStep` sekarang angka (dulu `true`); `open(true)` menambah langkah di dalam langkah, `open.sync()` dipanggil sesudah halaman mengganti alamat atau state sendiri.
+- `history.state.service` di `msa-events.html` (`{organization,event,home,drafts}` atau `{organization,event,list:true}`) dan `history.state.{pick,org}` di `msa-inventory.html`: hanya dibaca sesudah Kembali atau reload. Membuka alamat yang sama dari menu menampilkan halaman awalnya.
+- Formulir Volunteer punya `data-guard` (dilepas selama formulir itu disimpan). ID baru `#vol-left-feedback`, atribut baru `data-lost-group` di aplikasi Mentor, label baru "Kembali ke daftar" di detail pelayanan. ID lama, URL dan request/response API tetap.
+- Yang dibaca tes, lama → baru: `history.state.msaStep` `true` → `1`; Kembali dari pelayanan yang dibuka di Kelola pelayanan: agenda → daftar; Inventaris sesudah reload: semua lokasi → lokasi yang terakhir dibuka; Peran baru yang sudah disimpan: Kembali ke formulir kosong → ke daftar.
 - Yang dibaca tes, lama → baru: tautan ke pelayanan di Undangan 1 → 2 (panah kepala ikut); pencarian Peran kosong sesudah kembali → tetap terisi.
 - Yang dibaca tes, lama → baru: periode rekap `['Natal 2025']` → `['Natal 2025','TA 2025/2026']`; tanggal ekspor `'2025-12-07'` → angka seri Excel; CSV `tab,row,column,code` → "Tab";"Baris";"Kolom";"Masalah"; ID pelayanan yang dipertahankan → nama dan tanggal; `dueOn` tetap `2027-01-10` di tes pinjaman dan unit → tujuh hari dari hari ini.
 
@@ -514,8 +528,14 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - Temuan berasal dari satu putaran pemeriksa read-only: 19 temuan, 17 terbukti, semuanya dibetulkan. Dua halaman (tinjauan identitas, Pengguna) ditulis Antigravity (Gemini Helium XHigh), diff-nya dibaca dan dirapikan. Tinjauan diff lengkap oleh model yang sama menemukan dua galat baru: `longDate` tidak terdefinisi di Susunan acara (halaman tidak terbuka) dan langkah Kembali ganda di Peran. Keduanya dibetulkan. `tests/check.mjs` tidak menangkap nama yang tidak terdefinisi; 37 file dipindai dengan `deno lint` (`no-undef`), tidak ada yang tersisa.
 - Dilihat di Mode Uji pada 360 px: dialog konfirmasi (juga 320 px), penolakan backup (jawaban server ditiru), Beranda pelayanan, Peran, enam halaman Susunan acara, rekap. Tidak ada overflow atau galat halaman. Belum dicek di HP.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
+- Kembali di HP dan isian (sesudah 0e4b074): check ok, npm test 509/509. Chrome di emulator: 9A, 9B.1, 9B.2, inventaris (5 tes), Volunteer, laporan, rekap, data terburuk, A2.4C pada kode akhir; A1, A2.2, A2.3, A2.4A, A2.4B, susunan acara, keuangan, kantor, impor sebelum koreksi terakhir (yang hanya menyentuh Pelayanan, Volunteer, Inventaris dan satu ekspor baru di `msa-session.js`). Browser: impor, Volunteer, Peran, portal (auth, owner, pic) pada kode akhir; auth-pilot, mitra, akses, Penugasan, fokus portal, cerita, undangan, rekap. Semua lulus.
+- Dicek di HP (Chrome Android, 376 px) sebelum dua tinjauan diff: Kembali di Kalender, lembar filter, formulir pelayanan kosong dan terisi, "Sunting pelayanan", Susunan acara, Volunteer, Mitra, riwayat impor, Inventaris, profil Pengguna, kode aktivasi Mentor. Semua sesuai. Sesudah koreksi dari tinjauan belum dicek ulang di HP, karena HP terkunci.
+- Dua putaran tinjauan read-only atas diff ini: 15 lalu 9 temuan, hampir semuanya cacat baru dari diff ini sendiri. Semua dibetulkan, kecuali satu yang dicatat di risiko.
+- Belum dicek di HP: kartu riwayat Volunteer bernama, impor dari sheet, penolakan backup, daftar perangkat yang memperbarui diri, layar keuangan, kantor dan pendaftaran.
 
 ## Risks and open questions
+- **Menu saat formulir terisi:** sesudah "Batal" pada "Buang isian?", alamat menu yang ditolak tetap ada satu langkah di bawah formulir. Kembali berikutnya setelah formulirnya selesai bisa menampilkan halaman itu dulu.
+- Volunteer yang sama dibuka lagi saat simpanan lamanya masih berjalan, lalu diubah lagi sebelum jawabannya datang: simpanan kedua ditolak sebagai bentrok. Data tidak tertimpa.
 - **Tidak diubah pada putaran alur per modul:** tab Keuangan, Kantor dan Inventaris tidak menambah langkah Kembali; isian yang belum disimpan tetap hilang bila sesi berakhir; tautan langsung sebelum masuk berakhir di Beranda.
 - **Sisa temuan audit 26 Des:** kolom Tim dan Jumlah tim di ekspor rekap tetap kosong untuk pelayanan yang dibuat di MSA. Nama tim memerlukan izin `team:read`, yang tidak dimiliki semua pembaca rekap, dan `teamSize` hanya dihitung sampai tujuh hari sesudah pelayanan.
 - Workbook: butir yang disisipkan di spreadsheet dengan kolom PERSIAPAN kosong dihitung sebagai pelayanan. Butir yang batasnya berbeda dari namanya berisi "Ya"/"Tidak" tetap, jadi tidak ikut berubah bila agendanya diganti di spreadsheet.

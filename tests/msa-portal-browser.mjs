@@ -85,13 +85,33 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
       await page.route(calendarPattern,route=>route.fulfill({status:503,json:{error:'Koneksi uji tidak tersedia.'}}));await page.locator('#calendar-prev').click();await page.waitForFunction(()=>document.querySelector('#calendar-result').textContent.includes('belum dapat dimuat'));assert.equal(await page.locator('.calendar-card').count(),0);await page.unroute(calendarPattern);
       await page.locator('#calendar-today').click();await page.waitForFunction(()=>document.querySelector('#calendar-result').textContent.includes('pelayanan sesuai izin'));
       // Back closes the opened service and stays on the agenda.
-      const agendaUrl=page.url();await page.locator('[data-calendar-event]').first().click();await page.waitForSelector('#calendar-back');await page.waitForFunction(()=>history.state?.msaStep===true);
-      await page.evaluate(()=>history.back());await page.waitForSelector('#calendar-detail',{state:'hidden'});assert.equal(page.url(),agendaUrl);assert.ok(await page.locator('[data-calendar-event]').count()>0);
+      const agendaUrl=page.url();await page.locator('[data-calendar-event]').first().click();await page.waitForSelector('#calendar-back');// Old: msaStep===true. The steps are numbered now, so a form inside a service has its own step.
+      await page.waitForFunction(()=>history.state?.msaStep===1);
+      // A reload, or Back from Susunan acara, opens the same service again.
+      const kept=await page.locator('#calendar-detail h2').first().innerText();await page.reload();await page.waitForSelector('#calendar-back');assert.equal(await page.locator('#calendar-detail h2').first().innerText(),kept);
+      await page.evaluate(()=>history.back());await page.waitForSelector('#calendar-detail',{state:'hidden'});await page.waitForSelector('[data-calendar-event]');assert.equal(page.url(),agendaUrl);assert.ok(await page.locator('[data-calendar-event]').count()>0);
+      // The menu link of this address goes to the agenda, not to the service opened from it, also while that service is loading.
+      const calendarLink=()=>page.evaluate(()=>document.querySelector('#msa-navigation a[href$="#kalender"]').click()),agenda=async()=>{await page.waitForFunction(()=>document.querySelector('#event-workspace').getAttribute('aria-busy')==='false'&&!document.querySelector('#calendar-back')?.getClientRects().length&&document.querySelector('[data-calendar-event]')?.getClientRects().length);};
+      if(role==='superadmin'){
+        await page.locator('[data-calendar-event]').first().click();await page.waitForSelector('#calendar-back');await calendarLink();await agenda();
+        await page.locator('[data-calendar-event]').first().click();await calendarLink();await agenda();
+        // Services opened under two addresses: each Back closes one of them.
+        const back=()=>page.evaluate(()=>history.back());await page.evaluate(()=>{location.hash='';});await page.locator('[data-dashboard-event]').first().click();await page.waitForSelector('#calendar-back');await page.waitForFunction(()=>history.state?.service?.home===true);
+        await page.evaluate(()=>{location.hash='#kalender';});await agenda();await page.locator('[data-calendar-event]').first().click();await page.waitForFunction(()=>history.state?.service?.home===false);
+        await back();await agenda();await back();await page.locator('#calendar-back',{hasText:'Kembali ke Beranda'}).waitFor();await page.waitForFunction(()=>document.querySelector('#event-workspace').getAttribute('aria-busy')==='false');await back();await page.waitForSelector('#dashboard-content article');
+        await page.evaluate(()=>{location.hash='#kalender';});await agenda();
+      }
       await page.locator('[data-calendar-event]').first().click();await page.waitForSelector('#calendar-detail:not([hidden])');await capture('phase3-'+role+'-detail');
       assert.equal(await page.locator('#calendar-detail').evaluate(n=>n===document.activeElement),true);await page.locator('#calendar-export summary').click();await page.locator('#calendar-export-duration').fill('30');const download=page.waitForEvent('download');await page.locator('#calendar-export-form button[value=ics]').click();assert.match((await download).suggestedFilename(),/\.ics$/);await page.locator('#calendar-back').click();await page.waitForFunction(()=>document.querySelector('#calendar-result').textContent.includes('pelayanan sesuai izin'));
       await page.goto(origin+'/msa-events.html#baru');await page.waitForSelector('#event-form:not([hidden])');await page.waitForFunction(()=>document.activeElement?.id==='draft-name');
       assert.equal(await page.locator('#draft-show').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#recurrence-frequency').isVisible(),true);await capture('phase3-'+role+'-form');
-      await page.locator('#event-cancel').click();await page.goto(origin+'/');await page.waitForSelector('#portal-workspace:not([hidden])');
+      await page.locator('#event-cancel').click();
+      if(role==='superadmin'){
+        // The menu link of the page itself, with a service opened under the same address, shows Beranda again; a reload keeps the service.
+        await page.goto(origin+'/msa-events.html');await page.locator('[data-dashboard-event]').first().click();await page.waitForFunction(()=>history.state?.service?.home===true);await page.reload();await page.locator('#calendar-back',{hasText:'Kembali ke Beranda'}).waitFor();
+        await page.evaluate(()=>{const a=document.createElement('a');a.href=location.href;document.body.append(a);a.click();});await page.locator('[data-dashboard-event]').first().waitFor();assert.equal(await page.locator('#calendar-back').count(),0);assert.equal(await page.evaluate(()=>history.state?.service),undefined);
+      }
+      await page.goto(origin+'/');await page.waitForSelector('#portal-workspace:not([hidden])');
     };
     // "Periksa ulang izin" sits in the Akun menu on portal pages (22 Dec 2026; old: a page button above the content).
     const refreshCore=async()=>{await page.locator('#msa-account>summary').click();await page.locator('#core-refresh').click();};
@@ -147,7 +167,10 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     await page.locator('[data-calendar=edit]').first().click();assert.deepEqual(await page.evaluate(()=>[document.activeElement.id,document.activeElement.getBoundingClientRect().top<innerHeight]),['service-date',true],'editing a schedule moves to the form');
     await page.locator('[data-calendar=cancel]').click();assert.equal(await page.evaluate(()=>document.activeElement.dataset.calendar),'edit');await page.locator('#fold-schedule').click();
     // One issue button (23 Dec 2026; old: a second [data-activation=issue] below the form); schedule and backup are folded on phones.
-    await page.locator('#device-issue-form button[type=submit]').click();assert.equal((await issuance).status(),201);await page.waitForSelector('[data-activation-code]');
+    // The answer is lost and then the session check fails too: the same request can still be sent again.
+    await page.route('**/api/admin/activation-codes',route=>route.request().method()==='POST'?route.abort():route.fallback());await page.locator('#device-issue-form button[type=submit]').click();await page.waitForSelector('[data-activation=retry]');await page.unroute('**/api/admin/activation-codes');
+    await page.route('**/api/admin/session',route=>route.abort(),{times:1});await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.locator('[data-admin=verify]').click();
+    await page.locator('[data-activation=retry]').click();assert.equal((await issuance).status(),201);await page.waitForSelector('[data-activation-code]');
     const code=await page.locator('[data-activation-code]').textContent();assert.match(code,/^[A-Za-z0-9_-]{22}$/);
     assert.equal(await page.locator('[data-activation-code]').evaluate(n=>{const r=n.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),true,'the one-time code is scrolled into view');
     const keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKey=keys.publicKey.export({type:'spki',format:'der'}).toString('base64url');

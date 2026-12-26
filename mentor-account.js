@@ -125,13 +125,14 @@ function renderHome(state,offline){
   $('account-backup').hidden=!backups.length;
   $('account-backup').innerHTML=backups.map(g=>groupCard(g,{backup:true,cta:'<p class="ui-service-card__meta">Pilih di bagian Absensi.</p>'})).join('');
 }
-let lastAttendanceState='',lastDone='',typedCode='';
+let lastAttendanceState='',lastDone='',typedCode='',typing=false;
 function render(){
   // The redraw after a permission check must not end typing in the search field.
   const search=document.activeElement?.id==='secure-student-search'?document.activeElement:null,caret=search&&[search.selectionStart,search.selectionEnd];
+  if(document.activeElement?.id==='account-code')typing=true;
   paint();applyScreen();
   // The code is typed over from a chat app; the check on the way back redraws the field. Kept in memory only.
-  if($('account-code'))$('account-code').value=typedCode;
+  if($('account-code')){$('account-code').value=typedCode;if(typing&&document.activeElement===document.body)$('account-code').focus({preventScroll:true});typing=false;}
   if(search){const field=$('secure-student-search');field?.focus({preventScroll:true});field?.setSelectionRange(...caret);}
   // A failed save, a finished attendance and a reopened draft are reported at the top; in a long class the Mentor is further down and would miss it.
   const status=document.getElementById('attendance-status'),state=status?.dataset.state??'',done=status?.dataset.done??'';
@@ -165,6 +166,8 @@ function paint(){
   if(state.phase==='active'){
     $('account-device').innerHTML='<p class="info-box account-verified" role="status">Perangkat dan akun terverifikasi untuk pelayanan ini.</p>';$('account-attendance').hidden=devicesOpen;$('account-attendance').innerHTML=secure.view();return;
   }
+  // The check on every return to the page leaves a form in use alone, so the keyboard stays open.
+  if(state.phase==='checking'&&$('account-activation')&&(typing||typedCode))return;
   const deviceChecking=['checking','pairing','associating'].includes(state.phase);
   $('account-device').innerHTML=`<section class="panel account-activation-panel"><p class="eyebrow">AKSES PERANGKAT</p><h2>${state.phase==='association-required'?'Gunakan perangkat berizin ini':deviceChecking?'Memeriksa perangkat…':'Aktivasi perangkat diperlukan'}</h2><p role="status" aria-live="polite">${esc(state.message)}</p>${state.phase==='association-required'?'<p>Konfirmasikan pemakaian perangkat ini dengan akun Anda. Absensi terbuka setelah pemeriksaan berhasil.</p><button class="btn primary" data-account-action="associate">Gunakan perangkat ini</button>':deviceChecking?'':`<p>Setiap perangkat memerlukan aktivasi sendiri untuk penugasan di atas. Masuk saja belum membuka akses absensi.</p><form id="account-activation"><label for="account-code">Kode aktivasi<input id="account-code" type="password" required maxlength="22" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"></label><button class="btn primary">Aktifkan perangkat</button></form>`}<div class="pairing-actions"><button class="btn" data-account-action="verify" ${deviceChecking?'disabled':''}>Periksa akses</button></div>${!deviceChecking?'<details class="account-device-help"><summary>Kode tidak berfungsi?</summary><p>Hapus izin lokal, lalu minta kode baru kepada Admin.</p><button class="btn" data-account-action="remove">Hapus izin lokal perangkat</button></details>':''}</section>`;
 }
@@ -175,7 +178,8 @@ $('account-login-form').onsubmit=e=>{e.preventDefault();void action(async()=>{
   $('account-password').type='password';$('account-show-password').textContent='Tampilkan';$('account-show-password').setAttribute('aria-label','Tampilkan kata sandi');$('account-show-password').setAttribute('aria-pressed','false');
   try{const p=persistentMode?await sessionRequest('login',{username,password,persistent:$('account-remember').checked}):await request('login',{username,password});if(current!==generation)return;if(persistentMode)await acceptSession(p,current);else{if(!validProfile(p)||!/^[-\w]{43}$/.test(p.token??''))throw Error('Respons akun belum dapat diperiksa.');profile=p;token=p.token;message='';render();await client.restore();}}
   finally{submit.disabled=false;submit.textContent='Masuk';$('account-login-form').removeAttribute('aria-busy');}
-});};
+// The reason for a refused sign-in is above the form; on a small phone it is out of view.
+}).then(()=>{if(message)$('account-feedback').scrollIntoView?.({block:'nearest'});});};
 // A press during the permission check waits for it, also when that check fails. "sure" answers the question about unsent attendance, so what is marked while waiting is asked about as well.
 let logoutTimer=0;
 const logout=(sure=false)=>{
@@ -193,7 +197,14 @@ $('account-manage-devices').onclick=()=>{devicesOpen=!devicesOpen;render();if(de
 // The Mentor confirms a device in order to record attendance, so continue there.
 async function associate(){await client.associate();if(token&&client.state.phase==='active')location.hash='#account-attendance';}
 async function verify(){const current=generation,p=await request('context');if(current!==generation)return;if(!validProfile(p))throw Error('Penugasan belum dapat diperiksa.');profile=p;message='';await client.restore();if(client.state.phase==='active')await secure.refresh({quiet:true});render();}
-$('account-device').onsubmit=e=>{if(e.target.id!=='account-activation')return;e.preventDefault();const code=$('account-code').value.trim();$('account-code').value=typedCode='';devicesOpen=false;void action(()=>client.activate(code));};
+$('account-device').onsubmit=e=>{if(e.target.id!=='account-activation')return;e.preventDefault();if(e.submitter)e.submitter.textContent='Memeriksa…';activate($('account-code').value.trim());};
+// A press during the permission check waits for it; the code is cleared only when it is really sent.
+let activating=0;
+function activate(code){
+  clearTimeout(activating);if(busy){activating=setTimeout(activate,100,code);return;}
+  if(!token||!$('account-code'))return;
+  $('account-code').value=typedCode='';devicesOpen=false;void action(()=>client.activate(code));
+}
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-account-action]')?.dataset.accountAction;if(a){void action(()=>a==='associate'?associate():a==='remove'?client.remove():verify());return;}
   const node=e.target.closest('[data-action]');if(!node)return;if(node.dataset.action==='close-modal'){closeModal();return;}secure.action(node.dataset.action,node.dataset.id,node.dataset.visit);
