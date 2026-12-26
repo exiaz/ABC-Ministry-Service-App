@@ -1,7 +1,7 @@
 import {deviceContextsFrom} from './admin-devices.js';
 import {dayText} from './admin-activation.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const time=v=>new Date(v).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB';
+const time=v=>new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(v)+' WIB';
 const labels={active:'Aktif',expired:'Kedaluwarsa',invalid:'Tidak berlaku',ended:'Selesai',revoked:'Dicabut'};
 const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 function assignment(row){
@@ -16,7 +16,8 @@ function backupData(value){
     return {id:r.id,deviceId:r.deviceId,actor:r.actor,state:r.state,reason:r.reason,createdAt:r.createdAt,expiresAt:r.expiresAt,closedAt:r.closedAt,actorName:r.actorName,closedByName:r.closedByName,closeReason:r.closeReason,primary:assignment(r.primary),assignments:r.assignments.map(assignment)};
   });return {candidates,assignments};
 }
-export function createBackupPanel(client,notify){
+// ask({title,copy,yes,from,reason,run}) opens the page's dialog; run(reason) follows only after the user agrees.
+export function createBackupPanel(client,notify,ask){
   let phase='idle',contexts=[],candidates=[],assignments=[],visit='',deviceId='',groups=[],message='',generation=0,pending=null,refusal=null;
   const can=a=>client.state.role==='superadmin'||client.state.actions?.includes(a);
   const fail=text=>{phase='error';message=text;notify();};
@@ -34,6 +35,10 @@ export function createBackupPanel(client,notify){
       if([400,409,429].includes(error.status)){phase='ready';refusal={reason:command.reason,text:error.status===429?error.message+' Isian Anda tetap ada.':'Server menolak penugasan. Kelompok itu mungkin sudah punya backup, atau datanya sudah berubah. Isian Anda tetap ada: ubah pilihan lalu kirim lagi, atau tekan Muat ulang backup untuk daftar terbaru.'};message='Penugasan belum tersimpan.';notify();return;}
       fail(pending?'Koneksi terputus atau jawaban server tidak jelas, jadi penugasan mungkin sudah atau belum tersimpan. Tekan Coba lagi penugasan yang sama; permintaan yang sama tidak dijalankan dua kali.':'Server menolak penugasan. Tekan Muat ulang backup, periksa daftarnya, lalu buat penugasan lagi bila perlu.');}}
   }
+  async function close(id,status,reason){
+    const g=++generation;phase='saving';notify();
+    try{await client.closeBackup(id,{status,reason});if(g===generation)await load();}catch{if(g===generation)fail('Penutupan backup belum ada jawaban pasti, jadi aksesnya mungkin sudah atau belum ditutup. Tekan Muat ulang backup untuk melihat statusnya.');}
+  }
   return {
     get phase(){return phase;},load,
     reset({preserveIntent=false}={}){generation++;phase='idle';contexts=[];candidates=[];assignments=[];if(!preserveIntent)pending=null;visit='';deviceId='';groups=[];},
@@ -48,19 +53,17 @@ export function createBackupPanel(client,notify){
       if(phase!=='ready'||pending||!can('pairing:issue'))return;
       const device=candidates.find(d=>d.deviceId===deviceId),reason=new FormData(form).get('reason')?.trim(),grants=contexts.filter(c=>c.serviceSessionId===visit&&c.schoolId===device?.assignment.schoolId&&c.groupId!==device?.assignment.groupId&&groups.includes(c.groupId));
       if(!device||!reason||!grants.length||grants.length!==groups.length)return;
-      if(!globalThis.confirm(`Tugaskan ${device.assignment.mentorName} untuk backup ${grants.map(g=>g.groupName).join(', ')} sampai ${time(device.expiresAt)}?`))return;
-      void save({deviceId,grants:grants.map(({schoolId,groupId,serviceSessionId})=>({schoolId,groupId,serviceSessionId})),reason,idempotencyKey:crypto.randomUUID()});
+      const command={deviceId,grants:grants.map(({schoolId,groupId,serviceSessionId})=>({schoolId,groupId,serviceSessionId})),reason,idempotencyKey:crypto.randomUUID()},g=generation;
+      ask({title:'Tugaskan backup?',copy:`${esc(device.assignment.mentorName)} dapat mengabsen ${esc(grants.map(g=>g.groupName).join(', '))} sampai ${time(device.expiresAt)}.`,yes:'Ya, tugaskan',from:'#backup-form button',run(){if(g===generation&&phase==='ready'&&!pending)void save(command);}});
     },
-    async click(button){
+    click(button){
       const action=button.dataset.backup;
       if(action==='reload'){if(!['loading','saving'].includes(phase))return load();return;}
       if(action==='retry'){if(pending&&!['loading','saving'].includes(phase))return save(pending);return;}
       if(!['revoke','end'].includes(action)||phase!=='ready'||!can('pairing:revoke'))return;
       const row=assignments.find(r=>r.id===button.dataset.backupId);if(!['active','invalid'].includes(row?.state))return;
-      const why=globalThis.prompt(action==='end'?'Alasan mengakhiri backup:':'Alasan mencabut backup:');if(!why?.trim()||why.length>500)return;
-      if(!globalThis.confirm('Akses backup akan ditutup pada permintaan server berikutnya. Lanjutkan?'))return;
-      const g=++generation;phase='saving';notify();
-      try{await client.closeBackup(row.id,{status:action==='end'?'ended':'revoked',reason:why.trim()});if(g===generation)await load();}catch{if(g===generation)fail('Penutupan backup belum ada jawaban pasti, jadi aksesnya mungkin sudah atau belum ditutup. Tekan Muat ulang backup untuk melihat statusnya.');}
+      const end=action==='end',opened=generation;
+      ask({title:end?'Akhiri backup?':'Cabut backup?',copy:`Akses ${esc(row.primary.mentorName)} ke kelompok backup ditutup pada permintaan server berikutnya. Absensi yang sudah tersimpan tetap ada.`,yes:end?'Ya, akhiri':'Ya, cabut',from:`[data-backup="${action}"][data-backup-id="${row.id}"]`,reason:true,run(why){if(opened===generation&&phase==='ready')void close(row.id,end?'ended':'revoked',why);}});
     },
     view(){
       const busy=['loading','saving'].includes(phase),disabled=phase!=='ready',device=candidates.find(d=>d.deviceId===deviceId),visits=[...new Map(contexts.map(c=>[c.serviceSessionId,c])).values()],options=candidates.filter(d=>d.assignment.serviceSessionId===visit),rows=contexts.filter(c=>c.serviceSessionId===visit&&c.schoolId===device?.assignment.schoolId&&c.groupId!==device?.assignment.groupId);

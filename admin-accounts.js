@@ -4,7 +4,8 @@ const labels={'pairing:read':'Lihat cakupan dan perangkat','pairing:issue':'Terb
 const key=s=>JSON.stringify([s.schoolId,s.groupId,s.serviceSessionId]);
 const states={active:'Aktif',disabled:'Nonaktif',revoked:'Dicabut','setup-pending':'Menunggu setup','setup-failed':'Setup belum berhasil'};
 const validEmail=value=>typeof value==='string'&&/^[-a-zA-Z0-9_.+]+@(?:[a-zA-Z0-9-]+\.)*(?:test|example\.invalid)$/.test(value)&&value.length<=254;
-export function createAccountPanel(client,notify){
+// confirm(title,text,action) is the app's own dialog, so the panel can still be read without a page.
+export function createAccountPanel(client,notify,confirm){
   const errorMessage=error=>Number.isInteger(error.status)?error.message:'Server belum dapat dihubungi. Muat ulang setelah koneksi pulih.';
   let rows=[],contexts=[],editing=null,adding=false,phase='idle',message='',generation=0;
   // What was chosen for a new account whose creation failed (without the password), so the reopened form is not empty.
@@ -63,7 +64,12 @@ export function createAccountPanel(client,notify){
       const needsScope=!selected||data.get('state')==='active';
       for(const [id,missing,text] of [['actions',needsScope&&!actions.length,'Pilih setidaknya satu tindakan.'],['scopes',needsScope&&!grants.length,'Pilih setidaknya satu cakupan kelompok dan sesi.']]){const field=form.querySelector('#account-'+id),error=form.querySelector('#account-'+id+'-error');field.setAttribute('aria-invalid',String(missing));error.hidden=!missing;error.textContent=missing?text:'';}
       if(needsScope&&(!actions.length||!grants.length)){message='Periksa tindakan dan cakupan yang belum dipilih.';const feedback=form.closest('#admin-accounts').querySelector('#account-feedback');feedback.textContent=message;feedback.setAttribute('role','alert');feedback.focus();return;}
-      if(selected&&!window.confirm('Simpan perubahan izin/status untuk '+selected.email+'? Sesi Admin lama akan berakhir. Pencabutan perangkat Mentor dikelola terpisah.'))return;
+      if(selected){
+        const g=generation;
+        if(!await confirm('Simpan perubahan akun?','Izin dan status '+selected.email+' akan berubah, dan sesi Admin lamanya berakhir. Perangkat Mentor dicabut terpisah.','Ya, simpan'))return;
+        // The account list can be loaded again while the question is open.
+        if(g!==generation||phase!=='ready')return;
+      }
       const body=selected?{actions,grants,state:data.get('state'),expectedRevision:selected.revision}:{actions,grants,email:data.get('email'),password:data.get('password')};
       if(form.elements.password)form.elements.password.value='';
       if(!selected){draft={uid:client.state.uid,email:body.email,actions,grants};adding=true;}

@@ -6,18 +6,25 @@ const primary={schoolId:'s1',groupId:'g13',serviceSessionId:'fictional-backup',s
 const backup={...primary,groupId:'g1',groupName:'Hosea',mentorId:'mentor-two',mentorName:'Mentor Dua',accessKind:'backup'};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(t){
-  const originals={FormData:globalThis.FormData,confirm:globalThis.confirm};globalThis.FormData=class{get(){return 'Mentor berhalangan';}};globalThis.confirm=()=>true;t.after(()=>Object.assign(globalThis,originals));
+  const FormDataOld=globalThis.FormData;globalThis.FormData=class{get(){return 'Mentor berhalangan';}};t.after(()=>{globalThis.FormData=FormDataOld;});
   const calls=[],client={state:{phase:'active',role:'pic',actions:['pairing:read','pairing:issue','pairing:revoke']},async readPairingContext(){return {contexts:[primary,backup]};},async readBackups(){return {candidates:[{deviceId:'fictional-device',assignment:primary,expiresAt:Date.now()+3600000}],assignments:[]};},async saveBackup(command){calls.push(structuredClone(command));if(calls.length===1)throw Error('Respons hilang');return {};}};
-  const panel=createBackupPanel(client,()=>{});return {client,panel,calls,choose(){panel.choose('visit',primary.serviceSessionId);panel.choose('device','fictional-device');panel.choose('group',backup.groupId,true);}};
+  // The page's dialog (old: window.confirm and window.prompt); answer(question) stands for the user.
+  const asked=[],f={answer:q=>q.run('Mentor kembali')},panel=createBackupPanel(client,()=>{},q=>{asked.push(q);f.answer(q);});return Object.assign(f,{client,panel,calls,asked,choose(){panel.choose('visit',primary.serviceSessionId);panel.choose('device','fictional-device');panel.choose('group',backup.groupId,true);}});
 }
 test('Backup UI requires confirmation and retries an uncertain assignment with the same intent across session verification',async t=>{
-  const f=fixture(t);await f.panel.load();f.choose();globalThis.confirm=()=>false;f.panel.submit({});assert.equal(f.calls.length,0);globalThis.confirm=()=>true;f.panel.submit({});await tick();assert.equal(f.panel.phase,'error');assert.match(f.panel.view(),/Coba lagi penugasan yang sama/);
+  const f=fixture(t);await f.panel.load();f.choose();const yes=f.answer;f.answer=()=>{};f.panel.submit({});assert.equal(f.calls.length,0);assert.match(f.asked[0].copy,/Mentor Satu dapat mengabsen Hosea sampai/);f.answer=yes;f.panel.submit({});await tick();assert.equal(f.panel.phase,'error');assert.match(f.panel.view(),/Coba lagi penugasan yang sama/);
   f.panel.reset({preserveIntent:true});await f.panel.load();f.choose();f.panel.submit({});assert.equal(f.calls.length,1);await f.panel.click({dataset:{backup:'retry'}});assert.equal(f.calls.length,2);assert.deepEqual(f.calls[0],f.calls[1]);assert.equal(f.panel.phase,'ready');
 });
 test('Backup history names the people, never their stored account IDs',async t=>{
   const f=fixture(t),row={id:'a'.repeat(64),deviceId:'fictional-device',actor:'uid-pembuat',state:'revoked',reason:'Mentor berhalangan',createdAt:1,expiresAt:Date.now()+3600000,closedAt:2,closedBy:'uid-penutup',closeReason:'Mentor kembali',primary,assignments:[backup]};
   f.client.readBackups=async()=>({candidates:[],assignments:[{...row,actorName:'Ani Fiktif',closedByName:'Budi Fiktif'}]});await f.panel.load();
   assert.match(f.panel.view(),/Oleh Ani Fiktif/);assert.match(f.panel.view(),/oleh Budi Fiktif/);assert.doesNotMatch(f.panel.view(),/uid-pembuat|uid-penutup/);
+});
+test('Closing a backup asks for a reason and does nothing when the list changed meanwhile',async t=>{
+  const f=fixture(t),row={id:'a'.repeat(64),deviceId:'fictional-device',actor:'uid-pembuat',state:'active',reason:'Mentor berhalangan',createdAt:1,expiresAt:Date.now()+3600000,closedAt:null,closedBy:null,closeReason:null,primary,assignments:[backup]},closed=[];
+  f.client.readBackups=async()=>({candidates:[],assignments:[row]});f.client.closeBackup=async(id,body)=>{closed.push([id,body]);};await f.panel.load();
+  f.answer=()=>{};f.panel.click({dataset:{backup:'revoke',backupId:row.id}});assert.equal(f.asked[0].reason,true);await f.panel.load();f.asked[0].run('Terlambat');assert.deepEqual(closed,[]);
+  f.panel.click({dataset:{backup:'end',backupId:row.id}});assert.equal(f.asked[1].title,'Akhiri backup?');f.asked[1].run('Mentor kembali');await tick();assert.deepEqual(closed,[[row.id,{status:'ended',reason:'Mentor kembali'}]]);assert.equal(f.panel.phase,'ready');
 });
 test('Definitively rejected backup commands allow a fresh choice; malformed metadata and late reads fail closed',async t=>{
   const f=fixture(t);f.client.saveBackup=async command=>{f.calls.push(command);throw Object.assign(Error(),{status:403});};await f.panel.load();f.choose();f.panel.submit({});await tick();assert.doesNotMatch(f.panel.view(),/data-backup="retry"/);

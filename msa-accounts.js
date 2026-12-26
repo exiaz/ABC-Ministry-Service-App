@@ -1,4 +1,4 @@
-import {isMsaPortal,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {isMsaPortal,msaConfirm,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 import {createAdminClient} from './admin-client.js';
 import {createAccountPanel} from './admin-accounts.js';
 const root=document.getElementById('accounts-root');
@@ -22,7 +22,7 @@ const client=createAdminClient(state=>{
   render(state);
   if(state.phase==='active'&&state.role==='superadmin'&&accountPanel.phase==='idle')void accountPanel.load();
 });
-accountPanel=createAccountPanel(client,()=>render(client.state));render(client.state);
+accountPanel=createAccountPanel(client,()=>render(client.state),msaConfirm);render(client.state);
 root.addEventListener('submit',e=>{if(e.target.id==='account-form'){e.preventDefault();void accountPanel.submit(e.target);}});
 root.addEventListener('click',e=>{
   if(e.target.closest('[data-admin="verify"]')){void client.verify().then(()=>root.focus({preventScroll:true}));return;}

@@ -353,6 +353,10 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - **Posisi layar:** Mitra kembali ke kartu yang dibuka; profil Pengguna mulai di namanya; galat simpan di Susunan acara, impor dan Perangkat digulir ke layar; "Info Master" tidak menutup sendiri.
 - **Keuangan:** "Tambah nota" memakai data buku yang sedang dibuka, bukan salinan lama di daftar.
 
+### Tambahan: dialog bawaan browser dan Dasbor kehadiran (sesudah 7416840, tampilan saja)
+- **Backup Mentor dan Akun Admin:** konfirmasi memakai dialog aplikasi, bukan kotak bawaan browser. Mencabut atau mengakhiri backup kini satu dialog dengan alasannya (dulu dua kotak berurutan); alasan yang sudah diketik tidak hilang saat Kembali ditekan. Jam di backup ditulis seperti di Perangkat, tanpa detik.
+- **Dasbor kehadiran:** tanda "sedang memuat" (`aria-busy`) dilepas sesudah halaman siap. Dulu tetap terpasang, jadi pembaca layar bisa melewati isinya.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -435,6 +439,8 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - `msa-session.js`: ekspor baru `closeOnBack(close)`, `hasUnsaved()`, `mayLeave(e,unsaved,discard,ask)` dan `reopened()`. `historyStep(close)` memberi nomor pada langkahnya: `history.state.msaStep` sekarang angka (dulu `true`); `open(true)` menambah langkah di dalam langkah, `open.sync()` dipanggil sesudah halaman mengganti alamat atau state sendiri.
 - `history.state.service` di `msa-events.html` (`{organization,event,home,drafts}` atau `{organization,event,list:true}`) dan `history.state.{pick,org}` di `msa-inventory.html`: hanya dibaca sesudah Kembali atau reload. Membuka alamat yang sama dari menu menampilkan halaman awalnya.
 - Formulir Volunteer punya `data-guard` (dilepas selama formulir itu disimpan). ID baru `#vol-left-feedback`, atribut baru `data-lost-group` di aplikasi Mentor, label baru "Kembali ke daftar" di detail pelayanan. ID lama, URL dan request/response API tetap.
+- `createBackupPanel(client,notify,ask)` dan `createAccountPanel(client,notify,confirm)`: parameter baru untuk dialog. `ask({title,copy,yes,from,reason,run})` menjalankan `run(alasan)` hanya sesudah pengguna setuju. ID baru `#device-confirm-reason`. Request/response API tetap.
+- Yang dibaca tes, lama → baru: konfirmasi Akun Admin: dialog browser → `dialog.msa-confirm`; `globalThis.confirm`/`prompt` di tes backup → parameter `ask`.
 - Yang dibaca tes, lama → baru: `history.state.msaStep` `true` → `1`; Kembali dari pelayanan yang dibuka di Kelola pelayanan: agenda → daftar; Inventaris sesudah reload: semua lokasi → lokasi yang terakhir dibuka; Peran baru yang sudah disimpan: Kembali ke formulir kosong → ke daftar.
 - Yang dibaca tes, lama → baru: tautan ke pelayanan di Undangan 1 → 2 (panah kepala ikut); pencarian Peran kosong sesudah kembali → tetap terisi.
 - Yang dibaca tes, lama → baru: periode rekap `['Natal 2025']` → `['Natal 2025','TA 2025/2026']`; tanggal ekspor `'2025-12-07'` → angka seri Excel; CSV `tab,row,column,code` → "Tab";"Baris";"Kolom";"Masalah"; ID pelayanan yang dipertahankan → nama dan tanggal; `dueOn` tetap `2027-01-10` di tes pinjaman dan unit → tujuh hari dari hari ini.
@@ -529,9 +535,11 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - Dilihat di Mode Uji pada 360 px: dialog konfirmasi (juga 320 px), penolakan backup (jawaban server ditiru), Beranda pelayanan, Peran, enam halaman Susunan acara, rekap. Tidak ada overflow atau galat halaman. Belum dicek di HP.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 - Kembali di HP dan isian (sesudah 0e4b074): check ok, npm test 509/509. Chrome di emulator: 9A, 9B.1, 9B.2, inventaris (5 tes), Volunteer, laporan, rekap, data terburuk, A2.4C pada kode akhir; A1, A2.2, A2.3, A2.4A, A2.4B, susunan acara, keuangan, kantor, impor sebelum koreksi terakhir (yang hanya menyentuh Pelayanan, Volunteer, Inventaris dan satu ekspor baru di `msa-session.js`). Browser: impor, Volunteer, Peran, portal (auth, owner, pic) pada kode akhir; auth-pilot, mitra, akses, Penugasan, fokus portal, cerita, undangan, rekap. Semua lulus.
-- Dicek di HP (Chrome Android, 376 px) sebelum dua tinjauan diff: Kembali di Kalender, lembar filter, formulir pelayanan kosong dan terisi, "Sunting pelayanan", Susunan acara, Volunteer, Mitra, riwayat impor, Inventaris, profil Pengguna, kode aktivasi Mentor. Semua sesuai. Sesudah koreksi dari tinjauan belum dicek ulang di HP, karena HP terkunci.
+- Dicek di HP (Chrome Android, 376 px) sebelum dua tinjauan diff: Kembali di Kalender, lembar filter, formulir pelayanan kosong dan terisi, "Sunting pelayanan", Susunan acara, Volunteer, Mitra, riwayat impor, Inventaris, profil Pengguna, kode aktivasi Mentor. Semua sesuai. Dicek ulang di HP sesudah koreksi tinjauan (7416840): sama, ditambah menu Pelayanan, Kalender dan Inventaris saat ada yang terbuka, reload, simpan Volunteer yang lambat dan yang gagal sesudah Kembali, dan absensi yang sinyalnya hilang saat menyimpan.
 - Dua putaran tinjauan read-only atas diff ini: 15 lalu 9 temuan, hampir semuanya cacat baru dari diff ini sendiri. Semua dibetulkan, kecuali satu yang dicatat di risiko.
-- Belum dicek di HP: kartu riwayat Volunteer bernama, impor dari sheet, penolakan backup, daftar perangkat yang memperbarui diri, layar keuangan, kantor dan pendaftaran.
+- Pertama kali dicek di HP: nota dan buku kas, izin kantor, tinjauan identitas, kartu riwayat Volunteer, sheet yang ditempel (data fiktif), Perangkat sesudah kembali dari layar utama, penolakan backup (jawaban server ditiru), dialog Akun Admin. Dua puluh halaman disapu: tidak ada overflow, tidak ada yang tetap `aria-busy`.
+- Dialog dan Dasbor (sesudah 7416840): check ok, npm test 510/510. Chrome di emulator: data terburuk, A2.3, A1. Browser: portal (auth, owner, pic). Semua lulus. Dialog backup dicoba di HP: tugaskan, cabut dengan alasan, dan Kembali saat alasan sudah terisi; di tes hanya tes unit.
+- Belum dicek di HP: membaca sheet lewat tautannya, check-in kantor (meminta lokasi HP), dan peringatan absensi dari kelompok lain (akun uji hanya punya satu kelompok).
 
 ## Risks and open questions
 - **Menu saat formulir terisi:** sesudah "Batal" pada "Buang isian?", alamat menu yang ditolak tetap ada satu langkah di bawah formulir. Kembali berikutnya setelah formulirnya selesai bisa menampilkan halaman itu dulu.

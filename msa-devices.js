@@ -43,13 +43,13 @@ const client=createAdminClient(state=>{
   render(state);
   if(state.phase==='active'){if(devicePanel.state.phase==='idle')void devicePanel.load();if(backupPanel.phase==='idle')void backupPanel.load();if(calendarPanel.phase==='idle')void calendarPanel.load();}
 });
-calendarPanel=createAdminCalendar(client,()=>render(client.state));devicePanel=createAdminDevices(client,()=>render(client.state));backupPanel=createBackupPanel(client,()=>render(client.state));render(client.state);
+calendarPanel=createAdminCalendar(client,()=>render(client.state));devicePanel=createAdminDevices(client,()=>render(client.state));backupPanel=createBackupPanel(client,()=>render(client.state),({title,copy,yes,from,run,reason})=>ask(title,copy,yes,from,run,reason));render(client.state);
 // Lembar konfirmasi bawah; teks dan urutan tindakan sama dengan alur lama (pencabutan perangkat tanpa alasan).
-function ask(title,copy,yes,from,run){
+function ask(title,copy,yes,from,run,reason=false){
   trigger=from;
-  dialog.innerHTML=`<div class="modal-top"><h2 id="device-dialog-title">${title}</h2></div><form id="device-confirm"><p class="modal-copy">${copy}</p><div class="modal-actions"><button class="ui-btn ui-btn--secondary" type="button" id="device-confirm-cancel">Batal</button><button class="ui-btn ui-btn--primary" type="submit">${yes}</button></div></form>`;
+  dialog.innerHTML=`<div class="modal-top"><h2 id="device-dialog-title">${title}</h2></div><form id="device-confirm"><p class="modal-copy">${copy}</p>${reason?'<div class="ui-field"><label class="ui-field__label" for="device-confirm-reason">Alasan</label><textarea class="ui-input" id="device-confirm-reason" name="reason" rows="2" maxlength="500" required></textarea></div>':''}<div class="modal-actions"><button class="ui-btn ui-btn--secondary" type="button" id="device-confirm-cancel" data-close>Batal</button><button class="ui-btn ui-btn--primary" type="submit">${yes}</button></div></form>`;
   dialog.querySelector('#device-confirm-cancel').onclick=()=>dialog.close();
-  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();dialog.close();if(client.state.phase==='active')run();};
+  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();const why=e.target.elements.reason?.value.trim();if(reason&&!why)return;dialog.close();if(client.state.phase==='active')run(why);};
   dialog.showModal();
 }
 dialog.addEventListener('close',()=>(trigger&&document.querySelector(trigger)||root).focus());

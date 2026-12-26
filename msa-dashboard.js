@@ -17,6 +17,7 @@ function schoolPicker(list){
 }
 
 function shell(){
+  root.removeAttribute('aria-busy');
   root.innerHTML='<header class="dash-head"><a class="dash-back ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">'+uiIcon('arrow-left')+'</a><h1>Dasbor kehadiran</h1><div class="dash-period" id="dash-school-wrap" hidden><label for="dash-school">Sekolah</label><select id="dash-school"></select></div><div class="dash-period"><label for="dash-weeks">Periode</label><select id="dash-weeks">'
     +WEEKS.map(w=>'<option value="'+w+'"'+(w===weeks?' selected':'')+'>'+w+' pekan</option>').join('')+'</select></div></header><div id="dash-content" aria-live="polite"></div>';
   content=document.getElementById('dash-content');
