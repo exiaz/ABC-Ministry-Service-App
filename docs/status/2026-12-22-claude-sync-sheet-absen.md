@@ -304,7 +304,12 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - **Izin:** nama hanya dikirim kepada akun yang memang bisa membacanya di tempat lain. Nama pelayanan perlu `invitations:send` atas pelayanan itu, atau `organization:read` bersama `events:read` untuk seluruh organisasi. Nama program perlu `programs:read` untuk seluruh organisasi. Tanpa izin itu kartunya tetap tampil tanpa nama. Pembatasan per program tetap berlaku.
 - Program yang sudah diarsipkan tetap menyebut nama riwayatnya.
 - Data pelayanan dan program dibaca sekali untuk semua kartu, bukan satu per satu per undangan.
-- **Belum diubah:** nama gudang pada "Penjaga gudang" tidak ditampilkan. Tanggal pelayanan juga belum; "Periode" adalah masa berlaku penugasan, yang berakhir tujuh hari sesudah pelayanan. Peran Staf tidak punya `programs:read`, jadi akun yang hanya punya peran itu tidak melihat nama program.
+- **Belum diubah:** nama gudang pada "Penjaga gudang" tidak ditampilkan. Tanggal pelayanan ditangani di bagian berikut. Peran Staf tidak punya `programs:read`, jadi akun yang hanya punya peran itu tidak melihat nama program.
+
+### Tambahan: tanggal pelayanan di riwayat Volunteer (sesudah 2ffa890, backend, atas permintaan pengguna)
+- Kartu penugasan dan kartu undangan kini memuat "Tanggal pelayanan". "Periode" tetap berarti masa berlaku penugasan, yang bisa berlanjut sampai tujuh hari sesudah pelayanan.
+- Tanggal mengikuti izin yang sama dengan nama pelayanan: tanpa izin itu, nama dan tanggal sama-sama tidak dikirim. Penugasan program tidak punya tanggal pelayanan.
+- Urutan kartu tidak berubah: menurut awal masa berlaku penugasan, bukan menurut tanggal pelayanan.
 
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
@@ -369,7 +374,7 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 
 - Teks yang dibaca tes, lama → baru: riwayat penugasan Volunteer `event-pic` → "PIC pelayanan" (`tests/emulator/msa-volunteers-ui.mjs`). API tidak berubah.
 
-- `GET …/volunteers/:uid`: field baru opsional `assignments[].name` dan `invitations[].eventName`; keduanya tidak ada bila pembaca tidak berizin atau dokumennya hilang. Field lama tidak berubah.
+- `GET …/volunteers/:uid`: field baru opsional `assignments[].name`, `assignments[].date`, `invitations[].eventName` dan `invitations[].eventDate` (tanggal `YYYY-MM-DD`); semuanya tidak ada bila pembaca tidak berizin atau dokumennya hilang. Field lama tidak berubah.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -445,6 +450,7 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - Teks riwayat Volunteer (sesudah dc7407f): check ok, npm test 493/493, `tests/msa-volunteers-browser.mjs` (diperluas; gagal pada kode lama) dan Chrome Volunteer di emulator lulus. Dilihat pada 360 px. Belum dicek di HP.
 - Nama di riwayat Volunteer (sesudah 91c59c0): check ok, npm test 494/494 (satu tes izin baru, gagal pada kode lama). Emulator (API): Volunteer dan penugasan (221 baris riwayat, semua bernama) pada kode akhir; undangan dan laporan organisasi sebelum pengetatan izin. Chrome di emulator: Volunteer pada kode akhir, undangan sebelum pengetatan izin. Browser: `tests/msa-volunteers-browser.mjs`, `tests/msa-invitations-browser.mjs`. Semua lulus. Dilihat pada 360 px, termasuk nama panjang.
 - Dua peninjau read-only: satu temuan diterima dan dibetulkan (peran yang hanya mencakup satu program bisa membaca nama yang ditolak daftar Pelayanan dan daftar program). 1.000 penugasan: hitungan nama sekitar 0,1 detik di memori; belum diukur di Firestore asli. Belum dicek di HP.
+- Tanggal di riwayat Volunteer (sesudah 2ffa890): check ok, npm test 494/494. Emulator (API): Volunteer, undangan, laporan organisasi, penugasan. Chrome di emulator: Volunteer. Browser: `tests/msa-volunteers-browser.mjs`, `tests/msa-invitations-browser.mjs`. Semua lulus; pemeriksaan tanggal yang baru gagal pada kode lama. Dilihat pada 360 px. Belum dicek di HP atau di Firestore asli.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

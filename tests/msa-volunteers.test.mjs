@@ -131,13 +131,15 @@ test('volunteers: the history names a service or program only for a reader who m
     const f=fixture(t,{role:'pembaca',category});custom(f,permissions);withVolunteer(f);
     f.put('msaVolunteers','v1',{id:'v1',uid:'v1',organizationIds:['org-a'],displayName:'Relawan v1',status:'active',interests:[],skills:[],preferredChannel:'none',consent:{contact:false,note:'',recordedAt:NOW,recordedBy:'user'},revision:1,createdAt:NOW,updatedAt:NOW});
     for(const [id,status,organizationId] of [['p-aktif','active','org-a'],['p-lama','archived','org-a'],['p-asing','active','org-b']])f.put('msaCorePrograms',id,{id,name:'Program '+id,status,organizationId});
-    for(const [id,programId,organizationId] of [['e-bebas',null,'org-a'],['e-aktif','p-aktif','org-a'],['e-lama','p-lama','org-a'],['e-asing',null,'org-b'],['e-rusak','p-hilang','org-a']])f.put('msaServiceEvents',id,{id,name:'Pelayanan '+id,programId,organizationId,startAt:NOW-1000});
+    for(const [id,programId,organizationId] of [['e-bebas',null,'org-a'],['e-aktif','p-aktif','org-a'],['e-lama','p-lama','org-a'],['e-asing',null,'org-b'],['e-rusak','p-hilang','org-a']])f.put('msaServiceEvents',id,{id,name:'Pelayanan '+id,programId,organizationId,startAt:NOW-1000,startDate:'2027-01-15'});
     let at=100;const duty=(type,resourceType,id)=>f.put('msaAssignments','a-'+id,{id:'a-'+id,uid:'v1',type,resource:{type:resourceType,id,organizationId:'org-a'},status:'active',validFrom:--at,validUntil:NOW-1});
     for(const id of ['e-bebas','e-aktif','e-lama','e-asing','e-rusak','e-hilang'])duty('event-team','event',id);
     for(const id of ['p-aktif','p-lama','p-asing'])duty('program-pic','program',id);duty('inventory-custodian','location','gudang');
     f.put('msaInvitations','i1',{id:'i1',organizationId:'org-a',eventId:'e-lama',volunteerUid:'v1',channel:'whatsapp',messageStatus:'draft',invitationStatus:'pending',updatedAt:1});
     setup(f);const v=await f.api.detail(f.actor,'org-a','v1');
     assert.equal(v.assignments.length,10,'a row without a name stays');assert.equal(v.invitations[0].invitationStatus,'expired');
+    // The date follows the name of a service; a program has none.
+    for(const a of v.assignments)assert.equal(a.date,a.name&&a.type==='event-team'?'2027-01-15':undefined,a.id);assert.equal(v.invitations[0].eventDate,v.invitations[0].eventName&&'2027-01-15');
     return [...v.assignments.filter(a=>a.name).map(a=>a.name),...v.invitations.filter(i=>i.eventName).map(i=>'undangan: '+i.eventName)];
   };
   const services=['Pelayanan e-bebas','Pelayanan e-aktif','Pelayanan e-lama'],programs=['Program p-aktif','Program p-lama'],invited='undangan: Pelayanan e-lama';

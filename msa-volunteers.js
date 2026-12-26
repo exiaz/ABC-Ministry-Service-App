@@ -280,6 +280,9 @@ function contactBlockHtml(uid){
   </section>`;
 }
 
+// The period is how long a duty is valid, up to a week past the service, so the day itself is a separate fact.
+const serviceDate=date=>date?`<div><dt>Tanggal pelayanan</dt><dd>${uiEsc(formatDate(date))}</dd></div>`:'';
+
 function assignmentsHtml(assignments){
   if(!assignments?.length)return `<p class="vol-muted">Belum ada riwayat penugasan.</p>`;
   const list=rows=>`<ul class="vol-list">${rows.map(a=>`<li class="vol-card">
@@ -287,6 +290,7 @@ function assignmentsHtml(assignments){
     <dl class="vol-facts">
       <div><dt>Jenis</dt><dd>${uiEsc(DUTY_TYPES[a.type]??'Penugasan lain')}</dd></div>
       <div><dt>Status</dt><dd>${uiEsc(dutyStatus(a))}</dd></div>
+      ${serviceDate(a.date)}
       <div><dt>Periode</dt><dd>${uiEsc(formatPeriod(a.validFrom,a.validUntil))}</dd></div>
     </dl>
   </li>`).join('')}</ul>`;
@@ -301,6 +305,7 @@ function invitationsHtml(invitations){
     return `<li class="vol-card">
       ${inv.eventName?`<strong>${uiEsc(inv.eventName)}</strong>`:''}
       <dl class="vol-facts">
+        ${serviceDate(inv.eventDate)}
         <div><dt>Status pesan</dt><dd>${uiEsc(MSG_STATUS[inv.messageStatus]??inv.messageStatus??'—')}</dd></div>
         <div><dt>Status undangan</dt><dd>${uiEsc(INV_STATUS[inv.invitationStatus]??inv.invitationStatus??'—')}</dd></div>
         <div><dt>Kanal</dt><dd>${uiEsc(CHANNEL_LABELS[inv.channel]??inv.channel??'—')}</dd></div>

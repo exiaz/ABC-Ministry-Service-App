@@ -166,7 +166,7 @@ test('more than 200 assignments in one organization: saving, lists, history and 
   assert.deepEqual((await send(org+'/events',undefined,own.token)).events.map(e=>e.id),['depan-0']);
   assert.deepEqual((await send('/api/stage9b2/dashboard',undefined,own.token)).assigned.map(e=>e.id),['depan-0']);assert.deepEqual((await send('/api/stage9b1/calendar?from='+day+'&to='+day,undefined,own.token)).events.map(e=>e.id),['depan-0']);
   await send(org+'/volunteers/'+member.uid,control({status:'active',interests:[],skills:[],preferredChannel:'none',consent:{contact:false,note:''}}));
-  const past=(await send(org+'/volunteers/'+member.uid)).assignments;assert.equal(past.length,221);assert.ok(past.every(a=>a.name==='Pelayanan fiktif '+a.resource.id),'every duty names its service');
+  const past=(await send(org+'/volunteers/'+member.uid)).assignments;assert.equal(past.length,221);assert.ok(past.every(a=>a.name==='Pelayanan fiktif '+a.resource.id&&a.date===(a.id==='baru'?day:'2024-01-02')),'every duty names its service and its date');
 });
 
 test('more than 200 services in one organization: portal, service list, dashboard, partners and assignments stay open',async t=>{
