@@ -94,12 +94,22 @@ export function createMsaVolunteers({db,root,auth,core,assertLocal=()=>{},now=Da
     async detail(actor,org,uid){enabled();return db.runTransaction(async tx=>{
       const at=now();await access(tx,actor,org,'volunteers:read',at);const r=await profile(tx,org,uid),assigned=await rows(tx,col('msaAssignments').where('uid','==',uid).where('resource.organizationId','==',org),serviceLimit);
       // 2E: read-only invitation summary (no message text, note or contact); "expired" is derived from the event start.
-      const invitations=[];for(const inv of (await rows(tx,col('msaInvitations').where('volunteerUid','==',uid))).filter(i=>i.organizationId===org).sort((a,b)=>b.updatedAt-a.updatedAt)){
-        const event=(await tx.get(col('msaServiceEvents').doc(inv.eventId))).data();
-        invitations.push({id:inv.id,eventId:inv.eventId,channel:inv.channel,messageStatus:inv.messageStatus,invitationStatus:event?expiredStatus(inv,event,at):inv.invitationStatus,updatedAt:inv.updatedAt});
-      }
+      const invited=(await rows(tx,col('msaInvitations').where('volunteerUid','==',uid))).filter(i=>i.organizationId===org).sort((a,b)=>b.updatedAt-a.updatedAt);
+      const docs=async(name,ids)=>{const keys=[...new Set(ids)].filter(k=>id(k)),found=keys.length?await tx.getAll(...keys.map(k=>col(name).doc(k))):[];return new Map(keys.map((k,i)=>[k,found[i].data()]));};
+      const held=type=>assigned.filter(a=>a.resource.type===type).map(a=>a.resource.id);
+      const events=await docs('msaServiceEvents',[...held('event'),...invited.map(i=>i.eventId)]),programs=await docs('msaCorePrograms',[...held('program'),...[...events.values()].map(e=>e?.programId)]);
       const input=await access(tx,actor,org,'volunteers:read',at);
-      return {canWrite:evaluate({...input,permission:'volunteers:write'}).allowed,volunteer:{...listView(r),consent:{contact:r.consent.contact,note:r.consent.note,recordedAt:r.consent.recordedAt,recordedByReference:hash(r.consent.recordedBy).slice(0,16)},createdAt:r.createdAt},assignments:assigned.sort((a,b)=>(b.validFrom??0)-(a.validFrom??0)).map(assignmentView),invitations};
+      // A name appears only for a reader who may see it elsewhere: in the service list, the invitations or the program list.
+      const may=(permission,resource)=>evaluate({...input,permission,resource:{...input.resource,...resource}}).allowed;
+      // Those two lists need the permission for the whole organization; the second check keeps a restriction on one program.
+      const lists=may('organization:read')&&may('events:read'),programLists=may('programs:read');
+      // An archived program still names its own history; restrictions on it keep working.
+      const program=key=>programs.get(key)&&{...programs.get(key),status:'active'};
+      const eventName=key=>{const event=events.get(key),on={type:'event',id:key,event,programId:event?.programId,program:program(event?.programId)};return may('invitations:send',on)||lists&&may('events:read',on)?event.name:undefined;};
+      const programName=key=>programLists&&may('programs:read',{type:'program',id:key,program:program(key)})?programs.get(key).name:undefined;
+      const nameOfDuty=({type,id})=>type==='event'?eventName(id):type==='program'?programName(id):undefined;
+      const invitations=invited.map(inv=>({id:inv.id,eventId:inv.eventId,eventName:eventName(inv.eventId),channel:inv.channel,messageStatus:inv.messageStatus,invitationStatus:events.get(inv.eventId)?expiredStatus(inv,events.get(inv.eventId),at):inv.invitationStatus,updatedAt:inv.updatedAt}));
+      return {canWrite:evaluate({...input,permission:'volunteers:write'}).allowed,volunteer:{...listView(r),consent:{contact:r.consent.contact,note:r.consent.note,recordedAt:r.consent.recordedAt,recordedByReference:hash(r.consent.recordedBy).slice(0,16)},createdAt:r.createdAt},assignments:assigned.sort((a,b)=>(b.validFrom??0)-(a.validFrom??0)).map(a=>({...assignmentView(a),name:nameOfDuty(a.resource)})),invitations};
     });},
     async candidates(actor,org,{q=''}={}){enabled();if(!text(q,2,120))fail(400,'Isi pencarian minimal dua karakter.');
       return db.runTransaction(async tx=>{

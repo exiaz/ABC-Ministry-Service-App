@@ -297,7 +297,14 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - Jenis penugasan tampil sebagai "PIC pelayanan", "Tim pelayanan", "Tim divisi", "PIC program" atau "Penjaga gudang"; jenis yang belum dikenal menjadi "Penugasan lain", bukan kodenya.
 - Status tampil sebagai "Dicabut", "Berakhir" atau "Belum berakhir". Penugasan yang masanya sudah lewat kini "Berakhir", walau di data masih `active`.
 - Sengaja "Belum berakhir", bukan "Aktif": API riwayat tidak memberi tahu apakah penugasan perlu diberikan ulang, sedangkan halaman Penugasan menampilkannya.
-- **Belum diubah:** kartu riwayat tidak menyebut nama pelayanan atau programnya, karena API riwayat hanya memberi ID.
+- Kartu riwayat belum menyebut nama pelayanan atau programnya; itu ditangani di bagian berikut.
+
+### Tambahan: nama pelayanan dan program di riwayat Volunteer (sesudah 91c59c0, backend, atas permintaan pengguna)
+- Kartu "Riwayat penugasan" kini diawali nama pelayanan atau program, dan kartu "Riwayat undangan" diawali nama pelayanannya.
+- **Izin:** nama hanya dikirim kepada akun yang memang bisa membacanya di tempat lain. Nama pelayanan perlu `invitations:send` atas pelayanan itu, atau `organization:read` bersama `events:read` untuk seluruh organisasi. Nama program perlu `programs:read` untuk seluruh organisasi. Tanpa izin itu kartunya tetap tampil tanpa nama. Pembatasan per program tetap berlaku.
+- Program yang sudah diarsipkan tetap menyebut nama riwayatnya.
+- Data pelayanan dan program dibaca sekali untuk semua kartu, bukan satu per satu per undangan.
+- **Belum diubah:** nama gudang pada "Penjaga gudang" tidak ditampilkan. Tanggal pelayanan juga belum; "Periode" adalah masa berlaku penugasan, yang berakhir tujuh hari sesudah pelayanan. Peran Staf tidak punya `programs:read`, jadi akun yang hanya punya peran itu tidak melihat nama program.
 
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
@@ -361,6 +368,8 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - `accountDutyLimit` (1.000) diekspor dari `backend/msa-core.mjs`. `loadAuthority(tx,{…,now})`: `now` baru; dengan `now`, penugasan yang `validUntil`-nya sudah lewat tidak ikut; dengan `nested:true`, `assignments` selalu kosong. Pesan 409 "Batas penugasan pilot tercapai." diganti "Pelayanan atau program ini sudah punya 200 penugasan, …" dan "Orang ini sudah punya 1.000 penugasan, …". `teamSize` di daftar `GET …/events` kini `null` untuk pelayanan yang sudah lewat lebih dari tujuh hari (tidak ada halaman yang menampilkannya); detail satu pelayanan tetap menghitungnya. Tes lama → baru: batas 200 per akun untuk `msaAssignments` menjadi 1.000 (peran dan pembatasan tetap 200); 201 penugasan pada satu organisasi menjadi 201 pada satu pelayanan; tes 2B memberi pelayanannya tanggal hari ini sebelum memeriksa `teamSize` di daftar.
 
 - Teks yang dibaca tes, lama → baru: riwayat penugasan Volunteer `event-pic` → "PIC pelayanan" (`tests/emulator/msa-volunteers-ui.mjs`). API tidak berubah.
+
+- `GET …/volunteers/:uid`: field baru opsional `assignments[].name` dan `invitations[].eventName`; keduanya tidak ada bila pembaca tidak berizin atau dokumennya hilang. Field lama tidak berubah.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -434,6 +443,8 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - Lebih dari 200 penugasan (sesudah fb6fbdc): check ok, npm test 493/493. Emulator (API): penugasan, PIC program, cerita, laporan organisasi, Volunteer, undangan, penerimaan izin, penjaga gudang, unit aset, rekap, susunan acara, jenis materi, 9A, 9B.1, 9B.2. Emulator (Chrome): Volunteer, undangan, laporan, 9A, 9B.1, 9B.2. Browser: portal (auth, owner, pic), Penugasan, Volunteer, undangan. Semua lulus. `penerimaan izin`, `penjaga gudang`, `unit aset`, `rekap`, `susunan acara`, `jenis materi`, portal auth dan owner dijalankan sebelum jendela tujuh hari `teamSize` dipindah dari fungsinya ke daftar. Lima unit test baru atau berubah gagal pada kode lama. Tes HTTP baru: 300 penugasan dalam satu organisasi dan satu orang dengan 221 penugasan. Tes 2B sempat gagal karena jendela tujuh hari berlaku juga untuk detail; itu dibetulkan. Tiga peninjau read-only: tidak ada perubahan hak akses.
 - Mode Uji, Chrome desktop pada 376×715, akun staf: tanpa riwayat Beranda 0,9 dan Pelayanan 1,3 detik; dengan 300 penugasan lewat 1,2 dan 1,7; dengan 900 penugasan lewat 1,7 dan 2,3. Belum diukur di HP atau di Firestore asli.
 - Teks riwayat Volunteer (sesudah dc7407f): check ok, npm test 493/493, `tests/msa-volunteers-browser.mjs` (diperluas; gagal pada kode lama) dan Chrome Volunteer di emulator lulus. Dilihat pada 360 px. Belum dicek di HP.
+- Nama di riwayat Volunteer (sesudah 91c59c0): check ok, npm test 494/494 (satu tes izin baru, gagal pada kode lama). Emulator (API): Volunteer dan penugasan (221 baris riwayat, semua bernama) pada kode akhir; undangan dan laporan organisasi sebelum pengetatan izin. Chrome di emulator: Volunteer pada kode akhir, undangan sebelum pengetatan izin. Browser: `tests/msa-volunteers-browser.mjs`, `tests/msa-invitations-browser.mjs`. Semua lulus. Dilihat pada 360 px, termasuk nama panjang.
+- Dua peninjau read-only: satu temuan diterima dan dibetulkan (peran yang hanya mencakup satu program bisa membaca nama yang ditolak daftar Pelayanan dan daftar program). 1.000 penugasan: hitungan nama sekitar 0,1 detik di memori; belum diukur di Firestore asli. Belum dicek di HP.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions

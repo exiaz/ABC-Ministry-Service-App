@@ -283,6 +283,7 @@ function contactBlockHtml(uid){
 function assignmentsHtml(assignments){
   if(!assignments?.length)return `<p class="vol-muted">Belum ada riwayat penugasan.</p>`;
   const list=rows=>`<ul class="vol-list">${rows.map(a=>`<li class="vol-card">
+    ${a.name?`<strong>${uiEsc(a.name)}</strong>`:''}
     <dl class="vol-facts">
       <div><dt>Jenis</dt><dd>${uiEsc(DUTY_TYPES[a.type]??'Penugasan lain')}</dd></div>
       <div><dt>Status</dt><dd>${uiEsc(dutyStatus(a))}</dd></div>
@@ -298,6 +299,7 @@ function invitationsHtml(invitations){
   return `<ul class="vol-list">${invitations.map(inv=>{
     const href=`/msa-invitations.html?org=${encodeURIComponent(org)}&event=${encodeURIComponent(inv.eventId)}`;
     return `<li class="vol-card">
+      ${inv.eventName?`<strong>${uiEsc(inv.eventName)}</strong>`:''}
       <dl class="vol-facts">
         <div><dt>Status pesan</dt><dd>${uiEsc(MSG_STATUS[inv.messageStatus]??inv.messageStatus??'—')}</dd></div>
         <div><dt>Status undangan</dt><dd>${uiEsc(INV_STATUS[inv.invitationStatus]??inv.invitationStatus??'—')}</dd></div>

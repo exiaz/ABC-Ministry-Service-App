@@ -125,6 +125,37 @@ test('volunteers: the monthly summary and a personal history work past 200 assig
   assert.equal((await a.detail(u,'org-a','v1')).assignments.length,251);
 });
 
+test('volunteers: the history names a service or program only for a reader who may see it elsewhere',async t=>{
+  const custom=(f,permissions)=>f.put('msaRoles','pembaca',{label:'Pembaca riwayat',kind:'custom',status:'active',permissions:['volunteers:read',...permissions],allowedScopes:['organization'],revision:1});
+  const seen=async(permissions,{category='staff',setup=()=>{}}={})=>{
+    const f=fixture(t,{role:'pembaca',category});custom(f,permissions);withVolunteer(f);
+    f.put('msaVolunteers','v1',{id:'v1',uid:'v1',organizationIds:['org-a'],displayName:'Relawan v1',status:'active',interests:[],skills:[],preferredChannel:'none',consent:{contact:false,note:'',recordedAt:NOW,recordedBy:'user'},revision:1,createdAt:NOW,updatedAt:NOW});
+    for(const [id,status,organizationId] of [['p-aktif','active','org-a'],['p-lama','archived','org-a'],['p-asing','active','org-b']])f.put('msaCorePrograms',id,{id,name:'Program '+id,status,organizationId});
+    for(const [id,programId,organizationId] of [['e-bebas',null,'org-a'],['e-aktif','p-aktif','org-a'],['e-lama','p-lama','org-a'],['e-asing',null,'org-b'],['e-rusak','p-hilang','org-a']])f.put('msaServiceEvents',id,{id,name:'Pelayanan '+id,programId,organizationId,startAt:NOW-1000});
+    let at=100;const duty=(type,resourceType,id)=>f.put('msaAssignments','a-'+id,{id:'a-'+id,uid:'v1',type,resource:{type:resourceType,id,organizationId:'org-a'},status:'active',validFrom:--at,validUntil:NOW-1});
+    for(const id of ['e-bebas','e-aktif','e-lama','e-asing','e-rusak','e-hilang'])duty('event-team','event',id);
+    for(const id of ['p-aktif','p-lama','p-asing'])duty('program-pic','program',id);duty('inventory-custodian','location','gudang');
+    f.put('msaInvitations','i1',{id:'i1',organizationId:'org-a',eventId:'e-lama',volunteerUid:'v1',channel:'whatsapp',messageStatus:'draft',invitationStatus:'pending',updatedAt:1});
+    setup(f);const v=await f.api.detail(f.actor,'org-a','v1');
+    assert.equal(v.assignments.length,10,'a row without a name stays');assert.equal(v.invitations[0].invitationStatus,'expired');
+    return [...v.assignments.filter(a=>a.name).map(a=>a.name),...v.invitations.filter(i=>i.eventName).map(i=>'undangan: '+i.eventName)];
+  };
+  const services=['Pelayanan e-bebas','Pelayanan e-aktif','Pelayanan e-lama'],programs=['Program p-aktif','Program p-lama'],invited='undangan: Pelayanan e-lama';
+  assert.deepEqual(await seen([]),[]);
+  // The service list needs both permissions; one alone opens nothing there, so it names nothing here.
+  assert.deepEqual(await seen(['events:read']),[]);assert.deepEqual(await seen(['organization:read']),[]);
+  assert.deepEqual(await seen(['organization:read','events:read']),[...services,invited]);
+  assert.deepEqual(await seen(['invitations:send']),[...services,invited]);assert.deepEqual(await seen(['invitations:send'],{category:'volunteer'}),[]);
+  assert.deepEqual(await seen(['programs:read']),programs);
+  assert.deepEqual(await seen(['organization:read','events:read','programs:read']),[...services,...programs,invited]);
+  // A role for one program opens neither the service list nor the program list, so it names nothing here.
+  const programRole=f=>{f.put('msaRoles','satu-program',{label:'Pembaca satu program',kind:'custom',status:'active',permissions:['events:read','programs:read'],allowedScopes:['program'],revision:1});f.put('msaRoleGrants','g-program',{id:'g-program',uid:'user',roleId:'satu-program',scope:{type:'program',organizationId:'org-a',programId:'p-aktif'},status:'active',revision:1,accountRevision:1,identityRevision:1,validFrom:0});};
+  assert.deepEqual(await seen(['organization:read'],{setup:programRole}),[]);
+  // A restriction on one program hides the services in it.
+  const restriction=f=>f.put('msaRestrictions','r1',{id:'r1',uid:'user',permission:'invitations:send',scope:{type:'program',organizationId:'org-a',programId:'p-lama'},status:'active',validFrom:0});
+  assert.deepEqual(await seen(['invitations:send'],{setup:restriction}),['Pelayanan e-bebas','Pelayanan e-aktif']);
+});
+
 test('volunteers: permissions, tenant isolation, history, limits and gates',async t=>{
   for(const role of ['volunteer','org-viewer']){const f=fixture(t,{role});for(const call of [()=>f.api.list(f.actor,'org-a'),()=>f.api.detail(f.actor,'org-a','v1'),()=>f.api.candidates(f.actor,'org-a',{q:'relawan'}),()=>f.api.save(f.actor,'org-a','v1',profile()),()=>f.api.contact(f.actor,'org-a','v1')])await rejects(call,403);}
   const f=fixture(t),a=f.api,u=f.actor;withVolunteer(f);

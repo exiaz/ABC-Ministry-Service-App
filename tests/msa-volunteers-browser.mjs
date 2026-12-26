@@ -37,8 +37,8 @@ const detailsByUid={
   'v-budi':{
     volunteer:{...volunteers[0],consent:{contact:true,note:'Setuju via formulir',recordedAt:1760000000000,recordedByReference:'ref123'},createdAt:1750000000000},
     assignments:Array.from({length:12},(_,i)=>({id:'asg-'+(i+1),type:'event-team',resource:{type:'event',id:'evt-'+(i+1),organizationId:org},validFrom:1760000000000-i*86400000,validUntil:1762000000000,status:'active',
-      ...[{type:'event-pic',validUntil:Date.now()+30*86400000},{type:'program-pic',status:'revoked'},{type:'event-division',status:'ended'},{type:'inventory-custodian'},{type:'jenis-baru'}][i]})),
-    invitations:[{id:'inv-1',eventId:'evt-1',channel:'whatsapp',messageStatus:'marked-sent',invitationStatus:'accepted',updatedAt:1760500000000}]
+      ...[{type:'event-pic',validUntil:Date.now()+30*86400000,name:'Goes to School <b>SD Fiktif</b> '+'Panjang'.repeat(12)},{type:'program-pic',status:'revoked',name:'Program Fiktif'},{type:'event-division',status:'ended'},{type:'inventory-custodian'},{type:'jenis-baru'}][i]})),
+    invitations:[{id:'inv-1',eventId:'evt-1',eventName:'Kunjungan Fiktif',channel:'whatsapp',messageStatus:'marked-sent',invitationStatus:'accepted',updatedAt:1760500000000}]
   },
   'v-siti':{
     volunteer:{...volunteers[1],consent:{contact:false,note:'',recordedAt:1759000000000,recordedByReference:'ref456'},createdAt:1750000000000},
@@ -144,6 +144,9 @@ try{
   assert.equal(await duties.filter({visible:true}).count(),10);assert.equal(await older.textContent(),'Lihat 2 penugasan sebelumnya');assert.ok((await older.boundingBox()).height>=48);
   // Words instead of stored codes; a past duty is over even while it is still stored as "active".
   assert.deepEqual((await duties.locator('dd').allTextContents()).filter((_,i)=>i%3<2).slice(0,12),['PIC pelayanan','Belum berakhir','PIC program','Dicabut','Tim divisi','Berakhir','Penjaga gudang','Berakhir','Penugasan lain','Berakhir','Tim pelayanan','Berakhir']);
+  // The service or program comes first; a name the server withholds leaves no empty line.
+  assert.deepEqual(await duties.locator('strong').allTextContents(),['Goes to School <b>SD Fiktif</b> '+'Panjang'.repeat(12),'Program Fiktif']);
+  assert.deepEqual(await page.locator('section[aria-labelledby="vol-invitations-heading"] li strong').allTextContents(),['Kunjungan Fiktif']);
   await older.focus();await page.keyboard.press('Enter');assert.equal(await duties.filter({visible:true}).count(),12);
   await page.getByText('Bersedia').waitFor();
   assert.equal(await page.locator('a[href="/msa-invitations.html?org=test-org&event=evt-1"]').count(),1);

@@ -30,6 +30,15 @@ test('2DR HTTP and portal: profile lifecycle, candidates, separate contact, isol
   const shown=JSON.stringify([list,await (await request(path)).json(),await (await request(base(coreOrgA)+'/candidates?q='+encodeURIComponent(volunteer.username))).json()]);
   assert.ok(!shown.includes(phone)&&!shown.includes(mail));
   const detail=await (await request(path)).json();assert.deepEqual(detail.assignments.map(a=>a.id),['tugas-relawan']);assert.deepEqual(detail.invitations,[]);
+  // Names of the service and program behind the history: only for a reader who may see them elsewhere.
+  await f.root.collection('msaCorePrograms').doc('program-lama').set({id:'program-lama',organizationId:coreOrgA,name:'Program lama fiktif',status:'archived',revision:1});
+  await f.root.collection('msaServiceEvents').doc('e').set({id:'e',organizationId:coreOrgA,programId:'program-lama',name:'Pelayanan lama fiktif',startAt:1});
+  await f.root.collection('msaAssignments').doc('tugas-program').set({...assignment,id:'tugas-program',type:'program-pic',resource:{type:'program',id:'program-lama',organizationId:coreOrgA},validFrom:0});
+  const historyNames=async()=>(await (await request(path)).json()).assignments.map(a=>a.name??null);
+  assert.deepEqual(await historyNames(),['Pelayanan lama fiktif','Program lama fiktif']);
+  // Without a staff category this account may not open invitations, and it has no access to the service list.
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'volunteer'});assert.deepEqual(await historyNames(),[null,'Program lama fiktif']);
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
   const audits=(await f.root.collection('msaVolunteerAudit').get()).docs.map(d=>d.data()).filter(d=>d.collection==='msaVolunteerContacts');
   assert.equal(audits.length,1);assert.ok(!JSON.stringify(audits).includes(phone)&&!JSON.stringify(audits).includes(mail));
   // Nonaktifkan dan aktifkan ulang; arsip bukan hapus.

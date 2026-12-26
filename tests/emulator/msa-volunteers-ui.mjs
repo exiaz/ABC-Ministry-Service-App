@@ -31,6 +31,7 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     resource:{type:'event',id:'e-ui',organizationId:coreOrgA},
     status:'active',validFrom:Date.parse('2026-03-01T00:00:00Z'),validUntil:Date.parse('2026-04-01T00:00:00Z')
   });
+  await f.root.collection('msaServiceEvents').doc('e-ui').set({id:'e-ui',organizationId:coreOrgA,programId:null,name:'Pelayanan Riwayat Fiktif',startAt:Date.parse('2026-03-25T02:00:00Z')});
 
   const login=async u=>{const l=await f.portalLogin(u);assert.equal(l.response.status,200);return l.cookie;};
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
@@ -83,7 +84,7 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     await page.getByRole('button',{name:`Detail ${volunteerName}`,exact:true}).click();
     await page.getByRole('heading',{name:volunteerName,exact:true}).waitFor();
     assert.ok((await page.evaluate(()=>location.hash)).startsWith('#relawan='));
-    assert.ok((await page.locator('section[aria-labelledby="vol-assignments-heading"]').innerText()).includes('PIC pelayanan'));
+    for(const text of ['Pelayanan Riwayat Fiktif','PIC pelayanan','Berakhir'])assert.ok((await page.locator('section[aria-labelledby="vol-assignments-heading"]').innerText()).includes(text),text);
     const detailHtml=await page.evaluate(()=>document.body.innerHTML);
     assert.equal(detailHtml.includes(phone),false);
     assert.equal(detailHtml.includes(mail),false);
