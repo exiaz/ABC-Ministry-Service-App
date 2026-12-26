@@ -185,7 +185,7 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     const target=a.page.locator('dialog #tr-dst'),why=()=>target.evaluate(n=>n.validationMessage);
     await target.selectOption(store.id);assert.equal(await why(),'Pilih lokasi yang berbeda dari lokasi asal.');
     await target.selectOption(castle.id);assert.equal(await why(),'');await a.page.locator('dialog #tr-qty').fill('4');
-    await submit(a.page,'Pindah kabel ke kastil');await waitText(a.page,/Diminta/);
+    await submit(a.page,'Pindah kabel ke kastil');await waitText(a.page,/Diminta/);assert.match(await a.page.evaluate(()=>document.activeElement.id),/^(inv-tab-|ptn-h1$)/,'the keyboard stays on the open tab');
     await a.page.locator('[data-flow=dispatch]').click();await submit(a.page,'Kabel dikirim');await waitText(a.page,/Dalam perjalanan/);
     assert.match(await text(a.page),/Gudang Sekolah Fiktif → Kastil Fiktif/);
     await noOverflow(a.page,'transfer');

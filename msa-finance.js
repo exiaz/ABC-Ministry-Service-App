@@ -75,7 +75,9 @@ function openSheet({title,text='',fields='',label,send}){
       const body=send(values,{requestId,confirmed:true,reason:values.reason});
       if(body.error){err.textContent=body.error;err.hidden=false;return;}
       const {response,data}=await post(body.path,body.value);
-      if(response.ok){saving=unsure=false;d.close();toast('Berhasil disimpan.');await refresh();}
+      if(response.ok){saving=unsure=false;d.close();toast('Berhasil disimpan.');await refresh();
+        // The redraw removes the button that opened the dialog; keep the keyboard on this page part, not at the top.
+        if(document.activeElement===document.body)(document.getElementById('fin-tab-'+tab)??document.getElementById('ptn-h1'))?.focus({preventScroll:true});}
       // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
       else{err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)refresh().catch(()=>{});}
     }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}

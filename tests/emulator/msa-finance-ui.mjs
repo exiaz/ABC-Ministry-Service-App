@@ -109,7 +109,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     for(let i=0;i<2;i++){await b.page.locator('dialog [type=submit]').click();await b.page.locator('dialog .ptn-err',{hasText:'sudah berubah sejak lembar dibuka'}).waitFor({timeout:30000});}
     assert.equal(await b.page.locator('dialog #fin-reason').inputValue(),'Nota lengkap');assert.equal((await get('receipts')).receipts[0].revision,before.revision+1);
     await b.page.locator('dialog [data-close]').click();await b.page.locator('.msa-confirm [value="1"]').click();await b.page.locator('dialog').first().waitFor({state:'detached'});await waitText(b.page,/Menunggu persetujuan/);
-    await b.page.locator('[data-act=rc-approve]').first().click();await submit(b.page,'Sesuai kebutuhan pelayanan');await waitText(b.page,/Disetujui/);
+    await b.page.locator('[data-act=rc-approve]').first().click();await submit(b.page,'Sesuai kebutuhan pelayanan');await waitText(b.page,/Disetujui/);assert.match(await b.page.evaluate(()=>document.activeElement.id),/^(fin-tab-|ptn-h1$)/,'the keyboard stays on the open tab');
     // Checker creates a fund and pays the receipt from it.
     await goto(b.page,'kas');
     await b.page.locator('[data-act=fund-add]').click();await b.page.locator('dialog #fd-entity').selectOption('abc-movement');await b.page.locator('dialog #fd-name').fill('Kas Kantor Fiktif');await b.page.locator('dialog #fd-open').fill('100000');await submit(b.page,'Dana awal kas kantor');

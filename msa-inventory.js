@@ -96,7 +96,9 @@ function openSheet({title,text='',fields='',label,reason='',send,setup}){
     try{
       const values=uiFormValues(form);
       const {response,data}=await send({...values,meta:{requestId,confirmed:true,reason:values.reason}});
-      if(response.ok){saving=unsure=false;d.close();toast('Berhasil disimpan.');await refresh();}
+      if(response.ok){saving=unsure=false;d.close();toast('Berhasil disimpan.');await refresh();
+        // The redraw removes the button that opened the dialog; keep the keyboard on this page part, not at the top.
+        if(document.activeElement===document.body)(document.getElementById('inv-tab-'+tab)??document.getElementById('ptn-h1'))?.focus({preventScroll:true});}
       // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
       else{err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)void refresh();}
     }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}

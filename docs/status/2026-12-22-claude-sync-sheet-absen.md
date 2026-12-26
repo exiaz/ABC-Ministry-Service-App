@@ -357,6 +357,9 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - **Backup Mentor dan Akun Admin:** konfirmasi memakai dialog aplikasi, bukan kotak bawaan browser. Mencabut atau mengakhiri backup kini satu dialog dengan alasannya (dulu dua kotak berurutan); alasan yang sudah diketik tidak hilang saat Kembali ditekan. Jam di backup ditulis seperti di Perangkat, tanpa detik.
 - **Dasbor kehadiran:** tanda "sedang memuat" (`aria-busy`) dilepas sesudah halaman siap. Dulu tetap terpasang, jadi pembaca layar bisa melewati isinya.
 
+### Tambahan: fokus sesudah menyimpan (sesudah 6c04d96, tampilan saja)
+- **Keuangan, Inventaris, Absensi kantor:** sesudah menyimpan dari lembar bawah, fokus pindah ke tab yang terbuka tanpa menggeser halaman. Dulu fokus hilang karena tombol pembuka lembar ikut tergambar ulang, jadi pengguna keyboard dan pembaca layar mulai lagi dari atas.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -539,6 +542,7 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - Dua putaran tinjauan read-only atas diff ini: 15 lalu 9 temuan, hampir semuanya cacat baru dari diff ini sendiri. Semua dibetulkan, kecuali satu yang dicatat di risiko.
 - Pertama kali dicek di HP: nota dan buku kas, izin kantor, tinjauan identitas, kartu riwayat Volunteer, sheet yang ditempel (data fiktif), Perangkat sesudah kembali dari layar utama, penolakan backup (jawaban server ditiru), dialog Akun Admin. Dua puluh halaman disapu: tidak ada overflow, tidak ada yang tetap `aria-busy`.
 - Dialog dan Dasbor (sesudah 7416840): check ok, npm test 510/510. Chrome di emulator: data terburuk, A2.3, A1. Browser: portal (auth, owner, pic). Semua lulus. Dialog backup dicoba di HP: tugaskan, cabut dengan alasan, dan Kembali saat alasan sudah terisi; di tes hanya tes unit.
+- Peran Staf dan Supervisor (sesudah 6c04d96, Chrome komputer ukuran HP, data fiktif): semua halaman di menu keduanya, tugas di Beranda → pelayanan → susunan acara → kembali, dan izin dari pengajuan sampai diterima. Superadmin pada lebar 320 px: 23 dari 30 alamat menu dipastikan tanpa overflow. Uji: check ok, npm test 510/510; Chrome di emulator: Keuangan, Absensi kantor, Inventaris, semua lulus dengan pengecekan fokus baru.
 - Belum dicek di HP: membaca sheet lewat tautannya, check-in kantor (meminta lokasi HP), dan peringatan absensi dari kelompok lain (akun uji hanya punya satu kelompok).
 
 ## Risks and open questions

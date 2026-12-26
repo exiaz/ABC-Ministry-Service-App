@@ -74,7 +74,9 @@ function openSheet({title,text='',fields='',label,send}){
       if(body.error){err.textContent=body.error;err.hidden=false;return;}
       button.textContent='Menyimpan…';
       const {response,data}=await post(body.path,body.value);
-      if(response.ok){body.afterOk?.(data);saving=unsure=false;d.close();toast(body.done?.(data)??'Berhasil disimpan.');await refresh();}
+      if(response.ok){body.afterOk?.(data);saving=unsure=false;d.close();toast(body.done?.(data)??'Berhasil disimpan.');await refresh();
+        // The redraw removes the button that opened the dialog; keep the keyboard on this page part, not at the top.
+        if(document.activeElement===document.body)(document.getElementById('of-tab-'+tab)??document.getElementById('ptn-h1'))?.focus({preventScroll:true});}
       // The location is read again for every press, so a used request ID only means that the first press was recorded.
       else if(body.repeat&&response.status===409&&/ID pengajuan telah digunakan/.test(data?.error??'')){saving=unsure=false;d.close();toast(body.repeat);await refresh();}
       // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.

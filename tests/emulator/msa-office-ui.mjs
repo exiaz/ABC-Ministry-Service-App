@@ -134,6 +134,7 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await v.page.locator('dialog .ptn-err',{hasText:'sudah berubah sejak lembar dibuka'}).waitFor({timeout:30000});await v.page.unroute('**/api/**',conflict);
     assert.equal(await v.page.locator('dialog #of-reason').inputValue(),'Rapat di gedung sebelah');await submit(v.page);
     await waitText(v.page,/Tidak ada yang perlu ditinjau/);
+    assert.equal(await v.page.evaluate(()=>document.activeElement.id),'of-tab-tinjau','the keyboard stays on the open tab');
     await noOverflow(v.page,'review');
     await s.page.reload();await waitText(s.page,/Diterima[\s\S]*Rapat di gedung sebelah/);
     // A failed location read keeps the sheet open and offers an explicit no-location choice (no window.confirm).
