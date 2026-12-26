@@ -83,7 +83,7 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     await page.getByRole('button',{name:`Detail ${volunteerName}`,exact:true}).click();
     await page.getByRole('heading',{name:volunteerName,exact:true}).waitFor();
     assert.ok((await page.evaluate(()=>location.hash)).startsWith('#relawan='));
-    assert.ok((await page.locator('section[aria-labelledby="vol-assignments-heading"]').innerText()).includes('event-pic'));
+    assert.ok((await page.locator('section[aria-labelledby="vol-assignments-heading"]').innerText()).includes('PIC pelayanan'));
     const detailHtml=await page.evaluate(()=>document.body.innerHTML);
     assert.equal(detailHtml.includes(phone),false);
     assert.equal(detailHtml.includes(mail),false);

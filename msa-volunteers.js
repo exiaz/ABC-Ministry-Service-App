@@ -23,6 +23,15 @@ const INV_STATUS={
   tentative:'Mungkin',
   expired:'Kedaluwarsa'
 };
+const DUTY_TYPES={
+  'event-pic':'PIC pelayanan',
+  'event-team':'Tim pelayanan',
+  'event-division':'Tim divisi',
+  'program-pic':'PIC program',
+  'inventory-custodian':'Penjaga gudang'
+};
+// A past duty keeps the stored status "active". The API does not say whether a running duty must be assigned again, so this is not "Aktif".
+const dutyStatus=a=>a.status==='revoked'?'Dicabut':a.status==='ended'||a.validUntil<=Date.now()?'Berakhir':'Belum berakhir';
 
 let org,canWrite=false,seq=0,saving=false;
 let filters={q:'',status:'',channel:'',interest:''};
@@ -275,8 +284,8 @@ function assignmentsHtml(assignments){
   if(!assignments?.length)return `<p class="vol-muted">Belum ada riwayat penugasan.</p>`;
   const list=rows=>`<ul class="vol-list">${rows.map(a=>`<li class="vol-card">
     <dl class="vol-facts">
-      <div><dt>Jenis</dt><dd>${uiEsc(a.type||'—')}</dd></div>
-      <div><dt>Status</dt><dd>${uiEsc(a.status||'—')}</dd></div>
+      <div><dt>Jenis</dt><dd>${uiEsc(DUTY_TYPES[a.type]??'Penugasan lain')}</dd></div>
+      <div><dt>Status</dt><dd>${uiEsc(dutyStatus(a))}</dd></div>
       <div><dt>Periode</dt><dd>${uiEsc(formatPeriod(a.validFrom,a.validUntil))}</dd></div>
     </dl>
   </li>`).join('')}</ul>`;

@@ -291,7 +291,13 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - **Tidak ada lagi pembacaan semua penugasan satu organisasi:** simpan dan daftar tim membaca per pelayanan; ukuran tim di daftar Pelayanan hanya dibaca untuk pelayanan yang belum lewat tujuh hari; rangkuman bulanan Volunteer membaca per pelayanan bulan itu; daftar undangan membaca tim pelayanan itu saja; riwayat Volunteer membaca per orang di organisasi itu.
 - **Penilaian izin** tidak lagi memuat penugasan yang masa berlakunya sudah lewat. Hak akses tidak berubah: baris itu memang tidak pernah memberi izin. Untuk akun yang hanya punya akses lewat penugasan, kewenangan dibaca sekali, bukan sekali per pelayanan.
 - **Halaman Volunteer:** riwayat menampilkan 10 penugasan terbaru, sisanya lewat "Lihat … penugasan sebelumnya", supaya riwayat undangan tetap terjangkau.
-- **Belum diubah:** orang yang mencapai 1.000 perlu dirapikan operator, karena halaman tidak memberi menu "Akhiri" untuk penugasan yang sudah lewat. Jenis dan status di riwayat Volunteer masih tampil sebagai kode (`event-team`, `active`), juga untuk yang sudah lewat. Undangan tetap paling banyak 200 per orang. Alat migrasi `backend/msa-authz-migrate.mjs` tetap berhenti di 200 baris.
+- **Belum diubah:** orang yang mencapai 1.000 perlu dirapikan operator, karena halaman tidak memberi menu "Akhiri" untuk penugasan yang sudah lewat. Jenis dan status di riwayat Volunteer ditangani di bagian berikut. Undangan tetap paling banyak 200 per orang. Alat migrasi `backend/msa-authz-migrate.mjs` tetap berhenti di 200 baris.
+
+### Tambahan: teks riwayat Volunteer (sesudah dc7407f, tampilan saja)
+- Jenis penugasan tampil sebagai "PIC pelayanan", "Tim pelayanan", "Tim divisi", "PIC program" atau "Penjaga gudang"; jenis yang belum dikenal menjadi "Penugasan lain", bukan kodenya.
+- Status tampil sebagai "Dicabut", "Berakhir" atau "Belum berakhir". Penugasan yang masanya sudah lewat kini "Berakhir", walau di data masih `active`.
+- Sengaja "Belum berakhir", bukan "Aktif": API riwayat tidak memberi tahu apakah penugasan perlu diberikan ulang, sedangkan halaman Penugasan menampilkannya.
+- **Belum diubah:** kartu riwayat tidak menyebut nama pelayanan atau programnya, karena API riwayat hanya memberi ID.
 
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
@@ -353,6 +359,8 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - `core.authority.bounded(tx,query,max=200)`: argumen ketiga baru. `serviceLimit` (5.000) diekspor dari `backend/msa-core.mjs`, `nextFirst(rows,at)` dari `backend/msa-events.mjs`. Isi jawaban API tidak berubah, hanya urutannya: `GET …/events` (`events`), `GET /api/stage9b2/dashboard` (`drafts`) dan `GET …/assignments/catalog` (`events`) mulai dari pelayanan berikutnya. `limit` di dashboard kini 5.000. Baru: `[data-list-more]` di `#event-list`. Tes lama 9B.2 "201 pelayanan → 409 /200 pelayanan/" menjadi "203 pelayanan → 200", dan batas atasnya diuji dengan pesan "5.000 pelayanan".
 
 - `accountDutyLimit` (1.000) diekspor dari `backend/msa-core.mjs`. `loadAuthority(tx,{…,now})`: `now` baru; dengan `now`, penugasan yang `validUntil`-nya sudah lewat tidak ikut; dengan `nested:true`, `assignments` selalu kosong. Pesan 409 "Batas penugasan pilot tercapai." diganti "Pelayanan atau program ini sudah punya 200 penugasan, …" dan "Orang ini sudah punya 1.000 penugasan, …". `teamSize` di daftar `GET …/events` kini `null` untuk pelayanan yang sudah lewat lebih dari tujuh hari (tidak ada halaman yang menampilkannya); detail satu pelayanan tetap menghitungnya. Tes lama → baru: batas 200 per akun untuk `msaAssignments` menjadi 1.000 (peran dan pembatasan tetap 200); 201 penugasan pada satu organisasi menjadi 201 pada satu pelayanan; tes 2B memberi pelayanannya tanggal hari ini sebelum memeriksa `teamSize` di daftar.
+
+- Teks yang dibaca tes, lama → baru: riwayat penugasan Volunteer `event-pic` → "PIC pelayanan" (`tests/emulator/msa-volunteers-ui.mjs`). API tidak berubah.
 
 ## Kebutuhan integrasi (for the integrator)
 - `sw.js` cache version: no
@@ -425,6 +433,7 @@ Ditemukan lewat cek HP: layar miring hanya 261 px, dan tinggal sekitar 41 px saa
 - Mode Uji dengan 2.063 pelayanan fiktif, Chrome desktop pada 376×715: Beranda 1,7 detik (jawaban 731 KB), Beranda pelayanan 2,0, daftar 4,5 (1,3 MB; sebelum dibatasi 100 kartu 6,5), Penugasan 2,5, Mitra 1,8. Tidak ada geser samping atau galat halaman. Belum diukur di HP atau di Firestore asli. Kartu ringkas di daftar tidak menampilkan tahun, jadi riwayat beberapa tahun sulit dibedakan (belum diubah).
 - Lebih dari 200 penugasan (sesudah fb6fbdc): check ok, npm test 493/493. Emulator (API): penugasan, PIC program, cerita, laporan organisasi, Volunteer, undangan, penerimaan izin, penjaga gudang, unit aset, rekap, susunan acara, jenis materi, 9A, 9B.1, 9B.2. Emulator (Chrome): Volunteer, undangan, laporan, 9A, 9B.1, 9B.2. Browser: portal (auth, owner, pic), Penugasan, Volunteer, undangan. Semua lulus. `penerimaan izin`, `penjaga gudang`, `unit aset`, `rekap`, `susunan acara`, `jenis materi`, portal auth dan owner dijalankan sebelum jendela tujuh hari `teamSize` dipindah dari fungsinya ke daftar. Lima unit test baru atau berubah gagal pada kode lama. Tes HTTP baru: 300 penugasan dalam satu organisasi dan satu orang dengan 221 penugasan. Tes 2B sempat gagal karena jendela tujuh hari berlaku juga untuk detail; itu dibetulkan. Tiga peninjau read-only: tidak ada perubahan hak akses.
 - Mode Uji, Chrome desktop pada 376×715, akun staf: tanpa riwayat Beranda 0,9 dan Pelayanan 1,3 detik; dengan 300 penugasan lewat 1,2 dan 1,7; dengan 900 penugasan lewat 1,7 dan 2,3. Belum diukur di HP atau di Firestore asli.
+- Teks riwayat Volunteer (sesudah dc7407f): check ok, npm test 493/493, `tests/msa-volunteers-browser.mjs` (diperluas; gagal pada kode lama) dan Chrome Volunteer di emulator lulus. Dilihat pada 360 px. Belum dicek di HP.
 - Not tested: membuka WhatsApp dari undangan, bagikan gambar/PDF Field ke aplikasi lain, check-in kantor (meminta lokasi HP), WebKit, screen reader.
 
 ## Risks and open questions
