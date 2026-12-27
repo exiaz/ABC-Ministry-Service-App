@@ -1,4 +1,4 @@
-import {backToList,mayLeave,msaConfirm,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {backToList,mayLeave,msaConfirm,msaFetch,refocus,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Peran dan izin peran (khusus Superadmin, R10). Daftar, jumlah akun dan izin dipakai apa adanya dari server;
 // menyembunyikan halaman bukan kontrol akses: server memeriksa Superadmin dan kata sandi pada setiap simpan.
@@ -255,7 +255,7 @@ function openSave(){
       }
       show(data?.error??'Perubahan belum tersimpan. Periksa isian lalu coba lagi.');
     }catch{opened.unsure=true;show('Server tidak menjawab, jadi belum pasti tersimpan. Ketik kata sandi, lalu coba lagi.');}
-    finally{body.password='';button.disabled=false;}
+    finally{body.password='';button.disabled=false;refocus(button);}
   });
   document.body.append(d);d.showModal();
 }

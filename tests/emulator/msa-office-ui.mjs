@@ -96,7 +96,7 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     await s.page.context().setGeolocation({latitude:-6.2005,longitude:106.8166,accuracy:0.5});
     // The first answer is lost. The location is read again for the second press, which must report the stored check-in, not an error.
     const lost=async r=>{if(r.request().method()!=='POST')return r.fallback();await r.fetch();await r.abort();};
-    await s.page.route('**/api/**',lost);await s.page.locator('dialog [type=submit]').click();await s.page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor({timeout:30000});await s.page.unroute('**/api/**',lost);
+    await s.page.route('**/api/**',lost);await s.page.locator('dialog [type=submit]').click();await s.page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor({timeout:30000});assert.equal(await s.page.evaluate(()=>document.activeElement.type),'submit','a failed save keeps the focus on the button');await s.page.unroute('**/api/**',lost);
     await s.page.context().setGeolocation({latitude:-6.2004,longitude:106.8166,accuracy:0.6});
     await submit(s.page);assert.match(await s.page.locator('.ptn-toast').innerText(),/Check-in tadi sudah tercatat/);
     await waitText(s.page,/Perlu ditinjau/);
@@ -128,7 +128,7 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     assert.equal(await v.page.locator('[data-act=step]').innerText(),'Check-in');
     await v.page.locator('#of-tab-tinjau').click();
     // A conflict (the server's own wording) keeps the sheet and the typed reason; sending it again works from the same sheet.
-    await v.page.locator('[data-act=accept]').first().click();await v.page.locator('dialog #of-reason').fill('Rapat di gedung sebelah');
+    await v.page.locator('[data-act=accept]').first().click();assert.match(await v.page.locator('dialog').innerText(),/Fiktif of-s/,'the sheet names the person');await v.page.locator('dialog #of-reason').fill('Rapat di gedung sebelah');
     const conflict=r=>r.request().method()==='POST'?r.fulfill({status:409,json:{error:'Absensi sudah berubah. Muat ulang sebelum mencoba lagi.'}}):r.fallback();
     await v.page.route('**/api/**',conflict);await v.page.locator('dialog [type=submit]').click();
     await v.page.locator('dialog .ptn-err',{hasText:'sudah berubah sejak lembar dibuka'}).waitFor({timeout:30000});await v.page.unroute('**/api/**',conflict);

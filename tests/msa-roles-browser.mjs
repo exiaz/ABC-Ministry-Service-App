@@ -198,7 +198,7 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     await page.route('**/api/portal/roles/custom',lost);
     await page.locator('#rol-password').fill('fiktif');
     await page.locator('.rol-dialog [type=submit]').click();
-    await page.locator('.rol-err',{hasText:'belum pasti tersimpan'}).waitFor();
+    await page.locator('.rol-err',{hasText:'belum pasti tersimpan'}).waitFor();assert.equal(await page.evaluate(()=>document.activeElement.type),'submit','a failed save keeps the focus on the button');
     await page.unroute('**/api/portal/roles/custom',lost);
     await page.locator('#rol-password').fill('fiktif');
     await page.locator('.rol-dialog [type=submit]').click();

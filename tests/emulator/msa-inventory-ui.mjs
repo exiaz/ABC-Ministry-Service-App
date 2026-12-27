@@ -190,7 +190,7 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     assert.match(await text(a.page),/Gudang Sekolah Fiktif → Kastil Fiktif/);
     await noOverflow(a.page,'transfer');
     await goto(b.page,'transfer');
-    await b.page.locator('[data-flow=receive]').click();await b.page.locator('dialog #tr-rcv').fill('4');await submit(b.page,'Kabel diterima lengkap');
+    await b.page.locator('[data-flow=receive]').click();assert.match(await b.page.locator('dialog').innerText(),/Kabel Fiktif · 4 buah · Gudang Sekolah Fiktif → Kastil Fiktif/,'the sheet names the transfer');await b.page.locator('dialog #tr-rcv').fill('4');await submit(b.page,'Kabel diterima lengkap');
     await waitText(b.page,/Diterima/);
     assert.deepEqual([await balance(store.id),await balance(castle.id)],[6,4]);
     // 3F-2: a batch item shows the batch picker and the request card names the batch.
@@ -211,7 +211,7 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     await a.page.locator('[data-flow=count-submit]').click();await submit(a.page,'Hitungan selesai');await waitText(a.page,/Menunggu persetujuan/);
     await noOverflow(a.page,'count');
     await goto(b.page,'opname');
-    await b.page.locator('[data-flow=count-approve]').click();await submit(b.page,'Selisih diterima');await waitText(b.page,/Disetujui/);
+    await b.page.locator('[data-flow=count-approve]').click();assert.match(await b.page.locator('dialog').innerText(),/Gudang Sekolah Fiktif/,'the sheet names the place');await submit(b.page,'Selisih diterima');await waitText(b.page,/Disetujui/);
     assert.equal(await balance(store.id),5);
     // Loan: A requests 2 cables, B approves, releases and inspects the return.
     await goto(a.page,'pinjam');
@@ -219,13 +219,13 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     await submit(a.page,'Pinjam untuk pelayanan fiktif');await waitText(a.page,/Diminta/);
     await noOverflow(a.page,'loan');
     await goto(b.page,'pinjam');
-    await b.page.locator('[data-flow=loan-approve]').click();await submit(b.page,'Disetujui untuk pelayanan');await waitText(b.page,/Disetujui/);
+    await b.page.locator('[data-flow=loan-approve]').click();assert.match(await b.page.locator('dialog').innerText(),/Kabel Fiktif · 2 buah/,'the sheet names the loan');await submit(b.page,'Disetujui untuk pelayanan');await waitText(b.page,/Disetujui/);
     await b.page.locator('[data-flow=loan-checkout]').click();await submit(b.page,'Kabel dikeluarkan');await waitText(b.page,/Sedang dipinjam/);
     assert.equal(await balance(store.id),3);
     await b.page.locator('[data-flow=loan-return]').click();
     // A wrong amount keeps the sheet and what was typed; only stale data closes it.
     await b.page.locator('dialog #ln-good').fill('9');await b.page.locator('dialog #inv-reason').fill('Satu kabel hilang di lokasi');await b.page.locator('dialog [type=submit]').click();
-    await b.page.locator('dialog .ptn-err',{hasText:'melebihi barang yang masih dipinjam'}).waitFor();assert.equal(await b.page.locator('dialog #inv-reason').inputValue(),'Satu kabel hilang di lokasi');
+    await b.page.locator('dialog .ptn-err',{hasText:'melebihi barang yang masih dipinjam'}).waitFor();assert.equal(await b.page.evaluate(()=>document.activeElement.type),'submit','a failed save keeps the focus on the button');assert.equal(await b.page.locator('dialog #inv-reason').inputValue(),'Satu kabel hilang di lokasi');
     await b.page.locator('dialog #ln-good').fill('1');await b.page.locator('dialog #ln-lost').fill('1');await submit(b.page,'Satu kabel hilang di lokasi');
     await waitText(b.page,/Selesai/);
     assert.match(await text(b.page),/Kembali baik 1 · rusak 0 · hilang 1/);

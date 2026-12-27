@@ -1,4 +1,4 @@
-import {historyStep as pageStep,msaActiveOrganization,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {historyStep as pageStep,msaActiveOrganization,msaFetch,refocus,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const STEPS=['Berkas','Pemetaan','Pratinjau','Konfirmasi','Hasil & Riwayat Impor'];
@@ -52,6 +52,7 @@ async function run(container,work){
   if(busy)return;
   busy=true;
   const controls=[...container.querySelectorAll('button,input,select,textarea')].filter(control=>!control.disabled);
+  const pressed=controls.find(control=>control===document.activeElement&&control.matches('button,select'));
   controls.forEach(control=>{control.disabled=true;});
   feedback(container,'',true);
   try{
@@ -64,6 +65,7 @@ async function run(container,work){
   }finally{
     busy=false;
     controls.forEach(control=>{control.disabled=false;});
+    refocus(pressed);
   }
 }
 

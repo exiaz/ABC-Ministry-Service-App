@@ -1,4 +1,4 @@
-import {backToList,hasUnsaved,lockControls,mayLeave,msaActiveOrganization,msaAnnounce,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {backToList,hasUnsaved,lockControls,mayLeave,msaActiveOrganization,msaAnnounce,msaFetch,refocus,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const NETWORK_ERROR='Server tidak menjawab. Silakan coba lagi.';
@@ -236,23 +236,23 @@ function profileFormHtml({uid,initial,isNew}){
 function contactBlockHtml(uid){
   if(contactState.status==='idle'){
     return `<section class="vol-panel" aria-labelledby="vol-contact-heading">
-      <h3 id="vol-contact-heading">Kontak Volunteer</h3>
+      <h3 id="vol-contact-heading" tabindex="-1">Kontak Volunteer</h3>
       <p class="vol-muted">Kontak pribadi tidak dimuat otomatis.</p>
       <div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="load-contact">Tampilkan kontak</button></div>
     </section>`;
   }
   if(contactState.status==='loading'){
-    return `<section class="vol-panel" aria-labelledby="vol-contact-heading"><h3 id="vol-contact-heading">Kontak Volunteer</h3>${loading('Memuat kontak Volunteer…')}</section>`;
+    return `<section class="vol-panel" aria-labelledby="vol-contact-heading"><h3 id="vol-contact-heading" tabindex="-1">Kontak Volunteer</h3>${loading('Memuat kontak Volunteer…')}</section>`;
   }
   if(contactState.status==='denied'){
     return `<section class="vol-panel" aria-labelledby="vol-contact-heading">
-      <h3 id="vol-contact-heading">Kontak Volunteer</h3>
+      <h3 id="vol-contact-heading" tabindex="-1">Kontak Volunteer</h3>
       ${stateHtml('Akses kontak dibatasi',CONTACT_DENIED,true)}
     </section>`;
   }
   if(contactState.status==='error'){
     return `<section class="vol-panel" aria-labelledby="vol-contact-heading">
-      <h3 id="vol-contact-heading">Kontak Volunteer</h3>
+      <h3 id="vol-contact-heading" tabindex="-1">Kontak Volunteer</h3>
       ${stateHtml('Kontak gagal dimuat',contactState.error,true)}
       <div class="ptn-actions"><button type="button" class="ui-btn ui-btn--secondary" data-act="load-contact">Coba lagi</button></div>
     </section>`;
@@ -273,7 +273,7 @@ function contactBlockHtml(uid){
     <div class="ptn-actions"><button type="submit" class="ui-btn ui-btn--primary"${saving===seq?' disabled':''}>Simpan kontak</button></div>
   </form>`:'';
   return `<section class="vol-panel" aria-labelledby="vol-contact-heading">
-    <h3 id="vol-contact-heading">Kontak Volunteer</h3>
+    <h3 id="vol-contact-heading" tabindex="-1">Kontak Volunteer</h3>
     <dl class="vol-facts">
       <div><dt>WhatsApp</dt><dd>${uiEsc(c.whatsapp||'—')}</dd></div>
       <div><dt>Email</dt><dd>${uiEsc(c.email||'—')}</dd></div>
@@ -468,7 +468,7 @@ async function loadContact(){
       contactState={status:'error',data:null,error:failText(error)};
     }
   }
-  renderContact();
+  renderContact();refocus(root.querySelector('#vol-contact-heading'));
 }
 
 function parseTags(raw){

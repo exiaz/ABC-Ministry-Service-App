@@ -71,6 +71,7 @@ test('A2.3 Chrome personal Mentor login, required activation/proof association, 
     const completed=(await batchRef.get()).data();
     assert.equal(completed.state,'completed');
     assert.equal(completed.revision,draft.revision+3);
+    const card=page.locator('#account-groups a[href="#account-attendance"]').first();assert.match(await card.textContent(),/Lihat absensi/,'Home does not offer to start a finished attendance');
     await page.locator('[data-action=secure-correct]').click();
     await modal.locator('#correction-student').selectOption('fictional-1');
     await modal.locator('#correction-status').selectOption('absent');

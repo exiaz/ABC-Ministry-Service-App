@@ -21,7 +21,9 @@ async function load(){
   const params=new URLSearchParams({search:$('msa-query').value,state:$('msa-state-filter').value,role:$('msa-role-filter').value});
   const active=['state','role'].filter(k=>params.get(k)).length;$('msa-filter-n').textContent=active?' · '+active+' aktif':'';
   $('msa-list').innerHTML=stateHtml('Memuat daftar pengguna…',{busy:true});
-  try{data=await request('/api/a1/accounts?'+params);}catch(e){$('msa-list').innerHTML=stateHtml('Daftar belum dapat dimuat. Periksa koneksi atau izin, lalu coba lagi.',{alert:true});if(!typed()){$('msa-detail').replaceChildren();selected='';current=null;}if(![401,403].includes(e.status))$('msa-management').hidden=false;throw e;}$('msa-management').hidden=false;
+  // The list is inside the hidden part until the first answer, so the wait is shown above it.
+  const first=$('msa-management').hidden;if(first)feedback('Memuat daftar pengguna…');
+  try{data=await request('/api/a1/accounts?'+params);}catch(e){$('msa-list').innerHTML=stateHtml('Daftar belum dapat dimuat. Periksa koneksi atau izin, lalu coba lagi.',{alert:true});if(!typed()){$('msa-detail').replaceChildren();selected='';current=null;}if(![401,403].includes(e.status))$('msa-management').hidden=false;throw e;}$('msa-management').hidden=false;if(first)feedback('');
   $('msa-list').innerHTML=data.accounts.map(a=>`<article class="account-card ui-card"><h3>${esc(a.fullName)}</h3><p>@${esc(a.username)} · <span class="msa-user-status ui-badge" data-state="${esc(a.state)}">${esc(labels[a.state]??a.state)}</span></p><p>Identitas: ${a.identity.state==='verified'?'Terverifikasi':'Belum terverifikasi'}</p><ul>${a.roles.filter(g=>g.status==='active').map(g=>`<li>${esc(labels[g.role])} · ${esc(scopeText(g.scope))}</li>`).join('')||'<li>Belum memiliki peran aktif</li>'}</ul><button class="ui-btn ui-btn--secondary" data-user="${esc(a.uid)}">Kelola ${esc(a.username)}</button></article>`).join('')||stateHtml('Tidak ada akun yang cocok.');
   msaAnnounce(data.accounts.length?data.accounts.length+' pengguna':'Tidak ada hasil');
   // Keep typed edits across filter/search reloads.

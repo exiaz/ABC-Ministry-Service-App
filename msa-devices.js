@@ -1,4 +1,4 @@
-import {isMsaPortal,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {isMsaPortal,refocus,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 import {createAdminClient} from './admin-client.js';
 import {createAdminDevices} from './admin-devices.js';
 import {createBackupPanel} from './admin-backup.js';
@@ -31,7 +31,7 @@ function render(state){
   if(reason&&$('backup-reason'))$('backup-reason').value=reason;
   if(key)root.querySelector(key)?.focus();
   // The code is shown once and sits below the form: bring it into view.
-  if(!hadCode)root.querySelector(codes)?.scrollIntoView({block:'center'});
+  if(!hadCode&&root.querySelector(codes)){root.querySelector(codes).scrollIntoView({block:'center'});refocus(root.querySelector('[data-copy]'));}
   // The reason of a failure is at the top of its panel, often above the pressed button.
   const near=acted&&root.querySelector('#'+acted);
   if(near)failed().find(s=>!before.includes(s.id)&&near.contains(s))?.querySelector('.info-box,[role=status]')?.scrollIntoView({block:'center'});

@@ -280,7 +280,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     await page.locator('#asg-label').fill('Pelatih');await page.locator('[data-color=yellow]').click();await page.locator('#asg-level').selectOption('manager');await page.locator('#asg-reason').fill('Tag baru.');
     assert.equal(await page.locator('#asg-order').inputValue(),'1');await page.locator('#asg-form [data-order="1"]').click();assert.equal(await page.locator('#asg-order').inputValue(),'2');
     // A lost answer: the dialog says it is not certain, and the second press sends the same request ID and tag ID.
-    S.lost=true;await page.locator('#asg-submit').click();await page.locator('#asg-form-msg',{hasText:'belum pasti tersimpan'}).waitFor();
+    S.lost=true;await page.locator('#asg-submit').click();await page.locator('#asg-form-msg',{hasText:'belum pasti tersimpan'}).waitFor();assert.equal(await page.evaluate(()=>document.activeElement.id),'asg-submit','a failed save keeps the focus on the button');
     await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
     const sent=S.posts.filter(p=>p.sub.startsWith('/tags/'));assert.equal(sent.length,2);assert.deepEqual([sent[1].sub,sent[1].body.requestId],[sent[0].sub,sent[0].body.requestId]);
     assert.equal(lastPost('/tags/').color,'yellow');assert.equal(lastPost('/tags/').order,2);assert.equal(lastPost('/tags/').assignableBy,'manager');

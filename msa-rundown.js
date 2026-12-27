@@ -1,4 +1,4 @@
-import {lockControls,msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,serviceHref,uiEsc,uiIcon} from './msa-session.js';
+import {lockControls,msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,refocus,resumeMsaSession,serviceHref,uiEsc,uiIcon} from './msa-session.js';
 import {mergeSheet,parseCells,parseRundownSheet} from './rundown-sheet.js';
 
 // Master susunan acara (2F-3). Semua waktu, total dan cek berasal dari respons server; klien tidak pernah menghitungnya.
@@ -87,13 +87,17 @@ function buildBody(){
 
 // The answer to a save or reload replaces what is on screen. Until then nothing may be typed or opened, or it would be lost.
 const lock=()=>lockControls('#rundown-root :is(button,input,select,textarea)');
+// A redraw replaces the focused control. Give focus to its new copy, else to the next step (publishing) or the page title.
+let lost='';
+function noteFocus(){const a=document.activeElement;if(a!==root&&root.contains(a))lost=a.dataset.k?'[data-k="'+a.dataset.k+'"]':a.id?'#'+a.id:a.dataset.act?'[data-act="'+a.dataset.act+'"]':'h1';}
+function giveFocus(){if(lost)refocus(root.querySelector(lost+':not([disabled])')??root.querySelector('[data-act=review]')??root.querySelector('h1'));lost='';}
 
 // ---------- Memuat ----------
 async function loadEvent(){
   try{const {response,data}=await api(API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId));event=response.ok?data?.event??null:null;}catch{event=null;}
 }
 async function load(){
-  const mine=++seq;phase='loading';root.setAttribute('aria-busy','true');lock();
+  noteFocus();const mine=++seq;phase='loading';root.setAttribute('aria-busy','true');lock();
   if(!org||!eventId){phase='missing';return render();}
   try{
     const [r]=await Promise.all([api(base()),loadEvent()]);
@@ -196,7 +200,7 @@ function savebar(){
   return '<div class="rdn-savebar" id="rdn-savebar"><span class="rdn-savebar__state" role="status">'+icon(st[1])+' '+esc(st[0])+'</span><button type="button" class="ui-btn ui-btn--'+(due?'primary':'gray')+'" data-act="review">Tinjau & terbitkan</button><button type="button" class="ui-btn ui-btn--'+(due?'gray':'primary')+'" data-act="save"'+(dirty&&!flags.busy&&!flags.conflict?'':' disabled')+'>Simpan</button></div>';
 }
 function render(){
-  const infoOpen=root.querySelector('.rdn-info')?.open;root.removeAttribute('aria-busy');
+  noteFocus();const infoOpen=root.querySelector('.rdn-info')?.open;root.removeAttribute('aria-busy');
   if(phase==='loading')root.innerHTML='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat susunan acara…</p></div>';
   else if(phase==='missing')root.innerHTML='<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/msa-events.html" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 tabindex="-1">Susunan acara</h1></div></header>'+stateHtml('Pelayanan belum dipilih','Buka halaman ini dari detail pelayanan, lewat tombol susunan acara.',{alert:true,back:true});
   else if(phase==='denied')root.innerHTML='<div class="ui-state ptn-denied" role="alert"><span class="ui-state__icon">'+icon('eye-off')+'</span><h1 class="ui-state__title">Halaman ini tidak dapat Anda buka</h1><p class="ui-state__text">Akun Anda belum punya izin menyunting susunan acara pelayanan ini. Tidak ada data yang ditampilkan.</p><a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a></div>';
@@ -207,7 +211,7 @@ function render(){
   if(infoOpen&&root.querySelector('.rdn-info'))root.querySelector('.rdn-info').open=true;
   const f=focusKey&&root.querySelector('[data-k="'+focusKey+'"]:not([disabled])');focusKey='';
   if(f)f.focus();
-  if(flags.busy)lock();
+  if(flags.busy)lock();else giveFocus();
 }
 // Perbarui hanya bilah simpan (saat mengetik) agar fokus isian tidak hilang.
 const showProblem=()=>root.querySelector('.rdn-notice--error')?.scrollIntoView({block:'center'});
@@ -277,7 +281,7 @@ async function pullSheet(button){
   button.disabled=true;toast('Membaca sheet…');
   try{const result=await readLink(doc.header.sheetUrl);document.querySelector('.ptn-toast')?.remove();sheetPreview(result);}
   catch(e){toast(e instanceof TypeError||e.name==='TimeoutError'?'Server tidak menjawab. Coba lagi.':e.message);}
-  finally{button.disabled=false;}
+  finally{button.disabled=false;refocus(button);}
 }
 function sheetPreview({sheet:data,url}){
   const {report}=mergeSheet(doc??emptyDoc(),data,()=>'preview'),linked=!url||doc?.header.sheetUrl===url;
@@ -314,7 +318,7 @@ function sheet(title,html,{label,onSubmit}={}){
     const f=e.currentTarget,err=f.querySelector('.ptn-err'),b=f.querySelector('[type=submit]');err.hidden=true;b.disabled=true;b.textContent='Memproses…';f.setAttribute('aria-busy','true');
     try{unsure=false;const m=await onSubmit(f,d);if(m){err.textContent=m;err.hidden=false;}}
     catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
-    finally{b.disabled=false;b.textContent=label;f.removeAttribute('aria-busy');}
+    finally{b.disabled=false;b.textContent=label;f.removeAttribute('aria-busy');refocus(b);}
   });
   document.body.append(d);d.showModal();d.querySelector('#rdn-dt').focus();return d;
 }
@@ -333,7 +337,7 @@ function openItem(item,pos){
     +field('Kebutuhan','rdn-i-needs','<textarea id="rdn-i-needs" name="needs" class="ui-textarea" rows="2" maxlength="300">'+esc(item.needs)+'</textarea>')
     +field('Status rapat','rdn-i-appr','<select id="rdn-i-appr" name="approval" class="ui-select">'+Object.entries(APPROVAL).map(([k,[l]])=>'<option value="'+k+'"'+((item.approval??'pending')===k?' selected':'')+'>'+l+'</option>').join('')+'</select>','Yang menyetujui dicatat server.')+'</fieldset>'
     +(isNew?'':'<div class="rdn-actions"><button type="button" class="ui-btn ui-btn--gray" data-insert>'+icon('plus')+'Sisipkan butir di bawah</button><button type="button" class="ui-btn ui-btn--gray" data-delete>'+icon('x')+'Hapus butir…</button></div>'),
-    {label:'Terapkan',onSubmit:f=>{apply(f);d.close();}});
+    {label:'Terapkan',onSubmit:f=>{d.close();apply(f);}});
   function apply(f){
     const v=new FormData(f),text=k=>String(v.get(k)??'').trim()||undefined,min=String(v.get('minutes')??'').trim();
     const pics=[...f.querySelectorAll('[name=pic]')].map(i=>({label:i.value.trim(),...(i.dataset.m&&item.pics.some(p=>p.membershipId===i.dataset.m&&p.label===i.value.trim())?{membershipId:i.dataset.m}:{})})).filter(p=>p.label);
@@ -345,7 +349,7 @@ function openItem(item,pos){
   d.addEventListener('click',e=>{
     if(e.target.closest('[data-pic-add]')){const box=d.querySelector('#rdn-pics');if(box.children.length<10){box.insertAdjacentHTML('beforeend',picRow());box.lastElementChild.querySelector('input').focus();}}
     const del=e.target.closest('[data-pic-del]');if(del)del.parentElement.remove();
-    if(e.target.closest('[data-insert]')){const f=d.querySelector('form');if(!f.reportValidity())return;apply(f);d.close();openItem({agenda:'',minutes:null,pics:[],approval:'pending',briefAuto:false},doc.items.findIndex(x=>x===item)+1);}
+    if(e.target.closest('[data-insert]')){const f=d.querySelector('form');if(!f.reportValidity())return;d.close();apply(f);openItem({agenda:'',minutes:null,pics:[],approval:'pending',briefAuto:false},doc.items.findIndex(x=>x===item)+1);}
     if(e.target.closest('[data-delete]'))confirmDelete(item,d);
   });
   d.addEventListener('change',e=>{if(e.target.name==='briefAuto')d.querySelector('#rdn-i-brief').disabled=e.target.checked;});
@@ -354,7 +358,8 @@ function confirmDelete(item,parent){
   const d=sheet('Hapus butir “'+item.agenda+'”?',
     '<p class="ptn-text">Butir dihapus dari draf ini dan baru hilang setelah Anda menyimpan. Versi yang sudah terbit tidak berubah, dan riwayatnya tetap ada. Tidak ada sesi absensi yang ikut terhapus karena butir bukan sesi absensi.</p>',
     {label:'Hapus butir',onSubmit:()=>{
-      doc.items=doc.items.filter(x=>x!==item);if(doc.prep===item.key)doc.prep=null;
+      const at=doc.items.indexOf(item);doc.items=doc.items.filter(x=>x!==item);if(doc.prep===item.key)doc.prep=null;
+      focusKey='edit:'+(doc.items[at]??doc.items[at-1])?.key;
       dirty=true;d.close();parent.close();render();toast('Butir dihapus dari draf. Simpan untuk menerapkan.');
     }});
 }
@@ -364,7 +369,7 @@ async function save(){
   if(!dirty||flags.busy||flags.conflict||readOnly())return;
   const empty=doc.items.some(i=>!i.agenda?.trim())||['groups','supplies','evaluation'].some(n=>doc[n].some(r=>!String(r[LISTS[n].fields[0][0]]??'').trim()));
   if(empty){flags.message='Isi nama pada semua butir, kelompok, barang dan aspek evaluasi, atau hapus baris yang kosong.';render();return showProblem();}
-  let body=buildBody();flags={...flags,busy:true,offline:false,denied:false,message:''};refreshBar();lock();
+  noteFocus();let body=buildBody();flags={...flags,busy:true,offline:false,denied:false,message:''};refreshBar();lock();
   try{
     // After more typing, first ask for the result of the lost save. If it was stored, the draft has a new revision, and saving on the old one would look like a change by someone else.
     if(unsure&&JSON.stringify(unsure.body)!==JSON.stringify(body)){

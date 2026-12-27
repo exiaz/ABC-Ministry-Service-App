@@ -360,6 +360,12 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 ### Tambahan: fokus sesudah menyimpan (sesudah 6c04d96, tampilan saja)
 - **Keuangan, Inventaris, Absensi kantor:** sesudah menyimpan dari lembar bawah, fokus pindah ke tab yang terbuka tanpa menggeser halaman. Dulu fokus hilang karena tombol pembuka lembar ikut tergambar ulang, jadi pengguna keyboard dan pembaca layar mulai lagi dari atas.
 
+### Tambahan: audit di emulator Android (sesudah a77e801, tampilan saja)
+- **Lembar keputusan menyebut datanya:** Keuangan (toko, tanggal, total; buku kas dan selisihnya), Absensi kantor (orang, tanggal) dan Inventaris (barang, jumlah, tempat). Lembar menutupi daftar di HP, jadi dulu tidak terlihat nota atau orang mana yang sedang diputuskan.
+- **Fokus:** sesudah simpan yang gagal, fokus kembali ke tombol yang ditekan di semua formulir (`refocus` di `msa-session.js`). Susunan acara: sesudah "Terapkan" fokus ada di butirnya, sesudah "Simpan" dan "Terbitkan" di "Tinjau & terbitkan", sesudah menghapus di butir berikutnya. Cerita dan "Tampilkan kontak" Volunteer juga menjaga fokus. Kode aktivasi yang baru terbit digulir ke layar dengan fokus di "Salin kode".
+- **Beranda Mentor:** kartu menulis "Lihat absensi" sesudah absensi kelompok yang terbuka selesai (dulu tetap "Mulai absensi"). Tanggal di kartu tidak lagi menempel ke tepi.
+- **Memuat:** Pengguna dan Organisasi menampilkan "Memuat…" selama permintaan pertama (dulu kosong).
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - Baru: `POST /api/stage9a/organizations/{org}/events/{event}/rundown/sheet` dengan `{url}` → `{url, sheet}`. `header.sheetUrl` opsional; tidak ikut saat rundown disalin.
 - Riwayat, template dan unduh workbook pindah ke bawah panel tab. Naik/Turun hanya ikon; nama aksesibelnya tetap.
@@ -545,7 +551,13 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - Peran Staf dan Supervisor (sesudah 6c04d96, Chrome komputer ukuran HP, data fiktif): semua halaman di menu keduanya, tugas di Beranda → pelayanan → susunan acara → kembali, dan izin dari pengajuan sampai diterima. Superadmin pada lebar 320 px: 23 dari 30 alamat menu dipastikan tanpa overflow. Uji: check ok, npm test 510/510; Chrome di emulator: Keuangan, Absensi kantor, Inventaris, semua lulus dengan pengecekan fokus baru.
 - Belum dicek di HP: membaca sheet lewat tautannya, check-in kantor (meminta lokasi HP), dan peringatan absensi dari kelompok lain (akun uji hanya punya satu kelompok).
 
+- Audit di emulator Android (sesudah a77e801, Chrome 124, lebar 320 px, Mode Uji, data fiktif): 28 halaman Superadmin dan 8 halaman Supervisor tanpa overflow atau galat halaman. Alur penuh: check-in dan izin Staf (lokasi tiruan), tinjauan Supervisor, Superadmin menerbitkan kode → Mentor mengaktifkan → absensi selesai, nota diteruskan, stok masuk, kontak mitra, tugas tim, susunan acara dibuat → terbit dua kali.
+- Pertama kali dicek di Android: salin teks, "Bagikan gambar" sampai lembar berbagi Android lalu dibatalkan ("Tidak ada yang dikirim"), "Unduh PDF" sampai jendela cetak. Tautan WhatsApp mitra benar (`wa.me/62…`), tetapi tidak dibuka: WhatsApp tidak terpasang di emulator.
+- Uji untuk putaran ini: check ok (367 berkas), npm test 510/510. Chrome di emulator: Keuangan dan kantor, Inventaris (5 tes), susunan acara, Cerita, Volunteer, impor, A1, A2.3, A2.4A, Stage 8. Browser: portal, mitra, Penugasan, Peran, Cerita, Volunteer, impor. Semua lulus. Tes 3J-1 sekali macet tanpa sebab yang ditemukan dan lulus saat diulang.
+- Belum dicek: HP fisik, WhatsApp sungguhan, TalkBack, WebKit. Pemeriksaan baru di tes hanya dijalankan pada kode baru.
+
 ## Risks and open questions
+- **Temuan audit emulator yang belum diubah:** ukuran huruf sistem Android tidak memperbesar teks aplikasi (`-webkit-text-size-adjust:100%`), zoom browser tetap bisa. Sesudah check-in berhasil, kartu masih menulis "Belum check-in" sampai data dimuat ulang. Sapaan memakai username, dan Supervisor wajib menulis alasan juga saat menerima (keduanya backend). Halaman kantor Staf dan Supervisor meminta dua data yang ditolak 403; tidak terlihat pengguna.
 - **Menu saat formulir terisi:** sesudah "Batal" pada "Buang isian?", alamat menu yang ditolak tetap ada satu langkah di bawah formulir. Kembali berikutnya setelah formulirnya selesai bisa menampilkan halaman itu dulu.
 - Volunteer yang sama dibuka lagi saat simpanan lamanya masih berjalan, lalu diubah lagi sebelum jawabannya datang: simpanan kedua ditolak sebagai bentrok. Data tidak tertimpa.
 - **Tidak diubah pada putaran alur per modul:** tab Keuangan, Kantor dan Inventaris tidak menambah langkah Kembali; isian yang belum disimpan tetap hilang bila sesi berakhir; tautan langsung sebelum masuk berakhir di Beranda.

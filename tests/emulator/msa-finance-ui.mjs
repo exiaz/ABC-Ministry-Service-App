@@ -90,7 +90,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     // The server saves the receipt but its answer is lost: the sheet does not claim that nothing changed, and pressing again records it once.
     const isReceipt=url=>url.pathname.endsWith('/finance-receipts');
     await a.page.route(isReceipt,async route=>{if(route.request().method()!=='POST')return route.continue();await route.fetch();await route.abort();});
-    await a.page.locator('dialog [type=submit]').click();await a.page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor({timeout:30000});await a.page.unroute(isReceipt);
+    await a.page.locator('dialog [type=submit]').click();await a.page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor({timeout:30000});assert.equal(await a.page.evaluate(()=>document.activeElement.type),'submit','a failed save keeps the focus on the button');await a.page.unroute(isReceipt);
     assert.equal((await get('receipts')).receipts.length,1);
     await a.page.locator('dialog [type=submit]').click();await a.page.locator('dialog').waitFor({state:'detached',timeout:30000});
     assert.equal((await get('receipts')).receipts.length,1);
@@ -104,7 +104,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await b.page.locator('.fin-detail summary').first().click();assert.match(await b.page.locator('.fin-detail').first().innerText(),/Air mineral fiktif · 10 × Rp\s?3\.000/);
     // Another device forwards the same receipt while this sheet is open: the typed reason stays and the outdated entry never passes.
     const before=(await get('receipts')).receipts[0];
-    await b.page.locator('[data-act=rc-forward]').click();await b.page.locator('dialog #fin-reason').fill('Nota lengkap');
+    await b.page.locator('[data-act=rc-forward]').click();assert.ok((await b.page.locator('dialog').innerText()).includes(before.vendor),'the sheet names the receipt');await b.page.locator('dialog #fin-reason').fill('Nota lengkap');
     const other=await f.request('/api/stage9a/organizations/'+coreOrgA+'/finance-receipts/'+before.id,{requestId:randomUUID(),confirmed:true,reason:'Diteruskan dari perangkat lain',expectedRevision:before.revision,action:'forward'},(await f.signIn(checker)).token);assert.equal(other.status,200);
     for(let i=0;i<2;i++){await b.page.locator('dialog [type=submit]').click();await b.page.locator('dialog .ptn-err',{hasText:'sudah berubah sejak lembar dibuka'}).waitFor({timeout:30000});}
     assert.equal(await b.page.locator('dialog #fin-reason').inputValue(),'Nota lengkap');assert.equal((await get('receipts')).receipts[0].revision,before.revision+1);
@@ -136,7 +136,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await waitText(a.page,/Dana terkunci/);
     await goto(b.page,'kas');
     await b.page.locator('[data-act=fund-open]').first().click();await b.page.waitForSelector('#fin-h-buku');
-    await b.page.locator('[data-act=cash-approve]').click();await submit(b.page,'Selisih uang kembalian');
+    await b.page.locator('[data-act=cash-approve]').click();assert.match(await b.page.locator('dialog').innerText(),/selisih [+−]Rp/,'the sheet names the variance');await submit(b.page,'Selisih uang kembalian');
     await waitText(b.page,/Penyesuaian selisih/);
     const fund=(await get('cash')).funds[0];
     assert.deepEqual([fund.balance,fund.pendingCount],[69000,null]);

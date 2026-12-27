@@ -1,4 +1,4 @@
-import {backToList,msaActiveOrganization,msaAnnounce,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {backToList,msaActiveOrganization,msaAnnounce,msaConflictText,msaFetch,msaUnsureText,refocus,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Direktori mitra (2A). Semua data, hitungan dan kontak dipakai apa adanya dari API; menyembunyikan elemen bukan kontrol akses,
 // server tetap menolak dengan 403. Detail mitra memakai rute hash (#mitra/ID) di halaman yang sama.
@@ -67,7 +67,7 @@ function openSheet({title,text='',fields='',label,reason='',send,after}){
       if(response.ok){unsure=false;if(!(await after(data,d)))d.close();}
       else{err.textContent=failText(response,data);err.hidden=false;if(response.status===409)void reload();}
     }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
-    finally{button.disabled=false;button.textContent=label;f.removeAttribute('aria-busy');}
+    finally{button.disabled=false;button.textContent=label;f.removeAttribute('aria-busy');refocus(button);}
   });
   document.body.append(d);d.showModal();return d;
 }

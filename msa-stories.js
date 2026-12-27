@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,refocus,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Katalog cerita panggung boneka (2B). Semua data dipakai apa adanya dari API; menyembunyikan elemen bukan kontrol akses, server tetap menolak dengan 403.
 // Simpan = full replace (semua field dikirim); arsip/pulihkan = simpan ulang dengan status lain. Tidak ada hapus.
@@ -56,10 +56,10 @@ function openSheet({title,text='',fields='',label,reason='',send}){
     try{
       const values=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,String(v).trim()]));
       const {response,data}=await send(values);
-      if(response.ok){unsure=false;d.close();toast(label+' berhasil.');await load();}
+      if(response.ok){unsure=false;d.close();toast(label+' berhasil.');await load();refocus(root.querySelector('[data-act="'+opener.dataset.act+'"][data-id="'+opener.dataset.id+'"]')??document.getElementById('ptn-h1'));}
       else{err.textContent=failText(response,data);err.hidden=false;if(response.status===409)void load();}
     }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
-    finally{button.disabled=false;button.textContent=label;f.removeAttribute('aria-busy');}
+    finally{button.disabled=false;button.textContent=label;f.removeAttribute('aria-busy');refocus(button);}
   });
   document.body.append(d);d.showModal();return d;
 }

@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,refocus,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Absensi kantor Fase 4D-2 (UI atas API 4D-1). Lokasi diambil satu kali saat tombol ditekan; server memakai jam server,
 // menghitung jarak dan menegakkan izin. Tab Tinjauan dan Titik kantor hanya muncul bila API mengizinkan. Gaya: ptn-* (msa-partners.css).
@@ -86,7 +86,7 @@ function openSheet({title,text='',fields='',label,send}){
         if(jump&&sites&&!sites.error&&/radius kantor|Titik kantor belum diatur/i.test(err.textContent))jump.hidden=false;
       }
     }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
-    finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
+    finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');refocus(button);}
   });
   document.body.append(d);d.showModal();return d;
 }
@@ -266,7 +266,7 @@ function siteMap(dialog){
   };
   byId('st-gps').onclick=async e=>{
     const button=e.currentTarget,previous=[lat.value,lng.value];button.disabled=true;msg.textContent='Mencari lokasi…';
-    const {point,error}=await locate();button.disabled=false;
+    const {point,error}=await locate();button.disabled=false;refocus(button);
     if(!dialog.open||previous[0]!==lat.value||previous[1]!==lng.value){msg.textContent='';return;}
     if(!point){msg.textContent=error;return;}
     lat.value=point.latitude.toFixed(6);lng.value=point.longitude.toFixed(6);zoom=17;
@@ -378,9 +378,11 @@ root.addEventListener('click',async e=>{
   if(a==='retry')return void refresh();
   if(a==='step')return stepSheet(r??null);
   if(a==='notice')return infoDialog('Pemberitahuan privasi lokasi',policy?.notice??'');
-  if(a==='correct'){if(!r)return;return openSheet({title:'Ajukan koreksi absensi',label:'Ajukan',text:'Tulis apa yang perlu dikoreksi (misalnya lupa check-out atau rapat di luar kantor). Supervisor akan meninjau; catatan lama tetap tersimpan.',fields:reasonField('Minimal 5 huruf.'),
+  if(a==='correct'){if(!r)return;return openSheet({title:'Ajukan koreksi absensi',label:'Ajukan',text:dateText(r.date)+'. Tulis apa yang perlu dikoreksi (misalnya lupa check-out atau rapat di luar kantor). Supervisor akan meninjau; catatan lama tetap tersimpan.',fields:reasonField('Minimal 5 huruf.'),
     send:(v,meta)=>({path:base('attendance')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'request-correction'}})});}
-  if(a==='accept'||a==='reject'){if(!r)return;return openSheet({title:a==='accept'?'Terima absensi':'Tolak absensi',label:a==='accept'?'Terima':'Tolak',fields:reasonField('Minimal 5 huruf. Catatan terlihat oleh staf.'),
+  // The sheet covers the list, so it names the record that the button belongs to.
+  if(a==='accept'||a==='reject'){if(!r)return;return openSheet({title:a==='accept'?'Terima absensi':'Tolak absensi',label:a==='accept'?'Terima':'Tolak',
+    text:(queue?.people?.[r.uid]??'Staf')+' · '+dateText(r.date)+' · '+spanOf(r)+'.'+(suspectOf(r).length?' Ada dugaan lokasi palsu.':''),fields:reasonField('Minimal 5 huruf. Catatan terlihat oleh staf.'),
     send:(v,meta)=>({path:base('attendance')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'review',outcome:a==='accept'?'accepted':'rejected'}})});}
   if(a==='leave')return openSheet({title:'Ajukan izin, sakit atau cuti',label:'Ajukan',text:'Supervisor akan meninjau pengajuan ini. Satu tanggal hanya dapat memuat satu catatan.',
     fields:field('Tanggal','lv-date','<input id="lv-date" name="date" class="ui-input" type="date" required value="'+today()+'">')
@@ -388,7 +390,7 @@ root.addEventListener('click',async e=>{
       +reasonField('Minimal 5 huruf. Terlihat oleh supervisor.'),
     send:(v,meta)=>({path:base('attendance'),value:{...meta,expectedRevision:0,action:'leave',date:v.date,leaveType:v.leaveType}})});
   if(a==='exc-add')return exceptionSheet();
-  if(a==='exc-revoke'){const x=exceptions?.rows?.find(y=>y.id===id);if(!x)return;return openSheet({title:'Cabut pengecualian',label:'Cabut',text:'Absensi berikutnya kembali wajib berada di dalam radius kantor.',fields:reasonField('Minimal 5 huruf.'),
+  if(a==='exc-revoke'){const x=exceptions?.rows?.find(y=>y.id===id);if(!x)return;return openSheet({title:'Cabut pengecualian',label:'Cabut',text:(exceptions.people?.[x.uid]??'Staf')+'. Absensi berikutnya kembali wajib berada di dalam radius kantor.',fields:reasonField('Minimal 5 huruf.'),
     send:(v,meta)=>({path:base('exceptions')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'revoke'}})});}
   if(a==='site-add')return siteSheet(null);
   if(a==='site-edit'){const s=sites?.rows?.find(y=>y.id===id);if(s)return siteSheet(s);}

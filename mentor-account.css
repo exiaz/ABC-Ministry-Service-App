@@ -77,9 +77,9 @@
 .mentor-account .mentor-chip[data-state=active]{background:var(--accent-yellow)}
 .mentor-account .mentor-chip[data-state=offline]{background:var(--surface-100);border-color:var(--primary);color:var(--primary)}
 .mentor-account .ui-mentor .account-groups{display:grid;grid-template-columns:1fr;gap:var(--space-3);margin:0}
-.mentor-account .ui-mentor .account-group{padding:0;border:0;border-left:0;border-radius:var(--radius-lg);background:var(--surface-soft)}
+.mentor-account .ui-mentor .account-group{padding:0 0 0 var(--space-3);border:0;border-left:0;border-radius:var(--radius-lg);background:var(--surface-soft)}
 .mentor-account .ui-mentor .ui-service-card__stub{font:var(--type-label);padding:var(--space-3) var(--space-2)}
-.mentor-account .ui-mentor .ui-service-card__body{gap:var(--space-2);padding:var(--space-4)}
+.mentor-account .ui-mentor .ui-service-card__body{gap:var(--space-2);padding:var(--space-4) var(--space-4) var(--space-4) var(--space-1)}
 .mentor-account .ui-mentor .ui-service-card__org{margin:0;color:var(--accent-3-text);font:var(--type-label);letter-spacing:var(--label-tracking)}
 .mentor-account .ui-mentor .ui-service-card__title{margin:0;font:var(--type-title)}
 .mentor-account .ui-mentor .ui-service-card__meta{margin:0;font:var(--type-caption);color:var(--ink-muted)}

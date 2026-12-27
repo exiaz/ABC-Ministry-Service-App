@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaConflictText,msaFetch,msaFocusAdded,msaUnsureText,reopened,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaFocusAdded,msaUnsureText,reopened,refocus,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
 
 // Inventaris Fase 3 (3I-a): lokasi, katalog barang dan stok per barang+lokasi (saldo, batch FEFO, riwayat, catat masuk/keluar).
 // Server memeriksa izin pada setiap permintaan; tombol yang tampil bukan jaminan izin, jawaban 403 ditampilkan sebagai teks.
@@ -102,7 +102,7 @@ function openSheet({title,text='',fields='',label,reason='',send,setup}){
       // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
       else{err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)void refresh();}
     }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
-    finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
+    finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');refocus(button);}
   });
   document.body.append(d);d.showModal();return d;
 }
@@ -503,7 +503,10 @@ function flowPanel(){
 function flowAction(kind,id){
   const t=flows.transfer?.rows?.find(x=>x.id===id),c=flows.opname?.rows?.find(x=>x.id===id),l=flows.pinjam?.rows?.find(x=>x.id===id);
   const step=(resource,row,action,extra={})=>v=>post(base(resource)+'/'+encodeURIComponent(row.id),{...v.meta,expectedRevision:row.revision,action,...extra(v)});
-  const sheet=(title,label,send,fields='',text='')=>openSheet({title,label,send,fields,text});
+  // The sheet covers the list, so it names the record that the button belongs to.
+  const about=t?(t.itemSnapshot?.name??nameOf(t.itemId))+' · '+t.quantity+' '+(t.itemSnapshot?.unit??'')+batchText(t.batch)+' · '+pathText(t.sourcePath)+' → '+pathText(t.destinationPath)
+    :c?pathText(c.locationPath):l?nameOf(l.itemId)+' · '+l.quantity+' '+unitOf(l.itemId)+' · '+placeOf(l.locationId):'';
+  const sheet=(title,label,send,fields='',text='')=>openSheet({title,label,send,fields,text:[about,text].filter(Boolean).join('. ')});
   const none=()=>({});
   switch(kind){
     case 'transfer-add':return openSheet({title:'Minta transfer',label:'Kirim permintaan',send:v=>post(base('transfers'),{...v.meta,expectedRevision:0,itemId:v.itemId,sourceId:v.sourceId,destinationId:v.destinationId,quantity:Number(v.quantity),...(v.batchId?{batchId:v.batchId}:{})}),
@@ -518,7 +521,7 @@ function flowAction(kind,id){
     case 'count-add':return sheet('Mulai opname','Mulai',v=>post(base('counts'),{...v.meta,expectedRevision:0,locationId:v.locationId}),field('Lokasi','ct-loc',select('ct-loc','locationId',locationOptions())));
     case 'count-record':if(!c)return;return openSheet({title:'Catat hitungan fisik',label:'Simpan hitungan',send:step('counts',c,'record',v=>({itemId:v.itemId,counted:Number(v.counted),...(v.batchId?{batchId:v.batchId}:{})})),
       fields:field('Barang','ct-item',select('ct-item','itemId',itemOptions(false)))+batchField('ct-batch')+qty('ct-n','counted','Jumlah terhitung',0),
-      text:'Server membandingkan dengan saldo buku saat ini. Barang ber-batch dihitung per batch. Menghitung ulang barang yang sama mengganti hitungan sebelumnya.',setup:form=>batchPicker(form,()=>c.locationId)});
+      text:about+'. Server membandingkan dengan saldo buku saat ini. Barang ber-batch dihitung per batch. Menghitung ulang barang yang sama mengganti hitungan sebelumnya.',setup:form=>batchPicker(form,()=>c.locationId)});
     case 'count-submit':if(!c)return;return sheet('Ajukan opname','Ajukan',step('counts',c,'submit',none),'','Setelah diajukan, hitungan tidak dapat diubah. Penyetuju harus orang lain dari penghitung.');
     case 'count-cancel':if(!c)return;return sheet('Batalkan opname','Batalkan opname',step('counts',c,'cancel',none),'','Stok tidak berubah.');
     case 'count-approve':if(!c)return;return sheet('Setujui opname','Setujui',step('counts',c,'approve',none),'','Selisih dicatat sebagai penyesuaian stok. Jika stok bergerak setelah dihitung, persetujuan ditolak dan barang perlu dihitung ulang.');
@@ -535,7 +538,7 @@ function flowAction(kind,id){
     case 'loan-return':if(!l)return;if(l.unitIds){
       const out=l.unitIds.filter(u=>!l.unitResults?.[u]);
       return openSheet({title:'Terima kembali dan periksa',label:'Simpan pemeriksaan',fields:out.map((u,n)=>field(uiEsc(l.unitTags?.[u]??u),'ln-u'+n,select('ln-u'+n,'unit-'+u,[['','Belum kembali'],...Object.entries(OUTCOME)],'',' data-unit="'+uiEsc(u)+'"').replace(' required',''))).join(''),
-        text:'Pilih hasil untuk setiap unit yang kembali. Unit rusak kembali ke lokasi dengan kondisi Rusak; unit hilang tidak lagi aktif.',
+        text:about+'. Pilih hasil untuk setiap unit yang kembali. Unit rusak kembali ke lokasi dengan kondisi Rusak; unit hilang tidak lagi aktif.',
         send:v=>{const unitResults=Object.fromEntries(out.map(u=>[u,v['unit-'+u]]).filter(([,r])=>r));const n=k=>Object.values(unitResults).filter(r=>r===k).length;
           return step('loans',l,'return',()=>({good:n('good'),damaged:n('damaged'),lost:n('lost'),unitResults}))(v);}});
     }

@@ -103,8 +103,8 @@ function groupCard(g,{backup=false,focus=false,cta=''}={}){
   return `<article class="account-group ui-service-card${backup?' mentor-backup-card':''}${focus?' mentor-focus-card':''}"><div class="ui-service-card__stub"><span>${esc(part.weekday)}</span><strong>${esc(part.day)}</strong><span>${esc(part.month)}</span></div><div class="ui-service-card__body"><div class="ui-service-card__top"><p class="eyebrow ui-service-card__org">${backup?'KELOMPOK BACKUP':'KELOMPOK UTAMA'}</p>${today?'<span class="ui-badge ui-badge--draft">Hari ini</span>':''}</div><${tag} class="ui-service-card__title">${esc(g.groupName)}</${tag}><p class="mentor-subtitle ui-service-card__meta">${esc(g.mentorName)}</p><p class="ui-service-card__meta">${icon('pin')}${esc(g.schoolName)} · ${esc(part.long)}</p>${cta}</div></article>`;
 }
 function startCta(state,offline,g){
-  const {other,canOpen,locked}=secure.selection(g);
-  const go='<span class="mentor-go" aria-hidden="true">'+icon('arrow')+'</span>',link=`<a class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" href="#account-attendance"${other?` data-action="select-group" data-id="${esc(g.groupId)}" data-visit="${esc(g.serviceSessionId)}"`:''}>Mulai absensi${go}</a>`;
+  const {other,canOpen,locked,done}=secure.selection(g);
+  const go='<span class="mentor-go" aria-hidden="true">'+icon('arrow')+'</span>',link=`<a class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" href="#account-attendance"${other?` data-action="select-group" data-id="${esc(g.groupId)}" data-visit="${esc(g.serviceSessionId)}"`:''}>${done?'Lihat absensi':'Mulai absensi'}${go}</a>`;
   const off=reason=>`<button class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" type="button" disabled>Mulai absensi${go}</button><p class="ui-btn__reason">${esc(reason)}</p>`;
   if(offline)return off('Hubungkan internet dulu. Absensi tidak tersedia saat offline.');
   if(['checking','pairing','associating'].includes(state.phase))return off('Memeriksa perangkat…');

@@ -10,7 +10,7 @@ async function action(fn){if(busy)return;busy=true;$('core-workspace').setAttrib
 const base=()=>'/api/stage8/organizations/'+$('core-org').value;
 function programInfo(){const p=programs.find(p=>p.id===$('core-program').value);$('core-program-info').textContent=p?p.name+' · '+(p.status==='active'?'Aktif':'Nonaktif')+(p.description?' · '+p.description:''):'Tanpa program. Pilihan ini tidak membuat data pelayanan.';}
 async function openOrganization(){
-  const organizationId=$('core-org').value,current=organizations.find(o=>o.id===organizationId);clearOrganization();if(!current)return;
+  const organizationId=$('core-org').value,current=organizations.find(o=>o.id===organizationId);clearOrganization();if(!current){$('feedback').textContent='';return;}
   $('feedback').textContent='Memuat organisasi dan izin…';const members=current.permissions.includes('memberships:read'),[data,r]=await Promise.all([request('/api/stage8/organizations/'+organizationId+'/programs'),members?request('/api/stage8/organizations/'+organizationId+'/memberships'):undefined]);programs=data.programs;$('core-org-name').textContent=data.organization.name;$('core-org-note').textContent=data.organization.metadata?.note??'';$('core-role').textContent=(roles[current.role]??'Izin organisasi')+(data.organization.status==='active'?' · Organisasi aktif':data.organization.status==='inactive'?' · Organisasi nonaktif':'');
   $('core-program').innerHTML='<option value="">Tanpa program</option>'+programs.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.status==='inactive'?' · Nonaktif':''}</option>`).join('');programInfo();$('core-program-form').hidden=!data.canWrite;
   $('core-program-access').textContent=data.canWrite?'Anda dapat menambahkan program.':'Akses baca saja. Anda tidak dapat menambahkan program.';
@@ -25,7 +25,7 @@ async function load(){
   try{await loadAll();}catch(e){$('core-retry').hidden=!token;throw e;}
 }
 async function loadAll(){
-  const selected=$('core-org').value;clearOrganization();$('core-platform').hidden=true;$('core-platform-list').replaceChildren();const r=await request('/api/stage8/organizations');organizations=r.organizations;$('core-workspace').hidden=false;$('core-empty').hidden=!!organizations.length;$('core-login').hidden=true;
+  const selected=$('core-org').value;clearOrganization();$('core-platform').hidden=true;$('core-platform-list').replaceChildren();$('feedback').textContent='Memuat organisasi dan izin…';const r=await request('/api/stage8/organizations');organizations=r.organizations;$('core-workspace').hidden=false;$('core-empty').hidden=!!organizations.length;$('core-login').hidden=true;
   $('core-org').innerHTML=organizations.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');if(organizations.some(o=>o.id===selected))$('core-org').value=selected;
   if($('core-org').value!==selected){pending=undefined;$('core-program-form').reset();}
   $('core-platform').hidden=!r.platform;$('core-platform-list').innerHTML=r.platformOrganizations.map(o=>`<article class="ui-card"><h3>${esc(o.name)}</h3><p>${o.status==='active'?'Aktif':'Nonaktif'}</p></article>`).join('');await openOrganization();

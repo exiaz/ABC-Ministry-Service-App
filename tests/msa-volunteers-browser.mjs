@@ -159,6 +159,7 @@ try{
   await page.getByRole('button',{name:'Tampilkan kontak',exact:true}).click();
   await page.getByText('+6281234567890').waitFor();
   await page.getByText('budi@example.test').waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'vol-contact-heading','focus stays with the contact block');
   assert.equal(contactRequests.length,1);
 
   await page.getByLabel('Minat (pisahkan dengan koma)',{exact:true}).fill('Musik, Boneka, Musik');

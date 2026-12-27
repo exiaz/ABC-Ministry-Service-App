@@ -41,7 +41,7 @@ test('2B Chrome 360 px: stories catalogue nav/add/archive, event form partner+st
     await Promise.all([page.waitForURL('**/msa-stories.html'),link.first().click()]);
     await page.waitForSelector('.ptn-card',{timeout:30000});assert.match(await page.locator('#partners-root').innerText(),/Domba Hilang UI/);await noOverflow(page,'catalogue');
     await page.locator('[data-act=add]').click();await page.locator('dialog #st-title').fill('Anak Hilang UI');await page.locator('dialog #st-aud').selectOption('family');await page.locator('dialog #ptn-reason').fill('Menambah katalog uji UI');await page.locator('dialog [type=submit]').click();await page.locator('dialog').waitFor({state:'detached'});
-    await page.waitForFunction(()=>document.querySelector('#partners-root').innerText.includes('Anak Hilang UI'));
+    await page.waitForFunction(()=>document.querySelector('#partners-root').innerText.includes('Anak Hilang UI'));await page.waitForFunction(()=>document.activeElement.id==='ptn-h1');
     const stored=(await f.root.collection('msaStories').get()).docs.map(d=>d.data());assert.ok(stored.some(s=>s.title==='Anak Hilang UI'&&s.audience==='family'&&s.status==='active'));
     // archive the new story
     const created=stored.find(s=>s.title==='Anak Hilang UI');

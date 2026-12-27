@@ -30,7 +30,7 @@ export function createAccountDevicesUI({root,request,base,changed=async()=>{}}){
       await request(base()+'/'+intent.deviceId+'/revoke',{expectedRevision:intent.revision,expectedAccountRevision:intent.accountRevision,requestId:intent.requestId,reason:intent.reason,confirmed:true});
       if(current!==generation)return;dialog.close();pending=undefined;busy=false;await load();await changed();
     }catch(e){if(current===generation){dialog.querySelector('[data-device-result]').textContent=errorText(e);}}
-    finally{if(current===generation){busy=false;button.disabled=false;cancel.disabled=false;}}
+    finally{if(current===generation){busy=false;button.disabled=false;cancel.disabled=false;if(document.activeElement===document.body&&dialog.open)button.focus();}}
   };
   return {reset(){generation++;data=undefined;pending=undefined;busy=false;opened=false;message='';render();},load};
 }

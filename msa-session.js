@@ -142,14 +142,16 @@ function ensureUiStyles(){
     const link=document.createElement('link');link.rel='stylesheet';link.href=href;link.onload=link.onerror=resolve;document.head.append(link);
   })));
 }
+// Disabling the pressed button drops keyboard focus to the page. Give it back, unless the action moved focus or closed the sheet.
+export function refocus(button){if(button?.isConnected&&[document.body,null].includes(document.activeElement))button.focus({preventScroll:true});}
 // Locks page controls while a request runs. data-locked keeps their normal look, so short loads do not flash grey.
 // Shell controls stay usable. The returned function unlocks only what this call locked.
 export function lockControls(selector){
   const nodes=[...document.querySelectorAll(selector)].filter(n=>!n.disabled&&!n.closest('#msa-navigation,#msa-pilot-banner,#msa-org'));
-  // Disabling the pressed button drops keyboard focus; give it back unless the action moved focus. Text inputs are left out so a phone keyboard stays closed.
+  // Text inputs are left out so a phone keyboard stays closed.
   const pressed=nodes.find(n=>n===document.activeElement&&n.matches('button,select'));
   for(const n of nodes){n.disabled=true;n.dataset.locked='';}
-  return ()=>{for(const n of nodes){n.disabled=false;delete n.dataset.locked;}if(pressed?.isConnected&&[document.body,null].includes(document.activeElement))pressed.focus({preventScroll:true});};
+  return ()=>{for(const n of nodes){n.disabled=false;delete n.dataset.locked;}refocus(pressed);};
 }
 function removeShell(){
   shellCleanup?.();shellCleanup=undefined;

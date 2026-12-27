@@ -13,7 +13,9 @@ test('A1 Chrome real emulator: scoped promotion/revoke confirmations, search, re
     const login=async(name,password,mode='legacy')=>{await page.locator('#msa-mode').selectOption(mode);await page.locator('#msa-name').fill(name);await page.locator('#msa-password').fill(password);await page.locator('#msa-login-form button').click();};
     await page.goto(f.base+'/msa-users.html');assert.equal(await page.locator('#msa-management').isVisible(),false);
     const denied=await page.evaluate(async()=>{localStorage.setItem('role','superadmin');return (await fetch('/api/a1/accounts')).status;});assert.equal(denied,401);
-    await login(f.email,f.password);await page.waitForSelector('[data-user]');assert.equal(await page.locator('#msa-password').inputValue(),'');
+    // The list part stays hidden until its first answer, so the wait is announced above it.
+    let release;const held=new Promise(r=>{release=r;});await page.route('**/api/a1/accounts?*',async r=>{await held;await r.fallback();},{times:1});
+    await login(f.email,f.password);await page.locator('#msa-feedback',{hasText:'Memuat daftar pengguna…'}).waitFor();release();await page.waitForSelector('[data-user]');assert.doesNotMatch(await page.locator('#msa-feedback').innerText(),/Memuat/);assert.equal(await page.locator('#msa-password').inputValue(),'');
     await page.locator('[data-user]').click();assert.equal(await page.locator('#msa-detail').evaluate(n=>n===document.activeElement),true);await page.locator('#msa-user-org').selectOption('org-a');await page.locator('#msa-program').selectOption('program-org-a');await page.locator('#msa-reason').fill('Penugasan PIC fiktif melalui antarmuka');
     await page.locator('#msa-change button').click();await page.waitForSelector('#msa-confirm[open]');assert.equal(await page.locator('#msa-cancel').evaluate(n=>n===document.activeElement),true);
     await page.locator('#msa-cancel').click();assert.equal(await page.locator('#msa-change button').evaluate(n=>n===document.activeElement),true);assert.equal((await f.root.collection('msaAccounts').doc(user.uid).get()).data().roles.length,0);

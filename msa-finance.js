@@ -1,4 +1,4 @@
-import {historyStep,msaActiveOrganization,msaConflictText,msaFetch,msaFocusAdded,msaUnsureText,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
+import {historyStep,msaActiveOrganization,msaConflictText,msaFetch,msaFocusAdded,msaUnsureText,refocus,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
 
 // Keuangan Fase 4 (4C): nota pembelian (4A) dan kas kecil (4B). Server menegakkan izin, pemisahan tugas dan status;
 // tombol yang tampil bukan jaminan izin, jawaban 403/409 ditampilkan sebagai teks. Gaya: ptn-* (msa-partners.css) dan inv-* (msa-inventory.css).
@@ -16,6 +16,7 @@ const entityField=(id,value='')=>field('Badan hukum',id,select(id,'legalEntity',
 let org='',tab='nota',status='',receipts=null,funds=null,fund=null,seq=0;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/finance-'+resource;
 const rupiah=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
+const signed=n=>(n>0?'+':'−')+rupiah(Math.abs(n));
 const dateText=value=>value?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(typeof value==='string'?new Date(value+'T00:00:00+07:00'):value):'';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now());
 
@@ -81,7 +82,7 @@ function openSheet({title,text='',fields='',label,send}){
       // Keep the sheet open: what was typed stays readable. After a conflict the page behind it loads the current data.
       else{err.textContent=failText(response,data);err.hidden=false;err.scrollIntoView({block:'nearest'});if(response.status===409)refresh().catch(()=>{});}
     }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
-    finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');}
+    finally{saving=false;button.disabled=false;button.textContent=label;form.removeAttribute('aria-busy');refocus(button);}
   });
   document.body.append(d);d.showModal();return d;
 }
@@ -132,7 +133,8 @@ function receiptAction(r,action){
     reject:['Tolak nota','Tolak','Penolakan bersifat final; pembelian lain dicatat sebagai nota baru.'],
     reconcile:['Cocokkan dengan pembayaran','Simpan',"Isi referensi pembayaran, misalnya nomor transfer. Pembayaran dari kas kecil mencocokkan nota secara otomatis."]
   }[action];
-  openSheet({title:sheets[0],label:sheets[1],text:sheets[2],fields:action==='reconcile'?field('Referensi pembayaran','rc-ref','<input id="rc-ref" name="reconcileRef" class="ui-input" required maxlength="120" autocomplete="off">'):'',
+  // The sheet covers the list, so it names the receipt that the button belongs to.
+  openSheet({title:sheets[0],label:sheets[1],text:[r.vendor+' · '+dateText(r.purchaseDate)+' · '+rupiah(r.total),sheets[2]].filter(Boolean).join('. '),fields:action==='reconcile'?field('Referensi pembayaran','rc-ref','<input id="rc-ref" name="reconcileRef" class="ui-input" required maxlength="120" autocomplete="off">'):'',
     send:(v,meta)=>({path:base('receipts')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action,...(action==='reconcile'?{reconcileRef:v.reconcileRef}:{})}})});
 }
 const act=(name,id,label,primary)=>'<button type="button" class="ui-btn '+(primary?'ui-btn--primary':'ui-btn--gray')+'" data-act="'+name+'" data-id="'+uiEsc(id)+'">'+uiEsc(label)+'</button>';
@@ -179,7 +181,7 @@ function fundsPanel(){
   return list+'<section class="ptn-section" aria-labelledby="fin-h-buku"><h2 id="fin-h-buku" tabindex="-1">Buku kas: '+uiEsc(x.name)+'</h2>'
     +'<div class="fin-summary"><div class="fin-summary__metric"><span class="fin-summary__label">Saldo</span><p class="fin-summary__value">'+rupiah(x.balance)+'</p></div>'
     +'<div class="ptn-actions">'+actions+'</div></div>'
-    +(p?'<div class="ui-banner" role="status">'+uiIcon('circle-alert')+'<p class="ui-banner__text">Hitung kas '+rupiah(p.counted)+' vs buku '+rupiah(p.expected)+' (selisih '+(p.variance>0?'+':'−')+rupiah(Math.abs(p.variance))+'). Dana terkunci sampai orang lain menyetujui atau menolak.</p></div>':'')
+    +(p?'<div class="ui-banner" role="status">'+uiIcon('circle-alert')+'<p class="ui-banner__text">Hitung kas '+rupiah(p.counted)+' vs buku '+rupiah(p.expected)+' (selisih '+signed(p.variance)+'). Dana terkunci sampai orang lain menyetujui atau menolak.</p></div>':'')
     +(fund.entries.length?'<ul class="ptn-history">'+fund.entries.map(e=>'<li class="ptn-history__item"><div><strong>'+uiEsc(KIND[e.kind]??e.kind)+(e.amount?' · '+(e.direction==='in'?'+':'−')+rupiah(e.amount):'')+'</strong><span>'+uiEsc(e.reason)+'</span></div><div class="ptn-history__side"><span>'+uiEsc(dateText(e.at)+(e.receiptId?' · nota':''))+'</span><span class="ui-badge ui-badge--published">Saldo '+rupiah(e.balance)+'</span></div></li>').join('')+'</ul>':'')
     +(fund.nextCursor?'<button type="button" class="ui-btn ui-btn--secondary" data-act="fund-more">Muat riwayat lebih lama</button>':'')
     +'</section>';
@@ -259,7 +261,7 @@ root.addEventListener('click',async e=>{
   if(a==='cash-count'){if(!x)return;return openSheet({title:'Hitung kas '+x.name,label:'Simpan hitungan',text:'Hitung uang fisik. Bila berbeda dari buku ('+rupiah(x.balance)+'), dana terkunci sampai orang lain memutuskan selisihnya.',fields:money('cs-n','counted','Uang terhitung',0),
     send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:'count',counted:Number(v.counted)}})});}
   if(a==='cash-approve'||a==='cash-reject'){if(!x)return;return openSheet({title:a==='cash-approve'?'Setujui selisih kas':'Tolak selisih kas',label:a==='cash-approve'?'Setujui':'Tolak',
-    text:a==='cash-approve'?'Selisih dicatat sebagai entri penyesuaian.':'Saldo buku tetap; hitung ulang bila perlu.',send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:a==='cash-approve'?'approve-variance':'reject-variance'}})});}
+    text:x.name+(x.pendingCount?' · selisih '+signed(x.pendingCount.variance):'')+'. '+(a==='cash-approve'?'Selisih dicatat sebagai entri penyesuaian.':'Saldo buku tetap; hitung ulang bila perlu.'),send:(v,meta)=>({path:base('cash')+'/'+encodeURIComponent(x.id),value:{...meta,expectedRevision:x.revision,action:a==='cash-approve'?'approve-variance':'reject-variance'}})});}
   if(a==='cash-pay'){
     // The approved receipts are read first; a second tap meanwhile must not open a second sheet.
     if(!x||t.getAttribute('aria-busy'))return;

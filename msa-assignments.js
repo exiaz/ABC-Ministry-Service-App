@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaConflictText,msaFetch,msaStaleText,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaStaleText,msaUnsureText,refocus,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Halaman Penugasan (2C): PIC, tim, divisi, tag. Semua keputusan izin, batas akhir, dampak dan label status datang dari server;
 // menyembunyikan tombol bukan kontrol akses, server tetap menolak (403) dan pesannya ditampilkan apa adanya.
@@ -283,7 +283,7 @@ function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}
     const text=btn.textContent;btn.disabled=true;btn.textContent='Menyimpan…';form.setAttribute('aria-busy','true');dialogMsg('');
     let out;try{out=await onSubmit();}finally{btn.textContent=text;form.removeAttribute('aria-busy');}
     if(out.error===DOWN){unsure=true;out.error=msaUnsureText(text);}
-    if(out.error){btn.disabled=false;dialogMsg(out.error);if(out.error===msaStaleText)void loaders[tab]($('asg-panel'),++seq);return;}
+    if(out.error){btn.disabled=false;refocus(btn);dialogMsg(out.error);if(out.error===msaStaleText)void loaders[tab]($('asg-panel'),++seq);return;}
     unsure=false;renewIds();closeDialog();toast(out.done);await out.reload?.();
   });
   dlg.showModal();onOpen?.();$('asg-dialog-title').focus();

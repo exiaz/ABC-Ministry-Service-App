@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {msaActiveOrganization,msaConflictText,msaFetch,msaUnsureText,refocus,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Jenis mitra (khusus Superadmin). Menyembunyikan halaman bagi non-Superadmin bukan kontrol akses; server tetap menolak dengan 403.
 // Jenis tidak punya DELETE: hanya diarsipkan, sehingga mitra lama tetap merujuk jenisnya.
@@ -50,7 +50,7 @@ function openSheet({title,text='',fields='',label,run,done}){
       if(response.ok){unsure=false;d.close();toast(done);await load();}
       else{err.textContent=failText(response,data);err.hidden=false;if(response.status===409)void load();}
     }catch{unsure=true;err.textContent=msaUnsureText(label);err.hidden=false;}
-    finally{button.disabled=false;button.textContent=label;f.removeAttribute('aria-busy');}
+    finally{button.disabled=false;button.textContent=label;f.removeAttribute('aria-busy');refocus(button);}
   });
   document.body.append(d);d.showModal();
 }
