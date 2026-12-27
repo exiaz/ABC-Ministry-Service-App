@@ -373,6 +373,12 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - **Terima izin atau absensi:** catatan Supervisor kini opsional. Bila kosong, halaman mengirim "Diterima tanpa catatan", jadi riwayat tetap berisi. Menolak tetap wajib beralasan. Aturan server tidak berubah.
 - **Index Firestore:** tiga composite index dideklarasikan di `firestore.indexes.json` (`msaServiceEvents` dua, `serviceSessions` satu). Belum diterapkan ke proyek mana pun.
 
+### Tambahan: kartu check-in, pesan galat, fokus Perangkat dan lembar dengan huruf besar (sesudah 98451a4, tampilan saja)
+- **Absensi kantor:** sesudah check-in, check-out atau pengajuan, kartu "Hari ini" menulis "Memuat…" sampai data baru datang. Dulu masih "Belum check-in" di samping pesan "Tercatat".
+- **Pesan galat isian:** baris kedua dan seterusnya sejajar dengan teksnya, tidak lagi di bawah tanda seru (semua halaman, `.ui-field__error`).
+- **Perangkat:** fokus keyboard kembali ke tombol yang ditekan sesudah panel digambar ulang, juga bila tombolnya mati selama permintaan berjalan. Fokus tidak menggulir halaman.
+- **Lembar dengan huruf besar:** kolom lembar tidak lagi melebar, tombol "Batal" dan tombol utama turun baris bila katanya tidak muat, dan baris "Urutan" di lembar tag bisa dibungkus.
+
 ## Kontrak yang berubah (mandatory, for other agents)
 - `GET /api/portal/session` dan jawaban login memuat `fullName` bila profil akun memilikinya; pembaca harus siap bila tidak ada.
 - Ukuran huruf baru di CSS root dan `ui/` ditulis dalam `rem` (atau `min(rem,vw)`), bukan `px`, dan halaman baru memuat meta `text-scale`. `tests/ui-tokens.test.mjs` memeriksanya, kecuali prototipe (`index.html`, `ui/pil*.css`).
@@ -566,12 +572,15 @@ Audit oleh tiga subagent read-only (kode mentah, tanggal di pergantian tahun, be
 - Belum dicek: HP fisik, WhatsApp sungguhan, TalkBack, WebKit. Pemeriksaan baru di tes hanya dijalankan pada kode baru.
 
 - Ukuran huruf HP, sapaan, catatan izin, index (sesudah 86ea094): check ok (367 berkas), npm test 511/511 (1 baru). Chrome di emulator, 19 bagian stage3 dengan `--part=ui`: A1, A2.2, A2.3, A2.4A, A2.4B, A2.4C, Stage 8, 9A, 9B.1, 9B.2, Keuangan dan kantor, Inventaris, susunan acara, Cerita, Volunteer, impor, rekap, undangan, workbook. Browser: 13 berkas (auth-pilot, akses, Penugasan, mitra, portal, fokus portal, Peran, impor, undangan, rekap, Cerita, Volunteer, gambar). Semua lulus pada kode akhir.
-- Huruf besar dicek di Chrome 159 komputer dengan emulasi skala teks 100, 130 dan 200 persen pada lebar 320 dan 360 px: 33 halaman dan layar absensi Mentor tanpa overflow atau teks terpotong. Pada ukuran normal posisi dibandingkan dengan CSS lama (360 dan 1280 px): yang bergeser hanya header Mentor di HP kecil, tombol status absensi (beberapa piksel) dan nama berkas impor (320 px). Lembar dan dialog tidak diaudit dengan huruf besar.
+- Huruf besar dicek di Chrome 159 komputer dengan emulasi skala teks 100, 130 dan 200 persen pada lebar 320 dan 360 px: 33 halaman dan layar absensi Mentor tanpa overflow atau teks terpotong. Pada ukuran normal posisi dibandingkan dengan CSS lama (360 dan 1280 px): yang bergeser hanya header Mentor di HP kecil, tombol status absensi (beberapa piksel) dan nama berkas impor (320 px).
 - Emulator Android (Chrome 124, data fiktif): sapaan dengan nama lengkap, dan izin diterima Supervisor tanpa catatan. Belum dicek: pembesaran huruf di Chrome Android 150+ sungguhan, HP fisik, Safari iPhone, dan index di proyek Firestore asli.
+
+- Kartu check-in, pesan galat, fokus Perangkat, lembar (sesudah 98451a4): check ok, npm test 511/511; 19 bagian stage3 dengan `--part=ui` dan 13 berkas browser yang sama seperti putaran sebelumnya, semua lulus pada kode akhir. Pemeriksaan baru di `msa-office-ui` (kartu selama memuat) dan `msa-portal-browser` (fokus di "Muat ulang") terbukti gagal pada kode lama.
+- Lembar dengan huruf besar: lembar di Absensi kantor, Inventaris, jenis mitra, mitra, Cerita, undangan, susunan acara dan Penugasan dibuka pada 100, 130 dan 200 persen di lebar 320 px (Chrome 159 komputer, Mode Uji); tanpa overflow atau tombol terpotong, dan letaknya pada 100 persen sama dengan CSS lama. Belum dibuka: lembar yang memerlukan data tertentu (Keuangan, tinjauan Supervisor, Pengguna, Peran, Volunteer).
 
 ## Risks and open questions
 - **Ukuran huruf HP:** hanya berlaku di Chrome Android 150 ke atas. Safari iPhone tidak mendukung meta ini; jalan lainnya mengubah ukuran huruf bawaan, jadi tidak dipakai. Zoom browser tetap bisa di semuanya.
-- **Temuan audit emulator yang belum diubah:** sesudah check-in berhasil, kartu masih menulis "Belum check-in" sampai data dimuat ulang. Halaman kantor Staf dan Supervisor meminta dua data yang ditolak 403; tidak terlihat pengguna.
+- **Temuan audit emulator yang belum diubah:** halaman kantor Staf dan Supervisor meminta dua data yang ditolak 403; tidak terlihat pengguna.
 - **Menu saat formulir terisi:** sesudah "Batal" pada "Buang isian?", alamat menu yang ditolak tetap ada satu langkah di bawah formulir. Kembali berikutnya setelah formulirnya selesai bisa menampilkan halaman itu dulu.
 - Volunteer yang sama dibuka lagi saat simpanan lamanya masih berjalan, lalu diubah lagi sebelum jawabannya datang: simpanan kedua ditolak sebagai bentrok. Data tidak tertimpa.
 - **Tidak diubah pada putaran alur per modul:** tab Keuangan, Kantor dan Inventaris tidak menambah langkah Kembali; isian yang belum disimpan tetap hilang bila sesi berakhir; tautan langsung sebelum masuk berakhir di Beranda.

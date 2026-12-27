@@ -179,6 +179,7 @@ test('Unified MSA portal: all authorized routes via clicks, history, reload and 
     device=await f.context.pairing.redeem(redemption,proof);
     await page.locator('[data-activation=hide]').click();assert.equal(await page.locator('[data-activation-code]').count(),0);
     await page.locator('[data-device=reload]').click();await page.waitForSelector('[data-device=revoke][data-device-id="'+device.deviceId+'"]');
+    await page.waitForFunction(()=>document.activeElement?.dataset.device==='reload',null,{timeout:5000});// the button is off during the request and the panel is drawn again
     const revoke=page.locator('[data-device=revoke][data-device-id="'+device.deviceId+'"]');
     await revoke.click();await page.locator('#device-confirm-cancel').click();assert.equal((await root.collection('devices').doc(device.deviceId).get()).data().state,'active');
     // Legacy revocation accepts only {}, while linked-account revocation keeps its separate reason/revision contract.

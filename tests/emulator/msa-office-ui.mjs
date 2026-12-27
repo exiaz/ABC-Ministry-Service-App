@@ -98,7 +98,10 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     const lost=async r=>{if(r.request().method()!=='POST')return r.fallback();await r.fetch();await r.abort();};
     await s.page.route('**/api/**',lost);await s.page.locator('dialog [type=submit]').click();await s.page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor({timeout:30000});assert.equal(await s.page.evaluate(()=>document.activeElement.type),'submit','a failed save keeps the focus on the button');await s.page.unroute('**/api/**',lost);
     await s.page.context().setGeolocation({latitude:-6.2004,longitude:106.8166,accuracy:0.6});
-    await submit(s.page);assert.match(await s.page.locator('.ptn-toast').innerText(),/Check-in tadi sudah tercatat/);
+    // While the page reloads its data, the card must not still say "Belum check-in" next to the message that it was recorded.
+    let release;const held=new Promise(resolve=>{release=resolve;}),slow=async r=>{if(r.request().method()==='GET')await held;await r.fallback();};
+    await s.page.route('**/office-attendance?*',slow);await s.page.locator('dialog [type=submit]').click();await s.page.locator('.ptn-toast',{hasText:'Check-in tadi sudah tercatat'}).waitFor({timeout:30000});
+    assert.equal((await s.page.locator('.of-today__card').innerText()).trim(),'Memuat…');release();await s.page.locator('.of-today__title',{hasText:'Masuk'}).waitFor({timeout:30000});await s.page.unroute('**/office-attendance?*',slow);
     await waitText(s.page,/Perlu ditinjau/);
     assert.equal(/palsu/.test(await s.page.locator('#of-panel').innerText()),false,'staff never see the suspicion');
     await noOverflow(s.page,'staff');

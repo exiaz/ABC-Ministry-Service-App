@@ -74,7 +74,7 @@ body.ui-admin .ptn-card__link:not(.ui-btn){color:var(--ink)}
 /* Lembar */
 /* A focused field stops above the pinned actions. */
 .ptn-dialog{scroll-padding-bottom:104px}
-.ptn-dialog .ptn-form{display:grid;gap:var(--space-3)}
+.ptn-dialog .ptn-form{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
 .ptn-dialog .ui-sheet__actions{position:sticky;bottom:0;background:var(--surface-100);padding-top:var(--space-3);border-top:1px solid var(--line);box-shadow:0 32px 0 var(--surface-100)}
 .ptn-dialog h2{margin:0}
 .ptn-dups{margin:0}

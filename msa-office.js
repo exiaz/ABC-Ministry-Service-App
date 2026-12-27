@@ -369,7 +369,11 @@ async function loadAll(){
   policy=mine.policy;reviewer=mine.reviewer===true;
   queue=reviewer?await read(base('attendance')+'?status=review','records'):null;
 }
-async function refresh(){const n=++seq;await loadAll();if(n===seq)render();}
+async function refresh(){
+  // "Belum check-in" must not stay next to "Tercatat" while the new state loads.
+  const n=++seq,card=root.querySelector('.of-today__card');if(card)card.innerHTML=spinner;
+  await loadAll();if(n===seq)render();
+}
 root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);render();document.getElementById('of-tab-'+tab)?.focus();return;}

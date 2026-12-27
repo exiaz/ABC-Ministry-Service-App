@@ -12,7 +12,9 @@ let devicePanel,backupPanel,calendarPanel,trigger='',editedService='',acted='';
 const openFolds=new Set(matchMedia('(min-width:900px)').matches?['schedule','backup']:[]);
 const fold=(id,title,panel)=>`<details class="dev-fold" data-fold="${id}"${openFolds.has(id)||panel.phase==='error'?' open':''}><summary id="fold-${id}"><h2>${title}</h2></summary>${panel.view()}</details>`;
 // Fokus kembali ke kontrol yang sama setelah panel menggambar ulang.
-const focusKey=el=>el?.id?'#'+el.id:(el?.dataset?.deviceField||el?.dataset?.backupField)?`[data-${el.dataset.deviceField?'device':'backup'}-field="${el.dataset.deviceField||el.dataset.backupField}"][value="${el.value}"]`:'';
+const focusKey=el=>el.id?'#'+el.id:el.type==='submit'&&el.form?.id?`#${el.form.id} [type=submit]`
+  :[...el.attributes].filter(a=>a.name==='value'||a.name.startsWith('data-')).map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join('');
+let held='';
 const stateHtml=(text,{alert=false,actions=''}={})=>`<div class="ui-state${alert?' ui-state--error':''}" role="${alert?'alert':'status'}"><span class="ui-state__icon">${uiIcon(alert?'circle-alert':'info')}</span><p class="ui-state__text">${uiEsc(text)}</p>${actions}</div>`;
 function render(state){
   root.setAttribute('aria-busy',String(['loading','checking','signing-out'].includes(state.phase)));
@@ -23,13 +25,14 @@ function render(state){
   }
   const failed=()=>[...root.querySelectorAll('section[data-state=error]')],before=failed().map(s=>s.id);
   const codes='#pairing-code-once,[data-activation-code]',hadCode=!!root.querySelector(codes);
-  const key=root.contains(document.activeElement)?focusKey(document.activeElement):'',reason=$('backup-reason')?.value;
+  const focused=document.activeElement,key=focused!==root&&root.contains(focused)?focusKey(focused):focused===document.body?held:'',reason=$('backup-reason')?.value;
   // Jadwal pelayanan di antara perangkat dan cadangan: jadwal menentukan cakupan kode aktivasi.
   root.innerHTML=devicePanel.view()+fold('schedule','Jadwal pelayanan',calendarPanel)+fold('backup','Backup Mentor / Gabung Kelompok Sementara',backupPanel);
   if(navigator.clipboard?.writeText)root.querySelectorAll(codes).forEach(code=>{const b=document.createElement('button');b.type='button';b.className='ui-btn ui-btn--secondary';b.dataset.copy='';b.textContent='Salin kode';code.parentElement.after(b);});
   // The backup form keeps this text only in the field itself.
   if(reason&&$('backup-reason'))$('backup-reason').value=reason;
-  if(key)root.querySelector(key)?.focus();
+  // A button that is off while its request runs gets the focus back in the redraw that turns it on.
+  const control=key&&root.querySelector(key);if(control)control.focus({preventScroll:true});held=control?.disabled?key:'';
   // The code is shown once and sits below the form: bring it into view.
   if(!hadCode&&root.querySelector(codes)){root.querySelector(codes).scrollIntoView({block:'center'});refocus(root.querySelector('[data-copy]'));}
   // The reason of a failure is at the top of its panel, often above the pressed button.

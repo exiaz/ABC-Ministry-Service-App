@@ -161,7 +161,7 @@
 .ui-sheet-backdrop{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:rgba(35,31,32,.55)}
 .ui-sheet{width:100%;max-width:560px;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:var(--space-5) var(--space-5) calc(var(--space-5) + var(--safe-bottom));background:var(--surface-100);color:var(--ink);border-radius:var(--radius-xl) var(--radius-xl) 0 0}
 .ui-sheet__grip{width:40px;height:4px;margin:0 auto var(--space-4);border-radius:var(--radius-pill);background:var(--control-border)}
-.ui-sheet__actions{display:flex;gap:var(--gap-row);margin-top:var(--space-5)}
+.ui-sheet__actions{display:flex;flex-wrap:wrap;gap:var(--gap-row);margin-top:var(--space-5)}
 @media (min-width:900px){.ui-sheet-backdrop{align-items:center}.ui-sheet{border-radius:var(--radius-xl)}.ui-sheet__grip{display:none}}
 
 /* ---------- Banner pilot ---------- */
@@ -244,11 +244,15 @@ article.ui-service-card{position:relative;margin:0;padding:0;border:0}
 article.ui-service-card{padding:var(--pad-card)}
 .ui-service-card__action :is(a,button)::after{border-radius:var(--radius-xl)}
 .ui-input[aria-invalid="true"],.ui-select[aria-invalid="true"],.ui-textarea[aria-invalid="true"]{border:2px solid var(--primary)}
-.ui-field__error::before{content:"!";display:inline-grid;place-items:center;width:20px;height:20px;margin-right:8px;border:2px solid currentColor;border-radius:var(--radius-round);font-weight:800}
+/* Long messages wrap next to the sign, not under it. */
+.ui-field__error:not([hidden]){display:flex;align-items:flex-start}
+.ui-field__error::before{content:"!";flex:none;display:inline-grid;place-items:center;width:1.25rem;height:1.25rem;margin-right:8px;border:2px solid currentColor;border-radius:var(--radius-round);font-weight:800}
 .ui-state--error,.ui-state--offline{flex-direction:row;flex-wrap:wrap;align-items:center;text-align:left;padding:var(--pad-card);border:2px solid var(--primary)}
 .ui-state--offline{background:var(--accent-yellow);border-color:var(--ink)}
 .ui-state--offline .ui-state__icon{width:48px;height:48px}
 .ui-sheet__actions>*{flex:1;min-width:0}
+/* Large phone text: the buttons go below each other before a word is cut. */
+.ui-sheet__actions>:is(button,a).ui-btn{min-width:min-content}
 .ui-sheet__actions>.ui-btn--primary{flex:1.4}
 .ui-page-head,.ui-filter-bar,.ui-savebar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--gap-row)}
 .ui-page-head{justify-content:space-between;margin-bottom:var(--pad-screen)}
