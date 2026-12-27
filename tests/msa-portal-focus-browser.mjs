@@ -34,6 +34,41 @@ test('Chrome portal focus: delayed session validation keeps workspace; revoked s
   }finally{await browser?.close();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});for(const key of Object.keys(process.env))if(!(key in prior))delete process.env[key];Object.assign(process.env,prior);}
 });
 
+test('Mobile keyboard leaves directory searches and receipt fields above their actions',async()=>{
+  const prior={...process.env};Object.assign(process.env,pilotEnvironment({},{unified:true}));
+  const server=await listen(createAdminServer({portal:true,adminAuthentication:{a1:{},revoke(){}}}),0);
+  let browser;
+  try{
+    browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+    const page=await browser.newPage({viewport:{width:360,height:674}});
+    const modules=['users','volunteers','finance'].map(name=>({href:'/msa-'+name+'.html',label:name}));
+    const organizations=[{id:'test-org',name:'Organisasi Uji',status:'active',modules,permissions:['volunteers:read']}];
+    await page.route('**/api/portal/session',r=>r.fulfill({json:{uid:'test-user',username:'uji',role:'superadmin',modules,organizations}}));
+    await page.route('**/api/**/accounts?*',r=>r.fulfill({json:{accounts:[],organizations}}));
+    await page.route('**/stage9a/organizations',r=>r.fulfill({json:{organizations}}));
+    await page.route('**/volunteers*',r=>r.fulfill({json:{activeCount:1,volunteers:[
+      {uid:'test-volunteer',displayName:'Volunteer Uji',status:'active',interests:[],skills:[]}
+    ]}}));
+    await page.route('**/finance-receipts?*',r=>r.fulfill({json:{receipts:[],legalEntities:true}}));
+    for(const [name,field,action,height] of [
+      ['users','#msa-query','#msa-search button',396],
+      ['volunteers','#vol-q','.vol-filterform [type=submit]',396],
+      ['finance','#rc-vendor','.ptn-dialog .ui-sheet__actions',348]
+    ]){
+      await page.setViewportSize({width:360,height:674});
+      await page.goto('http://127.0.0.1:'+server.address().port+'/msa-'+name+'.html');
+      if(name==='finance')await page.click('[data-act=rc-add]');
+      await page.locator(field).fill('Uji');
+      await page.setViewportSize({width:360,height});
+      await page.waitForFunction(([field,action])=>{
+        const input=document.querySelector(field).getBoundingClientRect(),bar=document.querySelector(action).getBoundingClientRect();
+        return input.top>=0&&input.bottom+8<=bar.top&&bar.bottom<=innerHeight;
+      },[field,action],{timeout:3000});
+      assert.equal(await page.locator(field).inputValue(),'Uji');
+    }
+  }finally{await browser?.close();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});for(const key of Object.keys(process.env))if(!(key in prior))delete process.env[key];Object.assign(process.env,prior);}
+});
+
 test('Authentication screens retain navigation, validation, login and registration across viewports',async()=>{
   const prior={...process.env};Object.assign(process.env,pilotEnvironment({},{unified:true}));
   const server=await listen(createAdminServer({portal:true,adminAuthentication:{a1:{registration:{enabled(){}}},revoke(){}}}),0);

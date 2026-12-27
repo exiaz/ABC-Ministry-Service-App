@@ -327,7 +327,22 @@ const checkBlank=n=>{
   const length=n.value.trim().length,least=n.minLength>0?n.minLength:1;
   if(length<least&&(length||n.required)){n.dataset.invalidText='';n.setCustomValidity(length?'Isi minimal '+least+' karakter.':'Wajib diisi.');}
 };
+// Android can resize the viewport after focus without revealing the form actions.
+function revealMobileField(){
+  const field=document.activeElement;
+  if(!field?.matches('input,textarea')||!matchMedia('(max-width:1100px) and (max-height:500px)').matches)return;
+  if(field.matches('#vol-q,#msa-query')){
+    if(field.form.getBoundingClientRect().bottom>innerHeight)field.form.scrollIntoView({block:'start'});
+    return;
+  }
+  const actions=field.closest('.ptn-dialog')?.querySelector('.ui-sheet__actions');
+  if(actions&&field.getBoundingClientRect().bottom+8>actions.getBoundingClientRect().top){
+    field.scrollIntoView({block:'center'});
+  }
+}
 if(typeof document!=='undefined'){
+  window.addEventListener('resize',revealMobileField);
+  document.addEventListener('focusin',revealMobileField);
   document.addEventListener('input',e=>{markEdited(e);clearInvalid(e.target);checkNumber(e.target);},true);
   document.addEventListener('change',e=>{markEdited(e);clearInvalid(e.target);checkNumber(e.target,true);},true);
   window.addEventListener('msa-session-ended',()=>{leaving=true;});
