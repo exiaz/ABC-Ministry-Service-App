@@ -205,25 +205,37 @@ async function detail(id,edit=false){
   void invitationsCard(e);
 }
 const eventBase=e=>'/api/stage9a/organizations/'+encodeURIComponent(e.organizationId);
+// No answer or a server error is not "no access": say so, otherwise the card just goes missing on a bad signal.
+const noAnswer=r=>!r||r.status>=500||r.status===429;
+function cardFailed(e,boxId,title,again){
+  const box=$(boxId);if(!box||box.dataset.id!==e.id)return;
+  box.innerHTML='<h3>'+title+'</h3><p role="status">Belum dapat dimuat.</p><button type="button" class="ui-btn ui-btn--secondary">Coba lagi<span class="ui-sr-only"> memuat '+title+'</span></button>';
+  box.querySelector('button').onclick=async event=>{
+    event.currentTarget.disabled=true;box.querySelector('p').textContent='Memuat…';await again();
+    if(box.isConnected&&document.activeElement===document.body)(box.querySelector('a,button')??box.closest('[tabindex="-1"]'))?.focus({preventScroll:true});
+  };
+}
 // Invitations card (2E-UI): shown only when the server answers 200 (actor holds invitations:send on this event).
 async function invitationsCard(e,boxId='event-invitations'){
-  let r;try{r=await msaFetch(eventBase(e)+'/events/'+e.id+'/invitations',{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});}catch{return;}
+  let r;try{r=await msaFetch(eventBase(e)+'/events/'+e.id+'/invitations',{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});}catch{/* Reported below. */}
+  const failed=()=>cardFailed(e,boxId,'Undangan Volunteer',()=>invitationsCard(e,boxId));if(noAnswer(r))return failed();
   const box=$(boxId);if(!box||box.dataset.id!==e.id||!r.ok)return;
-  const d=await r.json().catch(()=>null);if(!d)return;
+  const d=await r.json().catch(()=>null);if(!d)return failed();
   const q=`?org=${encodeURIComponent(e.organizationId)}&event=${encodeURIComponent(e.id)}`;
   box.innerHTML='<h3>Undangan Volunteer</h3><p>'+(d.invitations.length?d.invitations.length+' undangan':'Belum ada undangan')+'</p><a class="ui-btn ui-btn--secondary" href="/msa-invitations.html'+q+'">Kelola undangan</a>';
 }
 // Kartu susunan acara (2F-3): 200 = editor dengan draf, 404 = editor tanpa draf, selain itu kartu tidak ditampilkan (server yang memutuskan akses).
 async function rundownCard(e,boxId='event-rundown'){
   const get=path=>msaFetch(eventBase(e)+'/events/'+e.id+'/rundown'+path,{method:'GET',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
-  let r;try{r=await get('');}catch{return;}
+  let r;try{r=await get('');}catch{/* Reported below. */}
+  const failed=()=>cardFailed(e,boxId,'Susunan acara',()=>rundownCard(e,boxId));if(noAnswer(r))return failed();
   const box=$(boxId);if(!box||box.dataset.id!==e.id||e.status==='cancelled'&&r.status===404)return;
   const q=`?org=${encodeURIComponent(e.organizationId)}&event=${encodeURIComponent(e.id)}`,link=(label,cls)=>`<a class="ui-btn ${cls}" href="/msa-rundown.html${q}">${label}</a>`;
   // Field (2F-4): hanya versi terbit; "Bagikan" membuka bagian berbagi di halaman Field.
   const field=n=>`<a class="ui-btn ui-btn--secondary" href="/msa-rundown-field.html${q}">Buka Field versi ${n}</a><a class="ui-btn ui-btn--tertiary" href="/msa-rundown-field.html${q}#bagikan">Bagikan Field ke grup</a>`;
   if(r.status===404)box.innerHTML='<h3>Susunan acara</h3><p>Belum dibuat.</p>'+link('Buat susunan acara','ui-btn--secondary');
-  else if(r.ok){const d=await r.json().catch(()=>null);if(!d)return;box.innerHTML='<h3>Susunan acara</h3><p>'+(d.publishedVersion?'Versi terbit '+d.publishedVersion+' · ':'Draf belum terbit · ')+'revisi draf '+d.revision+'</p>'+link('Lanjutkan Master','ui-btn--secondary')+(d.publishedVersion?field(d.publishedVersion):'');}
-  else if(r.status===403){let f;try{f=await get('/field');}catch{return;}const d=f.ok?await f.json().catch(()=>null):null;if(!d?.version)return;box.innerHTML='<h3>Susunan acara</h3><p>Versi terbit '+d.version+'</p>'+field(d.version);}
+  else if(r.ok){const d=await r.json().catch(()=>null);if(!d)return failed();box.innerHTML='<h3>Susunan acara</h3><p>'+(d.publishedVersion?'Versi terbit '+d.publishedVersion+' · ':'Draf belum terbit · ')+'revisi draf '+d.revision+'</p>'+link('Lanjutkan Master','ui-btn--secondary')+(d.publishedVersion?field(d.publishedVersion):'');}
+  else if(r.status===403){let f;try{f=await get('/field');}catch{/* Reported below. */}if(noAnswer(f))return failed();const d=f.ok?await f.json().catch(()=>null):null;if(!d?.version)return;box.innerHTML='<h3>Susunan acara</h3><p>Versi terbit '+d.version+'</p>'+field(d.version);}
 }
 const calendarPath=(organizationId,eventId)=>'/api/stage9b1/organizations/'+organizationId+'/events/'+eventId;
 const shiftDate=(date,days)=>new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);

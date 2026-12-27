@@ -360,7 +360,9 @@ function confirmDelete(item,parent){
     {label:'Hapus butir',onSubmit:()=>{
       const at=doc.items.indexOf(item);doc.items=doc.items.filter(x=>x!==item);if(doc.prep===item.key)doc.prep=null;
       focusKey='edit:'+(doc.items[at]??doc.items[at-1])?.key;
-      dirty=true;d.close();parent.close();render();toast('Butir dihapus dari draf. Simpan untuk menerapkan.');
+      dirty=true;d.close();parent.close();render();
+      if(!doc.items.length)root.querySelector('[data-act=add]')?.focus();
+      toast('Butir dihapus dari draf. Simpan untuk menerapkan.');
     }});
 }
 
@@ -437,7 +439,7 @@ async function history(){
   try{
     const {response,data}=await api(base()+'/versions');
     if(!response.ok)return void(box.textContent=data?.error??'Riwayat tidak dapat dimuat.');
-    box.removeAttribute('role');
+    if(data.versions.length)box.removeAttribute('role');
     box.innerHTML=data.versions.length?'<ul class="rdn-versions">'+data.versions.map(v=>'<li><strong>Versi '+v.version+'</strong><span class="rdn-item__meta">'+esc(when(v.publishedAt))+' · '+(v.totals?.serviceMinutes??0)+' menit, selesai '+dots(v.totals?.end)+'</span><span>'+esc(v.reason)+'</span><div class="rdn-actions"><button type="button" class="ui-btn ui-btn--gray" data-view="'+v.version+'">Lihat<span class="ui-sr-only"> versi '+v.version+'</span></button>'+(readOnly()?'':'<button type="button" class="ui-btn ui-btn--secondary" data-restore="'+v.version+'">Pulihkan versi ini<span class="ui-sr-only"> '+v.version+'</span></button>')+'</div></li>').join('')+'</ul>':'<p class="ptn-text">Belum ada versi terbit.</p>';
   }catch{box.textContent='Server tidak menjawab. Riwayat tidak dapat dimuat.';}
   d.addEventListener('click',e=>{

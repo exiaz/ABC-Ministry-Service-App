@@ -79,9 +79,13 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     await page.goto(f.portalBase+'/msa-events.html');
     const event=page.locator('#event-list [data-event="'+eventId+'"]');
     await event.waitFor({state:'visible',timeout:15000}).catch(async e=>{console.log('DEBUG url:',page.url(),'errors:',errors.join(' | '),'body:',(await page.locator('body').innerText()).slice(0,800));throw e;});
+    // Without an answer the card says so and can be loaded again; the keyboard then lands on its first link.
+    const isRundown=url=>url.pathname.endsWith('/rundown');await page.route(isRundown,route=>route.abort());
     await event.click();
     await page.waitForSelector('#event-detail:not([hidden])');
     const card=page.locator('#event-rundown');
+    await card.getByText('Belum dapat dimuat.').waitFor({timeout:15000});await page.unroute(isRundown);await card.getByRole('button',{name:/^Coba lagi/}).press('Enter');
+    await card.locator('a').first().waitFor({timeout:15000});await page.waitForFunction(()=>document.activeElement===document.querySelector('#event-rundown a'));
     await card.getByRole('link',{name:'Buka Field versi 1',exact:true}).waitFor({state:'visible',timeout:15000});
     await Promise.all([
       page.waitForURL('**/msa-rundown.html?*'),

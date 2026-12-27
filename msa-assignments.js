@@ -285,6 +285,8 @@ function openDialog({title,intro='',fields='',submit,onSubmit,ready=true,onOpen}
     if(out.error===DOWN){unsure=true;out.error=msaUnsureText(text);}
     if(out.error){btn.disabled=false;refocus(btn);dialogMsg(out.error);if(out.error===msaStaleText)void loaders[tab]($('asg-panel'),++seq);return;}
     unsure=false;renewIds();closeDialog();toast(out.done);await out.reload?.();
+    // The reload redraws the button that opened the dialog.
+    if(document.activeElement===document.body)$('asg-panel')?.focus({preventScroll:true});
   });
   dlg.showModal();onOpen?.();$('asg-dialog-title').focus();
 }

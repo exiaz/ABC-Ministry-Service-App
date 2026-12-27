@@ -603,7 +603,7 @@ root.addEventListener('change',async e=>{
 });
 root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.tab){const mine=++seq;tab=t.dataset.tab;history.replaceState(history.state,'','#'+tab);if(FLOWS[tab]){if(!flows[tab])render();await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine!==seq)return;render();document.getElementById('inv-tab-'+tab)?.focus();return;}
+  if(t.dataset.tab){const mine=++seq;tab=t.dataset.tab;history.replaceState(history.state,'','#'+tab);if(FLOWS[tab]){if(!flows[tab]){render();document.getElementById('inv-tab-'+tab)?.focus();}await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine!==seq)return;render();document.getElementById('inv-tab-'+tab)?.focus();return;}
   if(t.dataset.flow)return flowAction(t.dataset.flow,t.dataset.id);
   const act=t.dataset.act,byId=list=>list.find(x=>x.id===t.dataset.id);
   // Only the failed part is loaded again; load() would also rebuild the location tree and shrink it for a moment.

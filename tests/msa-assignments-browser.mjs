@@ -268,7 +268,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     await page.locator('#asg-form [data-order="1"]').click();
     await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
     assert.equal(lastPost('/divisions/').order,1);assert.equal(lastPost('/divisions/').label,'Dokumentasi');assert.equal(lastPost('/divisions/').expectedRevision,0);assert.equal(lastPost('/divisions/').programId,null);
-    await page.waitForFunction(()=>document.querySelector('#asg-panel').innerText.includes('Dokumentasi'));await capture('penugasan-divisi');
+    await page.waitForFunction(()=>document.querySelector('#asg-panel').innerText.includes('Dokumentasi'));await page.waitForFunction(()=>document.activeElement.id==='asg-panel');await capture('penugasan-divisi');
     S.canManageDivisions=false;await open('#divisi');await page.waitForSelector('#asg-panel .asg-pill');
     assert.match(await page.locator('#asg-panel .asg-pill').textContent(),/Dikelola staf fulltimer/);assert.equal(await page.getByRole('button',{name:/Tambah divisi|Ubah/}).count(),0);
 

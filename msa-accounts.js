@@ -23,11 +23,13 @@ const client=createAdminClient(state=>{
   if(state.phase==='active'&&state.role==='superadmin'&&accountPanel.phase==='idle')void accountPanel.load();
 });
 accountPanel=createAccountPanel(client,()=>render(client.state),msaConfirm);render(client.state);
-root.addEventListener('submit',e=>{if(e.target.id==='account-form'){e.preventDefault();void accountPanel.submit(e.target);}});
+// Loading redraws or disables the pressed button; put the keyboard on the result instead of the page start.
+const keepFocus=()=>{if(document.activeElement===document.body)(document.querySelector('#account-feedback:not(:empty)')??root.querySelector('[data-account=reload]:enabled'))?.focus({preventScroll:true});};
+root.addEventListener('submit',e=>{if(e.target.id==='account-form'){e.preventDefault();void accountPanel.submit(e.target).then(keepFocus);}});
 root.addEventListener('click',e=>{
   if(e.target.closest('[data-admin="verify"]')){void client.verify().then(()=>root.focus({preventScroll:true}));return;}
   const act=e.target.closest('[data-account]');
-  if(act&&client.state.phase==='active'&&client.state.role==='superadmin')void accountPanel.click(act);
+  if(act&&client.state.phase==='active'&&client.state.role==='superadmin')void Promise.resolve(accountPanel.click(act)).then(keepFocus);
 });
 root.addEventListener('input',e=>{if(e.target.closest('#account-form'))accountPanel.input(e.target);});
 for(const ev of ['focus','online','offline'])window.addEventListener(ev,()=>void client.verify());
