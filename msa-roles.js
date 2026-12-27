@@ -126,6 +126,11 @@ function revealField(){
     return;
   }
   if(!root.contains(input)||!input.matches('input,select'))return;
+  // Leave room for matches between the search field and the sticky bars.
+  if(input.id==='rol-search'&&matchMedia('(max-width:1100px) and (max-height:500px)').matches){
+    window.scrollBy(0,input.getBoundingClientRect().top-12);
+    return;
+  }
   const field=input.closest('.ui-field')??input;
   const bar=root.querySelector('.rol-savebar:not([hidden])')??$('msa-navigation');
   if(bar&&field.getBoundingClientRect().bottom>bar.getBoundingClientRect().top&&matchMedia('(max-width:1100px)').matches){
