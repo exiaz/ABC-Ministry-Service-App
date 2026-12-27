@@ -36,7 +36,7 @@ body.msa-rundown .rdn-move{width:48px;min-width:48px;padding:0}
 body.msa-rundown .rdn-actions .ui-btn:not(.rdn-move) .ui-icon{display:none}
 /* Five actions fit on one row, on cards from 360 px and in the table. */
 body.msa-rundown :is(.rdn-item,.rdn-table) .rdn-actions{gap:var(--space-1)}
-body.msa-rundown :is(.rdn-item,.rdn-table) .rdn-actions .ui-btn:not(.rdn-move){padding-inline:var(--space-2);font-size:14px}
+body.msa-rundown :is(.rdn-item,.rdn-table) .rdn-actions .ui-btn:not(.rdn-move){padding-inline:var(--space-2);font-size:.875rem}
 body.msa-rundown #rundown-root>.rdn-tags{margin-bottom:var(--space-3)}
 body.msa-rundown .rdn-chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0 var(--space-3);border-radius:var(--radius-pill);background:var(--surface-100);border:1.5px solid var(--control-border);font:var(--type-label)}
 body.msa-rundown .rdn-chip--warn{background:var(--accent-yellow);border-color:var(--ink)}

@@ -52,7 +52,7 @@ function toast(text){
   const t=document.createElement('div');t.className='ptn-toast';t.setAttribute('role','status');t.textContent=text;document.body.append(t);setTimeout(()=>t.remove(),5000);
 }
 const field=(label,id,control,hint)=>'<div class="ui-field"><label class="ui-field__label" for="'+id+'">'+label+'</label>'+control+(hint?'<p class="ui-field__hint" id="'+id+'-hint">'+hint+'</p>':'')+'</div>';
-const reasonField=hint=>field('Alasan','of-reason','<textarea id="of-reason" name="reason" class="ui-textarea" required minlength="5" maxlength="300" rows="2"></textarea>',hint);
+const reasonField=(hint,optional=false)=>field(optional?'Catatan (opsional)':'Alasan','of-reason','<textarea id="of-reason" name="reason" class="ui-textarea"'+(optional?'':' required')+' minlength="5" maxlength="300" rows="2"></textarea>',hint);
 // requestId tetap selama satu lembar terbuka, sehingga kirim ulang memakai pengajuan yang sama.
 function openSheet({title,text='',fields='',label,send}){
   const requestId=crypto.randomUUID(),opener=document.activeElement;
@@ -382,8 +382,8 @@ root.addEventListener('click',async e=>{
     send:(v,meta)=>({path:base('attendance')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'request-correction'}})});}
   // The sheet covers the list, so it names the record that the button belongs to.
   if(a==='accept'||a==='reject'){if(!r)return;return openSheet({title:a==='accept'?'Terima absensi':'Tolak absensi',label:a==='accept'?'Terima':'Tolak',
-    text:(queue?.people?.[r.uid]??'Staf')+' · '+dateText(r.date)+' · '+spanOf(r)+'.'+(suspectOf(r).length?' Ada dugaan lokasi palsu.':''),fields:reasonField('Minimal 5 huruf. Catatan terlihat oleh staf.'),
-    send:(v,meta)=>({path:base('attendance')+'/'+encodeURIComponent(r.id),value:{...meta,expectedRevision:r.revision,action:'review',outcome:a==='accept'?'accepted':'rejected'}})});}
+    text:(queue?.people?.[r.uid]??'Staf')+' · '+dateText(r.date)+' · '+spanOf(r)+'.'+(suspectOf(r).length?' Ada dugaan lokasi palsu.':''),fields:reasonField(a==='accept'?'Terlihat oleh staf. Bila diisi, minimal 5 huruf.':'Minimal 5 huruf. Catatan terlihat oleh staf.',a==='accept'),
+    send:(v,meta)=>({path:base('attendance')+'/'+encodeURIComponent(r.id),value:{...meta,reason:meta.reason||'Diterima tanpa catatan',expectedRevision:r.revision,action:'review',outcome:a==='accept'?'accepted':'rejected'}})});}
   if(a==='leave')return openSheet({title:'Ajukan izin, sakit atau cuti',label:'Ajukan',text:'Supervisor akan meninjau pengajuan ini. Satu tanggal hanya dapat memuat satu catatan.',
     fields:field('Tanggal','lv-date','<input id="lv-date" name="date" class="ui-input" type="date" required value="'+today()+'">')
       +field('Jenis','lv-type','<select id="lv-type" name="leaveType" class="ui-select"><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="cuti">Cuti</option></select>')

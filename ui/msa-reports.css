@@ -3,7 +3,7 @@ body.msa-reports .ptn-tools.rp-tools{display:flex;flex-wrap:wrap;align-items:fle
 .msa-reports .rp-tools .ui-btn--gray{background:var(--surface-100);border-color:var(--control-border)}
 @media(max-width:600px){
   body.msa-reports .rp-tools .ui-field{flex-basis:100%;min-width:0}
-  .msa-reports .rp-tools .ui-btn{flex:1 0 auto;padding-inline:var(--space-2);font-size:14px}
+  .msa-reports .rp-tools .ui-btn{flex:1 0 auto;padding-inline:var(--space-2);font-size:.875rem}
 }
 .msa-reports .rp-tools .ui-field{flex:1 1 180px;margin:0}
 .msa-reports .rp-grid{display:grid;gap:var(--space-4)}

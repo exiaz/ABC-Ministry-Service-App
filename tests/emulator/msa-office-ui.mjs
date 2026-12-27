@@ -128,9 +128,12 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     assert.equal(await v.page.locator('[data-act=step]').innerText(),'Check-in');
     await v.page.locator('#of-tab-tinjau').click();
     // A conflict (the server's own wording) keeps the sheet and the typed reason; sending it again works from the same sheet.
-    await v.page.locator('[data-act=accept]').first().click();assert.match(await v.page.locator('dialog').innerText(),/Fiktif of-s/,'the sheet names the person');await v.page.locator('dialog #of-reason').fill('Rapat di gedung sebelah');
-    const conflict=r=>r.request().method()==='POST'?r.fulfill({status:409,json:{error:'Absensi sudah berubah. Muat ulang sebelum mencoba lagi.'}}):r.fallback();
-    await v.page.route('**/api/**',conflict);await v.page.locator('dialog [type=submit]').click();
+    await v.page.locator('[data-act=accept]').first().click();assert.match(await v.page.locator('dialog').innerText(),/Fiktif of-s/,'the sheet names the person');
+    let sent;const conflict=r=>{if(r.request().method()!=='POST')return r.fallback();sent=r.request().postDataJSON();return r.fulfill({status:409,json:{error:'Absensi sudah berubah. Muat ulang sebelum mencoba lagi.'}});};
+    await v.page.route('**/api/**',conflict);
+    // Accepting needs no note, but the audit trail still says so.
+    await v.page.locator('dialog [type=submit]').click();await v.page.locator('dialog .ptn-err',{hasText:'sudah berubah'}).waitFor({timeout:30000});assert.equal(sent.reason,'Diterima tanpa catatan');
+    await v.page.locator('dialog #of-reason').fill('Rapat di gedung sebelah');await v.page.locator('dialog [type=submit]').click();
     await v.page.locator('dialog .ptn-err',{hasText:'sudah berubah sejak lembar dibuka'}).waitFor({timeout:30000});await v.page.unroute('**/api/**',conflict);
     assert.equal(await v.page.locator('dialog #of-reason').inputValue(),'Rapat di gedung sebelah');await submit(v.page);
     await waitText(v.page,/Tidak ada yang perlu ditinjau/);

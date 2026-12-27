@@ -7,8 +7,8 @@ body.msa-roles .rol-title h1{margin:0;overflow-wrap:anywhere}
 body.msa-roles .rol-title h1:focus{outline:none}
 body.msa-roles .rol-title p{margin:var(--space-1) 0 0;color:var(--ink-muted);font:var(--type-caption)}
 body.msa-roles .rol-denied{margin:var(--space-6) auto;max-width:480px}
-body.msa-roles .rol-tools{display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-3)}
-body.msa-roles label.rol-search{flex:1;min-width:0;padding:0;margin:0}
+body.msa-roles .rol-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-bottom:var(--space-3)}
+body.msa-roles label.rol-search{flex:1 1 7.5rem;min-width:0;padding:0;margin:0}
 body.msa-roles .rol-search input.ui-input{padding-left:44px;padding-right:var(--space-2);min-height:var(--control)}
 body.msa-roles .rol-search .ui-icon{left:var(--space-3)}
 body.msa-roles #rol-filter{width:136px;min-height:var(--control);padding-left:var(--space-3);padding-right:36px;font:var(--type-caption);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%}
@@ -27,9 +27,9 @@ body.msa-roles .rol-category .rol-perms{border:none;border-top:1px solid var(--l
 body.msa-roles .rol-modified .rol-perm__name::after{content:'Diubah';display:inline-block;background:var(--blue-pale);color:var(--accent-3-text);font:var(--type-label);padding:2px 8px;margin-left:6px;border-radius:var(--radius-pill)}
 body.msa-roles .rol-review{padding:var(--space-3) var(--space-3) var(--space-3) var(--space-6);margin:0;background:var(--surface-soft);border-radius:16px;overflow-wrap:anywhere}
 @media(max-width:600px){
-  body.msa-roles .rol-tools>.ui-btn{padding-inline:var(--space-3);min-height:var(--control);font-size:14px}
+  body.msa-roles .rol-tools>.ui-btn{padding-inline:var(--space-3);min-height:var(--control);font-size:.875rem}
   body.msa-roles .ui-savebar.rol-savebar{padding:var(--space-2);gap:var(--space-1);margin-inline:0}
-  body.msa-roles .rol-savebar .ui-btn{padding-inline:var(--space-2);font-size:14px;min-height:var(--control)}
+  body.msa-roles .rol-savebar .ui-btn{padding-inline:var(--space-2);font-size:.875rem;min-height:var(--control)}
   body.msa-roles .rol-savebar .rol-sum strong{font:var(--type-caption);font-weight:800}
   body.msa-roles .rol-savebar .rol-sum{padding-left:var(--space-2);font:var(--type-label)}
   body.msa-roles dialog.rol-dialog{width:100%;max-width:100%;border-radius:24px 24px 0 0}
@@ -50,11 +50,11 @@ body.msa-roles .rol-row__body strong{color:var(--ink);font:var(--type-row);overf
 body.msa-roles .rol-row__body span{font:var(--type-caption);color:var(--ink-muted)}
 body.msa-roles .rol-row__tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-1)}
 body.msa-roles .rol-row>.ui-icon:last-child{flex:0 0 auto;color:var(--ink-muted)}
-body.msa-roles .rol-badge{border-color:var(--control-border);color:var(--ink);background:var(--surface-100)}
+body.msa-roles .rol-badge{flex:none;border-color:var(--control-border);color:var(--ink);background:var(--surface-100)}
 body.msa-roles .rol-badge--ink{border-color:var(--ink);background:var(--ink);color:var(--surface-100)}
 @media (max-width:600px){
   body.msa-roles .rol-row{gap:var(--space-2);padding:var(--space-3)}
-  body.msa-roles .rol-row__tags{max-width:96px}
+  body.msa-roles .rol-row__tags{max-width:6rem}
   body.msa-roles .rol-row__body span{font:var(--type-label)}
   body.msa-roles .rol-row>.ui-disc{width:32px;height:32px}
 }
@@ -104,7 +104,7 @@ body.msa-roles dialog.rol-dialog{padding:0;overflow:hidden}
 .rol-dialog .rol-form{display:grid;grid-template-rows:minmax(0,1fr) auto;max-height:calc(100dvh - 32px)}
 .rol-dialog .rol-form-body{display:grid;gap:var(--space-3);padding:var(--space-4);overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:var(--space-3)}
 .rol-dialog .ui-sheet__actions{margin:0;padding:var(--space-3) var(--space-4) calc(var(--space-3) + var(--safe-bottom));border-top:1px solid var(--line)}
-.rol-dialog .ui-sheet__actions .ui-btn{min-height:var(--control);padding-inline:var(--space-2);font-size:14px}
+.rol-dialog .ui-sheet__actions .ui-btn{min-height:var(--control);padding-inline:var(--space-2);font-size:.875rem}
 .rol-dialog #rol-dt:focus{outline:none;box-shadow:none}
 .rol-dialog h2{margin:0}
 .rol-dialog .rol-text{margin:0}

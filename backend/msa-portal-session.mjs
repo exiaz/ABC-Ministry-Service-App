@@ -57,9 +57,9 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
       // A profile error is reported only after the fresh session check above, so a revoked session still gets 401.
       if(!access)fail(503,'Konteks organisasi belum tersedia.');
       if(context.error)throw context.error;
-      return {uid:a.uid,username:a.username??a.profile?.username??s.username,...context,modules,expiresAt:s.expiresAt};
+      return {uid:a.uid,username:a.username??a.profile?.username??s.username,fullName:a.profile?.fullName,...context,modules,expiresAt:s.expiresAt};
     }
-    return {uid:a.uid,username:a.username??a.profile?.username??s.username,role:legacy.kind==='ok'?legacy.role:'volunteer',modules,expiresAt:s.expiresAt};
+    return {uid:a.uid,username:a.username??a.profile?.username??s.username,fullName:a.profile?.fullName,role:legacy.kind==='ok'?legacy.role:'volunteer',modules,expiresAt:s.expiresAt};
   }
   async function json(req,limit=4096){
     if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type']??''))fail(400,'Permintaan harus berupa JSON.');

@@ -1,8 +1,8 @@
 /* Perangkat akun (dipakai halaman Mentor dan Tinjauan identitas). Token gaya Pil dari ui/msa-tokens.css. */
-.account-device-list{font:var(--type-body,16px/1.5 system-ui,sans-serif);min-width:0;color:var(--ink)}
+.account-device-list{font:var(--type-body,1rem/1.5 system-ui,sans-serif);min-width:0;color:var(--ink)}
 .account-device-list p{overflow-wrap:anywhere;margin:var(--space-2,8px) 0}
-.account-device-list h2,.account-device-list h3{font:var(--type-title,700 20px/24px system-ui);margin:var(--space-3,12px) 0}
-.account-device-list .btn,.account-device-list button,.account-device-list summary{min-height:var(--control,48px);font:var(--type-button,800 17px/24px system-ui)}
+.account-device-list h2,.account-device-list h3{font:var(--type-title,700 1.25rem/1.5rem system-ui);margin:var(--space-3,12px) 0}
+.account-device-list .btn,.account-device-list button,.account-device-list summary{min-height:var(--control,48px);font:var(--type-button,800 1.0625rem/1.5rem system-ui)}
 .account-device-list .btn,.account-device-list button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 var(--space-5,24px);border:2px solid var(--primary);border-radius:var(--radius-pill,999px);background:var(--surface-100);color:var(--primary);cursor:pointer;text-decoration:none}
 .account-device-list .btn:disabled,.account-device-list button:disabled{background:var(--disabled-bg);color:var(--disabled-ink);border-color:transparent;cursor:not-allowed}
 @media (hover:hover) and (pointer:fine){
@@ -18,12 +18,12 @@
 .account-device-card summary::after{content:"+";margin-left:8px}
 .account-device-card details[open] summary::after{content:"−"}
 /* Status: teks + bentuk; warna hanya pendukung */
-.account-device-list .device-state{display:inline-flex;align-items:center;min-height:28px;padding:2px var(--space-3,12px);border-radius:var(--radius-pill,999px);background:var(--blue-pale);color:var(--ink);font:var(--type-label,800 12px/16px system-ui);letter-spacing:0}
+.account-device-list .device-state{display:inline-flex;align-items:center;min-height:28px;padding:2px var(--space-3,12px);border-radius:var(--radius-pill,999px);background:var(--blue-pale);color:var(--ink);font:var(--type-label,800 .75rem/1rem system-ui);letter-spacing:0}
 .account-device-list .danger{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
 .account-device-list dialog{box-sizing:border-box;width:min(540px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:var(--space-5,24px);border:0;border-radius:var(--radius-xl,36px);background:var(--surface-100);color:var(--ink);box-shadow:var(--shadow-float,0 8px 24px rgba(35,31,32,.18))}
 .account-device-list dialog::backdrop{background:rgba(35,31,32,.55)}
 @media (max-width:600px){.account-device-list dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:560px;max-height:90dvh;border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding-bottom:calc(var(--space-5) + var(--safe-bottom,0px))}}
-.account-device-list textarea{box-sizing:border-box;display:block;width:100%;min-height:96px;font:var(--type-body,16px/1.5 system-ui);padding:var(--space-3,12px) var(--space-5,24px);margin:var(--space-3,12px) 0;border:1.5px solid var(--control-border);border-radius:var(--radius-lg,28px);background:var(--surface-100);color:var(--ink)}
+.account-device-list textarea{box-sizing:border-box;display:block;width:100%;min-height:96px;font:var(--type-body,1rem/1.5 system-ui);padding:var(--space-3,12px) var(--space-5,24px);margin:var(--space-3,12px) 0;border:1.5px solid var(--control-border);border-radius:var(--radius-lg,28px);background:var(--surface-100);color:var(--ink)}
 .account-device-list .device-dialog-actions{display:flex;flex-direction:column;gap:var(--space-2,8px)}
 .account-device-list .device-dialog-actions button{width:100%}
 .account-device-list :focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--surface-100)}

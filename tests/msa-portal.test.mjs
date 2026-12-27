@@ -10,7 +10,7 @@ test('Portal cookie preserves trusted admission, origin/CSRF boundary, revocatio
   const token='a'.repeat(43),denied=()=>{throw Object.assign(Error('Ditolak'),{status:403});};
   const authentication={revoke:t=>{assert.equal(t,token);revoked++;},authorize:async()=>({kind:'ok',role:'pic',uid:'fictional-pic',revision:1}),a1:{
     login:async v=>{assert.deepEqual(v,{username:'fictional.pic',password:'fictional-password'});return {token};},
-    authorize:async header=>{assert.equal(header,'Bearer '+token);if(!valid)throw Object.assign(Error('Sesi berakhir'),{status:401});return {uid:'fictional-pic',revision:1,username:'fictional.pic'};},
+    authorize:async header=>{assert.equal(header,'Bearer '+token);if(!valid)throw Object.assign(Error('Sesi berakhir'),{status:401});return {uid:'fictional-pic',revision:1,username:'fictional.pic',profile:{fullName:'Fiktif Penanggung Jawab'}};},
     accounts:{list:denied},registration:{queue:denied},recovery:{queue:denied},
     core:{catalog:async()=>({organizations:[{}]})},events:{catalog:async()=>({organizations:[{}]})}
   }};
@@ -20,7 +20,7 @@ test('Portal cookie preserves trusted admission, origin/CSRF boundary, revocatio
   const request=(path,{cookie,body,headers={}}={})=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{'X-MSA-Portal':'1',Origin:origin,...(cookie?{Cookie:cookie}:{}),...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
   try{
     assert.equal((await request('/api/portal/session')).status,401);
-    const login=async()=>{const r=await request('/api/portal/login',{body:{username:'fictional.pic',password:'fictional-password'}});assert.equal(r.status,200);const c=r.headers.get('set-cookie');assert.match(c,/HttpOnly; SameSite=Strict/);const profile=await r.json();assert.equal(profile.token,undefined);assert.equal(profile.role,'pic');assert.ok(!JSON.stringify(profile).includes(token));assert.deepEqual(profile.modules.map(m=>m.href),['/msa-events.html','/msa-core.html','/msa-devices.html']);return c.split(';')[0];};
+    const login=async()=>{const r=await request('/api/portal/login',{body:{username:'fictional.pic',password:'fictional-password'}});assert.equal(r.status,200);const c=r.headers.get('set-cookie');assert.match(c,/HttpOnly; SameSite=Strict/);const profile=await r.json();assert.equal(profile.token,undefined);assert.equal(profile.role,'pic');assert.equal(profile.fullName,'Fiktif Penanggung Jawab');assert.ok(!JSON.stringify(profile).includes(token));assert.deepEqual(profile.modules.map(m=>m.href),['/msa-events.html','/msa-core.html','/msa-devices.html']);return c.split(';')[0];};
     const cookie=await login();
     const {core,events}=authentication.a1,originalCore=core.catalog,originalEvents=events.catalog;
     let started=false;

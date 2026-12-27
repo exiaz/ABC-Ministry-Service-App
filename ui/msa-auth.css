@@ -39,7 +39,7 @@ body.ui-auth-page[data-auth-screen] #portal-brand,
 body.ui-auth-page.msa-registration #brand,
 body.mentor-account:has(#account-login:not([hidden])) #account-brand{
   position:absolute;top:16px;left:16px;z-index:2;display:flex;align-items:center;gap:12px;padding:6px 16px;margin:0;background:rgba(255,255,255,.94);border-radius:999px;box-shadow:0 2px 10px rgba(35,31,32,.15)}
-body.mentor-account:has(#account-login:not([hidden])) #account-brand .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 4px;border:0;background:none;color:var(--primary);font:800 15px/20px "Nunito Sans",system-ui,sans-serif;text-decoration:underline}
+body.mentor-account:has(#account-login:not([hidden])) #account-brand .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 4px;border:0;background:none;color:var(--primary);font:800 .9375rem/1.25rem "Nunito Sans",system-ui,sans-serif;text-decoration:underline}
 
 /* ---------- Pembungkus konten ---------- */
 .ui-auth__body,.ui-auth__main{display:flex;flex-direction:column;gap:16px}
@@ -47,9 +47,9 @@ body.mentor-account:has(#account-login:not([hidden])) #account-brand .btn{displa
 .ui-auth__actions{display:flex;flex-direction:column;gap:12px;margin-top:8px}
 .ui-auth__mentor{margin:0;text-align:center}
 .ui-auth.ui-auth .ui-auth__mentor a,.ui-auth.ui-auth .auth-switch a,.ui-auth.ui-auth .portal-recovery,.ui-auth.ui-auth.ui-auth-login form+p a{
-  display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;color:var(--primary);font:var(--type-button);font-size:16px;text-decoration:underline;background:none;border:0}
+  display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;color:var(--primary);font:var(--type-button);font-size:1rem;text-decoration:underline;background:none;border:0}
 .ui-auth.ui-auth .ui-auth__mentor a{min-height:48px}
-.ui-auth.ui-auth .portal-recovery{align-self:flex-end;padding:0 4px;font-size:15px}
+.ui-auth.ui-auth .portal-recovery{align-self:flex-end;padding:0 4px;font-size:.9375rem}
 .ui-auth .auth-switch{margin:0;text-align:center;font:var(--type-body);color:var(--ink-muted)}
 .ui-auth__lead{margin:0;color:var(--ink-muted)}
 .ui-auth__form{display:grid;gap:24px;margin:0;padding:0;border:0;background:transparent;border-radius:0}
@@ -89,7 +89,7 @@ body.ui-auth-page[data-auth-screen] #portal-login,body.ui-auth-page #registratio
 .ui-auth #registration h1{font:var(--type-greeting);margin:0;letter-spacing:0;text-align:left}
 .ui-auth #registration{display:flex;flex-direction:column;gap:16px}
 .ui-auth .account-remember{display:flex;align-items:center;gap:12px;min-height:48px;margin:0}
-.ui-auth .account-remember input{width:24px;height:24px;min-height:24px;margin:0;flex:none;accent-color:var(--primary);font-size:16px}
+.ui-auth .account-remember input{width:24px;height:24px;min-height:24px;margin:0;flex:none;accent-color:var(--primary);font-size:1rem}
 .ui-auth #account-remember-help{margin:-8px 0 0;font:var(--type-caption);color:var(--ink-muted);border:0;padding:0}
 .ui-auth .muted{margin:0;font:var(--type-caption);color:var(--ink-muted);border:0;padding:0}
 .ui-auth-login form+p{margin:0}
@@ -107,7 +107,7 @@ body.ui-auth-page[data-auth-screen] #portal-login,body.ui-auth-page #registratio
 .ui-auth__tips ol{margin:0 0 12px;padding-left:20px;font:var(--type-body)}
 .ui-auth__tips li{margin-bottom:6px}
 .ui-auth__tips #portal-mentor-login{margin:0}
-.ui-auth.ui-auth .ui-auth__tips a{display:inline-flex;align-items:center;min-height:48px;color:var(--accent-3-text);font:var(--type-button);font-size:16px}
+.ui-auth.ui-auth .ui-auth__tips a{display:inline-flex;align-items:center;min-height:48px;color:var(--accent-3-text);font:var(--type-button);font-size:1rem}
 
 /* ---------- Pemulihan (permintaan) ---------- */
 body.account-recovery.ui-root{min-height:100vh;min-height:100dvh}

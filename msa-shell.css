@@ -26,12 +26,12 @@ body[data-msa-portal],body.mentor-account{
   --msa-ink:var(--ink);--msa-muted:var(--ink-muted);--msa-blue:var(--accent-3-text);--msa-line:var(--line);
   --msa-paper:var(--surface-200);--msa-canvas:var(--surface-soft);--msa-radius:12px;
 }
-body[data-msa-portal]{background:var(--msa-canvas);color:var(--msa-ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
-body[data-msa-portal] h1{font-size:clamp(26px,3vw,34px);line-height:1.2;letter-spacing:-.7px}
-body[data-msa-portal] h2{font-size:22px;line-height:1.3}
-body[data-msa-portal] h3{font-size:17px}
-body[data-msa-portal] :is(input,select,textarea):not(.ui-input){font-size:16px;min-height:var(--control);border-color:var(--control-border)}
-body[data-msa-portal] :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){min-height:var(--control);font-size:16px;box-shadow:none}
+body[data-msa-portal]{background:var(--msa-canvas);color:var(--msa-ink);font:1rem/1.5 system-ui,"Segoe UI",sans-serif}
+body[data-msa-portal] h1{font-size:clamp(1.625rem,3vw,2.125rem);line-height:1.2;letter-spacing:-.7px}
+body[data-msa-portal] h2{font-size:1.375rem;line-height:1.3}
+body[data-msa-portal] h3{font-size:1.0625rem}
+body[data-msa-portal] :is(input,select,textarea):not(.ui-input){font-size:1rem;min-height:var(--control);border-color:var(--control-border)}
+body[data-msa-portal] :is(button,a.btn):not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){min-height:var(--control);font-size:1rem;box-shadow:none}
 body[data-msa-portal] button:not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day){background:var(--msa-blue);color:white;border:1px solid var(--msa-blue);border-radius:8px}
 body[data-msa-portal] button.btn:not(.primary):not(.danger){background:white;color:var(--msa-blue);border-color:var(--msa-line)}
 body[data-msa-portal] button.btn.primary{background:var(--msa-blue);color:white}
@@ -44,22 +44,22 @@ body[data-msa-portal] main a:not(.ui-btn,.ui-tile,.ui-link-row,.ptn-card__link,.
 body[data-msa-portal] :focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
 body[data-msa-portal] :is(main,section,nav,article,header,footer){min-width:0}
 body[data-msa-portal] button:disabled:not(.ui-btn,.ui-tab,.ui-chip,.calendar-week__day,[data-locked]){opacity:.6;cursor:wait}
-body[data-msa-portal] .msa-eyebrow{font-size:12px;letter-spacing:1px;font-weight:750;color:var(--msa-muted);margin:0 0 8px}
-body[data-msa-portal] .msa-muted{font-size:14px;color:var(--msa-muted)}
+body[data-msa-portal] .msa-eyebrow{font-size:.75rem;letter-spacing:1px;font-weight:750;color:var(--msa-muted);margin:0 0 8px}
+body[data-msa-portal] .msa-muted{font-size:.875rem;color:var(--msa-muted)}
 body[data-msa-portal] .msa-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:28px 0 12px}
 body[data-msa-portal] .msa-section-heading h2{margin:0}
 body[data-msa-portal].msa-portal:not([data-auth-screen]) main.intake{max-width:520px;padding:32px 24px}
 .msa-portal .portal-heading h1{margin:0;max-width:440px}
 .msa-portal #portal-feedback:empty{display:none}
 .msa-portal #portal-feedback{padding:12px 0;margin:0}
-.msa-portal .msa-local-note{font-size:13px;color:var(--msa-muted);margin:24px 0 8px}
-.msa-portal #portal-local details{font-size:14px}
+.msa-portal .msa-local-note{font-size:.8125rem;color:var(--msa-muted);margin:24px 0 8px}
+.msa-portal #portal-local details{font-size:.875rem}
 body[data-msa-portal].msa-shell-active main.intake,body[data-msa-portal].msa-shell-active>main{max-width:1180px;padding:24px}
-.msa-shell-active .msa-account{font-size:14px;color:var(--msa-muted);margin:8px 0 16px}
+.msa-shell-active .msa-account{font-size:.875rem;color:var(--msa-muted);margin:8px 0 16px}
 body[data-msa-portal] #portal-modules{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
 body[data-msa-portal] #portal-modules a{display:flex;flex-direction:column;align-items:start;justify-content:center;gap:6px;padding:20px;border:1px solid var(--msa-line);border-radius:12px;color:var(--msa-ink);text-decoration:none}
 @media (hover:hover) and (pointer:fine){#portal-modules a:hover{border-color:var(--msa-blue);background:var(--blue-pale)}}
-#portal-modules a span{font-size:14px;color:var(--msa-muted)}
+#portal-modules a span{font-size:.875rem;color:var(--msa-muted)}
 .portal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
 body[data-msa-portal] :is(#event-brand,#core-brand){margin-bottom:20px}
 body[data-msa-portal] summary{min-height:var(--control);cursor:pointer}
@@ -88,7 +88,7 @@ body[data-msa-portal].msa-shell-active.msa-portal main.intake{max-width:1200px}
 .msa-shell-active.msa-portal #portal-eyebrow{order:2}
 .msa-shell-active.msa-portal #portal-intro{order:3;flex:1 0 100%}
 .msa-portal #portal-services .msa-section-heading{margin-top:28px}
-.msa-portal #portal-service-state{font-size:14px;color:var(--msa-muted)}
+.msa-portal #portal-service-state{font-size:.875rem;color:var(--msa-muted)}
 
 
 @media(max-width:600px){
@@ -96,7 +96,7 @@ body[data-msa-portal].msa-shell-active.msa-portal main.intake{max-width:1200px}
   body:is(.msa-inventory,.msa-assignments,.msa-rundown,.msa-finance) .ui-tab{flex:1 0 auto;padding-inline:6px;min-width:var(--control);border-radius:14px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
   body.msa-inventory .ui-tabs:has(:nth-child(6)) .ui-tab{flex-basis:30%}
   body.msa-rundown .ui-tabs .ui-tab{flex-basis:46%}
-  body.msa-assignments{--control-primary:52px;--field-height:48px;--type-greeting:800 24px/28px var(--font-display)}
+  body.msa-assignments{--control-primary:52px;--field-height:48px;--type-greeting:800 1.5rem/1.75rem var(--font-display)}
   body:is(.msa-access,.msa-partners) .ui-chip-row{flex-wrap:wrap;gap:var(--space-1)}
   body:is(.msa-access,.msa-partners) .ui-chip-row .ui-chip{padding-inline:10px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
 }
@@ -138,7 +138,7 @@ body[data-msa-portal].msa-shell-active{background:var(--surface-200);padding-top
 #msa-navigation .ui-tile[aria-current="page"]{background:var(--accent-yellow);border-color:var(--ink)}
 #msa-navigation .msa-shell-brand .msa-brand{display:flex;align-items:center;gap:var(--space-2)}
 #msa-navigation .msa-shell-brand .brand-logo{width:82px;height:40px;object-fit:contain;flex:none}
-#msa-navigation .msa-shell-brand .brand-copy{font-size:12px;line-height:1.25;padding-left:var(--space-2);border-left:1px solid var(--line)}
+#msa-navigation .msa-shell-brand .brand-copy{font-size:.75rem;line-height:1.25;padding-left:var(--space-2);border-left:1px solid var(--line)}
 /* Menu akun: kolom "Akun" pada bilah bawah (ponsel), kaki sidebar dengan avatar (desktop). */
 #msa-account summary{display:flex;align-items:center;gap:8px;min-width:48px;min-height:48px;list-style:none;cursor:pointer;border-radius:var(--radius-pill);color:var(--ink);text-decoration:none}
 #msa-account summary::-webkit-details-marker{display:none}
@@ -151,12 +151,12 @@ body[data-msa-portal].msa-shell-active{background:var(--surface-200);padding-top
 /* The Akun menu already has Keluar on every portal page. */
 .msa-shell-active main :is(#msa-logout,#logout,#recovery-logout){display:none}
 .msa-page-head{display:flex;align-items:center;gap:var(--space-3);margin:0 0 var(--space-2)}
-body[data-msa-portal] .msa-page-head h1{margin:0;min-width:0}
+body[data-msa-portal] .msa-page-head h1{margin:0;min-width:0;overflow-wrap:anywhere}
 .msa-page-head .ui-btn{flex:none;margin:0}
 #msa-account[open] .msa-account-chevron{transform:rotate(180deg)}
 @media(max-width:1100px){
   #msa-navigation.ui-nav{padding:6px 8px;gap:2px}
-  body[data-msa-portal] #msa-navigation :is(.ui-nav__item:not(.ui-nav__item--fab),summary.ui-nav__item:not(.ui-nav__item--fab),#msa-account>summary){flex:1 1 0;min-width:0;gap:3px;font:600 12px/16px var(--font-body);letter-spacing:0;color:var(--ink-muted)}
+  body[data-msa-portal] #msa-navigation :is(.ui-nav__item:not(.ui-nav__item--fab),summary.ui-nav__item:not(.ui-nav__item--fab),#msa-account>summary){flex:1 1 0;min-width:0;gap:3px;font:600 min(.75rem,max(12px,3.5vw))/1.3333 var(--font-body);letter-spacing:0;color:var(--ink-muted)}
   body[data-msa-portal] #msa-navigation :is(.ui-nav__item[aria-current="page"],.msa-nav-menu[data-current="true"]>summary,.msa-nav-menu[open]>summary,#msa-account[open]>summary){color:var(--ink);font-weight:700}
   #msa-navigation .ui-nav__item>span:last-child,#msa-account .msa-account-bar>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #msa-navigation .msa-nav-primary>.ui-nav__item[aria-current="page"]{background:transparent;color:var(--ink);font-weight:700}
@@ -200,9 +200,9 @@ body.msa-shell-active>main>p:has(>a.btn[href="/"]:only-child){display:none}
   #msa-navigation .msa-nav-menu summary{display:none}
   /* Kelola di sidebar: daftar tetap terbuka, ubin menjadi baris. */
   #msa-navigation .msa-nav-menu .msa-nav-panel{position:static;max-height:none;overflow:visible;margin:0;padding:0;background:none;box-shadow:none;border-radius:0}
-  #msa-navigation .msa-nav-menu .ui-group-label{font:700 14px/20px var(--font-body);letter-spacing:0;margin:var(--space-4) 0 var(--space-1);padding:0 var(--space-4)}
+  #msa-navigation .msa-nav-menu .ui-group-label{font:700 .875rem/1.25rem var(--font-body);letter-spacing:0;margin:var(--space-4) 0 var(--space-1);padding:0 var(--space-4)}
   #msa-navigation .msa-nav-menu .ui-tiles{display:flex;flex-direction:column;gap:var(--space-1)}
-  #msa-navigation .msa-nav-menu .ui-tile{min-height:52px;padding:0 var(--space-4);gap:var(--space-3);border:0;border-radius:var(--radius-pill);background:none;font:var(--type-body);font-size:16px;font-weight:600}
+  #msa-navigation .msa-nav-menu .ui-tile{min-height:52px;padding:0 var(--space-4);gap:var(--space-3);border:0;border-radius:var(--radius-pill);background:none;font:var(--type-body);font-size:1rem;font-weight:600}
   #msa-navigation .msa-nav-menu .ui-disc{width:24px;height:24px;background:none;color:var(--ink)}
   #msa-navigation .msa-nav-menu .ui-disc .ui-icon{width:22px;height:22px}
   @media (hover:hover) and (pointer:fine){#msa-navigation :is(.ui-nav__item:not(.ui-nav__item--fab),.msa-nav-menu .ui-tile):not([aria-current="page"]):hover{background:var(--surface-soft)}}
@@ -268,7 +268,7 @@ body[data-msa-portal] .msa-hero{background:var(--primary);color:var(--on-primary
 @media(min-width:900px) and (max-width:1100px){
   #msa-navigation.ui-nav{top:auto;left:16px;right:16px;bottom:calc(16px + var(--safe-bottom));width:auto;height:var(--nav-height);flex-direction:row;align-items:center;justify-content:space-around;gap:2px;padding:6px 10px;border:0;border-radius:var(--radius-pill);box-shadow:var(--shadow-float)}
   #msa-navigation .ui-nav__brand{display:none}
-  #msa-navigation :is(.msa-nav-primary>.ui-nav__item,#msa-create,.msa-nav-menu>summary),#msa-account>summary{flex:1 1 0;flex-direction:column;justify-content:center;gap:3px;width:auto;min-height:var(--control);padding:0;font:600 12px/16px var(--font-body)}
+  #msa-navigation :is(.msa-nav-primary>.ui-nav__item,#msa-create,.msa-nav-menu>summary),#msa-account>summary{flex:1 1 0;flex-direction:column;justify-content:center;gap:3px;width:auto;min-height:var(--control);padding:0;font:600 .75rem/1rem var(--font-body)}
   #msa-navigation :is(.msa-nav-primary>.ui-nav__item,.msa-nav-menu>summary) .ui-nav__icon{width:44px;height:26px;border-radius:var(--radius-pill)}
   #msa-navigation #msa-create{margin:0;font-size:0;line-height:0;gap:0;background:none}
   #msa-navigation #msa-create .ui-nav__icon{width:48px;height:48px;border-radius:var(--radius-round);background:var(--ink);color:var(--surface-100);box-shadow:var(--shadow-float)}
@@ -276,12 +276,12 @@ body[data-msa-portal] .msa-hero{background:var(--primary);color:var(--on-primary
 
 /* M1: kapsul organisasi di bagian bawah halaman (bukan mengambang di atas konten/modal). */
 #msa-org{position:relative;margin:var(--space-2) 16px var(--space-4);max-width:420px}
-#msa-org .msa-org-trigger{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--control);padding:6px var(--space-3) 6px var(--space-2);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface-soft);color:var(--ink);font:600 14px/18px var(--font-body);text-align:left}
+#msa-org .msa-org-trigger{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--control);padding:6px var(--space-3) 6px var(--space-2);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface-soft);color:var(--ink);font:600 .875rem/1.125rem var(--font-body);text-align:left}
 #msa-org button.msa-org-trigger{cursor:pointer}
 #msa-org .msa-org-trigger>.ui-icon{flex:none;width:18px;height:18px}
-#msa-org .msa-org-initial{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:var(--radius-round);background:var(--accent-3);color:var(--ink);font:700 12px/1 var(--font-body)}
-#msa-org .msa-org-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#msa-org .msa-org-pill{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:22px;padding:2px 8px;border-radius:var(--radius-pill);background:var(--accent-yellow);color:var(--on-accent);font:700 11px/14px var(--font-body)}
+#msa-org .msa-org-initial{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:var(--radius-round);background:var(--accent-3);color:var(--ink);font:700 .75rem/1 var(--font-body)}
+#msa-org .msa-org-name{flex:1;min-width:0;overflow-wrap:anywhere}
+#msa-org .msa-org-pill{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:22px;padding:2px 8px;border-radius:var(--radius-pill);background:var(--accent-yellow);color:var(--on-accent);font:700 .6875rem/.875rem var(--font-body)}
 #msa-org .msa-org-pill .ui-icon{width:13px;height:13px}
 #msa-org .msa-org-backdrop:not([hidden]){position:fixed;inset:0;z-index:45;background:rgba(35,31,32,.55)}
 #msa-org .msa-org-sheet:not([hidden]){position:fixed;left:0;right:0;bottom:0;z-index:46;max-height:80vh;max-height:80dvh;overflow-y:auto;overscroll-behavior:contain;padding:var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom,0px));border-radius:var(--radius-lg) var(--radius-lg) 0 0;background:var(--surface-100);box-shadow:var(--shadow-float)}
@@ -337,7 +337,7 @@ body[data-msa-portal] .msa-hero{background:var(--primary);color:var(--on-primary
   #msa-navigation .msa-sheet-head input::placeholder{color:var(--ink-muted)}
   #msa-navigation .msa-sheet-head h2{margin:0;font:var(--type-title)}
   #msa-navigation .msa-nav-menu .msa-nav-group+.msa-nav-group{margin-top:var(--space-4)}
-  #msa-navigation .msa-nav-menu .ui-group-label{font:700 14px/20px var(--font-body);letter-spacing:0;margin:0 0 var(--space-2) var(--space-2)}
+  #msa-navigation .msa-nav-menu .ui-group-label{font:700 .875rem/1.25rem var(--font-body);letter-spacing:0;margin:0 0 var(--space-2) var(--space-2)}
   #msa-navigation .msa-nav-menu .ui-tiles{display:flex;flex-direction:column;gap:0;background:var(--surface-100);border-radius:20px;overflow:hidden}
   #msa-navigation .msa-nav-menu .ui-tile{min-height:52px;padding:var(--space-2) var(--space-3);gap:var(--space-3);border:0;border-radius:0;background:none;font:var(--type-row)}
   #msa-navigation .msa-nav-menu .ui-disc{width:32px;height:32px}
@@ -397,5 +397,5 @@ dialog.msa-confirm .msa-confirm-actions .ui-btn{flex:1 0 auto;max-width:100%}
 #msa-session-warning{position:fixed;inset:calc(12px + var(--safe-top,0px)) 12px auto;z-index:90;box-sizing:border-box;width:auto;max-width:480px;margin:0 auto;padding:var(--space-3) var(--space-4);border:2px solid var(--ink);border-radius:20px;background:var(--accent-yellow);color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.2)}
 #msa-session-warning:not(:popover-open){display:block}
 #msa-session-warning:popover-open{display:flex;align-items:center;gap:var(--space-3)}
-#msa-session-warning p{flex:1;margin:0;font:600 14px/20px var(--font-body)}
+#msa-session-warning p{flex:1;margin:0;font:600 .875rem/1.25rem var(--font-body)}
 #msa-session-warning .ui-btn{flex:none;margin:0}

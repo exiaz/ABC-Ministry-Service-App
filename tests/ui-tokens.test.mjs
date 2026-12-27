@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync,readdirSync,existsSync} from 'node:fs';
 
 const tokens=readFileSync(new URL('../ui/msa-tokens.css',import.meta.url),'utf8');
 const components=readFileSync(new URL('../ui/msa-components.css',import.meta.url),'utf8');
@@ -62,8 +62,14 @@ test('Berkas aset ada dan diizinkan server statis tanpa mengubah header keamanan
   for(const id of new Set([...html.matchAll(/ui-sprite\.svg#(ui-i-[\w-]+)/g)].map(m=>m[1])))assert.ok(sprite.includes('id="'+id+'"'),id);
 });
 
+test('Ukuran huruf mengikuti pengaturan HP: rem di CSS dan meta text-scale di setiap halaman',()=>{
+ const root=new URL('../',import.meta.url),own=['./','./ui/'].flatMap(dir=>readdirSync(new URL(dir,root)).map(f=>dir+f)).filter(f=>!/\/(pil|pil-kit)\.css$|\/index\.html$/.test(f));
+ for(const f of own.filter(f=>f.endsWith('.css')))assert.doesNotMatch(readFileSync(new URL(f,root),'utf8'),/[;{\s](?:font|font-size|--type-[a-z]+):[^;}(]*\dpx/,f);
+ for(const f of own.filter(f=>f.endsWith('.html')))assert.match(readFileSync(new URL(f,root),'utf8'),/<meta name="text-scale" content="scale">/,f);
+});
+
 test('Pil: token tipografi, jarak dan fokus dua warna memenuhi D0',()=>{
- for(const value of ['--type-hero:800 48px/52px var(--font-display)','--type-subtitle:700 24px/28px var(--font-display)','--type-row:600 16px/20px var(--font-body)','--type-body:400 16px/24px var(--font-body)','--gap-row:8px','--gap-card:10px','--pad-card:16px','--pad-screen:24px'])assert.ok(tokens.includes(value),value);
+ for(const value of ['--type-hero:800 min(3rem,14vw)/1.0833 var(--font-display)','--type-subtitle:700 1.5rem/1.75rem var(--font-display)','--type-row:600 1rem/1.25rem var(--font-body)','--type-body:400 1rem/1.5rem var(--font-body)','--gap-row:8px','--gap-card:10px','--pad-card:16px','--pad-screen:24px'])assert.ok(tokens.includes(value),value);
  for(const [a,b] of [['focus-ring','surface-100'],['surface-100','primary'],['surface-100','ink']]){
   const contrast=ratio(token(a),token(b));assert.ok(contrast>=3,a+'/'+b);console.log(a+'/'+b+': '+contrast.toFixed(2)+':1');
  }

@@ -84,6 +84,7 @@ body.msa-import :is(.ui-btn, input, select, textarea, .import-check) {
 .msa-import .import-file {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
@@ -109,6 +110,7 @@ body.msa-import :is(.ui-btn, input, select, textarea, .import-check) {
 }
 
 #import-file-name {
+  flex: 1 1 5rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }

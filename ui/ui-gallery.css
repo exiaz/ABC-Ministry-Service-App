@@ -14,7 +14,7 @@
 .ui-shape{display:grid;place-items:center;min-height:56px;font:var(--type-button);margin:0;padding:var(--space-3)}
 .ui-type-sample{display:grid;grid-template-columns:1fr;gap:var(--space-3);align-items:baseline;border-top:1px solid var(--line);padding-top:var(--space-2)}
 .ui-nav-demo{position:static;width:100%;height:auto;min-height:calc(var(--nav-height) + var(--fab-lift));padding-top:calc(var(--fab-lift) + var(--space-1));flex-direction:row;align-items:flex-start;border-radius:var(--radius-lg);background:var(--surface-100);box-shadow:var(--shadow-card);gap:0}
-.ui-nav-demo .ui-nav__item{flex:1;flex-direction:column;width:auto;padding:0;border-radius:0;background:transparent;font-size:12px;justify-content:flex-start}
+.ui-nav-demo .ui-nav__item{flex:1;flex-direction:column;width:auto;padding:0;border-radius:0;background:transparent;font-size:.75rem;justify-content:flex-start}
 .ui-nav-demo .ui-nav__icon{width:56px;height:32px;border-radius:var(--radius-pill);background:none}
 .ui-nav-demo .ui-nav__item[aria-current="page"]{background:transparent}
 .ui-nav-demo .ui-nav__item[aria-current="page"] .ui-nav__icon{background:var(--accent-yellow)}

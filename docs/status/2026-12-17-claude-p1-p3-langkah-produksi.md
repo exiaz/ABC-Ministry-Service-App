@@ -12,7 +12,7 @@ Semua perintah di bawah menyentuh **proyek produksi**. Jalankan hanya setelah me
 ### Yang sudah ada di repo
 - `firestore.indexes.json` berisi `fieldOverrides` TTL untuk `officeAttendanceRaw.expiresAt` (koordinat mentah absensi kantor dihapus otomatis setelah waktu di `expiresAt`). `expiresAt` disimpan sebagai Timestamp, syarat TTL Firestore.
 - `firebase.json` menunjuk `firestore.rules` dan `firestore.indexes.json`.
-- Daftar `indexes` (composite) masih kosong. Query yang ada memakai equality saja, equality + urutan ID dokumen, atau range pada satu field. Firestore biasanya melayani bentuk itu dengan index satu field. Emulator tidak memeriksa index, jadi kepastiannya baru terlihat di proyek sungguhan.
+- Daftar `indexes` (composite) berisi tiga index (diperbarui 27 Desember 2026): `msaServiceEvents` untuk Beranda dan kalender (equality + range `startDate`, dengan dan tanpa `programId`), `serviceSessions` untuk `schoolId` + `date`. Query lain memakai equality saja, equality + urutan ID dokumen, atau range pada satu field, yang biasanya dilayani index satu field. Emulator tidak memeriksa index, jadi kepastiannya baru terlihat di proyek sungguhan.
 
 ### Langkah
 1. Pastikan Firebase CLI masuk dengan akun yang berhak atas proyek produksi, lalu pilih proyeknya:

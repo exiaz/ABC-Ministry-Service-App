@@ -24,19 +24,19 @@ html{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inse
   /* Tipografi */
   --font-display:"Baloo 2","Nunito Sans",system-ui,sans-serif;
   --font-body:"Nunito Sans",system-ui,sans-serif;
-  --type-hero:800 48px/52px var(--font-display);
-  --type-subtitle:700 24px/28px var(--font-display);
-  --type-row:600 16px/20px var(--font-body);
-  --type-screen:800 28px/32px var(--font-display);
-  --type-greeting:800 32px/36px var(--font-display);
-  --type-title:700 20px/24px var(--font-display);
-  --type-button:800 16px/20px var(--font-body);
+  --type-hero:800 min(3rem,14vw)/1.0833 var(--font-display);
+  --type-subtitle:700 1.5rem/1.75rem var(--font-display);
+  --type-row:600 1rem/1.25rem var(--font-body);
+  --type-screen:800 min(1.75rem,9.5vw)/1.1429 var(--font-display);
+  --type-greeting:800 min(2rem,11vw)/1.125 var(--font-display);
+  --type-title:700 1.25rem/1.5rem var(--font-display);
+  --type-button:800 1rem/1.25rem var(--font-body);
   /* Paragraf panjang sengaja mempertahankan 400 16/24 demi keterbacaan. */
-  --type-body:400 16px/24px var(--font-body);
-  --type-caption:600 14px/20px var(--font-body);
-  --type-label:700 12px/16px var(--font-body);
+  --type-body:400 1rem/1.5rem var(--font-body);
+  --type-caption:600 .875rem/1.25rem var(--font-body);
+  --type-label:700 .75rem/1rem var(--font-body);
   --label-tracking:0;
-  --type-stat:800 32px/36px var(--font-display);
+  --type-stat:800 2rem/2.25rem var(--font-display);
 
   /* Ukuran kontrol */
   --control-primary:60px;--control:48px;--tap-min:48px;--field-height:56px;
