@@ -83,6 +83,8 @@ function combined(parts){
 }
 function render(){
   root.removeAttribute('aria-busy');
+  // The answer redraws the form: a month or organization changed while waiting must stay as the user set it.
+  const changed=[...root.querySelectorAll('#rp-month,#rp-scope')].filter(el=>el.options?!el.selectedOptions[0]?.defaultSelected:el.value!==el.defaultValue).map(el=>[el.id,el.value]);
   const tools='<form class="ptn-tools rp-tools" id="rp-form"><div class="ui-field"><label class="ui-field__label" for="rp-month">Bulan</label><input id="rp-month" name="month" class="ui-input" type="month" required value="'+uiEsc(month)+'"></div>'
     +(orgs.length>1?'<div class="ui-field"><label class="ui-field__label" for="rp-scope">Organisasi</label><select id="rp-scope" name="scope" class="ui-select">'
       +orgs.map(o=>'<option value="'+uiEsc(o.id)+'"'+(scope===o.id?' selected':'')+'>'+uiEsc(o.name)+'</option>').join('')
@@ -97,6 +99,7 @@ function render(){
       +(skipped.length?' Tidak termasuk: '+uiEsc(skipped.join(', '))+' (tanpa izin laporan).':'')+'</p>':'')
     +'<div class="rp-grid">'+report.cards.join('')+'</div>';
   root.innerHTML=head()+tools+'<div id="rp-body" aria-live="polite">'+body+'</div>';
+  for(const [id,value] of changed){const el=document.getElementById(id);if(el)el.value=value;}
 }
 async function fetchReport(id){
   const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(id)+'/reports?month='+encodeURIComponent(month),{organization:id,signal:AbortSignal.timeout(20000)});

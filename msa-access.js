@@ -144,7 +144,7 @@ function renderResult(){
 function onClick(e){
   const t=e.target.closest('button,a');if(!t)return;
   if(t.dataset.category!==undefined&&t.closest('#acc-search')){category=t.dataset.category;root.querySelectorAll('[data-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.category===category)));return;}
-  if(t.dataset.filter){filter=t.dataset.filter;renderResult();return;}
+  if(t.dataset.filter){filter=t.dataset.filter;renderResult();$('acc-result').querySelector('[data-filter="'+filter+'"]').focus({preventScroll:true});return;}
   if(t.dataset.account){pickAccount(t.dataset.account);pickStep();return;}
   if(t.dataset.org){void pickOrg(t.dataset.org);return;}
   if(t.dataset.reason){const open=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',String(open));document.getElementById(t.dataset.reason).hidden=!open;return;}

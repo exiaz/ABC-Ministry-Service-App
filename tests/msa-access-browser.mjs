@@ -150,7 +150,7 @@ test('M1 UI: kapsul organisasi, lembar pilih, header konteks, organisasi dicabut
     await page.setViewportSize({width:1365,height:900});
     assert.equal(await page.locator('.acc-table').isVisible(),true);assert.equal(await page.locator('.acc-cards').isVisible(),false);
     assert.deepEqual(await page.locator('.acc-table th[scope=col]').allInnerTexts(),['Izin','Keputusan','Alasan']);
-    await page.locator('[data-filter=denied]').click();assert.equal(await page.locator('.acc-table .acc-decision--ok').count(),0);await page.locator('[data-filter=all]').click();
+    await page.locator('[data-filter=denied]').click();assert.equal(await page.locator('.acc-table .acc-decision--ok').count(),0);assert.equal(await page.evaluate(()=>document.activeElement.dataset.filter),'denied','focus stays on the pressed filter');await page.locator('[data-filter=all]').click();
     await page.setViewportSize({width:390,height:900});
 
     // 6. PIC (non-Superadmin): tanpa role di UI, kapsul statis bila satu organisasi, halaman akses ditolak tanpa permintaan data.

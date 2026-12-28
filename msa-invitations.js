@@ -25,7 +25,7 @@ const reload=label=>button(label,'data-reload');
 let invitations=[];
 
 root.innerHTML=`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="${esc(serviceHref(org,eventId))}" aria-label="Kembali ke pelayanan">${uiIcon('arrow-left')}</a>
-  <div class="ptn-title"><h1>Undangan Volunteer</h1></div></header>
+  <div class="ptn-title"><h1 tabindex="-1">Undangan Volunteer</h1></div></header>
   <div class="inv-feedback" tabindex="-1" aria-live="polite"></div><div id="inv-content"></div>`;
 const content=root.querySelector('#inv-content'),feedback=root.querySelector('.inv-feedback');
 
@@ -288,7 +288,8 @@ root.addEventListener('click',event=>{
   if(!control)return;
   if(control.hasAttribute('data-reload')){
     feedback.innerHTML='';
-    void loadList();
+    // The pressed button is gone after the load.
+    void loadList().then(()=>{if(document.activeElement===document.body)(content.querySelector('[data-reload]')??root.querySelector('h1')).focus({preventScroll:true});});
   }else if(control.hasAttribute('data-invite'))void invite();
   else if(control.dataset.action)act(invitations[Number(control.dataset.row)],control.dataset.action,control.textContent);
 });

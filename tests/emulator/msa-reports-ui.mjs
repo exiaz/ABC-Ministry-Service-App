@@ -72,6 +72,18 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     await page.locator('#rp-form [type=submit]').click();
     await page.waitForFunction(()=>/Januari 2020/.test(document.querySelector('#rp-body')?.innerText??''),null,{timeout:30000});
     assert.match(await page.locator('#rp-body').innerText(),/Tidak ada pergerakan barang bulan ini/);
+    // A month changed while the answer is pending stays in the form; the report names the month it was loaded for.
+    let release;const held=new Promise(resolve=>{release=resolve;}),isReport=url=>url.pathname.endsWith('/reports');
+    await page.route(isReport,async route=>{await held;await route.continue();});
+    await page.locator('#rp-month').fill('2020-02');
+    await page.locator('#rp-form [type=submit]').click();
+    await page.locator('#rp-body .ui-spinner').waitFor({timeout:30000});
+    await page.locator('#rp-month').fill('2020-03');
+    release();
+    await page.locator('#rp-body .rp-period').waitFor({timeout:30000});
+    assert.equal(await page.locator('#rp-month').inputValue(),'2020-03');
+    assert.match(await page.locator('#rp-body .rp-period').innerText(),/Februari 2020/);
+    await page.unroute(isReport);
     // The module appears in the Kelola menu while the flag is on.
     assert.equal(await page.locator('a[href="/msa-reports.html"]').count()>0,true);
     assert.deepEqual(errors,[]);

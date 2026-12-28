@@ -68,7 +68,9 @@ $('msa-detail').onsubmit=e=>{e.preventDefault();if(busy||!current)return;const a
   const value={expectedRevision:a.revision,requestId:crypto.randomUUID(),reason:$('msa-reason').value,...($('msa-kind').value==='state'?{state:$('msa-account-state').value}:{role:$('msa-role').value,scope,status:$('msa-grant-state').value})};
   pending={uid:a.uid,value};$('msa-confirm-feedback').textContent='';$('msa-confirm-copy').textContent=`${a.fullName} (@${a.username}): ${value.state?'ubah status menjadi '+labels[value.state]:labels[value.status]+' — '+labels[value.role]+' — '+scopeText(scope)}. Alasan: ${value.reason}`;$('msa-confirm').showModal();
 };
-$('msa-cancel').onclick=()=>{$('msa-confirm').close();pending=undefined;$('msa-change')?.querySelector('button')?.focus();};
+// A change on its way cannot be taken back: Batal and Android Back wait for the answer.
+$('msa-confirm').addEventListener('cancel',e=>{if(busy)e.preventDefault();else pending=undefined;});
+$('msa-cancel').onclick=()=>{if(busy)return;$('msa-confirm').close();pending=undefined;$('msa-change')?.querySelector('button')?.focus();};
 $('msa-apply').onclick=()=>void action(async()=>{if(!pending)return;const p=pending;await request('/api/a1/accounts/'+p.uid+'/change',p.value);pending=undefined;$('msa-confirm').close();if($('msa-reason'))$('msa-reason').value='';await load();feedback('Perubahan tersimpan. Sesi lama akun tersebut tidak berlaku lagi.');$('msa-feedback').focus();});
 const auditTitles={'legacy-username-bound':'Username ditautkan','role-created':'Peran dibuat','role-updated':'Peran diubah','role-archived':'Peran diarsipkan','role-restored':'Peran dipakai lagi','role-change-denied':'Perubahan peran ditolak'};
 const denials={'not-superadmin':'bukan Superadmin','reauth-failed':'kata sandi tidak cocok','rate-limited':'terlalu banyak percobaan','read-only':'peran bawaan tidak dapat diubah','identity-changed':'identitas akun berubah'};

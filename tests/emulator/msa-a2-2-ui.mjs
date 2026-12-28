@@ -25,6 +25,8 @@ test('A2.2 Chrome real registration, pending denial, explicit reviewer approval/
     await page.locator('[data-account]').click();await page.waitForSelector('#detail:not([hidden])');
     // Picking by name fills the three IDs; typing another ID clears the pick.
     await page.locator('#scope-pick').selectOption({label:'Sekolah Fiktif · Kelompok Fiktif · 9 November 2026'});assert.deepEqual([await page.locator('#school').inputValue(),await page.locator('#group').inputValue(),await page.locator('#service').inputValue()],[scope.schoolId,scope.groupId,scope.serviceSessionId]);
+    // A chosen scope is input too: opening an account from the queue asks before it is lost.
+    await page.locator('[data-account]').click();await page.locator('dialog.msa-confirm').getByRole('button',{name:'Batal',exact:true}).click();assert.equal(await page.locator('#group').inputValue(),scope.groupId);
     await page.locator('#group').fill('lain');assert.equal(await page.locator('#scope-pick').inputValue(),'');
     await page.locator('#school').fill(scope.schoolId);await page.locator('#group').fill(scope.groupId);await page.locator('#service').fill(scope.serviceSessionId);
     await page.locator('#operation').selectOption('approve');await page.locator('#evidence-reference').fill('Bukti pemeriksaan langsung fiktif melalui browser');await page.locator('#evidence-confirmed').check();await page.locator('#reason').fill('Persetujuan fiktif melalui UI dengan bukti independen.');

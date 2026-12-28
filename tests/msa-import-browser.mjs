@@ -188,6 +188,10 @@ try{
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Alasan pembatalan').fill('Batalkan data fiktif');
   await layout('Pembatalan');
+  // "Kembali" asks before a typed reason is lost.
+  await dialog.getByRole('button',{name:'Kembali',exact:true}).click();
+  const ask=page.locator('dialog.msa-confirm');await ask.getByRole('button',{name:'Batal',exact:true}).click();await ask.waitFor({state:'detached'});
+  assert.equal(await dialog.getByLabel('Alasan pembatalan').inputValue(),'Batalkan data fiktif');
   await dialog.getByRole('button',{name:'Batalkan impor ini',exact:true}).click();
   // The kept service by name and date (26 Dec 2026; old: its ID "event-uji-diedit").
   await page.getByText('Natal Uji <b> · 10 November 2026',{exact:true}).waitFor();assert.equal(await page.getByText('event-uji-diedit').count(),0);

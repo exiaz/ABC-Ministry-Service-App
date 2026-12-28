@@ -176,6 +176,13 @@ try{
     assert.equal(await page.locator('[data-reload]').count(),inactive?0:1);
     // The header arrow leads to the service as well (26 Dec 2026; old: one link, the arrow went to the overview).
     if(inactive)assert.equal(await page.locator('a[href="/msa-events.html#organization=test-org&event=test-ev"]').count(),2);
+    else{
+      // The retry replaces its button: focus goes to the new one, or to the heading once the list is there.
+      const retry=page.locator('[data-reload]');
+      await page.route('**/events/test-ev/invitations',route=>route.fulfill({status:503,json:{error}}),{times:1});
+      await retry.evaluate(n=>{n.dataset.old='1';});await retry.press('Enter');await page.waitForFunction(()=>document.activeElement.matches('[data-reload]:not([data-old])'));
+      await retry.press('Enter');await page.waitForFunction(()=>document.activeElement.localName==='h1');
+    }
   }
   denied=true;
   await page.goto(pageUrl+'&event=test-ev');

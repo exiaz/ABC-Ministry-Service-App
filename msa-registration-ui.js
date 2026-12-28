@@ -43,7 +43,8 @@ if($('registration')){
   for(const field of ['school','group','service'])$(field).oninput=markScope;
   const waiting='Memuat antrean…';
   async function load(){if(!$('queue').children.length)$('feedback').textContent=waiting;const data=await request('/api/a2-2/queue');if($('feedback').textContent===waiting)$('feedback').textContent='';deviceManagement=!!data.deviceManagement;$('delegate-option').disabled=!data.superadmin;$('review-workspace').hidden=false;$('queue').innerHTML=data.accounts.map(a=>`<article><h3>${esc(a.fullName)}</h3><p>@${esc(a.username)} · <span class="review-state">${esc(labels[a.state])}</span></p><button class="ui-btn ui-btn--secondary" data-account="${esc(a.uid)}">Tinjau akun</button></article>`).join('')||'<p>Tidak ada akun dalam cakupan tinjauan Anda.</p>';}
-  const typed=()=>!!selected&&['reason','evidence-reference','mentor-id','reviewer-id'].some(id=>$(id).value.trim());
+  let loadedScope='';
+  const typed=()=>!!selected&&(['reason','evidence-reference','mentor-id','reviewer-id'].some(id=>$(id).value.trim())||scopeKey(typedScope())!==loadedScope);
   async function detail(uid,{keep=false}={}){
     // Keep only a draft for the same account; never store it outside memory.
     const kept=keep&&selected?.uid===uid?{revision:selected.revision,values:Object.fromEntries(['operation','reason','evidence-method','evidence-reference','mentor-id','reviewer-id','school','group','service'].map(id=>[id,$(id).value])),confirmed:$('evidence-confirmed').checked}:null;
@@ -53,6 +54,7 @@ if($('registration')){
     $('duplicate-warning').textContent=`Peringatan duplikat: ${data.warnings.sameName} nama serupa; ${data.warnings.samePhone} nomor sama. Perlu pemeriksaan independen.`;
     const scope=a.reviewAssignment?.scope??a.identity.scope??a.mentorLink?.scope;
     for(const [field,key] of [['school','schoolId'],['group','groupId'],['service','serviceSessionId']])$(field).value=scope?.[key]??'';
+    loadedScope=scopeKey(typedScope());
     // Not awaited: the form below must be ready first. Reloaded per account, so another login never sees old names.
     markScope();void loadScopes();
     $('history').innerHTML=data.events.map(e=>`<p>${esc(new Date(e.at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · ${e.actorUid===uid?'Pendaftar':'Peninjau '+esc(e.actorName)} · Revisi ${e.revision}<br>${esc(e.reason)}</p>`).join('');

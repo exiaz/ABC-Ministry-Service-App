@@ -206,7 +206,8 @@ function openRollback(batch){
     <p>Pelayanan yang telah diedit setelah impor akan dipertahankan.</p>
     ${reason('import-rollback-reason','Alasan pembatalan')}<div class="import-feedback"></div>
     <div class="ui-sheet__actions">${button('close','Kembali','gray')}${submit('Batalkan impor ini')}</div></form>`;
-  dialog.querySelector('[data-act="close"]').addEventListener('click',()=>dialog.close());
+  // data-close: the shared guard in msa-session.js asks before a typed reason is lost.
+  const back=dialog.querySelector('[data-act="close"]');back.dataset.close='';back.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('click',event=>{if(!busy&&event.target===dialog)dialog.close();});
   dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
   dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected)opener.focus();});
@@ -214,6 +215,7 @@ function openRollback(batch){
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const reason=form.elements.reason.value.trim();
+    form.setAttribute('aria-busy','true');
     void run(form,async()=>{
       if(reason.length<3)throw new Error('Tulis alasan pembatalan minimal 3 karakter.');
       const key=JSON.stringify([batch.id,batch.revision]);
@@ -226,7 +228,7 @@ function openRollback(batch){
       if((result?.id??result?.batchId)===batch.id)result={...result,...updated};
       dialog.close();
       render(true);
-    });
+    }).finally(()=>form.removeAttribute('aria-busy'));
   });
   document.body.append(dialog);
   dialog.showModal();

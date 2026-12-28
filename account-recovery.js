@@ -13,18 +13,26 @@ async function action(fn){if(busy)return;busy=true;const unlock=lockControls('bu
 $('recovery-request').onsubmit=e=>{e.preventDefault();void action(async()=>{const username=$('recovery-username').value;if(username!==requestName){requestId=crypto.randomUUID();requestName=username;}const r=await request(personal?'/api/a2-3/recovery-request':'/api/a2-4b/request',{username,requestId});$('recovery-request').hidden=true;$('request-pending').hidden=false;feedback(r.message);});};
 const waiting='Memuat antrean…';
 async function load(){if(!$('recovery-queue').children.length)$('feedback').textContent=waiting;$('recovery-queue').setAttribute('aria-busy','true');let r;try{r=await request('/api/a2-4b/queue');if($('feedback').textContent===waiting)$('feedback').textContent='';}catch(e){/* The session is valid: show the reload button. */if(token)$('review-workspace').hidden=false;throw e;}finally{$('recovery-queue').removeAttribute('aria-busy');}$('recovery-delegate').disabled=!r.superadmin;$('review-workspace').hidden=false;$('recovery-queue').innerHTML=r.requests.map(a=>`<article class="ui-card"><h3 class="ui-h-title">@${esc(a.username)}</h3><p><span class="review-state ui-badge ui-badge--${stateTone[a.state]||'published'}"><svg class="ui-icon" aria-hidden="true"><use href="/assets/icons/ui-sprite.svg#ui-i-${stateIcon[a.state]||'info'}"/></svg>${esc(states[a.state])}</span></p><button class="ui-btn ui-btn--tertiary ui-btn--block" data-recovery-id="${a.id}">Tinjau permintaan</button></article>`).join('')||'<div class="ui-state"><span class="ui-state__icon"><svg class="ui-icon" aria-hidden="true"><use href="/assets/icons/ui-sprite.svg#ui-i-users"/></svg></span><p class="ui-state__title">Belum ada permintaan</p><p class="ui-state__text">Belum ada permintaan dalam cakupan Anda.</p></div>';return r.requests;}
-function select(row){selected=row;$('recovery-review').hidden=false;$('review-title').textContent='@'+row.username;$('review-state').textContent=states[row.state];$('recovery-review').reset();operation();}
+const typed=()=>!!selected&&['recovery-reason','recovery-reference','recovery-reviewer'].some(id=>$(id).value.trim());
+// keep: a reload of the same request leaves the draft; the evidence is confirmed again when the request has changed.
+function select(row,keep=false){
+  const draft=keep?['recovery-decision','recovery-reason','recovery-method','recovery-reference','recovery-reviewer'].map(id=>[id,$(id).value]):[],confirmed=keep&&selected.revision===row.revision&&$('recovery-evidence-confirmed').checked;
+  selected=row;$('recovery-review').hidden=false;$('review-title').textContent='@'+row.username;$('review-state').textContent=states[row.state];$('recovery-review').reset();
+  for(const [id,value] of draft)$(id).value=value;$('recovery-evidence-confirmed').checked=confirmed;operation();
+}
 function operation(){const op=$('recovery-decision').value;$('recovery-evidence').hidden=op!=='approve';$('recovery-reference').required=op==='approve';$('recovery-evidence-confirmed').required=op==='approve';$('recovery-delegate-field').hidden=op!=='delegate';$('recovery-reviewer').required=op==='delegate';}
 $('recovery-decision').onchange=operation;
 function closeReview(){const id=selected.id;selected=undefined;$('recovery-review').hidden=true;$('recovery-queue').querySelector('[data-recovery-id="'+CSS.escape(id)+'"]')?.focus();}
 const reviewStep=historyStep(()=>{
   if(busy)return true;
   if(!selected)return null;
-  return $('recovery-reason').value.trim()?askThenClose(closeReview):(closeReview(),false);
+  return typed()?askThenClose(closeReview):(closeReview(),false);
 });
 $('recovery-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const r=await request('/api/a1/login',{username:$('review-username').value,password:$('review-password').value});token=r.token;$('review-password').value='';await load();$('recovery-login').hidden=true;$('reviewer-entry').hidden=true;$('request-screen').hidden=true;document.querySelector('h1').textContent='Tinjau pemulihan akun';feedback('Cakupan tinjauan diperiksa oleh server.');});};
-$('recovery-queue').onclick=e=>{const id=e.target.closest('[data-recovery-id]')?.dataset.recoveryId;if(id)void action(async()=>{reviewStep();const rows=await load();select(rows.find(r=>r.id===id));});};
-$('recovery-refresh').onclick=()=>void action(async()=>{const rows=await load();$('feedback').textContent='';if(selected){const row=rows.find(r=>r.id===selected.id);if(row)select(row);}});
+const openRequest=id=>void action(async()=>{reviewStep();const rows=await load();select(rows.find(r=>r.id===id));});
+// Ask outside action() so lockControls() does not disable the dialog buttons.
+$('recovery-queue').onclick=e=>{const id=e.target.closest('[data-recovery-id]')?.dataset.recoveryId;if(!id||busy)return;if(typed())askThenClose(()=>openRequest(id));else openRequest(id);};
+$('recovery-refresh').onclick=()=>void action(async()=>{const rows=await load();$('feedback').textContent='';if(selected){const row=rows.find(r=>r.id===selected.id);if(row)select(row,typed());}});
 $('recovery-logout').onclick=()=>void action(async()=>{try{await request('/api/a1/logout',{});}finally{location.reload();}});
 $('recovery-review').onsubmit=e=>{e.preventDefault();if(busy||!selected)return;const decision=$('recovery-decision').value,value={requestId:crypto.randomUUID(),expectedRevision:selected.revision,expectedAccountRevision:selected.accountRevision,decision,reason:$('recovery-reason').value,confirmed:true};if(decision==='approve')value.evidence={method:$('recovery-method').value,reference:$('recovery-reference').value,confirmed:$('recovery-evidence-confirmed').checked};if(decision==='delegate')value.reviewerUid=$('recovery-reviewer').value;const key=JSON.stringify([selected.id,{...value,requestId:null}]);if(pending?.key!==key)pending={key,id:selected.id,value};$('recovery-confirm-copy').textContent=$('recovery-decision').selectedOptions[0].textContent+' untuk @'+selected.username+'. '+value.reason;$('recovery-confirm').showModal();$('recovery-cancel').focus();};
 $('recovery-cancel').onclick=()=>{$('recovery-confirm').close();pending=undefined;};
