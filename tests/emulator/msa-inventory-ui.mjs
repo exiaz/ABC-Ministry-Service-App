@@ -364,6 +364,24 @@ test('3J-1 Chrome: register a unit at a location, move it, and hide the section 
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'units: horizontal overflow at '+width+' px');
     }
     await page.setViewportSize({width:360,height:800});
+    // Funding filter: with one value there are no chips; a second unit without funding brings them.
+    assert.equal(await page.locator('[data-fund]').count(),0);
+    await post(base('units'),body({itemId:projector.id,locationId:hall.id,tag:'PRJ-002',condition:'good'}));
+    await page.reload();await page.locator('[data-fund]').first().waitFor({timeout:30000});
+    assert.deepEqual(await page.locator('[data-fund]').allInnerTexts(),['Semua 2','Hibah 1','Tidak dicatat 1']);
+    const calls=[],count=r=>{if(r.url().includes('/api/'))calls.push(r.url());};page.on('request',count);
+    await page.locator('[data-fund=none]').click();
+    assert.deepEqual(await page.evaluate(()=>[document.activeElement.dataset.fund,document.activeElement.getAttribute('aria-pressed')]),['none','true']);
+    assert.doesNotMatch(await text(),/PRJ-001/);assert.match(await text(),/PRJ-002/);
+    assert.deepEqual(calls,[],'filtering stays in the browser');page.off('request',count);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'filter: horizontal overflow at 360 px');
+    await page.evaluate(()=>{window.__printed=false;window.print=()=>{window.__printed=true;};});
+    await page.locator('[data-act=unit-labels]').click();await page.waitForFunction(()=>window.__printed===true,null,{timeout:10000});
+    assert.deepEqual(await page.locator('#inv-print .inv-label__tag').allTextContents(),['PRJ-002']);
+    // Retiring the last unit of the chosen source returns the list to all and removes the chips.
+    await page.locator('[data-act=unit-retire]').click();await submit('Unit uji saringan dipensiunkan');
+    await page.waitForFunction(()=>/PRJ-001 · Proyektor Fiktif/.test(document.querySelector('#partners-root').innerText),null,{timeout:30000});
+    assert.equal(await page.locator('[data-fund]').count(),0);
     await page.locator('[data-act=unit-move]').click();await page.locator('dialog #un-loc').selectOption(store.id);await submit('Dipindah ke gudang fiktif');
     await page.waitForFunction(()=>/Belum ada unit aset di lokasi ini/.test(document.querySelector('#partners-root').innerText),null,{timeout:30000});
     const units=await (await f.request(base('units')+'?locationId='+store.id,undefined,token)).json();

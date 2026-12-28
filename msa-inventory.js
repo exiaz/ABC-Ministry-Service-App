@@ -1,4 +1,4 @@
-import {msaActiveOrganization,msaConflictText,msaFetch,msaFocusAdded,msaUnsureText,reopened,refocus,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
+import {msaActiveOrganization,msaAnnounce,msaConflictText,msaFetch,msaFocusAdded,msaUnsureText,reopened,refocus,resumeMsaSession,uiEsc,uiFormValues,uiIcon,uiNumber} from './msa-session.js';
 
 // Inventaris Fase 3 (3I-a): lokasi, katalog barang dan stok per barang+lokasi (saldo, batch FEFO, riwayat, catat masuk/keluar).
 // Server memeriksa izin pada setiap permintaan; tombol yang tampil bukan jaminan izin, jawaban 403 ditampilkan sebagai teks.
@@ -17,6 +17,8 @@ const TABS=[['stok','Lokasi'],['barang','Barang'],['transfer','Transfer'],['opna
 const FLOWS={transfer:['transfers','transfers'],opname:['counts','counts'],pinjam:['loans','loans']};
 // custody: K49 view for a location custodian without organization inventory permissions.
 let custody=false,org='',tab='stok',locations=[],items=[],pick={itemId:'',locationId:''},ledger=null,here=null,spread=null,flows={},seq=0,report=null;
+// Funding source filter of the unit list: '' is all, 'none' is not recorded; fundAt is the location it was chosen for.
+let fund='',fundAt='';
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/inventory-'+resource;
 const dateText=value=>value?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(typeof value==='string'?new Date(value+'T00:00:00+07:00'):value):'';
 
@@ -184,6 +186,7 @@ async function loadLedger(more=false,mine=seq){
 // R5: items with stock at the open location (GET inventory-stock?locationId=). Only while no item is open.
 async function loadHere(mine=seq){
   const locationId=pick.locationId;
+  if(locationId!==fundAt){fundAt=locationId;fund='';}
   if(!locationId||pick.itemId){here=null;return;}
   const [{response,data},unitRows,incoming]=await Promise.all([read(base('stock')+'?locationId='+encodeURIComponent(locationId)),loadUnits(locationId),loadUnits(locationId,'toLocationId')]);
   if(mine!==seq||pick.locationId!==locationId)return;
@@ -216,12 +219,21 @@ async function loadUnits(locationId,filter='locationId'){
 }
 const CONDITION={good:'Baik',damaged:'Rusak',maintenance:'Perbaikan'};
 const unitItems=()=>items.filter(i=>i.status==='active'&&i.type==='durable'&&i.tracking==='individual');
+const fundKey=u=>u.funding?.source??'none';
+// Active units after the funding filter, plus its chips; no chips (and no filter) while there is only one value.
+function unitFilter(){
+  const rows=(here?.units??[]).filter(u=>u.status==='active');
+  const found=Object.entries({...FUNDING,none:'Tidak dicatat'}).map(([k,l])=>[k,l,rows.filter(u=>fundKey(u)===k).length]).filter(([,,n])=>n);
+  if(found.length<2||!found.some(([k])=>k===fund))fund='';
+  return {rows:fund?rows.filter(u=>fundKey(u)===fund):rows,chips:found.length<2?[]:[['','Semua',rows.length],...found]};
+}
 function unitSection(){
   if(!Array.isArray(here?.units))return '';
   const add=unitItems().length?'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--secondary" data-act="unit-add">'+uiIcon('plus')+'Daftarkan unit</button></div>':'';
-  const rows=here.units.filter(u=>u.status==='active');
+  const {rows,chips}=unitFilter();
+  const filter=chips.length?'<div class="ptn-group"><p class="ptn-group__label" id="inv-fund-g">Sumber dana</p><div class="ui-chip-row" role="group" aria-labelledby="inv-fund-g">'+chips.map(([k,l,n])=>'<button type="button" class="ui-chip" data-fund="'+uiEsc(k)+'" aria-pressed="'+(k===fund)+'">'+uiEsc(l+' '+n)+'</button>').join('')+'</div></div>':'';
   const labels=rows.length?'<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--gray" data-act="unit-labels">Cetak label tag</button></div>':'';
-  return '<section class="ptn-section" aria-labelledby="inv-h-unit"><h2 id="inv-h-unit">Unit aset di sini</h2>'+add+labels
+  return '<section class="ptn-section" aria-labelledby="inv-h-unit"><h2 id="inv-h-unit">Unit aset di sini</h2>'+add+filter+labels
     +(rows.length?'<ul class="ptn-list">'+rows.map(u=>'<li class="ui-card ptn-card"><span class="ptn-card__top"><strong class="ptn-card__name">'+uiEsc(u.tag+' · '+(u.itemSnapshot?.name??nameOf(u.itemId)))+'</strong>'
       +badge(u.condition==='good','Baik',CONDITION[u.condition]??u.condition)+'</span>'+(u.serial?'<span class="ptn-card__meta">'+uiEsc('Serial '+u.serial)+'</span>':'')
       +(u.funding?'<span class="ptn-card__meta">'+uiEsc('Dana: '+fundingText(u.funding))+'</span>':'')
@@ -240,7 +252,7 @@ function unitSection(){
 async function printLabels(){
   let qr=null;try{({qrcode:qr}=await import('/vendor/qrcode.mjs'));}catch{/* Text labels only. */}
   const code=tag=>{if(!qr)return '';const q=qr(0,'M');q.addData(tag);q.make();return '<span class="inv-label__qr" aria-hidden="true">'+q.createSvgTag({cellSize:2,margin:8,scalable:true})+'</span>';};
-  const rows=(here?.units??[]).filter(u=>u.status==='active'),loc=locations.find(l=>l.id===pick.locationId);
+  const {rows}=unitFilter(),loc=locations.find(l=>l.id===pick.locationId);
   document.getElementById('inv-print')?.remove();
   const sheet=document.createElement('div');sheet.id='inv-print';sheet.className='inv-print';
   sheet.innerHTML=rows.map(u=>'<div class="inv-label">'+code(u.tag)+'<span class="inv-label__tag">'+uiEsc(u.tag)+'</span><span>'+uiEsc(u.itemSnapshot?.name??nameOf(u.itemId))+'</span>'
@@ -605,6 +617,7 @@ root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.tab){const mine=++seq;tab=t.dataset.tab;history.replaceState(history.state,'','#'+tab);if(FLOWS[tab]){if(!flows[tab]){render();document.getElementById('inv-tab-'+tab)?.focus();}await loadFlow(tab);}else if(tab==='stok')await loadStock(mine);if(mine!==seq)return;render();document.getElementById('inv-tab-'+tab)?.focus();return;}
   if(t.dataset.flow)return flowAction(t.dataset.flow,t.dataset.id);
+  if(t.dataset.fund!==undefined){fund=t.dataset.fund;render();root.querySelector('[data-fund="'+fund+'"]')?.focus({preventScroll:true});msaAnnounce(unitFilter().rows.length+' unit');return;}
   const act=t.dataset.act,byId=list=>list.find(x=>x.id===t.dataset.id);
   // Only the failed part is loaded again; load() would also rebuild the location tree and shrink it for a moment.
   if(act==='retry')return void(tab==='stok'&&[ledger,here,spread].some(x=>x?.error)?refresh():load());
