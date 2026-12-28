@@ -21,10 +21,10 @@ export function recurrencePlan(value){
 }
 
 export function createMsaScheduling({db,root,core,events,calendar,now=Date.now}){
-  const col=n=>root.collection(n),{access,eligible,view,heldEvents,dutyOrganizations}=events.authority,{bounded,selectedProgram}=core.authority;
+  const col=n=>root.collection(n),{access,eligible,view,createPrograms,heldEvents,dutyOrganizations}=events.authority,{bounded,selectedProgram}=core.authority;
   const enabled=()=>{calendar.enabled();if(process.env.ABC_MSA_STAGE9B2!=='1'||!root.id.startsWith('test-'))fail(503,'Jadwal berulang dan beranda uji tidak aktif.');};
   async function validate(tx,actor,org,plan){
-    const a=await access(tx,actor,org,'events:create');await selectedProgram(tx,org,plan.fields.programId);const pic=await eligible(tx,org,plan.fields.picMembershipId),program=plan.fields.programId===null?null:(await tx.get(col('msaCorePrograms').doc(plan.fields.programId))).data();
+    const a=await access(tx,actor,org,'events:create',{programId:plan.fields.programId});await selectedProgram(tx,org,plan.fields.programId);const pic=await eligible(tx,org,plan.fields.picMembershipId),program=plan.fields.programId===null?null:(await tx.get(col('msaCorePrograms').doc(plan.fields.programId))).data();
     return digest([org,plan,a.o.revision,a.m.revision,a.g.revision,a.s,pic.m,(await access(tx,pic.a,org,'events:pic')).g,program]);
   }
   return {
@@ -34,7 +34,7 @@ export function createMsaScheduling({db,root,core,events,calendar,now=Date.now})
       enabled();if(!id(seriesId))fail(400,'ID seri tidak valid.');coreMutationInput(value,['schedule','previewToken']);if(value.expectedRevision!==0||typeof value.previewToken!=='string'||!/^[a-f0-9]{64}$/.test(value.previewToken))fail(400,'Pratinjau dan revisi seri baru diperlukan.');
       const plan=recurrencePlan(value.schedule),fingerprint=digest(['series-create',org,seriesId,value]);
       return db.runTransaction(async tx=>{
-        await access(tx,actor,org,'events:create');const receipt=col('msaEventReceipts').doc(hash(actor.uid+':'+value.requestId)),oldReceipt=(await tx.get(receipt)).data();
+        await access(tx,actor,org,'events:create',{programId:plan.fields.programId});const receipt=col('msaEventReceipts').doc(hash(actor.uid+':'+value.requestId)),oldReceipt=(await tx.get(receipt)).data();
         if(oldReceipt){if(oldReceipt.fingerprint!==fingerprint)fail(409,'ID pengajuan telah digunakan.');enabled();if(!await actor.check())denied();return oldReceipt.result;}
         const ref=col('msaRecurrenceSeries').doc(seriesId),old=(await tx.get(ref)).data();if(old){if(old.organizationId!==org)denied();fail(409,'Seri sudah dibuat. Gunakan ID pengajuan semula untuk mencoba kembali.');}
         if(await validate(tx,actor,org,plan)!==value.previewToken)fail(409,'Organisasi, program atau izin PIC berubah. Pratinjau ulang sebelum menyimpan.');
@@ -67,14 +67,16 @@ export function createMsaScheduling({db,root,core,events,calendar,now=Date.now})
           }
         }
         // Events assigned in "Penugasan" count as assigned, also without read access to the whole organization.
-        for(const orgId of await dutyOrganizations(tx,actor))for(const {row,program,organization} of await heldEvents(tx,actor,orgId)){
+        // A program PIC may create in its own programs: the create buttons of the pages follow canCreate.
+        const creators=new Map();
+        for(const orgId of await dutyOrganizations(tx,actor)){if((await createPrograms(tx,actor,orgId))?.length)creators.set(orgId,(await tx.get(col('msaCoreOrganizations').doc(orgId))).data()?.name);for(const {row,program,organization} of await heldEvents(tx,actor,orgId)){
           if(!['draft','published'].includes(row.status)||row.startAt<at||row.startAt>at+90*86400000)continue;
           unique.add(row.id);if(unique.size>serviceLimit)tooMany();
           const e={...view(row),organizationName:organization.name,programName:row.programId===null?null:program?.name??'Program perlu ditinjau'};
           for(const list of row.status==='published'?[upcoming,assigned]:[assigned])if(!list.some(x=>x.id===row.id))list.push(e);
-        }
+        }}
         for(const org of organizations)await access(tx,actor,org.id,['events:read','events:calendar:read']);enabled();if(!await actor.check())denied();
-        const sort=rows=>rows.sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id));return {upcoming:sort(upcoming),assigned:sort(assigned),drafts:nextFirst(drafts,at),organizations:organizations.map(o=>({id:o.id,name:o.name,canCreate:o.permissions.includes('events:read')&&o.permissions.includes('events:create')})),limit:serviceLimit,truncated:false,horizonDays:90,asOf:at};
+        const sort=rows=>rows.sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id));return {upcoming:sort(upcoming),assigned:sort(assigned),drafts:nextFirst(drafts,at),organizations:[...organizations.map(o=>({id:o.id,name:o.name,canCreate:o.permissions.includes('events:read')&&o.permissions.includes('events:create')||creators.has(o.id)})),...[...creators].filter(([id])=>!organizations.some(o=>o.id===id)).map(([id,name])=>({id,name,canCreate:true}))],limit:serviceLimit,truncated:false,horizonDays:90,asOf:at};
       });
     }
   };

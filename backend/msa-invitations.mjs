@@ -40,7 +40,9 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
     for(const permission of orgPermissions)if(!evaluate({...input,resource:orgResource,permission}).allowed)denied();
     return event;
   }
-  const writable=(event,at)=>{if(!['draft','published'].includes(event.status)||at>=event.startAt)fail(409,'Pelayanan sudah dibatalkan atau dimulai.');};
+  // Why invitations can only be read: the list tells the page, every write refuses.
+  const closedBy=(event,at)=>!['draft','published'].includes(event.status)?'cancelled':at>=event.startAt?'started':null;
+  const writable=(event,at)=>{if(closedBy(event,at))fail(409,'Pelayanan sudah dibatalkan atau dimulai.');};
   async function volunteer(tx,org,uid){
     const p=(await tx.get(col('msaVolunteers').doc(uid))).data();
     if(!p||p.uid!==uid||!p.organizationIds?.includes(org)||p.status!=='active'||p.consent?.contact!==true)ineligible();return p;
@@ -93,7 +95,7 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
       await gate(tx,actor,org,eventId,at);
       const invitations=all.map(inv=>view(inv,event,at,names,assigned.get(inv.volunteerUid))).sort((a,b)=>a.displayName.localeCompare(b.displayName,'id')||a.volunteerUid.localeCompare(b.volunteerUid)),counts={};
       for(const r of invitations)counts[r.invitationStatus]=(counts[r.invitationStatus]??0)+1;
-      return {event:{id:event.id,name:event.name,startDate:event.startDate},invitations,counts};
+      return {event:{id:event.id,name:event.name,startDate:event.startDate,closed:closedBy(event,at)},invitations,counts};
     });},
     async candidates(actor,org,eventId){enabled();return db.runTransaction(async tx=>{
       const at=now();await gate(tx,actor,org,eventId,at,['volunteers:read']);

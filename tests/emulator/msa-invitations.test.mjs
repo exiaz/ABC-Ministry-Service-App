@@ -25,6 +25,11 @@ test('2E HTTP: invitation flow, separate statuses, contact only in the open link
   assert.equal((await post(base+'/'+u,control({action:'mark-sent',expectedRevision:2}))).status,200);assert.equal((await post(base+'/'+u,control({action:'rsvp',expectedRevision:3,answer:'accepted',note:'Bisa hadir'}))).status,200);
   const list=await get(base),row=list.body.invitations[0];assert.deepEqual([row.messageStatus,row.invitationStatus,row.assignment,row.attendance],['marked-sent','accepted',null,'not-recorded']);assert.equal((await f.root.collection('msaAssignments').get()).size,0,'RSVP tidak membuat penugasan');
   const detail=await (await request('/api/stage9a/organizations/'+coreOrgA+'/volunteers/'+u)).json();seen.push(detail);assert.deepEqual(detail.invitations.map(i=>[i.eventId,i.invitationStatus]),[['event-undang','accepted']]);
+  // The list says when invitations can only be read, by the same rule that refuses every write.
+  const service=f.root.collection('msaServiceEvents').doc('event-undang'),{startAt}=(await service.get()).data(),write=()=>post(base+'/'+u,control({action:'rsvp',expectedRevision:4,answer:'declined'}));
+  assert.equal(list.body.event.closed,null);
+  for(const [patch,closed] of [[{status:'cancelled'},'cancelled'],[{status:'published',startAt:Date.now()-60000},'started']]){await service.update(patch);assert.equal((await get(base)).body.event.closed,closed);assert.equal((await write()).status,409);}
+  await service.update({status:'draft',startAt});assert.equal((await get(base)).body.event.closed,null);
   // Privasi: nomor dan email hanya muncul pada tautan open; tidak di dokumen undangan, audit, tanda terima.
   const stored=JSON.stringify(await Promise.all(['msaInvitations','msaInvitationAudit','msaInvitationReceipts'].map(async n=>(await f.root.collection(n).get()).docs.map(d=>d.data()))));
   for(const n of [phone,'628123450001',mail]){assert.ok(!JSON.stringify(seen).includes(n),n);assert.ok(!stored.includes(n),n);}

@@ -82,10 +82,10 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     if(!actions.some(granted))denied();
     return {s:snap.s,o:snap.o,m:snap.m??{role:null,permissions:[]},g:{permissions:[...eventPermissions,...(process.env.ABC_MSA_STAGE9B1==='1'?calendarPermissions:[])].filter(granted)}};
   }
-  async function heldPrograms(tx,actor,org){
+  async function heldPrograms(tx,actor,org,permission='events:read'){
     if(!programAuthz())return [];
     const snap=await authzSnapshot(tx,actor,org),programs=new Map(),held=[];
-    for(const programId of new Set(snap.input.assignments.filter(a=>a.type==='program-pic'&&a.resource?.type==='program'&&a.resource.organizationId===org).map(a=>a.resource.id)))if(viaDuty(snap,await eventResource(tx,snap,org,{programId},programs),'events:read'))held.push(programId);
+    for(const programId of new Set(snap.input.assignments.filter(a=>a.type==='program-pic'&&a.resource?.type==='program'&&a.resource.organizationId===org).map(a=>a.resource.id)))if(viaDuty(snap,await eventResource(tx,snap,org,{programId},programs),permission))held.push(programId);
     return held;
   }
   // Stored events this account is PIC, team or division of, while the server honors that duty.
@@ -97,6 +97,10 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
       const resource=await eventResource(tx,snap,org,{row},programs);if(viaDuty(snap,resource,'events:read'))held.push({row,program:resource.program,organization:snap.o,edit:viaDuty(snap,resource,'events:edit')});
     }
     return held;
+  }
+  // Programs in which this account may create services although it may not for the whole organization; null = no such limit.
+  async function createPrograms(tx,actor,org){
+    try{await access(tx,actor,org,'events:create');return null;}catch(e){if(e.status!==403)throw e;return heldPrograms(tx,actor,org,'events:create');}
   }
   // null = whole organization may be read; otherwise only those programs (program PIC) and events (PIC, team, division); 403 without any.
   async function readScope(tx,actor,org){
@@ -196,13 +200,19 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     enabled,
     calendarEnabled,
     // Internal transaction helpers, never public permission-management routes.
-    authority:{access,eligible,view,heldEvents,readScope,dutyRows,dutyOrganizations,dutyOrganization},
+    authority:{access,eligible,view,createPrograms,heldEvents,readScope,dutyRows,dutyOrganizations,dutyOrganization},
     async catalog(actor){
       enabled();const catalog=await core.catalog(actor);const organizations=[];
       for(const o of catalog.organizations){try{const v=await db.runTransaction(tx=>access(tx,actor,o.id,'events:read'));organizations.push({id:o.id,name:o.name,permissions:v.g.permissions.filter(p=>p!=='events:pic')});}catch(e){if(e.status!==403)throw e;}}
       if(programAuthz()){
         const known=new Set(organizations.map(o=>o.id)),orgIds=await db.runTransaction(tx=>dutyOrganizations(tx,actor));
-        for(const orgId of orgIds){if(known.has(orgId))continue;try{const {id,name,permissions}=await db.runTransaction(tx=>dutyOrganization(tx,actor,orgId));organizations.push({id,name,permissions});}catch(e){if(e.status!==403)throw e;}}
+        for(const orgId of orgIds){
+          if(known.has(orgId)){
+            // A reader of the organization may also be PIC of one program; the form then offers only that program.
+            const reader=organizations.find(o=>o.id===orgId);if(!reader.permissions.includes('events:create')&&(await db.runTransaction(tx=>createPrograms(tx,actor,orgId)))?.length)reader.permissions.push('events:create');continue;
+          }
+          try{const {id,name,permissions}=await db.runTransaction(tx=>dutyOrganization(tx,actor,orgId));organizations.push({id,name,permissions});}catch(e){if(e.status!==403)throw e;}
+        }
       }
       enabled();if(!await actor.check())denied();return {organizations,policy:'provisional-fictional',publishAvailable:process.env.ABC_MSA_STAGE9B1==='1',schedulingAvailable:process.env.ABC_MSA_STAGE9B1==='1'&&process.env.ABC_MSA_STAGE9B2==='1'};
     },
@@ -210,9 +220,11 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
       const scope=await readScope(tx,actor,org),programs=await bounded(tx,col('msaCorePrograms').where('organizationId','==',org)),members=await bounded(tx,col('msaCoreMemberships').where('organizationId','==',org)),pics=[];
       // Names of possible PICs only for people who may edit; a team member just reads.
       if(scope===null||scope.programs.length||scope.events.some(e=>e.edit))for(const m of members){try{await eligible(tx,org,m.id);pics.push({id:m.id,label:await picName(tx,root,m.id)+(m.uid===actor.uid?' (Anda)':'')});}catch(e){if(e.status!==403)throw e;}}
-      await readScope(tx,actor,org);const groups=[];
+      await readScope(tx,actor,org);const own=await createPrograms(tx,actor,org),groups=[];
       if(groupsOn())for(const gid of new Set((await sourceScopes(tx,org)??[]).map(s=>s.groupId))){const g=(await tx.get(col('groups').doc(gid))).data();if(g)groups.push({id:gid,name:String(g.name??gid)});}
-      return {programs:programs.filter(p=>p.status==='active'&&(scope===null||scope.programs.includes(p.id)||scope.events.some(e=>e.row.programId===p.id))).map(p=>({id:p.id,name:p.name})),pics,...(groupsOn()?{groups:groups.sort((a,b)=>a.name.localeCompare(b.name,'id'))}:{}),...(contentTypesOn()?{contentTypes:[...CONTENT_TYPES]}:{})};
+      return {programs:programs.filter(p=>p.status==='active'&&(scope===null||scope.programs.includes(p.id)||scope.events.some(e=>e.row.programId===p.id))).map(p=>({id:p.id,name:p.name})),pics,
+        // Without the organization right a new service must belong to a program this account is PIC of.
+        ...(own===null?{}:{createPrograms:own}),...(groupsOn()?{groups:groups.sort((a,b)=>a.name.localeCompare(b.name,'id'))}:{}),...(contentTypesOn()?{contentTypes:[...CONTENT_TYPES]}:{})};
     });},
     async list(actor,org,filter={}){
       if(!filter||Object.keys(filter).some(k=>!['programId','from','to','contentType'].includes(k)))fail(400,'Filter pelayanan tidak valid.');

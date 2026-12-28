@@ -164,7 +164,8 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
     const event={...row,id:eventId,programId};
     const resource={type:'event',id:eventId,organizationId:org,organization:snap.o,event,programId,program};
     if(!evaluate({...snap.input,resource,permission}).allowed)denied();
-    return {event};
+    // Saving a template is an organization right (orgAccess in saveTemplate); the page only offers it when this is true.
+    return {event,canSaveTemplate:evaluate({...snap.input,resource:{type:'organization',id:org,organizationId:org,organization:snap.o},permission:'rundown:publish'}).allowed};
   }
   const expected=(old,value)=>{if(old.revision!==value.expectedRevision)throw Object.assign(Error(`Data sudah berubah (revisi ${old.revision}). Muat ulang sebelum mencoba lagi.`),{status:409,adminAccountError:true,currentRevision:old.revision});};
   function head(value,allowed,{revision=true,reason=false}={}){
@@ -182,7 +183,7 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
       if(oldReceipt){if(oldReceipt.fingerprint!==fingerprint)fail(409,'ID pengajuan telah digunakan.');await authorize();return oldReceipt.result;}
       const ref=col('msaRundowns').doc(eventId),old=(await tx.get(ref)).data();
       if(old&&old.organizationId!==org)denied();
-      const planned=await plan({tx,old,at,event:ctx.event,ref});
+      const planned=await plan({tx,old,at,...ctx,ref});
       await authorize();enabled();if(!await actor.check())denied();
       const next=planned.draft,previousRevision=old?.revision??0;
       if(next)tx.set(ref,next);
@@ -192,12 +193,12 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
     });
   }
   const stampDraft=(old,fields,org,eventId,uid,at,basedOn)=>({...(old??{}),organizationId:org,eventId,...fields,basedOn:old?.basedOn??basedOn,publishedVersion:old?.publishedVersion??null,revision:(old?.revision??0)+1,createdAt:old?.createdAt??at,createdBy:old?.createdBy??uid,updatedAt:at,updatedBy:uid});
-  const draftOut=(d,event)=>({rundown:view(d,event),revision:d.revision,publishedVersion:d.publishedVersion});
+  const draftOut=(d,{event,canSaveTemplate})=>({rundown:view(d,event),revision:d.revision,publishedVersion:d.publishedVersion,canSaveTemplate});
   return {
     enabled,
     async get(actor,org,eventId){enabled();
       return db.runTransaction(async tx=>{const at=now(),ctx=await access(tx,actor,org,eventId,'rundown:edit',at),d=(await tx.get(col('msaRundowns').doc(eventId))).data();
-        if(!d||d.organizationId!==org)fail(404,'Susunan acara belum dibuat.');await access(tx,actor,org,eventId,'rundown:edit',at);return draftOut(d,ctx.event);});
+        if(!d||d.organizationId!==org)fail(404,'Susunan acara belum dibuat.');await access(tx,actor,org,eventId,'rundown:edit',at);return draftOut(d,ctx);});
     },
     // Preview only: returns the parsed tab. The editor merges it and saves through save(), so there is no second write path.
     async sheet(actor,org,eventId,value){enabled();
@@ -210,7 +211,7 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
       const src=value.source,type=src?.type,size=src&&typeof src==='object'?Object.keys(src).length:0;
       if(!exact(src,['type','id','eventId'])||!(type==='blank'&&size===1||type==='template'&&id(src.id)&&size===2||type==='event'&&id(src.eventId)&&src.eventId!==eventId&&size===2))fail(400,'Sumber tidak valid.');
       if(value.keepPeople!==undefined&&typeof value.keepPeople!=='boolean')bad();
-      return mutate(actor,org,eventId,'create','rundown:edit',value,async({tx,old,at,event})=>{
+      return mutate(actor,org,eventId,'create','rundown:edit',value,async({tx,old,at,event,canSaveTemplate})=>{
         if(old)fail(409,'Susunan acara sudah ada.');
         let fields={header:{},prepUntilItemId:null,itemOrder:[],items:{},groups:[],supplies:[],evaluation:[]},basedOn={type};
         // Source reads come before any write.
@@ -225,7 +226,7 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
           fields=draftFromVersion(v,value.keepPeople!==false);basedOn={type,id:src.eventId,version:n};
         }
         const draft=stampDraft(null,fields,org,eventId,actor.uid,at,basedOn);
-        return {draft,result:{created:true,...draftOut(draft,event)}};
+        return {draft,result:{created:true,...draftOut(draft,{event,canSaveTemplate})}};
       });
     },
     async templates(actor,org,eventId){enabled();
@@ -275,10 +276,10 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
     async save(actor,org,eventId,value){enabled();
       if(!value||typeof value!=='object')bad();
       if(!uuid(value.requestId)||!Number.isSafeInteger(value.expectedRevision)||value.expectedRevision<1)fail(400,'ID pengajuan atau revisi tidak valid.');
-      return mutate(actor,org,eventId,'save','rundown:edit',value,async({old,at,event})=>{
+      return mutate(actor,org,eventId,'save','rundown:edit',value,async({old,at,event,canSaveTemplate})=>{
         if(!old)fail(404,'Susunan acara belum dibuat.');expected(old,value);
         const draft=stampDraft(old,sanitizeDraft(value,old,at,actor.uid),org,eventId,actor.uid,at);
-        return {draft,result:{saved:true,...draftOut(draft,event)}};
+        return {draft,result:{saved:true,...draftOut(draft,{event,canSaveTemplate})}};
       });
     },
     async publish(actor,org,eventId,value){enabled();
@@ -305,11 +306,11 @@ export function createMsaRundown({db,root,auth,core,assertLocal=()=>{},now=Date.
     },
     async restore(actor,org,eventId,value){enabled();
       head(value,['version'],{reason:true});if(!Number.isSafeInteger(value.version)||value.version<1)bad();
-      return mutate(actor,org,eventId,'restore','rundown:edit',value,async({tx,old,at,event})=>{
+      return mutate(actor,org,eventId,'restore','rundown:edit',value,async({tx,old,at,event,canSaveTemplate})=>{
         if(!old)fail(404,'Susunan acara belum dibuat.');expected(old,value);
         const v=(await tx.get(col('msaRundownVersions').doc(eventId+'__v'+value.version))).data();if(!v||v.organizationId!==org)fail(404,'Versi tidak ditemukan.');
         const draft=stampDraft(old,{header:v.header,prepUntilItemId:v.prepUntilItemId,itemOrder:v.itemOrder,items:v.items,groups:v.groups,supplies:v.supplies,evaluation:v.evaluation},org,eventId,actor.uid,at);
-        return {draft,reason:value.reason.trim(),result:{restored:true,...draftOut(draft,event)}};
+        return {draft,reason:value.reason.trim(),result:{restored:true,...draftOut(draft,{event,canSaveTemplate})}};
       });
     },
     async field(actor,org,eventId){enabled();

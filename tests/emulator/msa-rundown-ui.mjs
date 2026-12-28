@@ -269,6 +269,9 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     await page.locator('.ptn-toast').waitFor({state:'detached'});await page.locator('#rdn-savebar [data-act=save]').click();await page.getByText('Tersimpan. Waktu dan total diperbarui dari server.').waitFor();
     // The arrow leads to this service, not to the overview.
     assert.match(await page.locator('.ptn-head a').getAttribute('href'),new RegExp('^/msa-events\\.html#organization=[^&]+&event='+eventId+'$'));
+    // Who may not save templates does not see the button; the server gives the answer with the rundown.
+    const editor=await page.context().newPage();await editor.route('**/api/**',async route=>{if(route.request().method()!=='GET'||!/\/rundown$/.test(decodeURIComponent(new URL(route.request().url()).pathname)))return route.fallback();const response=await route.fetch(),body=await response.json();assert.equal(body.canSaveTemplate,true);return route.fulfill({response,json:{...body,canSaveTemplate:false}});});
+    await editor.goto(f.portalBase+'/msa-rundown.html?'+query);await editor.locator('[data-act=history]').waitFor();assert.equal(await editor.locator('[data-act=template]').count(),0);await editor.close();
     // A template whose first answer was lost is not stored again under a corrected name.
     await page.locator('[data-act=template]').click();await page.locator('#rdn-tpl-name').fill('Template Fiktf');const saveTemplate=page.getByRole('button',{name:'Simpan template',exact:true});
     await page.route('**/rundown-templates',async route=>{await route.fetch();await route.abort();},{times:1});await saveTemplate.click();await page.locator('dialog .ptn-err',{hasText:'belum pasti tersimpan'}).waitFor();assert.equal(await page.evaluate(()=>document.activeElement.type),'submit','a failed save keeps the focus on the button');

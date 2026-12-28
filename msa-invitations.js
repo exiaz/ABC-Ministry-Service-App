@@ -22,7 +22,7 @@ const loading=message=>`<div class="ui-state" role="status"><span class="ui-spin
   <p class="ui-state__text">${message}</p></div>`;
 const badge=(label,symbol)=>`<span class="inv-status">${icon(symbol)}${label}</span>`;
 const reload=label=>button(label,'data-reload');
-let invitations=[],past=false;
+let invitations=[],closed='';
 
 root.innerHTML=`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="${esc(serviceHref(org,eventId))}" aria-label="Kembali ke pelayanan">${uiIcon('arrow-left')}</a>
   <div class="ptn-title"><h1 tabindex="-1">Undangan Volunteer</h1></div></header>
@@ -49,7 +49,7 @@ const errorText=error=>error instanceof TypeError||error.name==='TimeoutError'?'
 const permissionError=error=>[401,403].includes(error.status);
 
 function rowActions(row,index){
-  if(past)return '';
+  if(closed)return '';
   const {messageStatus:message,invitationStatus:status,channel,displayName}=row;
   const allowed=[];
   if(['draft','opened-by-staff','failed'].includes(message))allowed.push(['open',channel==='email'?'Buka email':'Buka WhatsApp']);
@@ -79,14 +79,14 @@ function renderList(counts){
     const reminder=row.reminderCount>0?`<br>Pengingat ke-${esc(row.reminderCount)}`:'';
     cards.push(`<li class="ui-card inv-card"><h2>${name}</h2><div><strong>Kanal</strong> ${channel}${reminder}</div>
       <dl class="inv-facts">${labels.map((label,i)=>`<div><dt>${label}</dt><dd>${values[i]}</dd></div>`).join('')}</dl>${controls}</li>`);
-    rows.push(`<tr><th scope="row">${name}</th><td>${channel}${reminder}</td>${values.map(value=>`<td>${value}</td>`).join('')}${past?'':`<td>${controls}</td>`}</tr>`);
+    rows.push(`<tr><th scope="row">${name}</th><td>${channel}${reminder}</td>${values.map(value=>`<td>${value}</td>`).join('')}${closed?'':`<td>${controls}</td>`}</tr>`);
   });
   const summary=`<dl class="ui-card inv-summary" aria-label="Ringkasan undangan">${Object.entries(statuses)
     .map(([key,label])=>`<div><dt>${label}</dt><dd>${esc(counts[key]??0)}</dd></div>`).join('')}</dl>`;
-  content.innerHTML=(rows.length?summary:'')+(past?'<p>Pelayanan ini sudah lewat. Undangan hanya dapat dibaca.</p>':button('Undang Volunteer','data-invite'))+
+  content.innerHTML=(rows.length?summary:'')+(closed?`<p>Pelayanan ini ${closed}. Undangan hanya dapat dibaca.</p>`:button('Undang Volunteer','data-invite'))+
     (rows.length?`<ul class="inv-list" aria-label="Daftar undangan">${cards.join('')}</ul>
       <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabel undangan"><table class="inv-table"><thead><tr>
-        ${['Volunteer','Kanal',...labels,...(past?[]:['Tindakan'])].map(label=>`<th scope="col">${label}</th>`).join('')}
+        ${['Volunteer','Kanal',...labels,...(closed?[]:['Tindakan'])].map(label=>`<th scope="col">${label}</th>`).join('')}
       </tr></thead><tbody>${rows.join('')}</tbody></table></div>`:state('Belum ada undangan untuk pelayanan ini.'));
 }
 
@@ -110,7 +110,7 @@ async function loadList(){
     const data=await request();
     invitations=data.invitations;
     // The server refuses every change once the service has started; the answer names only the day.
-    past=!!data.event?.startDate&&data.event.startDate<new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
+    const why=data.event?.closed;closed=!why?'':why==='cancelled'?'dibatalkan':data.event.startDate<new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'})?'sudah lewat':'sudah dimulai';
     showEvent(data.event);
     renderList(data.counts);
   }catch(error){

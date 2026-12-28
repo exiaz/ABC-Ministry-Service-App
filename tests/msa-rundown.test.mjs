@@ -64,6 +64,15 @@ test('computeRundown: skip, departure, boundary, empty duration and checks',()=>
   assert.equal(open.items[3].start,null);assert.equal(open.items[3].check,'PIC belum diisi');assert.equal(open.totals.end,null);assert.equal(open.warnings.length,0);
 });
 
+test('the rundown says who may save a template, by the rule that saving uses',async t=>{
+  const f=await seeded(t),template=()=>({requestId:rid(),name:'Template Fiktif',fromEventId:'ev-1'});
+  for(const [who,may] of [['mgr',true],['staff',false]]){
+    const user=f.users[who],read=await f.api.get(user,'org-a','ev-1');assert.equal(read.canSaveTemplate,may,who);
+    const saved=await f.api.save(user,'org-a','ev-1',body({expectedRevision:read.revision}));assert.equal(saved.canSaveTemplate,may,who+' after a save');
+    if(may)assert.equal((await f.api.saveTemplate(user,'org-a',undefined,template())).saved,true);else await rejects(()=>f.api.saveTemplate(user,'org-a',undefined,template()),403);
+  }
+});
+
 test('mentoring auto brief composes two group pairs per line and a typed brief turns auto off',async t=>{
   assert.equal(composeBrief([{name:'A',mentor:'Mia'},{name:'B',mentor:'Ben'},{name:'C'}]),'A (Mia) | B (Ben)\nC');
   const f=await seeded(t),mgr=f.users.mgr;

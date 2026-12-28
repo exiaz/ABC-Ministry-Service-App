@@ -42,7 +42,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 const reason='Konfirmasi untuk pengujian';
 const previews=[],posts=[],errors=[];
 // A service that is still to come, whatever the day of the test (old: 20 December 2026).
-let startDate=new Date(Date.now()+20*86400000).toISOString().slice(0,10);
+let closed=null,startDate=new Date(Date.now()+20*86400000).toISOString().slice(0,10);
 const dateText=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'UTC'}).format(Date.parse(startDate));
 let denied=false,browser;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -65,7 +65,7 @@ try{
       organizations:[{...org,modules:[{href:'/msa-invitations.html',label:'Undangan'}]}]
     });
     if(pathname==='/api/stage9a/organizations')return reply(200,{organizations:[org]});
-    if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{event:{id:'test-ev',name:'Pelayanan Uji Natal',startDate},invitations,counts:{pending:2}});
+    if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{event:{id:'test-ev',name:'Pelayanan Uji Natal',startDate,closed},invitations,counts:{pending:2}});
     if(req.method()==='GET'&&pathname===base+'/candidates')return reply(200,{candidates});
     if(pathname.startsWith(base+'/')){
       const suffix=pathname.slice(base.length+1);
@@ -188,8 +188,11 @@ try{
     }
   }
   // A service that is over: the invitations can only be read.
-  startDate='2026-11-20';await page.goto(pageUrl+'&event=test-ev');await page.getByText('Pelayanan ini sudah lewat. Undangan hanya dapat dibaca.',{exact:true}).waitFor();
-  assert.equal(await page.getByRole('button',{name:'Undang Volunteer',exact:true}).count(),0);assert.ok(invitations.length>0);assert.equal(await page.locator('tbody button').count(),0);assert.equal(await page.getByRole('columnheader',{name:'Tindakan'}).count(),0);
+  // Old: only a date in the past. New: also cancelled, or started earlier today; the server says which.
+  for(const [why,date,text] of [['cancelled',startDate,'dibatalkan'],['started',new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'}),'sudah dimulai'],['started','2026-11-20','sudah lewat']]){
+    closed=why;startDate=date;await page.goto(pageUrl+'&event=test-ev');await page.getByText('Pelayanan ini '+text+'. Undangan hanya dapat dibaca.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Undang Volunteer',exact:true}).count(),0);assert.ok(invitations.length>0);assert.equal(await page.locator('tbody button').count(),0);assert.equal(await page.getByRole('columnheader',{name:'Tindakan'}).count(),0);
+  }
   denied=true;
   await page.goto(pageUrl+'&event=test-ev');
   await page.getByText('Akun Anda tidak punya izin mengelola undangan pelayanan ini.',{exact:true}).waitFor();

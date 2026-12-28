@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
 import {coreControl} from './msa-stage9a-fixture.mjs';
+import {scheduleDate} from '../fixtures/scheduling-dates.mjs';
 
 // 2E: PIC program (penugasan program-pic) lewat HTTP nyata. Data fiktif, namespace test-*.
 // Hak PIC program hanya ada di penugasan; akun tidak punya keanggotaan atau pemberian event.
@@ -63,6 +64,36 @@ test('2E HTTP: program PIC cannot publish, cancel or assign, and ends with expir
   }
   assert.equal(await f.row('pic-after'),undefined);
   await f.assignment();assert.equal((await f.get(f.eventBase(coreOrgA)+'/event-a')).status,200,'penugasan aktif kembali');
+});
+
+test('2E HTTP: program PIC schedules new services in its own program only',async t=>{
+  const prior=process.env.ABC_MSA_STAGE9B2;process.env.ABC_MSA_STAGE9B2='1';
+  t.after(()=>{if(prior===undefined)delete process.env.ABC_MSA_STAGE9B2;else process.env.ABC_MSA_STAGE9B2=prior;});
+  const f=await picFixture(t),path='/api/stage9b2/organizations/'+coreOrgA,size=async()=>(await f.root.collection('msaServiceEvents').get()).size;
+  // The page only offers the programs in which this account may create; an organization account gets no such limit.
+  assert.deepEqual((await (await f.get(orgBase(coreOrgA)+'/options')).json()).createPrograms,['program-a']);
+  assert.equal('createPrograms' in await (await f.request(orgBase(coreOrgA)+'/options')).json(),false);
+  // The create buttons of Beranda and Pelayanan follow canCreate of the dashboard.
+  const board=async token=>(await (await f.request('/api/stage9b2/dashboard',undefined,token)).json()).organizations.map(o=>[o.id,o.canCreate]);
+  assert.deepEqual(await board(f.token),[[coreOrgA,true]]);
+  // A reader of the whole organization who is also PIC of one program creates in that program only; other readers do not create.
+  const readers=[await f.account(),await f.account()];for(const u of readers){assert.equal((await f.grant(u,coreOrgA,'viewer')).status,200);await f.eventGrant(u.uid,coreOrgA,['events:read','events:pic']);}
+  const bound=await f.bind(readers[0].uid);await f.root.collection('msaAssignments').doc('pic-reader').set({...(await f.root.collection('msaAssignments').doc('pic-a').get()).data(),id:'pic-reader',uid:readers[0].uid,...bound});
+  for(const [i,may] of [true,false].entries()){
+    const {token}=await f.signIn(readers[i]),org=(await (await f.request('/api/stage9a/organizations',undefined,token)).json()).organizations.find(o=>o.id===coreOrgA);
+    assert.deepEqual([org.permissions.includes('events:read'),org.permissions.includes('events:create'),await board(token),(await (await f.request(orgBase(coreOrgA)+'/options',undefined,token)).json()).createPrograms],[true,may,[[coreOrgA,may]],may?['program-a']:[]]);
+  }
+  const schedule=programId=>{const {requestId,expectedRevision,reason,confirmed,...fields}=f.draft({programId});return {...fields,startDate:scheduleDate(),frequency:'weekly',weekday:2,endDate:scheduleDate(7)};};
+  const preview=programId=>f.request(path+'/preview',schedule(programId),f.token),series=(id,value)=>f.request(path+'/series/'+id,value,f.token);
+  for(const programId of ['program-b',null,'missing-program'])assert.equal((await preview(programId)).status,403,String(programId));
+  const shown=await preview('program-a');assert.equal(shown.status,200);const {previewToken,dates}=await shown.json();assert.equal(dates.length,2);
+  const before=await size(),value=coreControl({schedule:schedule('program-a'),previewToken});
+  for(const programId of ['program-b',null])assert.equal((await series('pic-series-other',{...value,schedule:schedule(programId)})).status,403,'create '+programId);
+  assert.equal(await size(),before);
+  const made=await series('pic-series',value);assert.equal(made.status,200);assert.deepEqual((await made.json()).events.map(e=>[e.programId,e.status]),[['program-a','draft'],['program-a','draft']]);assert.equal(await size(),before+2);
+  assert.equal((await series('pic-series',value)).status,200,'the same request again');assert.equal(await size(),before+2);
+  // An ended duty: no preview, no creation and no answer to an earlier request.
+  await f.assignment({status:'revoked'});assert.equal((await preview('program-a')).status,403);assert.equal((await series('pic-series',value)).status,403);assert.equal((await series('pic-series-late',{...value,requestId:crypto.randomUUID()})).status,403);assert.equal(await size(),before+2);
 });
 
 test('2E HTTP: an account without a program assignment is denied',async t=>{
