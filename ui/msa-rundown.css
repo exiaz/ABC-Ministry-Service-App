@@ -97,6 +97,12 @@ body.msa-rundown .rdn-savebar__state{display:inline-flex;align-items:center;gap:
   body[data-msa-portal].msa-shell-active.msa-rundown .rdn-savebar__state{flex:1 1 0}
   body[data-msa-portal].msa-shell-active.msa-rundown .rdn-savebar .ui-btn{flex:0 0 auto;min-height:var(--control);padding-inline:var(--space-5)}
 }
+/* Upright phone with the keyboard open: the navigation is hidden (msa-shell.css), so the bar takes its place instead of covering the field in use.
+   It depends on the height only, not on focus: a tap on Simpan must not move the bar away from the finger. */
+@media screen and (max-width:480px) and (max-height:500px){
+  body[data-msa-portal].msa-shell-active.msa-rundown .rdn-savebar{bottom:calc(8px + var(--safe-bottom,0px))}
+  html:has(body[data-msa-portal].msa-shell-active.msa-rundown .rdn-savebar){scroll-padding-bottom:calc(144px + var(--safe-bottom,0px))}
+}
 @media (min-width:1101px){
   body[data-msa-portal].msa-shell-active.msa-rundown #rundown-root{padding-bottom:0}
   body[data-msa-portal].msa-shell-active.msa-rundown:has(.rdn-savebar){padding-bottom:96px}

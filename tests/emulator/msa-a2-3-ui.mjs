@@ -47,6 +47,8 @@ test('A2.3 Chrome personal Mentor login, required activation/proof association, 
     const back=async()=>{await Promise.all([page.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes('/api/attendance?')),page.evaluate(()=>window.dispatchEvent(new Event('focus')))]);await page.waitForTimeout(300);};
     const pick=page.locator('[data-action=roster-pick][data-id=fictional-2]');
     await pick.click();await back();assert.equal(await pick.getAttribute('aria-pressed'),'true');await pick.click();
+    // Focus on the screen itself (after a menu link or a save) stays there as well.
+    await page.locator('#account-attendance').focus();await back();assert.equal(await page.evaluate(()=>document.activeElement.id),'account-attendance');
     // Typing goes on in the search field while the page checks the permission.
     const search=page.locator('#secure-student-search');await search.click();await page.keyboard.type('f');await back();await page.keyboard.type('i');assert.equal(await search.inputValue(),'fi');assert.equal(await search.evaluate(n=>n===document.activeElement),true);await search.fill('');
     // A confirmation tapped while the list could not be loaded is still reported after the retry.
