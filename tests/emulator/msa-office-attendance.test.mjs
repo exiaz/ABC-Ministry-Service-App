@@ -25,7 +25,7 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   process.env.ABC_MSA_SHARED_OFFICES=coreOrgB+':'+coreOrgA;
   const f=await authzFixture(t);
   const people={};
-  for(const [name,role,scope] of [['manager','org-manager'],['staffA','staff'],['staffB','staff'],['staffC','staff'],['supervisor','supervisor'],['root','platform-superadmin',{type:'platform'}]]){
+  for(const [name,role,scope] of [['manager','org-manager'],['staffA','staff'],['staffB','staff'],['staffC','staff'],['staffD','staff'],['supervisor','supervisor'],['root','platform-superadmin',{type:'platform'}]]){
     const account=await f.account();
     await f.putGrant(name,account.uid,role,scope??f.orgScope(coreOrgA));
     people[name]={uid:account.uid,token:(await f.signIn(account)).token};
@@ -147,6 +147,21 @@ test('4D-1: server-time check-in/out, review flags, separation of duties, except
   await call({who:'staffA',value:{...meta(0,'Sakit demam fiktif'),action:'leave',date:day,leaveType:'izin'},status:409});
   await call({who:'staffA',path:'/'+leave.id,value:{...meta(1),action:'check-out',...inside},status:409});
   assert.equal((await call({who:'supervisor',path:'/'+leave.id,value:{...meta(1,'Surat dokter menyusul'),action:'review',outcome:'accepted'}})).status,'accepted');
+
+  // A leave of today takes the day while it waits; once refused the person can check in, on the same record with its whole history.
+  const now=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now());
+  const refused=await call({who:'staffD',value:{...meta(0,'Cuti keluarga fiktif'),action:'leave',date:now,leaveType:'cuti'}}),come={...meta(0),privacyNotice:OFFICE_POLICY.noticeVersion,latitude:-6.2006,longitude:106.8167,accuracyM:22};
+  await call({who:'staffD',value:come,status:409});
+  assert.equal((await call({who:'supervisor',path:'/'+refused.id,value:{...meta(1,'Kegiatan besar hari ini'),action:'review',outcome:'rejected'}})).status,'rejected');
+  await call({who:'staffD',path:'/'+refused.id,value:{...meta(2),action:'check-out',...inside},status:409});
+  const arrived=await call({who:'staffD',value:{...come,requestId:crypto.randomUUID()}});
+  assert.deepEqual([arrived.id,arrived.revision,arrived.status],[refused.id,3,'present']);
+  const whole=await call({who:'supervisor',path:'?recordId='+refused.id});
+  assert.deepEqual([whole.record.kind,whole.record.leave,whole.record.review,whole.record.checkIn.siteId],[undefined,undefined,null,site.id]);
+  assert.deepEqual(whole.history.map(row=>[row.action,row.revision]),[['check-in',3],['review',2],['leave',1]]);
+  assert.deepEqual([whole.history[0].previous.leave,whole.history[0].previous.status,whole.history[0].previous.review.note],[{type:'cuti',reason:'Cuti keluarga fiktif'},'rejected','Kegiatan besar hari ini']);
+  await call({who:'staffD',value:{...come,requestId:crypto.randomUUID()},status:409});
+  assert.equal((await call({who:'staffD',path:'/'+refused.id,value:{...meta(3),action:'check-out',latitude:-6.2007,longitude:106.81672,accuracyM:18}})).status,'present');
 
   // Overlapping sites: a small site is nearer but its radius misses the point; the main site's radius holds it.
   await call({resource:'sites',who:'supervisor',value:{...meta(0),name:'Kantor Fiktif Kecil',latitude:-6.2018,longitude:106.8166,radiusM:50,status:'active'}});

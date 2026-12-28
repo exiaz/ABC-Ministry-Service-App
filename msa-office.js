@@ -167,16 +167,17 @@ function minePanel(){
   const now=mine.rows.find(r=>r.date===today());
   const open=now&&now.checkIn&&!now.checkOut;
   // Until 05.00 WIB an evening that is still open can be closed here; after that a forgotten check-out goes through Koreksi.
-  const late=!now&&Date.now()-Date.parse(today()+'T00:00:00+07:00')<5*3600000&&mine.rows.find(r=>r.date===dayOf(Date.now()-86400000)&&r.checkIn&&!r.checkOut);
+  // A refused leave does not take the day: check-in is still open.
+  const free=!now||now.kind==='leave'&&now.status==='rejected';
+  const late=free&&Date.now()-Date.parse(today()+'T00:00:00+07:00')<5*3600000&&mine.rows.find(r=>r.date===dayOf(Date.now()-86400000)&&r.checkIn&&!r.checkOut);
   const title=late?'Masuk kemarin '+clock(late.checkIn.at):!now?'Belum check-in':now.kind==='leave'?(LEAVE[now.leave.type]??now.leave.type)+(now.status==='rejected'?' tidak disetujui':' hari ini'):open?'Masuk '+clock(now.checkIn.at):'Selesai '+spanOf(now);
   const main=late?'<button type="button" class="ui-btn ui-btn--dark ui-btn--lg ui-btn--block" data-act="step" data-id="'+uiEsc(late.id)+'">'+uiIcon('log-out')+'Check-out kemarin</button><button type="button" class="ui-btn ui-btn--secondary ui-btn--block" data-act="step" data-id="">'+uiIcon('map-pin')+'Check-in hari ini</button>'
-    :!now?'<button type="button" class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" data-act="step" data-id="">'+uiIcon('map-pin')+'Check-in</button>'
-    :open?'<button type="button" class="ui-btn ui-btn--dark ui-btn--lg ui-btn--block" data-act="step" data-id="'+uiEsc(now.id)+'">'+uiIcon('log-out')+'Check-out</button>'
-    :now.kind==='leave'&&now.status==='rejected'?'<p class="of-today__meta">Tanggal ini sudah tercatat, jadi check-in belum bisa dilakukan. Hubungi supervisor Anda.</p>':'';
+    :free?'<button type="button" class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" data-act="step" data-id="">'+uiIcon('map-pin')+'Check-in</button>'
+    :open?'<button type="button" class="ui-btn ui-btn--dark ui-btn--lg ui-btn--block" data-act="step" data-id="'+uiEsc(now.id)+'">'+uiIcon('log-out')+'Check-out</button>':'';
   const rows=[...mine.rows].sort((a,b)=>b.date.localeCompare(a.date));
   return '<section class="ptn-section of-today" aria-labelledby="of-h-today"><h2 id="of-h-today" tabindex="-1" class="ui-sr-only">Hari ini, '+uiEsc(dateText(today()))+'</h2>'
     +'<div class="of-today__card"><p class="of-today__date">'+uiEsc(dateText(today()))+'</p><p class="of-today__title">'+uiEsc(title)+'</p>'
-    +(now?badge(now.status)+(flagsOf(now).length?'<p class="of-today__meta">'+uiEsc(flagsOf(now).join(' · '))+'</p>':''):'')
+    +(now&&!late?badge(now.status)+(flagsOf(now).length?'<p class="of-today__meta">'+uiEsc(flagsOf(now).join(' · '))+'</p>':''):'')
     +main+'</div>'
     +'<div class="ptn-actions">'+act('leave','','Izin, sakit, cuti')+'<button type="button" class="ui-btn ui-btn--gray" data-act="notice">'+uiIcon('info')+'Privasi lokasi</button></div></section>'
     +'<section class="ptn-section" aria-labelledby="of-h-hist"><h2 id="of-h-hist">Riwayat saya</h2>'

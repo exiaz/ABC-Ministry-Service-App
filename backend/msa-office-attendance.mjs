@@ -191,19 +191,21 @@ export function createMsaOfficeAttendance({db,root,auth,core,assertLocal=()=>{},
       const {ref:receipt,prior}=await replay(tx,actor,'msaOfficeReceipts',value,fingerprint);
       if(prior)return prior.result;
       const date=jakartaDate(at),id='att-'+hash(JSON.stringify([actor.uid,date])).slice(0,24),ref=records(org).doc(id);
-      if((await tx.get(ref)).exists)fail(409,'Absensi hari ini sudah tercatat.');
+      const old=(await tx.get(ref)).data();
+      // A refused leave does not take the day: the check-in is the next revision and the refused request stays in history.
+      if(old&&!(old.kind==='leave'&&old.status==='rejected'))fail(409,'Absensi hari ini sudah tercatat.');
       const consentRef=orgRef(org).collection('officeConsents').doc(hash(actor.uid).slice(0,32));
       const consent=(await tx.get(consentRef)).data();
       const exception=await liveException(tx,org,actor.uid,at);
       const result=await evaluateReading(tx,org,point,exception);
-      const next={id,organizationId:officeId(org),uid:actor.uid,date,checkIn:{at,...result},checkOut:null,correction:null,review:null,revision:1,createdAt:at,updatedAt:at};
+      const next={id,organizationId:officeId(org),uid:actor.uid,date,checkIn:{at,...result},checkOut:null,correction:null,review:null,revision:(old?.revision??0)+1,createdAt:old?.createdAt??at,updatedAt:at};
       next.status=statusFor(next);
       await access(tx,actor,org,at,'office:attendance:record');
       if(consent?.version!==OFFICE_POLICY.noticeVersion)tx.set(consentRef,{uid:actor.uid,version:OFFICE_POLICY.noticeVersion,at});
       tx.set(ref,next);
-      tx.create(ref.collection('history').doc('1'),{action:'check-in',revision:1,actorUid:actor.uid,at,status:next.status});
+      tx.create(ref.collection('history').doc(String(next.revision)),{action:'check-in',revision:next.revision,actorUid:actor.uid,at,status:next.status,...(old?{previous:old}:{})});
       if(point)tx.set(raws(org).doc(id),{organizationId:officeId(org),recordId:id,uid:actor.uid,checkIn:{lat:point.lat,lng:point.lng},checkOut:null,expiresAt:expiry(at)});
-      const response={id,revision:1,status:next.status,flags:hideStep(result).flags};
+      const response={id,revision:next.revision,status:next.status,flags:hideStep(result).flags};
       tx.create(receipt,{fingerprint,result:response});
       return response;
     });
