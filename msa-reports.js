@@ -79,7 +79,12 @@ function combined(parts){
   }
   merged.office=parts.find(p=>p.report.office?.sharedOffice)?.report.office;
   const perOrg=parts.flatMap(({name,report:r})=>sections(Object.fromEntries(['volunteers','office','receipts','cash'].filter(k=>r[k]&&!(k==='office'&&r.office.sharedOffice)).map(k=>[k,r[k]])),name));
-  return {cards:[...sections(merged),...perOrg],any:parts.some(p=>p.report.sections.length)};
+  // A sum says which organizations are not in it.
+  const gaps=[['Pelayanan','services'],['Inventaris','inventory']].flatMap(([label,key])=>{
+    const names=merged[key]?parts.filter(p=>!p.report[key]).map(p=>p.name):[];
+    return names.length?[label+' belum menghitung: '+names.join(', ')+' (tanpa izin atau modulnya belum aktif).']:[];
+  });
+  return {cards:[...sections(merged),...perOrg],any:parts.some(p=>p.report.sections.length),gaps};
 }
 function render(){
   root.removeAttribute('aria-busy');
@@ -94,13 +99,14 @@ function render(){
   if(error)body=stateHtml('Laporan belum dapat dimuat',error,true);
   else if(!report)body='<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat laporan…</p></div>';
   else if(!report.any)body=stateHtml('Tidak ada bagian yang dapat ditampilkan','Modul sumber laporan belum aktif atau akun Anda tidak punya izin membaca bagian mana pun.');
-  else body='<p class="ptn-text rp-period">'+uiEsc(monthText(month)+(scope===ALL?' · gabungan '+orgs.length+' organisasi':''))+'</p>'
+  else body='<p class="ptn-text rp-period">'+uiEsc(monthText(month)+(scope===ALL?' · gabungan '+(orgs.length-skipped.length)+' organisasi':''))+'</p>'
     +(scope===ALL?'<p class="ptn-text">Pelayanan dan inventaris dijumlahkan. Keuangan, Volunteer dan absensi kantor ditampilkan per organisasi.'
-      +(skipped.length?' Tidak termasuk: '+uiEsc(skipped.join(', '))+' (tanpa izin laporan).':'')+'</p>':'')
+      +notCounted().map(t=>' '+uiEsc(t)).join('')+'</p>':'')
     +'<div class="rp-grid">'+report.cards.join('')+'</div>';
   root.innerHTML=head()+tools+'<div id="rp-body" aria-live="polite">'+body+'</div>';
   for(const [id,value] of changed){const el=document.getElementById(id);if(el)el.value=value;}
 }
+const notCounted=()=>[...(skipped.length?['Tidak termasuk: '+skipped.join(', ')+' (tanpa izin laporan).']:[]),...(report?.gaps??[])];
 async function fetchReport(id){
   const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(id)+'/reports?month='+encodeURIComponent(month),{organization:id,signal:AbortSignal.timeout(20000)});
   let data=null;try{data=await response.json();}catch{/* Badan bukan JSON. */}
@@ -128,7 +134,7 @@ async function load(){
 // D5: the XLSX holds exactly the rows on screen (same permission as the report; nothing extra is fetched).
 function downloadXlsx(){
   const value=t=>{const n=t.replace(/^Rp\s?/,'').replace(/\./g,'');return /^\d+$/.test(n)?Number(n):t;};
-  const rows=[['Laporan organisasi'],['Bulan',monthText(month)],['Lingkup',scope===ALL?'Gabungan semua organisasi':orgs.find(o=>o.id===scope)?.name??scope],[],['Bagian','Rincian','Keterangan','Nilai']];
+  const rows=[['Laporan organisasi'],['Bulan',monthText(month)],['Lingkup',scope===ALL?'Gabungan semua organisasi':orgs.find(o=>o.id===scope)?.name??scope],...notCounted().map(t=>['Catatan',t]),[],['Bagian','Rincian','Keterangan','Nilai']];
   for(const section of root.querySelectorAll('#rp-body [data-section]')){
     const title=section.querySelector('h2').textContent;let sub='';
     for(const el of section.querySelectorAll('h3, .rp-row')){

@@ -534,7 +534,7 @@ async function submitProfile(form){
       consent:{contact:Boolean(data.get('consentContact')),note},
       ...(isNew?{listedHere:true}:{})
     };
-    await api('/'+encodeURIComponent(uid),{
+    const saved=await api('/'+encodeURIComponent(uid),{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify(payload)
@@ -542,7 +542,7 @@ async function submitProfile(form){
     // The user left while the save was on its way.
     if(mine!==seq)return refreshLeft(uid);
     requestIds.profile=crypto.randomUUID();
-    saveFeedback={type:'success',message:'Data Volunteer berhasil disimpan.'};
+    saveFeedback={type:'success',message:saved?.joined?'Volunteer ditambahkan ke organisasi ini. Profil lamanya dipakai, jadi isian Anda tidak disimpan. Periksa datanya di bawah.':'Data Volunteer berhasil disimpan.'};
     addState={query:'',accounts:null,loading:false,error:'',selected:null};
     // The page is redrawn; the contact block goes back as it was, with an unsaved contact change.
     const contact=root.querySelector(CONTACT_BLOCK);

@@ -121,6 +121,10 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     await contactForm.locator('input[name="confirmed"]').check();await contactForm.getByRole('button',{name:'Simpan kontak',exact:true}).click();
     await page.getByText('Kontak Volunteer berhasil disimpan.').waitFor();
     assert.equal((await (await f.request(vPath+'/contact',undefined,session.token)).json()).contact.whatsapp,'08123450999');
+    // The person already had a profile: the server keeps that one, so the page does not say that the new input is stored.
+    await page.route(url=>url.pathname.endsWith(vPath),async route=>{if(route.request().method()!=='POST')return route.fallback();const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),joined:true}});});
+    await form.locator('input[name="interests"]').fill('Musik');await form.locator('textarea[name="reason"]').fill('Perbarui minat relawan fiktif lagi');await form.locator('input[name="confirmed"]').check();await form.getByRole('button',{name:'Simpan profil',exact:true}).click();
+    await page.getByText('Profil lamanya dipakai, jadi isian Anda tidak disimpan.').waitFor();
 
     // Back while the account search still runs: the late answer does not bring the add form back.
     await page.goto(f.portalBase+'/msa-volunteers.html');await card.waitFor();

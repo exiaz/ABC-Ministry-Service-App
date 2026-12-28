@@ -168,10 +168,11 @@ function minePanel(){
   const open=now&&now.checkIn&&!now.checkOut;
   // Until 05.00 WIB an evening that is still open can be closed here; after that a forgotten check-out goes through Koreksi.
   const late=!now&&Date.now()-Date.parse(today()+'T00:00:00+07:00')<5*3600000&&mine.rows.find(r=>r.date===dayOf(Date.now()-86400000)&&r.checkIn&&!r.checkOut);
-  const title=late?'Masuk kemarin '+clock(late.checkIn.at):!now?'Belum check-in':now.kind==='leave'?(LEAVE[now.leave.type]??now.leave.type)+' hari ini':open?'Masuk '+clock(now.checkIn.at):'Selesai '+spanOf(now);
+  const title=late?'Masuk kemarin '+clock(late.checkIn.at):!now?'Belum check-in':now.kind==='leave'?(LEAVE[now.leave.type]??now.leave.type)+(now.status==='rejected'?' tidak disetujui':' hari ini'):open?'Masuk '+clock(now.checkIn.at):'Selesai '+spanOf(now);
   const main=late?'<button type="button" class="ui-btn ui-btn--dark ui-btn--lg ui-btn--block" data-act="step" data-id="'+uiEsc(late.id)+'">'+uiIcon('log-out')+'Check-out kemarin</button><button type="button" class="ui-btn ui-btn--secondary ui-btn--block" data-act="step" data-id="">'+uiIcon('map-pin')+'Check-in hari ini</button>'
     :!now?'<button type="button" class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" data-act="step" data-id="">'+uiIcon('map-pin')+'Check-in</button>'
-    :open?'<button type="button" class="ui-btn ui-btn--dark ui-btn--lg ui-btn--block" data-act="step" data-id="'+uiEsc(now.id)+'">'+uiIcon('log-out')+'Check-out</button>':'';
+    :open?'<button type="button" class="ui-btn ui-btn--dark ui-btn--lg ui-btn--block" data-act="step" data-id="'+uiEsc(now.id)+'">'+uiIcon('log-out')+'Check-out</button>'
+    :now.kind==='leave'&&now.status==='rejected'?'<p class="of-today__meta">Tanggal ini sudah tercatat, jadi check-in belum bisa dilakukan. Hubungi supervisor Anda.</p>':'';
   const rows=[...mine.rows].sort((a,b)=>b.date.localeCompare(a.date));
   return '<section class="ptn-section of-today" aria-labelledby="of-h-today"><h2 id="of-h-today" tabindex="-1" class="ui-sr-only">Hari ini, '+uiEsc(dateText(today()))+'</h2>'
     +'<div class="of-today__card"><p class="of-today__date">'+uiEsc(dateText(today()))+'</p><p class="of-today__title">'+uiEsc(title)+'</p>'
@@ -253,11 +254,13 @@ function siteMap(dialog){
     map.replaceChildren(...tiles);
     byId('st-plus').disabled=zoom===19;byId('st-minus').disabled=zoom===2;
   }
+  // Picked on the map or by GPS counts as typed: closing the sheet asks first.
+  const typedPoint=()=>{lat.dataset.edited=lng.dataset.edited='';};
   function select(dx,dy){
     map.classList.remove('is-empty');
     msg.textContent='';x+=dx;y+=dy;draw();
     lat.value=(Math.atan(Math.sinh(Math.PI*(1-2*y/size())))*180/Math.PI).toFixed(6);
-    lng.value=(x/size()*360-180).toFixed(6);
+    lng.value=(x/size()*360-180).toFixed(6);typedPoint();
   }
   byId('st-open').onclick=e=>{
     panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));
@@ -269,7 +272,7 @@ function siteMap(dialog){
     const {point,error}=await locate();button.disabled=false;refocus(button);
     if(!dialog.open||previous[0]!==lat.value||previous[1]!==lng.value){msg.textContent='';return;}
     if(!point){msg.textContent=error;return;}
-    lat.value=point.latitude.toFixed(6);lng.value=point.longitude.toFixed(6);zoom=17;
+    lat.value=point.latitude.toFixed(6);lng.value=point.longitude.toFixed(6);typedPoint();zoom=17;
     msg.textContent='Titik diisi dari lokasi Anda sekarang (akurasi ±'+Math.round(point.accuracyM)+' m).';
     if(!panel.hidden)center();
   };

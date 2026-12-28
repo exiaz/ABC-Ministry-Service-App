@@ -125,6 +125,7 @@ function previewRows(){
     const issues=[...(row.errors??[]),...(row.review??[])];
     return `<li class="import-item">
       <div class="ptn-card__top"><strong>${uiEsc(row.tab)} · Baris ${uiEsc(row.row)}</strong>${badge(...STATUS[row.status])}</div>
+      ${row.event?.service_name||row.event?.partner_name?`<p>${uiEsc(row.event.service_name||row.event.partner_name)}</p>`:''}
       ${row.event?.service_date?`<p>Tanggal pelayanan ${uiEsc(dayText(row.event.service_date))}</p>`:''}
       ${issues.length?`<ul>${issues.map(issue=>`<li>${uiEsc(issueText(issue))}</li>`).join('')}</ul>`:STATUS_REASONS[row.status]?`<p>${STATUS_REASONS[row.status]}</p>`:''}
       ${eligible(row)?`<label class="import-check"><input type="checkbox" data-confirm="${uiEsc(row.ref)}" ${draft.confirm.has(row.ref)?'checked':''}>Sertakan baris ${uiEsc(row.row)} dari ${uiEsc(row.tab)}</label>`:row.status==='perlu-ditinjau'?'<p>Baris ini perlu tanggal pelayanan sebelum dapat diimpor.</p>':''}
@@ -154,15 +155,19 @@ function rollbackResult(batch){
     ${names.length?`<ul>${names.map(event=>`<li>${uiEsc(event.name)} · ${uiEsc(dayText(event.startDate))}</li>`).join('')}</ul>`:''}</div>`;
 }
 
+// The server stores these two before it writes or removes the services, so a stop in between leaves them.
+// It does not check while it writes: an import that may still be running cannot be cancelled yet.
+const running=batch=>batch.status==='committing'&&Date.now()-batch.updatedAt<300000;
+const stopped=batch=>batch.status==='rolling-back'?'Pembatalan belum selesai. Sebagian pelayanan mungkin sudah dihapus.':batch.status==='committing'?'Impor belum selesai. Sebagian pelayanan mungkin sudah tersimpan.'+(running(batch)?' Bila tetap begini, muat ulang riwayat lima menit lagi untuk membatalkannya.':''):'';
 function historyStep(){
   // Once this import is cancelled, the list below says so.
   return (result&&result.status!=='rolled-back'?`<div class="import-item">${badge('Hasil impor','circle-check','published')}<p>${uiEsc(result.fileName??draft.fileName)}</p>
     ${counts([['Dibuat',result.created],['Tidak diimpor',result.notImported],['Kontak mitra dilewati',result.contactsSkipped]])}
     ${actions(csvButton())}</div>`:'')+`<section class="import-panel" aria-labelledby="import-history"><h3 id="import-history">Riwayat impor</h3>
     ${history.length?list(history.map((batch,index)=>`<li class="import-item">
-      <div class="ptn-card__top"><strong>${uiEsc(batch.fileName||batch.id)}</strong>${batch.status==='rolled-back'?badge('Dibatalkan','ban','cancelled'):badge('Hasil impor','circle-check','published')}</div>
-      ${batch.status==='rolled-back'?rollbackResult(batch):`<p>${uiEsc(batch.created??0)} pelayanan dibuat.</p>`}
-      ${batch.status==='committed'?actions(`<button type="button" class="ui-btn ui-btn--secondary" data-act="rollback" data-batch="${index}">Batalkan impor ini<span class="ui-sr-only"> ${uiEsc(batch.fileName||batch.id)}</span></button>`):''}</li>`)):stateHtml('Belum ada impor')}
+      <div class="ptn-card__top"><strong>${uiEsc(batch.fileName||batch.id)}</strong>${batch.status==='rolled-back'?badge('Dibatalkan','ban','cancelled'):stopped(batch)?badge('Belum selesai','circle-alert','draft'):badge('Hasil impor','circle-check','published')}</div>
+      ${batch.status==='rolled-back'?rollbackResult(batch):`<p>${stopped(batch)||`${uiEsc(batch.created??0)} pelayanan dibuat.`}</p>`}
+      ${['committed','rolling-back'].includes(batch.status)||batch.status==='committing'&&!running(batch)?actions(`<button type="button" class="ui-btn ui-btn--secondary" data-act="rollback" data-batch="${index}">${batch.status==='rolling-back'?'Lanjutkan pembatalan':'Batalkan impor ini'}<span class="ui-sr-only"> ${uiEsc(batch.fileName||batch.id)}</span></button>`):''}</li>`)):stateHtml('Belum ada impor')}
     ${actions(button('start','Kembali ke berkas')+button('refresh','Muat ulang riwayat'))}</section>`;
 }
 
@@ -222,6 +227,11 @@ function openRollback(batch){
       if(!rollbackRequests.has(key))rollbackRequests.set(key,crypto.randomUUID());
       const updated=await api('/'+encodeURIComponent(batch.id)+'/rollback',{
         requestId:rollbackRequests.get(key),expectedRevision:batch.revision,reason,confirmed:true
+      }).catch(async error=>{
+        // The server may have started or finished it: the next press needs the revision of now.
+        if(!error.denied)await loadHistory().then(()=>{batch=history.find(item=>item.id===batch.id)??batch;},()=>{});
+        if(batch.status!=='rolled-back')throw error;
+        return batch;
       });
       rollbackRequests.delete(key);
       history=history.map(item=>item.id===batch.id?{...item,...updated}:item);

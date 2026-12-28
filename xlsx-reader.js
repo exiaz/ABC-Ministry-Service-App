@@ -2,7 +2,7 @@
 const limit=20*1024*1024,expandedLimit=64*1024*1024;
 export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFromString(text,'application/xml'),cellTypes=false,allSheets=false,maxRows=allSheets?2000:5004,maxSheets=40,maxBytes=allSheets?5*1024*1024:limit,allowFormulas=false}={}){
   const bytes=new Uint8Array(input instanceof ArrayBuffer?input:await input.arrayBuffer());
-  if(bytes.length>Math.min(limit,maxBytes)||bytes.length<22)throw Error('Berkas XLSX harus valid dan maksimal 20 MB.');
+  const max=Math.min(limit,maxBytes);if(bytes.length>max||bytes.length<22)throw Error(`Berkas XLSX harus valid dan maksimal ${Math.ceil(max/1048576)} MB.`);
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),decoder=new TextDecoder('utf-8',{fatal:true});
   let end=-1;
   for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(view.getUint32(i,true)===0x06054b50){end=i;break;}
@@ -61,7 +61,8 @@ export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFr
         const ref=cell.getAttribute('r'),match=/^([A-Z]+)\d+$/.exec(ref||'');
         if(!match)throw Error('Referensi sel XLSX tidak valid.');
         let column=0;for(const char of match[1])column=column*26+char.charCodeAt(0)-64;column--;
-        if(column>=50)throw Error('Maksimal 50 kolom untuk impor siswa.');
+        // A tab of another kind (attendance per week) may be wider; the caller only looks at the first columns.
+        if(column>=50){if(allSheets)continue;throw Error('Maksimal 50 kolom untuk impor siswa.');}
         const type=cell.getAttribute('t'),value=cell.getElementsByTagNameNS('*','v')[0]?.textContent||'';
         if(cellTypes&&type==='s'&&(!/^\d+$/.test(value)||strings[Number(value)]===undefined))throw Error('Referensi string XLSX tidak valid.');
         if(cellTypes&&(column<0||Object.hasOwn(cells,column)))throw Error('Referensi sel XLSX berulang.');

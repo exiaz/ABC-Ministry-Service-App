@@ -532,7 +532,7 @@ function flowAction(kind,id){
     case 'report':if(!t)return;return sheet('Laporkan selisih','Kirim laporan',step('transfers',t,'report',v=>({quantity:Number(v.quantity)})),qty('tr-rep','quantity','Jumlah belum ditemukan'),'Laporan dicatat di riwayat; stok tidak berubah dan sisa tetap dalam perjalanan.');
     case 'count-add':return sheet('Mulai opname','Mulai',v=>post(base('counts'),{...v.meta,expectedRevision:0,locationId:v.locationId}),field('Lokasi','ct-loc',select('ct-loc','locationId',locationOptions())));
     case 'count-record':if(!c)return;return openSheet({title:'Catat hitungan fisik',label:'Simpan hitungan',send:step('counts',c,'record',v=>({itemId:v.itemId,counted:Number(v.counted),...(v.batchId?{batchId:v.batchId}:{})})),
-      fields:field('Barang','ct-item',select('ct-item','itemId',itemOptions(false)))+batchField('ct-batch')+qty('ct-n','counted','Jumlah terhitung',0),
+      fields:field('Barang','ct-item',select('ct-item','itemId',itemOptions(false)))+batchField('ct-batch')+field('Jumlah terhitung','ct-n',uiNumber('ct-n','counted',{min:0})),
       text:about+'. Server membandingkan dengan saldo buku saat ini. Barang ber-batch dihitung per batch. Menghitung ulang barang yang sama mengganti hitungan sebelumnya.',setup:form=>batchPicker(form,()=>c.locationId)});
     case 'count-submit':if(!c)return;return sheet('Ajukan opname','Ajukan',step('counts',c,'submit',none),'','Setelah diajukan, hitungan tidak dapat diubah. Penyetuju harus orang lain dari penghitung.');
     case 'count-cancel':if(!c)return;return sheet('Batalkan opname','Batalkan opname',step('counts',c,'cancel',none),'','Stok tidak berubah.');

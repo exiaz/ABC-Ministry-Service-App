@@ -126,6 +126,12 @@ test('5A-3 Chrome: report page shows only the sections the API returns, changes 
     const sheet=bytes.toString('latin1');
     assert.ok(sheet.includes('Satuan kg')&&sheet.includes('Gabungan semua organisasi'),'the workbook holds the on-screen rows');
     assert.ok(!/Beras Fiktif|Gudang Fiktif|Kas Kecil Fiktif/.test(sheet),'no item, place or fund names in the workbook');
+    // A sum names the organizations that are not in it.
+    const ofB=url=>url.pathname.includes(coreOrgB)&&url.pathname.endsWith('/reports'),show=()=>leaderPage.locator('#rp-form [type=submit]').click();
+    await leaderPage.route(ofB,async route=>{const response=await route.fetch(),body=await response.json(),report=body.report??body;delete report.inventory;report.sections=report.sections.filter(k=>k!=='inventory');await route.fulfill({response,json:body});});
+    await show();await leaderPage.locator('#rp-body',{hasText:'Inventaris belum menghitung: '}).waitFor({timeout:30000});await leaderPage.unroute(ofB);
+    await leaderPage.route(ofB,route=>route.fulfill({status:403,json:{error:'Ditolak uji.'}}));await show();await leaderPage.locator('#rp-body',{hasText:'gabungan 1 organisasi'}).waitFor({timeout:30000});assert.match(await leaderPage.locator('#rp-body').innerText(),/Tidak termasuk: /);await leaderPage.unroute(ofB);
+    const [partial]=await Promise.all([leaderPage.waitForEvent('download'),leaderPage.locator('[data-act=xlsx]').click()]);assert.match((await (await import('node:fs/promises')).readFile(await partial.path())).toString('latin1'),/Catatan[^]*Tidak termasuk: /,'the workbook says it too');
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });

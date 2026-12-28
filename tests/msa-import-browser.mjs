@@ -36,7 +36,7 @@ const file=Buffer.from(await buildWorkbook([],{
     {name:'Kehadiran Uji',rows:[['Nama','10/11/2026']]}]
 }).arrayBuffer());
 const row=(number,ref,status,date,issues={})=>({
-  row:number,ref,status,event:{service_date:date},hasContact:false,errors:[],review:[],...issues
+  row:number,ref,status,event:{service_date:date,service_name:`Pelayanan Fiktif ${number}`},hasContact:false,errors:[],review:[],...issues
 });
 const rows=[
   row(2,'main-2','baru','2026-11-10',{hasContact:true}),
@@ -148,6 +148,8 @@ try{
   // Columns and problems in words (26 Dec 2026; old: the codes, "service_date (day-mismatch)").
   await page.getByText('Tanggal: belum diisi',{exact:true}).first().waitFor();
   await page.getByText('Tanggal pelayanan 11 November 2026',{exact:true}).waitFor();
+  // The row says which service it is, not only where it stands in the sheet.
+  assert.match(await page.locator('.import-item').first().innerText(),/Pelayanan Fiktif \d+/);
   await confirmations.check();
   await page.getByLabel('Saring status').selectOption('');
   assert.equal(await confirmations.isChecked(),true);
@@ -183,7 +185,13 @@ try{
   });
   assert.deepEqual(await panel.locator('.import-counts dd').allTextContents(),['3','3','1']);
   await layout('Hasil');
-  await button('Muat ulang riwayat').click();
+  // An import or a cancellation that stopped halfway says so; it is not shown as a result with 0 services.
+  const done=batches;
+  for(const [state,age,text,act] of [['committing',0,'Bila tetap begini, muat ulang riwayat lima menit lagi',0],['committing',600000,'Impor belum selesai.','Batalkan impor ini'],['rolling-back',0,'Pembatalan belum selesai.','Lanjutkan pembatalan']]){
+    batches=[{...done[0],status:state,created:undefined,updatedAt:Date.now()-age}];await button('Muat ulang riwayat').click();const item=page.locator('.import-item',{hasText:text});await item.waitFor();
+    assert.match(await item.innerText(),/Belum selesai/);assert.doesNotMatch(await item.innerText(),/Hasil impor|0 pelayanan/);assert.equal(await item.getByRole('button').count(),act?1:0);if(act)await item.getByRole('button',{name:act}).waitFor();
+  }
+  batches=done;await button('Muat ulang riwayat').click();
   await page.getByRole('button',{name:`Batalkan impor ini ${fileName}`}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Alasan pembatalan').fill('Batalkan data fiktif');

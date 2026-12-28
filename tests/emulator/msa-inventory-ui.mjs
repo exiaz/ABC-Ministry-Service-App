@@ -206,7 +206,7 @@ test('3I-b Chrome: transfer, stock count and loan flows across two accounts',{ti
     await goto(a.page,'opname');
     await a.page.locator('[data-flow=count-add]').click();await a.page.locator('dialog #ct-loc').selectOption(store.id);await submit(a.page,'Opname bulanan fiktif');
     await waitText(a.page,/Sedang dihitung/);
-    await a.page.locator('[data-flow=count-record]').click();await a.page.locator('dialog #ct-item').selectOption(cable.id);await a.page.locator('dialog #ct-n').fill('5');await submit(a.page,'Hitung rak kabel');
+    await a.page.locator('[data-flow=count-record]').click();await a.page.locator('dialog #ct-item').selectOption(cable.id);assert.equal(await a.page.locator('dialog #ct-n').inputValue(),'','nothing counted yet is not 0');await a.page.locator('dialog #ct-n').fill('5');await submit(a.page,'Hitung rak kabel');
     await waitText(a.page,/kurang 1/);
     await a.page.locator('[data-flow=count-submit]').click();await submit(a.page,'Hitungan selesai');await waitText(a.page,/Menunggu persetujuan/);
     await noOverflow(a.page,'count');
