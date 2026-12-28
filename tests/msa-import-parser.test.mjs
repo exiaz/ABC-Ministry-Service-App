@@ -41,6 +41,15 @@ test('missing date and period mismatch need review; empty participants stay null
   assert.equal(a.status,'perlu-ditinjau');assert.equal(a.event.children_count,null);assert.equal(a.event.period,null);
   assert.equal(b.status,'perlu-ditinjau');assert.deepEqual(b.review,[{column:'period',code:'period-mismatch'}]);
 });
+test('a count typed as text with a separator is refused, never read as another number',async()=>{
+  const count=async value=>{const r=(await load([sheet('R',[historyHeaders,line({...good,children_count:value})])])).tabs[0].rows[0];return r.errors[0]?.code??r.event.children_count;};
+  assert.deepEqual([await count(1000),await count('1000'),await count('1.000'),await count('1.0'),await count('1.500'),await count('1,000')],[1000,1000,'count-invalid','count-invalid','count-invalid','count-invalid']);
+});
+test('rows carry the spreadsheet row number when the file leaves blank rows out',async()=>{
+  const file=await buildWorkbook([],{sheets:[sheet('R',[historyHeaders,[],line(good),[],[],line({...good,service_date:'2/2/2026',service_name:''})])]});
+  const out=parseHistoryWorkbook(await readWorkbook(file,{parseXml:text=>parseWorkbookXml(text.replace(/<row r="\d+"><\/row>/g,'')),cellTypes:true,allSheets:true}));
+  assert.deepEqual(out.tabs[0].rows.map(r=>[r.row,r.status]),[[3,'baru'],[6,'galat']]);
+});
 test('duplicates by date and place within a tab, across tabs and against existing keys',async()=>{
   const row=line(good);
   const out=await load([sheet('A',[historyHeaders,row,row]),sheet('B',[historyHeaders,row])]);

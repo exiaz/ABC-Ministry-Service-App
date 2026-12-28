@@ -189,7 +189,9 @@ try{
   const done=batches;
   for(const [state,age,text,act] of [['committing',0,'Bila tetap begini, muat ulang riwayat lima menit lagi',0],['committing',600000,'Impor belum selesai.','Batalkan impor ini'],['rolling-back',0,'Pembatalan belum selesai.','Lanjutkan pembatalan']]){
     batches=[{...done[0],status:state,created:undefined,updatedAt:Date.now()-age}];await button('Muat ulang riwayat').click();const item=page.locator('.import-item',{hasText:text});await item.waitFor();
-    assert.match(await item.innerText(),/Belum selesai/);assert.doesNotMatch(await item.innerText(),/Hasil impor|0 pelayanan/);assert.equal(await item.getByRole('button').count(),act?1:0);if(act)await item.getByRole('button',{name:act}).waitFor();
+    // The item of the round before can match the same text: wait for the button of this round before anything is counted.
+    if(act)await item.getByRole('button',{name:act}).waitFor();
+    assert.match(await item.innerText(),/Belum selesai/);assert.doesNotMatch(await item.innerText(),/Hasil impor|0 pelayanan/);assert.equal(await item.getByRole('button').count(),act?1:0);
   }
   batches=done;await button('Muat ulang riwayat').click();
   await page.getByRole('button',{name:`Batalkan impor ini ${fileName}`}).click();

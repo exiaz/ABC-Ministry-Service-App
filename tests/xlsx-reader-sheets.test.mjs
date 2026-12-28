@@ -12,6 +12,15 @@ test('allSheets returns every tab with its hidden flag and rows',async()=>{
   assert.deepEqual(out.sheets.map(s=>[s.name,s.hidden,s.rows.length]),[['Natal 2025',false,2],['pelayanan 2023',true,2]]);
   assert.equal(out.sheets[0].rows[1][1].value,'Gereja Contoh');
 });
+test('each row keeps the number the spreadsheet shows, also when the file leaves blank rows out',async()=>{
+  const file=await buildWorkbook([],{sheets:[sheet('A',[['a'],[],[],['b'],['c']])]}),load=edit=>readWorkbook(file,{parseXml:text=>parseWorkbookXml(edit(text)),cellTypes:true,allSheets:true});
+  const gaps=(await load(text=>text.replace(/<row r="\d+"><\/row>/g,''))).sheets[0];assert.deepEqual([gaps.rows.map(r=>r[0].value),gaps.numbers],[['a','b','c'],[1,4,5]]);
+  // Without numbers, or with numbers that repeat, they still rise.
+  assert.deepEqual((await load(text=>text.replace(/<row r="\d+"/g,'<row'))).sheets[0].numbers,[1,2,3,4,5]);
+  assert.deepEqual((await load(text=>text.replace(/<row r="\d+"/g,'<row r="2"'))).sheets[0].numbers,[2,3,4,5,6]);
+  // A number beyond the last row of a sheet is not a row number; used as is, the rows after it would share one number.
+  assert.deepEqual((await load(text=>text.replace('<row r="2"','<row r="9007199254740991"'))).sheets[0].numbers,[1,2,3,4,5]);
+});
 test('single-sheet mode is unchanged',async()=>{
   const out=await readWorkbook(await buildWorkbook([['a'],['b']]),{parseXml:parseWorkbookXml});
   assert.equal(out.rows.length,2);assert.ok(out.sheetName);

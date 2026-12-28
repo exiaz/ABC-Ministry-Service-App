@@ -117,7 +117,8 @@ export function createMsaImports({db,root,auth,core,assertLocal=()=>{},now=Date.
       if(value.fileName!==undefined&&(typeof value.fileName!=='string'||value.fileName.length>200||/[\p{Cc}\p{Cf}]/u.test(value.fileName)))fail(400,'Nama berkas tidak valid.');
       const bytes=fileBytes(value.file),opts=options(value),book=await workbook(bytes);
       const batchId='imp-'+hash(actor.uid+':'+value.requestId).slice(0,24),ref=batches.doc(batchId);
-      const fingerprint=hash(JSON.stringify([org,hash(bytes),value.fileName??null,stable({includeHidden:[...opts.includeHidden].sort(),programs:opts.programs,confirm:[...opts.confirm].sort()})]));
+      // 'baris-berkas': planned rows are named by the row number of the spreadsheet. An unfinished batch planned by position must not resume with other rows.
+      const fingerprint=hash(JSON.stringify(['baris-berkas',org,hash(bytes),value.fileName??null,stable({includeHidden:[...opts.includeHidden].sort(),programs:opts.programs,confirm:[...opts.confirm].sort()})]));
       // Step 1: fix the plan once and store it, so a retry after a failed chunk resumes the same rows (own events would otherwise look like duplicates).
       const batch=await db.runTransaction(async tx=>{
         const at=now();await access(tx,actor,org,at);

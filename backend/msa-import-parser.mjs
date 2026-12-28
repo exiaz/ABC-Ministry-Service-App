@@ -62,7 +62,8 @@ function parseCount(cell){
   const text=cellText(cell);
   if(!text)return {value:null};
   const n=Number(text);
-  return /^\d+(\.0+)?$/.test(text)&&Number.isSafeInteger(n)&&n<=100000?{value:n}:{error:'count-invalid'};
+  // Typed as text, "1.000" may be one or one thousand: refused, never guessed. A number cell has no such doubt.
+  return (textTypes.has(cellType(cell))?/^\d+$/:/^\d+(\.0+)?$/).test(text)&&Number.isSafeInteger(n)&&n<=100000?{value:n}:{error:'count-invalid'};
 }
 function parseUrl(cell){
   const text=cellText(cell);
@@ -85,8 +86,9 @@ export function derivePeriod(date,programName){
 }
 export const duplicateKey=row=>row.service_date?row.service_date+'|'+norm(row.location||row.partner_name||row.service_name):null;
 
-export function parseRiwayatRows(rows,headerIndex,{date1904=false,existingKeys=new Set()}={}){
-  const out=[],seen=new Map();
+// numbers: the row number of each entry as the spreadsheet shows it; a file leaves blank rows out.
+export function parseRiwayatRows(rows,headerIndex,{date1904=false,existingKeys=new Set(),numbers}={}){
+  const out=[],seen=new Set();
   for(let i=headerIndex+1;i<rows.length;i++){
     if(blankRow(rows[i]))continue;
     const cells=rows[i],errors=[],review=[],row={};
@@ -117,21 +119,21 @@ export function parseRiwayatRows(rows,headerIndex,{date1904=false,existingKeys=n
     let status=errors.length?'galat':review.length?'perlu-ditinjau':'baru';
     if(!errors.length&&key){
       if(seen.has(key)||existingKeys.has(key))status='duplikat';
-      else if(!cancelled)seen.set(key,i+1);
+      else if(!cancelled)seen.add(key);
     }
-    out.push({row:i+1,status,event,contact,duplicateKey:key,errors,review});
+    out.push({row:numbers?.[i]??i+1,status,event,contact,duplicateKey:key,errors,review});
   }
   return out;
 }
 
-// Main entry: workbook = {sheets:[{name,hidden,rows}],date1904}. includeHidden: Set of tab names or true.
+// Main entry: workbook = {sheets:[{name,hidden,rows,numbers}],date1904}. includeHidden: Set of tab names or true.
 export function parseHistoryWorkbook(workbook,{includeHidden=new Set(),existingKeys=new Set()}={}){
   const tabs=workbook.sheets.map(sheet=>{
     const head=findHeader(sheet.rows),tab={name:sheet.name,hidden:sheet.hidden,kind:head.kind,reason:head.reason??null,skipped:false,rows:[]};
     if(head.kind==='matrix'){tab.reason='attendance-matrix';return tab;}
     if(head.kind!=='riwayat')return tab;
     if(sheet.hidden&&!(includeHidden===true||includeHidden.has?.(sheet.name))){tab.skipped=true;tab.reason='hidden';return tab;}
-    tab.rows=parseRiwayatRows(sheet.rows,head.index,{date1904:workbook.date1904,existingKeys});
+    tab.rows=parseRiwayatRows(sheet.rows,head.index,{date1904:workbook.date1904,existingKeys,numbers:sheet.numbers});
     return tab;
   });
   // A duplicate across tabs is also flagged: later tab loses.

@@ -51,7 +51,7 @@ export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFr
     let target=relationship.getAttribute('Target');
     if(target.startsWith('/'))target=target.slice(1);else target='xl/'+target.replace(/^\.\//,'');
     if(target.includes('..'))throw Error('Lokasi worksheet tidak valid.');
-    const worksheet=await xml(target),rows=[];
+    const worksheet=await xml(target),rows=[],numbers=[];
     for(const row of worksheet.getElementsByTagNameNS('*','row')){
       if(allSheets?++rowTotal>maxRows:rows.length>=maxRows)throw Error(allSheets?'Maksimal '+maxRows+' baris dalam satu impor.':'Maksimal 5000 siswa dalam satu impor.');
       const cells=[];
@@ -70,15 +70,17 @@ export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFr
         // allowFormulas: the cached result is kept and marked, so the caller decides; formulas are never evaluated.
         cells[column]=cellTypes?(formula?{type:'formula',cachedType:type,value:content}:{type,value:content}):content;
       }
-      rows.push(cells);
+      // Row number as the spreadsheet shows it: blank rows are often left out of the file. Always rising, so it stays unique; 1048576 is the last row of a sheet.
+      const shown=Number(row.getAttribute('r')),last=numbers.at(-1)??0;
+      numbers.push(Number.isInteger(shown)&&shown>last&&shown<=1048576?shown:last+1);rows.push(cells);
     }
-    return rows;
+    return {rows,numbers};
   }
   const date1904=workbook.getElementsByTagNameNS('*','workbookPr')[0]?.getAttribute('date1904'),is1904=date1904==='1'||date1904==='true';
   if(allSheets){
     const sheets=[];
-    for(const node of sheetNodes){const state=node.getAttribute('state');sheets.push({name:node.getAttribute('name'),hidden:state==='hidden'||state==='veryHidden',rows:await readSheet(node)});}
+    for(const node of sheetNodes){const state=node.getAttribute('state');sheets.push({name:node.getAttribute('name'),hidden:state==='hidden'||state==='veryHidden',...await readSheet(node)});}
     return {sheets,date1904:is1904};
   }
-  return {rows:await readSheet(sheetNodes[0]),date1904:is1904,sheetName:sheetNodes[0].getAttribute('name')};
+  return {rows:(await readSheet(sheetNodes[0])).rows,date1904:is1904,sheetName:sheetNodes[0].getAttribute('name')};
 }

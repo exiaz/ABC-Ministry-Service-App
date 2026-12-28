@@ -5,6 +5,7 @@ import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
 import {buildWorkbook} from '../../xlsx.js';
 import {historyHeaders} from '../../backend/msa-sheet-templates.mjs';
 import {columnIds} from '../../backend/msa-import-parser.mjs';
+import {hash} from '../../backend/msa-accounts.mjs';
 
 // 2G-5 real-server evidence: history import preview/commit/list/rollback over HTTP against the Firestore emulator (fictional data, test-* namespace).
 const line=o=>columnIds.map(id=>o[id]??'');
@@ -42,6 +43,11 @@ test('2G HTTP: preview, idempotent commit, rollback keeping edited events, permi
   const c1Json=await c1.json();assert.equal(c1Json.status,'committed');assert.equal(c1Json.created,2);
   const c2=await req(base(coreOrgA)+'/commit',commitBody,m.token);assert.equal(c2.status,200);assert.equal((await c2.json()).batchId,c1Json.batchId);
   assert.equal((await req(base(coreOrgA)+'/commit',{...commitBody,fileName:'lain.xlsx'},m.token)).status,409);
+  // An unfinished batch that was planned by row position (fingerprint without 'baris-berkas') must not resume: its row numbers may now mean other rows.
+  const batchRef=f.root.collection('msaImportBatches').doc(c1Json.batchId),stored=(await batchRef.get()).data();
+  await batchRef.update({status:'committing',fingerprint:hash(JSON.stringify([coreOrgA,hash(Buffer.from(file,'base64')),'uji-2g5.xlsx',{confirm:[],includeHidden:[],programs:{Riwayat:'prog-uji'}}]))});
+  assert.equal((await req(base(coreOrgA)+'/commit',commitBody,m.token)).status,409);
+  await batchRef.update({fingerprint:stored.fingerprint});assert.equal((await req(base(coreOrgA)+'/commit',commitBody,m.token)).status,200,'the same batch with the present numbering resumes');await batchRef.set(stored);
 
   // Verify Firestore docs: 2 events created, no contact leaked
   const storedEvents=(await f.root.collection('msaServiceEvents').get()).docs.map(d=>d.data()).filter(e=>e.imported?.batchId===c1Json.batchId);
