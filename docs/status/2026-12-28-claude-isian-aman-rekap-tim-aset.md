@@ -4,7 +4,7 @@ Agent: Claude (dua subagent Claude menulis fitur rekap dan inventaris) · Branch
 Status: IMPLEMENTED · Production: NO-GO
 
 ## Summary
-Temuan audit isian dan fokus dibetulkan di delapan halaman. Dua fitur kecil ditambahkan: jumlah anggota tim di Rekap riwayat dan saringan "Sumber dana" untuk unit aset per lokasi.
+Temuan audit isian dan fokus dibetulkan di sembilan berkas. Dua fitur kecil ditambahkan: jumlah anggota tim di Rekap riwayat dan saringan "Sumber dana" untuk unit aset per lokasi.
 
 ## Changes
 Isian tidak hilang tanpa ditanya ("Buang isian?"):
@@ -30,7 +30,7 @@ Fitur:
 
 ## Kebutuhan integrasi (for the integrator)
 - New modules in `server.mjs`: no
-- Proposed `PROJECT_STATUS.md` index line: Isian dan fokus di delapan halaman portal terjaga; rekap menampilkan jumlah tim; unit aset bisa disaring per sumber dana.
+- Proposed `PROJECT_STATUS.md` index line: Isian dan fokus di sembilan berkas portal terjaga; rekap menampilkan jumlah tim; unit aset bisa disaring per sumber dana.
 
 ## Actual verification
 - check 368 file ok, unit 513/513 (satu test baru).
