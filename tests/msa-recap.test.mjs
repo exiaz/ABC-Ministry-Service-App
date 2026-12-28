@@ -14,12 +14,12 @@ function fixture(t,{namespace='test-recap',role='reader',category='staff'}={}){
   const keys=['ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3','ABC_MSA_STAGE8','ABC_MSA_STAGE9A'],prior=keys.map(k=>process.env[k]);keys.forEach(k=>process.env[k]='1');
   t.after(()=>keys.forEach((k,i)=>prior[i]===undefined?delete process.env[k]:process.env[k]=prior[i]));
   const data=new Map(),put=(name,key,row)=>data.set(name+'/'+key,structuredClone(row));
-  const query=(name,filters=[],max=Infinity)=>({name,filters,max,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>{assert.equal(op,'==');return query(name,[...filters,[k,v]],max);},limit:n=>query(name,filters,n)});
+  const query=(name,filters=[],max=Infinity)=>({name,filters,max,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>{assert.ok(op==='=='||op==='in'&&v.length<=30);return query(name,[...filters,[k,v,op]],max);},limit:n=>query(name,filters,n)});
   const root={id:namespace,collection:name=>query(name)},auth={getUser:async uid=>({uid,disabled:false})};
   const db={runTransaction:async fn=>{
     const snap=(path,id)=>({id,data:()=>structuredClone(data.get(path))});
     const tx={
-      get:async ref=>{if(ref.path)return snap(ref.path,ref.id);const found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want])=>v[field]===want)).slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},
+      get:async ref=>{if(ref.path)return snap(ref.path,ref.id);const found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want,op])=>{const have=field.split('.').reduce((o,k)=>o?.[k],v);return op==='in'?want.includes(have):have===want;})).slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},
       getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),
       set:()=>assert.fail('recap must not write'),create:()=>assert.fail('recap must not write'),delete:()=>assert.fail('recap must not write')
     };
@@ -119,6 +119,24 @@ test('recap: a cancelled service stays in the list, but the totals and the month
   assert.equal(res.rows.length,4);assert.deepEqual(res.totals,{services:3,cancelled:1,children:{sum:42,recorded:2,blank:1},adults:{sum:3,recorded:2,blank:1}});
   const month=await f.api.aggregate(f.actor,'org-a',{month:'2026-03'});assert.equal(month.count,1);assert.equal(month.children.total,30);
   const rows=await sheetRows(await f.api.exportXlsx(f.actor,'org-a'));assert.deepEqual(rows.slice(1).map(r=>r[19]??''),['','','','Dibatalkan. Hujan']);assert.ok(rows.every(r=>r.length<=23),'the columns of the Riwayat template');
+});
+
+test('recap: a service made in MSA counts its different team members, without saying who they are',async t=>{
+  const f=fixture(t);seed(f);
+  const duty=(key,uid,eventId,extra={})=>f.put('msaAssignments',key,{uid,type:'event-team',status:'active',resource:{type:'event',id:eventId,organizationId:'org-a'},...extra});
+  duty('a1','uid-rahasia-1','e-live');duty('a2','uid-rahasia-1','e-live',{type:'event-division'});duty('a3','uid-rahasia-2','e-live',{type:'event-division'});
+  duty('a4','uid-rahasia-3','e-live',{status:'revoked'});duty('a5','uid-rahasia-4','e-live',{resource:{type:'event',id:'e-live',organizationId:'org-b'}});
+  duty('a6','uid-rahasia-5','e-live',{type:'event-pic'});duty('a7','uid-rahasia-6','e-imp');
+  // More than one `in` chunk.
+  for(let i=0;i<31;i++){f.event('e-c'+i,{name:'Banyak '+i,startDate:'2026-06-01'});duty('c'+i,'uid-rahasia-1','e-c'+i);}
+  const res=await f.api.list(f.actor,'org-a'),by=key=>res.rows.find(r=>r.id===key);
+  assert.deepEqual([by('e-live').team,by('e-live').teamCount],[null,2]);assert.equal(by('e-gts').teamCount,null);
+  assert.deepEqual([by('e-imp').team,by('e-imp').teamCount],['A, B',2]);
+  assert.ok(res.rows.filter(r=>r.id.startsWith('e-c')).every(r=>r.teamCount===1));
+  assert.equal(JSON.stringify(res).includes('uid-rahasia'),false);
+  const rows=await sheetRows(await f.api.exportXlsx(f.actor,'org-a')),live=rows.find(r=>r[20]==='e-live');
+  assert.deepEqual([live[13],Number(live[14])],['',2]);assert.equal(rows.find(r=>r[20]==='e-gts')[14],'');
+  assert.equal(JSON.stringify(rows).includes('uid-rahasia'),false);
 });
 
 test('recap export neutralizes formula injection',async t=>{

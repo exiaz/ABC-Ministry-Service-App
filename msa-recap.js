@@ -10,7 +10,7 @@ const base=()=>'/api/stage9a/organizations/'+encodeURIComponent(org)+'/recap';
 const badge=(label,icon,style)=>`<span class="ui-badge ui-badge--${style}">${uiIcon(icon)}${label}</span>`;
 const stateHtml=(title,text='',error=false)=>`<div class="ui-state${error?' ui-state--error':''}" role="${error?'alert':'status'}"><span class="ui-state__icon">${uiIcon(error?'circle-alert':'info')}</span><h2 class="ui-state__title">${title}</h2>${text?`<p class="ui-state__text">${uiEsc(text)}</p>`:''}</div>`;
 const loading=()=>'<div class="ui-state" role="status"><span class="ui-spinner" aria-hidden="true"></span><p class="ui-state__text">Memuat rekap riwayat…</p></div>';
-const head=()=>`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a><div class="ptn-title"><h1>Rekap riwayat</h1><p>Riwayat pelayanan dari data MSA dan hasil impor.</p></div></header>`;
+const head=()=>`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="/" aria-label="Kembali ke Beranda">${uiIcon('arrow-left')}</a><div class="ptn-title"><h1 tabindex="-1">Rekap riwayat</h1><p>Riwayat pelayanan dari data MSA dan hasil impor.</p></div></header>`;
 const failText=error=>error instanceof TypeError||error.name==='TimeoutError'?NETWORK_ERROR:error.message;
 
 // Only active filters are sent; NONE is sent as '' ("tanpa program" / jenis materi "belum dipilih").
@@ -50,9 +50,12 @@ function totalLine(label,total){
   return `<div><dt>${label}</dt><dd>${uiEsc(total.sum)} <span>(${note})</span></dd></div>`;
 }
 
+// Services made in MSA have a count of people but no names.
+const team=row=>row.team?`${uiEsc(row.team)}${row.teamCount?` (${uiEsc(row.teamCount)})`:''}`:row.teamCount?`${uiEsc(row.teamCount)} orang`:'';
+
 function card(row){
   const details=[['Tema',text(row.theme)],['Cerita boneka',text(row.puppetStory)],['Jenis kegiatan',text(row.activityType)],['Jenis materi',text({kristen:'Kristen',umum:'Umum'}[row.contentType])],
-    ['Tim',row.team?`${uiEsc(row.team)}${row.teamCount?` (${uiEsc(row.teamCount)})`:''}`:''],['Dokumentasi',row.documentationUrl?link(row.documentationUrl):''],
+    ['Tim',team(row)],['Dokumentasi',row.documentationUrl?link(row.documentationUrl):''],
     ['Catatan',text(row.notes)],['Kontak mitra',row.partnerContact?uiEsc(row.partnerContact.name):'']].filter(([,value])=>value);
   return `<li class="recap-card"><div class="ptn-card__top"><strong>${uiEsc(row.name||'Tanpa nama')}</strong><span class="recap-badges">${badges(row)}</span></div>
     <p class="recap-when">${when(row)}</p>
@@ -72,7 +75,7 @@ function table(rows,contacts){
   const cols=['Tahun','Tanggal','Hari','Jam','Organisasi','Program','Mitra','Lokasi','Tema','Cerita boneka','Jenis kegiatan','PIC','Tim','Anak','Dewasa','Dokumentasi','Catatan',...contacts?['Kontak mitra']:[]];
   return `<div class="recap-table-wrap" tabindex="0" role="region" aria-label="Tabel rekap riwayat"><table class="recap-table"><thead><tr>${cols.map(col=>`<th scope="col">${col}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>{
     const cells=[text(row.year),text(day(row.date))+badges(row),text(row.weekday),text(row.time),text(row.organization),text(row.program),text(row.partner),text(row.location),
-      text(row.theme),text(row.puppetStory),text(row.activityType),pic(row.pic),row.team?`${uiEsc(row.team)}${row.teamCount?` (${uiEsc(row.teamCount)})`:''}`:'',
+      text(row.theme),text(row.puppetStory),text(row.activityType),pic(row.pic),team(row),
       count(row.children,'Anak'),count(row.adults,'Dewasa'),link(row.documentationUrl),text(row.notes)];
     if(contacts)cells.push(row.partnerContact?uiEsc(row.partnerContact.name):'');
     return `<tr>${cells.map(cell=>`<td>${cell}</td>`).join('')}</tr>`;
@@ -185,7 +188,10 @@ root.addEventListener('click',event=>{
   const control=event.target.closest('button[data-act]');
   if(!control)return;
   if(control.dataset.act==='export')void exportXlsx(control);
-  else if(control.dataset.act==='retry')void(root.querySelector('#recap-results')?loadRows():initialize());
+  // The retry replaces its own button; put the focus back unless the user already moved it.
+  else if(control.dataset.act==='retry')void(root.querySelector('#recap-results')?loadRows():initialize()).then(()=>{
+    if(document.activeElement===document.body)(root.querySelector('[data-act=retry]')??root.querySelector('h1'))?.focus({preventScroll:true});
+  });
 });
 
 void resumeMsaSession(async()=>{org=msaActiveOrganization()?.id;await initialize();},{onDenied:denied});

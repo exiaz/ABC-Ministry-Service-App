@@ -97,10 +97,19 @@ export function createMsaRecap({db,root,auth,core,events,assertLocal=()=>{},now=
   }
   // Internal columns (programId, workbookUrl, timeNotes, sessionId) feed filters and the XLSX only.
   const publicRow=({programId,workbookUrl,timeNotes,sessionId,...r})=>r;
+  // Services made in MSA have no team text: count the different people on their team and divisions. Never return who they are.
+  async function countTeams(tx,org,rows){
+    const made=rows.filter(r=>!r.imported),queries=[];
+    for(let i=0;i<made.length;i+=30)queries.push(core.authority.bounded(tx,col('msaAssignments').where('resource.organizationId','==',org).where('resource.id','in',made.slice(i,i+30).map(r=>r.id)),30*200));
+    const people=new Map();
+    for(const a of (await Promise.all(queries)).flat())if((a.type==='event-team'||a.type==='event-division')&&a.resource.type==='event'&&a.status!=='revoked')people.set(a.resource.id,(people.get(a.resource.id)??new Set()).add(a.uid));
+    for(const r of made)r.teamCount=people.get(r.id)?.size??null;
+  }
   async function query(actor,org,filter){
     enabled();const f=parseFilter(filter);
     return db.runTransaction(async tx=>{
       const {rows,contacts,programs}=await load(tx,actor,org),shown=apply(rows,f);
+      await countTeams(tx,org,shown);
       await readableRows(tx,actor,org,[]);
       return {rows:shown,contacts,filters:{
         years:[...new Set(rows.map(r=>r.year).filter(Number.isInteger))].sort((a,b)=>a-b),

@@ -35,12 +35,12 @@ const row=(id,extra)=>({id,year:2026,date:'2026-11-10',weekday:'Selasa',time:'09
 const rows=[
   row('e2',{year:2025,date:'2025-12-20',weekday:'Sabtu',imported:true,children:null,adults:2,documentationUrl:'javascript:alert(1)'}),
   row('e1'),
-  row('e3',{status:'cancelled',adults:null,partnerContact:{name:'Kontak Fiktif'}})
+  row('e3',{team:null,status:'cancelled',adults:null,partnerContact:{name:'Kontak Fiktif'}})
 ];
 const filters={years:[2025,2026],programs:[{id:'program-uji',name:'Program Uji'}],periods:['Natal 2026'],partners:['Mitra Uji'],organizations:['Organisasi Uji']};
 const payload=(contactsIncluded,list=rows)=>({rows:list,totals:{services:list.length,cancelled,children:{sum:40,recorded:2,blank:1},adults:{sum:7,recorded:2,blank:1}},filters,contactsIncluded});
 const requests=[];
-let contacts=false,denied=false,empty=false,cancelled=0,browser;
+let contacts=false,broken=false,denied=false,empty=false,cancelled=0,browser;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 try{
@@ -63,6 +63,7 @@ try{
     if(pathname===base){
       requests.push(pathname+url.search);
       if(denied)return json(route,403,{error:'Akses ditolak.'});
+      if(broken)return json(route,500,{error:'Server uji gagal.'});
       return json(route,200,empty?payload(contacts,[]):payload(contacts));
     }
     return json(route,404,{error:'Tidak ada.'});
@@ -133,6 +134,24 @@ try{
   assert.equal(await page.locator('.recap-table td',{hasText:'Kontak Fiktif'}).count(),1);
   await totals.getByText('(1 dibatalkan tidak dihitung)',{exact:true}).waitFor();
   await layout('Tabel');
+  // A team without names shows its size, in the table and in the card.
+  assert.equal(await page.locator('.recap-table td',{hasText:/^3 orang$/}).count(),1);
+  assert.equal(await page.locator('.recap-card',{hasText:'Pelayanan e3'}).locator('dd',{hasText:/^3 orang$/}).count(),1);
+
+  // "Coba lagi" replaces itself; the keyboard focus must not fall to <body>.
+  const focused=()=>page.evaluate(()=>document.activeElement.dataset.act??document.activeElement.tagName);
+  const retry=page.getByRole('button',{name:'Coba lagi',exact:true});
+  const press=async()=>{
+    const done=page.waitForResponse(res=>/\/recap(\?|$)/.test(res.url()));
+    await retry.press('Enter');await done;await page.waitForFunction(()=>!document.querySelector('.ui-spinner'));
+  };
+  const recovers=async()=>{
+    await retry.waitFor();await press();await retry.waitFor();assert.equal(await focused(),'retry');
+    broken=false;await press();await page.locator('.recap-totals').waitFor();assert.equal(await focused(),'H1');
+  };
+  await page.locator('.ptn-filter summary').click();
+  broken=true;await page.getByLabel('Tahun',{exact:true}).selectOption('2026');await recovers();
+  broken=true;await page.reload();await recovers();
 
   contacts=false;empty=true;
   await page.reload();

@@ -41,6 +41,10 @@ test('2H-c HTTP: recap list, filters, XLSX export without contacts, scopes, port
   await live('live-a',{name:'Live Satu',programId:'prog-uji',partnerId:'mitra-rekap',partnerSnapshot:{name:'Mitra Live'},partnerContactId:'kontak-rekap',childrenServed:10,adultsServed:2});
   await live('live-b',{name:'Live Dua',startDate:'2026-04-10',startAt:Date.parse('2026-04-10T02:00:00Z'),programId:'prog-lain',childrenServed:null,adultsServed:4});
 
+  // Team of a service made in MSA: different people only, through the real query.
+  for(const [key,uid,status] of [['t1','tim-uid-1','active'],['t2','tim-uid-1','active'],['t3','tim-uid-2','active'],['t4','tim-uid-3','revoked']])
+    await f.root.collection('msaAssignments').doc(key).set({id:key,uid,type:'event-team',status,resource:{type:'event',id:'live-a',organizationId:coreOrgA}});
+
   // Reader with events:read + partner-contact:read: live + imported, blank is not zero, contact in JSON.
   const res=await get('/recap',tok.reader);assert.equal(res.status,200);
   const body=await res.json();
@@ -48,6 +52,8 @@ test('2H-c HTTP: recap list, filters, XLSX export without contacts, scopes, port
   assert.deepEqual(body.rows.map(r=>r.imported),[true,true,false,false]);
   assert.deepEqual(body.totals,{services:4,cancelled:0,children:{sum:35,recorded:2,blank:2},adults:{sum:14,recorded:4,blank:0}});
   assert.equal(body.rows.find(r=>r.name==='Live Dua').children,null);
+  assert.deepEqual(body.rows.filter(r=>!r.imported).map(r=>[r.team,r.teamCount]),[[null,2],[null,null]]);
+  assert.equal(JSON.stringify(body).includes('tim-uid'),false);
   assert.equal(body.rows.find(r=>r.name==='Live Satu').partnerContact.name,secret);
   assert.deepEqual(body.filters.years,[2025,2026]);
 
