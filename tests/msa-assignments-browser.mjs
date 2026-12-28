@@ -173,6 +173,11 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     await open('#pelayanan');await page.waitForSelector('.asg-alert');
     assert.match(await page.locator('.asg-alert').innerText(),/1 penugasan perlu ditugaskan ulang/);assert.equal(await page.locator('#asg-panel .ui-btn--primary').count(),1);
     assert.equal(await page.locator('.asg-alert .ui-btn--primary').count(),1);await capture('penugasan-banner');
+    // The new duty replaces the old one: it ends right after the new one is stored, so the alert goes away.
+    await page.locator('.asg-alert .ui-btn--primary').click();await dialog.waitFor({state:'visible'});assert.equal(await page.locator('#asg-dialog-title').innerText(),'Tugaskan pengganti Pia Uji');
+    await page.locator('#asg-q').fill('Budi');await page.locator('.asg-cand').first().click();await page.locator('#asg-reason').fill('PIC lama tidak aktif.');await page.locator('#asg-submit:not([disabled])').click();await dialog.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>!document.querySelector('.asg-alert'));const swap=S.posts.filter(p=>p.sub.startsWith('/assignments/')&&p.sub!=='/assignments/preview');assert.deepEqual(swap.map(p=>p.body.status??'active'),['active','ended']);assert.equal(swap[1].sub,'/assignments/as-pic');assert.notEqual(swap[0].body.requestId,swap[1].body.requestId);
+    S.assignments=S.assignments.filter(a=>a.uid!=='u-budi'||a.type!=='event-pic');Object.assign(S.assignments.find(a=>a.id==='as-pic'),{status:'active'});
     S.assignments.find(a=>a.id==='as-pic').statusLabel='Aktif';
 
     // 6. Program: satu aksi utama di kepala; tombol kartu sekunder.

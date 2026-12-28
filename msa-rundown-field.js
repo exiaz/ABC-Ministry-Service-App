@@ -45,6 +45,9 @@ function deviceNow(){
   return {date:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute};
 }
 const minute=t=>{const [h,m]=String(t).split(':');return Number(h)*60+Number(m);};
+// The start comes from the service itself, the times of the items and the end from the published version. Without an end (an item has no duration) the first item after the preparation still starts at the start of that time.
+const moved=()=>{const h=d.header;return h.end&&h.total!=null?(minute(h.end)-h.total-minute(h.start))%1440!==0:d.items.some(i=>i.start)&&!d.items.some(i=>i.start===h.start);};
+const movedText=()=>'Jam mulai pelayanan sekarang '+dots(d.header.start)+', tetapi jam butir dan jam selesai di versi ini masih memakai jam lama. Minta PIC menerbitkan ulang susunan acara.';
 function marks(){
   // The server sends only the time of day. A jump back of more than 12 hours is midnight; a smaller one is preparation that runs late.
   let last=minute(d.header.start);const near=t=>{let m=minute(t);while(m<last-720)m+=1440;while(m>last+720)m-=1440;return last=m;};
@@ -60,7 +63,7 @@ function nowHtml(m){
   const row=(label,ic,item)=>'<p class="fld-now__row">'+chip(label,ic,'ok')+'<span>'+(item?'<button type="button" class="ui-btn ui-btn--text fld-jump" data-jump="'+esc(item.id)+'">'+esc(item.agenda)+'</button> <span class="fld-range">'+range(item)+'</span>':'tidak ada')+'</span></p>';
   const by=id=>d.items.find(i=>i.id===id);
   return '<div class="rdn-notice" role="status"><span>'+icon('history')+'</span><span><strong>Menurut jam perangkat (<span id="fld-clock" aria-live="off">'+dots(m.time)+'</span> '+esc(zoneName(zone()))+')</strong>'
-    +(m.sameDay?row('Sekarang','history',by(m.now))+row('Berikutnya','chevron-right',by(m.next)):'<br>Tanggal pelayanan bukan hari ini, jadi penanda sekarang dan berikutnya tidak ditampilkan.')+'</span></div>';
+    +(moved()?'<br>Penanda sekarang dan berikutnya tidak ditampilkan karena jam mulai pelayanan berubah.':m.sameDay?row('Sekarang','history',by(m.now))+row('Berikutnya','chevron-right',by(m.next)):'<br>Tanggal pelayanan bukan hari ini, jadi penanda sekarang dan berikutnya tidak ditampilkan.')+'</span></div>';
 }
 
 // ---------- E1: Field ----------
@@ -70,6 +73,7 @@ function metaHtml(h){
   return '<dl class="fld-meta">'+rows.filter(r=>r[1]||r[3]).map(([l,v,w])=>'<div'+(w?' class="fld-wide"':'')+'><dt>'+l+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>';
 }
 function listHtml(m){
+  if(moved())m={now:null,next:null};
   if(!d.items.length)return '<p class="ptn-text">Versi terbit ini tidak punya butir.</p>';
   return '<ol class="fld-list">'+d.items.map(i=>{
     const cls=i.id===m.now?' is-now':i.id===m.next?' is-next':'',mark=i.id===m.now?chip('Sekarang','history','ok'):i.id===m.next?chip('Berikutnya','chevron-right','ok'):'';
@@ -80,7 +84,7 @@ function listHtml(m){
   }).join('')+'</ol>';
 }
 function sheetHtml(m){
-  return '<section id="fld-sheet" class="fld-sheet" aria-label="Field versi '+d.version+'"><h2 class="fld-title">'+esc(d.header.eventName)+'</h2><p class="fld-text">Versi '+d.version+' · diterbitkan '+esc(when(d.publishedAt))+'</p>'+metaHtml(d.header)+'<div id="fld-list">'+listHtml(m)+'</div></section>';
+  return '<section id="fld-sheet" class="fld-sheet" aria-label="Field versi '+d.version+'"><h2 class="fld-title">'+esc(d.header.eventName)+'</h2><p class="fld-text">Versi '+d.version+' · diterbitkan '+esc(when(d.publishedAt))+'</p>'+(moved()?'<div id="fld-moved" class="rdn-notice rdn-notice--warn"><span>'+icon('circle-alert')+'</span><span>'+esc(movedText())+'</span></div>':'')+metaHtml(d.header)+'<div id="fld-list">'+listHtml(m)+'</div></section>';
 }
 
 // ---------- Unduh workbook (2H-b-2): versi terbit terbaru, tanpa kontak mitra ----------
@@ -122,7 +126,7 @@ const say=text=>{const m=$('fld-msg');if(m)m.textContent=text;};
 function plainText(){
   const h=d.header,top=[h.eventName,[dateText(h.startDate),h.theme].filter(Boolean).join(' · '),h.verse?'Ayat: '+h.verse:'',['Mulai '+dots(h.start),h.total==null?'':'Total '+h.total+' menit','Selesai '+dots(h.end)].join(' · '),h.departure?'Berangkat: '+dots(h.departure):'',h.picLabel?'PIC acara: '+h.picLabel:'',h.documentation?'Dokumentasi: '+h.documentation:'',h.timekeeper?'Pengatur waktu: '+h.timekeeper:''].filter(Boolean);
   const items=d.items.map(i=>[range(i)+(i.minutes==null?'':' ('+mins(i)+')')+' '+i.agenda,i.pics?.length?'PIC: '+i.pics.join(', '):'',i.brief?'Brief: '+i.brief:'',i.cue?'Isyarat: '+i.cue:''].filter(Boolean).join('\n'));
-  return [top.join('\n'),...items,'Versi '+d.version+' · diterbitkan '+when(d.publishedAt)].join('\n\n');
+  return [top.join('\n'),...(moved()?['Perhatian: '+movedText()]:[]),...items,'Versi '+d.version+' · diterbitkan '+when(d.publishedAt)].join('\n\n');
 }
 
 // Gambar A4 landscape (1754 px lebar, tinggi mengikuti isi). paint(draw=false) hanya mengukur tinggi.
@@ -148,6 +152,7 @@ function paint(c,draw){
   y+=text([dateText(h.startDate),h.theme].filter(Boolean).join(' · '),'28px '+SANS,'#333',P,inner);
   const facts=[['Ayat',h.verse],['Mulai',dots(h.start)],['Total',h.total==null?'—':h.total+' menit'],['Selesai',dots(h.end)],['Berangkat',h.departure?dots(h.departure):''],['PIC acara',h.picLabel],['Dokumentasi',h.documentation],['Pengatur waktu',h.timekeeper]].filter(([,v])=>v);
   y+=text(facts.map(([l,v])=>l+': '+v).join('   ·   '),'26px '+SANS,'#111',P,inner);
+  if(moved())y+=text('Perhatian: '+movedText(),'700 26px '+SANS,'#111',P,inner);
   y+=16;
   let x=P;const heads=cols.map(([l,w])=>{const o=x;x+=w;return [l,o,w];});
   if(draw){c.fillStyle='#e3e8f2';c.fillRect(P,y,inner,LH+16);}

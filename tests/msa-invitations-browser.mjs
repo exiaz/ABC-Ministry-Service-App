@@ -41,6 +41,9 @@ const target='https://wa.me/?text=pesan-uji';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const reason='Konfirmasi untuk pengujian';
 const previews=[],posts=[],errors=[];
+// A service that is still to come, whatever the day of the test (old: 20 December 2026).
+let startDate=new Date(Date.now()+20*86400000).toISOString().slice(0,10);
+const dateText=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'UTC'}).format(Date.parse(startDate));
 let denied=false,browser;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const pageUrl='http://127.0.0.1:'+server.address().port+'/msa-invitations.html?org=test-org';
@@ -62,7 +65,7 @@ try{
       organizations:[{...org,modules:[{href:'/msa-invitations.html',label:'Undangan'}]}]
     });
     if(pathname==='/api/stage9a/organizations')return reply(200,{organizations:[org]});
-    if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{event:{id:'test-ev',name:'Pelayanan Uji Natal',startDate:'2026-12-20'},invitations,counts:{pending:2}});
+    if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{event:{id:'test-ev',name:'Pelayanan Uji Natal',startDate},invitations,counts:{pending:2}});
     if(req.method()==='GET'&&pathname===base+'/candidates')return reply(200,{candidates});
     if(pathname.startsWith(base+'/')){
       const suffix=pathname.slice(base.length+1);
@@ -100,7 +103,7 @@ try{
   };
 
   await page.goto(pageUrl+'&event=test-ev');
-  await page.locator('.ptn-title p',{hasText:'Pelayanan Uji Natal · 20 Desember 2026'}).waitFor();
+  await page.locator('.ptn-title p',{hasText:'Pelayanan Uji Natal · '+dateText}).waitFor();
   const draft=page.locator('.inv-list li').filter({hasText:'Budi Santoso'});
   for(const value of ['Pesan','Undangan','Penugasan','Kehadiran','Draf','Menunggu','Belum dicatat']){
     await draft.getByText(value,{exact:true}).waitFor();
@@ -184,6 +187,9 @@ try{
       await retry.press('Enter');await page.waitForFunction(()=>document.activeElement.localName==='h1');
     }
   }
+  // A service that is over: the invitations can only be read.
+  startDate='2026-11-20';await page.goto(pageUrl+'&event=test-ev');await page.getByText('Pelayanan ini sudah lewat. Undangan hanya dapat dibaca.',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Undang Volunteer',exact:true}).count(),0);assert.ok(invitations.length>0);assert.equal(await page.locator('tbody button').count(),0);assert.equal(await page.getByRole('columnheader',{name:'Tindakan'}).count(),0);
   denied=true;
   await page.goto(pageUrl+'&event=test-ev');
   await page.getByText('Akun Anda tidak punya izin mengelola undangan pelayanan ini.',{exact:true}).waitFor();

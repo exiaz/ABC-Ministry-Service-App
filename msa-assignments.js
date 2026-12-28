@@ -350,6 +350,11 @@ function assignDialog({type,resourceType,resources,resourceId,title,divisions=[]
     }});
 }
 const assignmentBody=(a,extra)=>({uid:a.uid,type:a.type,resourceId:a.resource.id,...(a.divisionId?{divisionId:a.divisionId}:{}),...extra});
+// The new duty is stored; the one it replaces ends right after it.
+async function endReplaced(old){
+  const res=await call('/assignments/'+enc(old.id),{method:'POST',body:mutation('Diganti oleh penugasan baru',old.revision,assignmentBody(old,{status:'ended'}))});
+  if(!res.ok)toast('Penugasan baru tersimpan, tetapi penugasan '+old.displayName+' belum diakhiri: '+errText(res));
+}
 function endDialog(a,after){
   openDialog({title:'Akhiri penugasan '+a.displayName,intro:'Penugasan berakhir sekarang. Riwayat tetap tersimpan.',fields:reasonField(),submit:'Akhiri penugasan',
     async onSubmit(){const res=await call('/assignments/'+enc(a.id),{method:'POST',body:mutation($('asg-reason').value,a.revision,assignmentBody(a,{status:'ended'}))});return res.ok?{done:'Penugasan '+a.displayName+' diakhiri.',reload:after}:{error:errText(res)};}});
@@ -423,13 +428,13 @@ function onClick(e){
     case 'retry':void(catalog.failed?boot():setTab(tab)).then(()=>{if(document.activeElement===document.body)$('asg-panel')?.focus({preventScroll:true});});break;
     case 'add-pic':assignDialog({type:'event-pic',resourceType:'event',resourceId:ev.id,title:'Tugaskan PIC pelayanan',after:reloadEvent});break;
     case 'add-team':assignDialog({type:'event-team',resourceType:'event',resourceId:ev.id,title:'Tambah ke tim',divisions:st.divs,after:reloadEvent});break;
-    case 'reassign':{const first=st.list.find(x=>x.statusLabel===STALE);if(first)assignDialog({type:first.type==='event-division'?'event-team':first.type,resourceType:'event',resourceId:ev.id,title:'Tugaskan ulang',divisions:st.divs,after:reloadEvent});break;}
+    case 'reassign':{const first=st.list.find(x=>x.statusLabel===STALE);if(first)assignDialog({type:first.type==='event-division'?'event-team':first.type,resourceType:'event',resourceId:ev.id,title:'Tugaskan pengganti '+first.displayName,divisions:st.divs,after:async()=>{await endReplaced(first);await reloadEvent();}});break;}
     case 'add-program-pic':assignDialog({type:'program-pic',resourceType:'program',resources:catalog.programs,title:'Tugaskan PIC Program',after:reloadProgram});break;
     // The alert acts on the program that needs a new PIC; the dialog names it.
     case 'reassign-program':case 'swap-pic':{
       const stale=x=>x.statusLabel===STALE,again=t.dataset.act==='reassign-program',p=st.programs.find(x=>again?x.list.some(stale):x.id===t.dataset.program),old=p.list.find(x=>stale(x)||!again&&x.statusLabel==='Aktif');
       assignDialog({type:'program-pic',resourceType:'program',resourceId:p.id,title:(again?'Tugaskan ulang PIC ':old?'Ganti PIC ':'Tugaskan PIC ')+p.name,after:async()=>{
-        if(old){const res=await call('/assignments/'+enc(old.id),{method:'POST',body:mutation('Diganti oleh PIC baru',old.revision,assignmentBody(old,{status:'ended'}))});if(!res.ok)toast('PIC baru ditugaskan, tetapi PIC lama belum diakhiri: '+errText(res));}
+        if(old)await endReplaced(old);
         await reloadProgram();}});break;}
     case 'add-division':divisionDialog();break;
     case 'add-tag':tagDialog();break;

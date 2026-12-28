@@ -404,12 +404,15 @@ async function reload(){
 
 // ---------- D: tinjau dan terbitkan ----------
 const CHANGEABLE=['agenda','detail','support','minutes','needs','brief','cue','approval'];
+// Times follow the start of the service, also when no item changed.
+const timesMoved=prev=>{const now=new Map(srv.rundown.times.items.map(t=>[t.id,t.start]));return prev.times.items.some(t=>t.start&&now.get(t.id)&&now.get(t.id)!==t.start);};
 function diffText(prev){
   const pi=prev.items,pk=prev.itemOrder,cur=doc.items;
   const sig=i=>JSON.stringify([...CHANGEABLE.map(f=>i[f]??null),(i.pics??[]).map(p=>p.label)]);
   const added=cur.filter(x=>!pi[x.key]).length,removed=pk.filter(k=>!cur.some(x=>x.key===k)).length,changed=cur.filter(x=>pi[x.key]&&sig(pi[x.key])!==sig(x)).length;
   const shared=cur.map(x=>x.key).filter(k=>pi[k]),moved=JSON.stringify(shared)!==JSON.stringify(pk.filter(k=>shared.includes(k)));
   const parts=[added&&added+' butir ditambah',removed&&removed+' butir dihapus',changed&&changed+' butir diubah',moved&&'urutan berubah'].filter(Boolean);
+  if(!parts.length&&timesMoved(prev))return 'Butir tidak berubah, tetapi jamnya berubah. Terbitkan ulang agar Field memakai jam yang baru.';
   return parts.length?parts.join(', ')+'.':'Tidak ada perubahan butir dibanding versi terbit.';
 }
 async function review(){

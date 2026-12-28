@@ -216,12 +216,19 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     // A service past midnight keeps its marks: the item that crosses 24.00, and the ones after it on the next date.
     // The clock goes back to last midnight (WIB): a clock ahead of the server would end the session.
     const midnight=Date.parse(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now())+'T00:00:00+07:00');
-    const item=(id,agenda,start,end)=>({id,agenda,start,end,minutes:30,pics:[]}),night={...published,version:published.version+2,header:{...published.header,startDate:new Date(midnight-86400000+7*3600000).toISOString().slice(0,10),start:'22:00',end:'00:30'},items:[item('n1','Ibadah Malam','22:00','23:45'),item('n2','Doa Tahun Baru','23:45','00:15'),item('n3','Penutup Malam','00:15','00:30')]};
+    const item=(id,agenda,start,end)=>({id,agenda,start,end,minutes:30,pics:[]}),night={...published,version:published.version+2,header:{...published.header,startDate:new Date(midnight-86400000+7*3600000).toISOString().slice(0,10),start:'22:00',end:'00:30',total:150},items:[item('n1','Ibadah Malam','22:00','23:45'),item('n2','Doa Tahun Baru','23:45','00:15'),item('n3','Penutup Malam','00:15','00:30')]};
     const nightPage=await context.newPage();await nightPage.route('**/rundown/field',route=>route.fulfill({json:night}));
     for(const [time,now,next] of [[-10,'Doa Tahun Baru','Penutup Malam'],[5,'Doa Tahun Baru','Penutup Malam'],[20,'Penutup Malam','tidak ada']]){
       await nightPage.clock.setFixedTime(midnight+time*60000);await nightPage.goto(f.portalBase+'/msa-rundown-field.html?'+query);await nightPage.locator('#fld-now').waitFor();
       const rows=await nightPage.locator('.fld-now__row').allInnerTexts();assert.ok(rows[0].includes(now)&&rows[1].includes(next),time+' '+rows.join(' | '));
     }
+    // The service moved after this version was published: the old times get a warning, also in the shared text and image, and no marks.
+    night.header.start='22:30';await nightPage.goto(f.portalBase+'/msa-rundown-field.html?'+query);await nightPage.locator('#fld-moved').waitFor();
+    assert.match(await nightPage.locator('#fld-moved').innerText(),/Jam mulai pelayanan sekarang 22[.:]30, tetapi/);assert.equal(await nightPage.locator('.fld-now__row').count(),0);assert.equal(await nightPage.locator('.fld-item.is-now,.fld-item.is-next').count(),0);
+    assert.equal(await nightPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await nightPage.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.sharedText=text;}}});const draw=CanvasRenderingContext2D.prototype.fillText;window.drawn=[];CanvasRenderingContext2D.prototype.fillText=function(...a){window.drawn.push(a[0]);return draw.apply(this,a);};});
+    await nightPage.getByRole('checkbox').first().check();await nightPage.locator('[data-share=copy]').click();await nightPage.waitForFunction(()=>/Perhatian: Jam mulai pelayanan sekarang 22[.:]30/.test(window.sharedText));
+    await Promise.all([nightPage.waitForEvent('download'),nightPage.locator('[data-share=download]').click()]);assert.match(await nightPage.evaluate(()=>window.drawn.join(' ')),/Perhatian: Jam mulai pelayanan sekarang/);night.header.start='22:00';
     // A service in Makassar runs on its own clock: 23.00 WIB is 00.00 WITA.
     night.header.timezone='Asia/Makassar';await nightPage.clock.setFixedTime(midnight-60*60000);await nightPage.goto(f.portalBase+'/msa-rundown-field.html?'+query);await nightPage.locator('#fld-now').waitFor();
     assert.match(await nightPage.locator('#fld-now').innerText(),/00[.:]00 WITA/);assert.match(await nightPage.locator('.fld-now__row').first().innerText(),/Doa Tahun Baru/);
@@ -236,6 +243,9 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     const add=async agenda=>{await master.locator('[data-act=add]').first().click();await page.locator('#rdn-i-agenda').fill(agenda);await page.getByRole('button',{name:'Terapkan',exact:true}).click();await master.locator('.rdn-item__name').filter({hasText:agenda}).waitFor();assert.match(await page.evaluate(()=>document.activeElement.textContent),new RegExp('Ubah '+agenda),'focus is on the new item');};
     const lost=async route=>{if(route.request().method()!=='POST')return route.continue();await route.fetch();await route.abort();};
     // A lost connection adds a notice but leaves the field in use alone: the next letters go on where the user was.
+    // Only the start of the service moved: no item changed, but the published times are old.
+    const same=(await json(rundownPath)).rundown,isVersion=url=>/\/rundown\/versions\/\d+$/.test(url.pathname);await page.route(isVersion,route=>route.fulfill({json:{version:{...same,times:{...same.times,items:same.times.items.map(t=>({...t,start:t.start&&'01:01'}))}}}}));
+    await master.getByRole('button',{name:'Tinjau & terbitkan',exact:true}).click();await page.locator('#rdn-diff',{hasText:'Butir tidak berubah, tetapi jamnya berubah.'}).waitFor();await page.unroute(isVersion);await page.keyboard.press('Escape');await page.locator('dialog[open]').waitFor({state:'detached'});
     await page.locator('.rdn-info summary').click();const verse=page.locator('.rdn-info input[data-head]:not([type=time])').first(),old=await verse.inputValue();await verse.fill('Hal');
     // Upright phone with the keyboard open: the save bar takes the place of the hidden navigation, so Android can scroll the field in use clear of it.
     await page.setViewportSize({width:376,height:429});assert.equal(await page.locator('#msa-navigation').isVisible(),false);
