@@ -24,10 +24,10 @@ test('Chrome portal focus: delayed session validation keeps workspace; revoked s
     });
     await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.locator('#portal-workspace:not([hidden])').waitFor();
     hold=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await page.waitForFunction(()=>document.querySelector('#portal-workspace').getAttribute('aria-busy')==='true');
+    // Old: the workspace was busy during this check. New: the check runs in the background and the buttons keep working.
+    while(!pending)await new Promise(resolve=>setTimeout(resolve,10));assert.notEqual(await page.locator('#portal-workspace').getAttribute('aria-busy'),'true');assert.equal(await page.locator('#portal-logout').isDisabled(),false);
     assert.equal(await page.locator('#portal-login').isVisible(),false);assert.equal(await page.locator('#portal-workspace').isVisible(),true);
-    while(!pending)await new Promise(resolve=>setTimeout(resolve,10));pending();
-    await page.waitForFunction(()=>document.querySelector('#portal-workspace').getAttribute('aria-busy')==='false');
+    await Promise.all([page.waitForResponse('**/api/portal/session'),pending()]);
     assert.equal(await page.locator('#portal-login').isVisible(),false);
     hold=false;valid=false;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.locator('#portal-login:not([hidden])').waitFor();
     assert.equal(await page.locator('#portal-workspace').isVisible(),false);
@@ -43,7 +43,7 @@ test('Mobile keyboard leaves directory searches and receipt fields above their a
     const page=await browser.newPage({viewport:{width:360,height:674}});
     const modules=['users','volunteers','finance'].map(name=>({href:'/msa-'+name+'.html',label:name}));
     const organizations=[{id:'test-org',name:'Organisasi Uji',status:'active',modules,permissions:['volunteers:read']}];
-    await page.route('**/api/portal/session',r=>r.fulfill({json:{uid:'test-user',username:'uji',role:'superadmin',modules,organizations}}));
+    let uid='test-user';await page.route('**/api/portal/session',r=>r.fulfill({json:{uid,username:'uji',role:'superadmin',modules,organizations}}));
     await page.route('**/api/**/accounts?*',r=>r.fulfill({json:{accounts:[],organizations}}));
     await page.route('**/stage9a/organizations',r=>r.fulfill({json:{organizations}}));
     await page.route('**/volunteers*',r=>r.fulfill({json:{activeCount:1,volunteers:[
@@ -66,6 +66,9 @@ test('Mobile keyboard leaves directory searches and receipt fields above their a
       },[field,action],{timeout:3000});
       assert.equal(await page.locator(field).inputValue(),'Uji');
     }
+    // Another account signed in from another tab: the page is loaded again, so nothing of the first account stays.
+    await page.goto('http://127.0.0.1:'+server.address().port+'/msa-volunteers.html');await page.locator('.vol-card').first().waitFor();await page.evaluate(()=>{window.kept=true;});uid='akun-lain';
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>!window.kept&&!!document.querySelector('.vol-card'));
   }finally{await browser?.close();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});for(const key of Object.keys(process.env))if(!(key in prior))delete process.env[key];Object.assign(process.env,prior);}
 });
 

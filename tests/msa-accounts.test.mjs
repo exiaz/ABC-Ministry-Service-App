@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeUsername,normalizePhone,personNames} from '../backend/msa-accounts.mjs';
@@ -13,6 +14,9 @@ test('A1 phone normalization never marks supplied contact verified',()=>{
   }
   for(const number of ['81234567890','+62081234567890','+19876543210','0812abc','081234567890 ext1','+62812','+628'+'1'.repeat(13)])assert.throws(()=>normalizePhone(number));
   assert.equal(normalizePhone(''),null);
+  // The registration form refuses the same numbers before anything is sent.
+  const field=new RegExp('^(?:'+readFileSync(new URL('../register.html',import.meta.url),'utf8').match(/id="phone"[^>]* pattern="([^"]+)"/)[1]+')$','v'),accepted=n=>{try{return !!normalizePhone(n);}catch{return false;}};
+  for(const n of ['081234567890','6281234567890','+6281234567890','+62 812-3456-7890','(0812) 3456 7890','0812 3456 7890','0812','08123456789012345','81234567890','+62081234567890','+19876543210','0812abc','081234567890 ext1','+628'+'1'.repeat(12),'08'+'1'.repeat(8),'08'+'1'.repeat(7),'08'+'1'.repeat(11)])assert.equal(field.test(n),accepted(n),n);
 });
 
 test('A1 rejects non-ASCII characters before Unicode lowercase can turn Kelvin sign into ASCII k',()=>{

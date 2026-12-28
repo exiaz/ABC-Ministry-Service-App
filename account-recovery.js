@@ -5,10 +5,12 @@ $('recovery-brand').innerHTML=msaBrand();
 const api=document.querySelector('meta[name=recovery-api]').content,personal=!!api,states={pending:'Menunggu pemeriksaan',approved:'Disetujui · menunggu pemulihan oleh pemilik',rejected:'Ditolak',revoked:'Dibatalkan',resetting:'Pemulihan sedang berlangsung · akses ditutup',completed:'Selesai · pemilik perlu masuk dan aktivasi baru'};
 const stateIcon={pending:'history',approved:'circle-check',rejected:'circle-x',revoked:'ban',resetting:'refresh-cw',completed:'circle-check'},stateTone={rejected:'cancelled',revoked:'cancelled'};
 let token='',selected,pending,busy=false,requestId=crypto.randomUUID(),requestName='';
-if(personal)$('reviewer-entry').hidden=true;
-else $('recovery-back').href=$('recovery-home').href=document.body.dataset.msaPortal?'/#masuk':'/msa-users.html';
+// In the portal a reviewer signs in on Beranda; the entry on this page would open empty.
+const noEntry=personal||!!document.body.dataset.msaPortal;
+$('reviewer-entry').hidden=noEntry;
+if(!personal)$('recovery-back').href=$('recovery-home').href=document.body.dataset.msaPortal?'/#masuk':'/msa-users.html';
 function feedback(text,tone){const el=$('feedback');el.textContent=text;if(tone)el.dataset.tone=tone;else delete el.dataset.tone;el.focus();}
-async function request(path,body){const r=await msaFetch(api+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)}),v=await r.json();if(!r.ok){if([401,403].includes(r.status)&&token){token='';selected=undefined;pending=undefined;$('recovery-confirm').close();$('review-workspace').hidden=true;$('recovery-queue').replaceChildren();$('recovery-review').reset();$('review-title').textContent='';$('review-state').textContent='';$('recovery-review').hidden=true;$('reviewer-entry').hidden=personal;$('recovery-login').hidden=false;}throw Error(v.error??'Permintaan belum dapat diproses.');}return v;}
+async function request(path,body){const r=await msaFetch(api+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)}),v=await r.json();if(!r.ok){/* 403 is also the answer to one refused decision; only a refused queue ends the right to review. */if(token&&(r.status===401||r.status===403&&path.endsWith('/queue'))){token='';selected=undefined;pending=undefined;$('recovery-confirm').close();$('review-workspace').hidden=true;$('recovery-queue').replaceChildren();$('recovery-review').reset();$('review-title').textContent='';$('review-state').textContent='';$('recovery-review').hidden=true;$('reviewer-entry').hidden=noEntry;$('recovery-login').hidden=false;}throw Error(v.error??'Permintaan belum dapat diproses.');}return v;}
 async function action(fn){if(busy)return;busy=true;const unlock=lockControls('button'),inDialog=$('recovery-confirm-feedback');if(inDialog)inDialog.hidden=true;try{await fn();}catch(e){/* An open dialog covers the page message. */const say=$('recovery-confirm')?.open?text=>{inDialog.textContent=text;inDialog.hidden=false;}:feedback;say(e.name==='TimeoutError'||e instanceof TypeError?'Koneksi terputus. Periksa jaringan, lalu coba lagi.':e.message,'error');}finally{busy=false;unlock();}}
 $('recovery-request').onsubmit=e=>{e.preventDefault();void action(async()=>{const username=$('recovery-username').value;if(username!==requestName){requestId=crypto.randomUUID();requestName=username;}const r=await request(personal?'/api/a2-3/recovery-request':'/api/a2-4b/request',{username,requestId});$('recovery-request').hidden=true;$('request-pending').hidden=false;feedback(r.message);});};
 const waiting='Memuat antrean…';
@@ -29,7 +31,11 @@ const reviewStep=historyStep(()=>{
   return typed()?askThenClose(closeReview):(closeReview(),false);
 });
 $('recovery-login').onsubmit=e=>{e.preventDefault();void action(async()=>{const r=await request('/api/a1/login',{username:$('review-username').value,password:$('review-password').value});token=r.token;$('review-password').value='';await load();$('recovery-login').hidden=true;$('reviewer-entry').hidden=true;$('request-screen').hidden=true;document.querySelector('h1').textContent='Tinjau pemulihan akun';feedback('Cakupan tinjauan diperiksa oleh server.');});};
-const openRequest=id=>void action(async()=>{reviewStep();const rows=await load();select(rows.find(r=>r.id===id));});
+const openRequest=id=>void action(async()=>{
+  reviewStep();const row=(await load()).find(r=>r.id===id);if(!row)return feedback('Permintaan ini tidak ada lagi di antrean Anda.');
+  // The form opens below the queue, often outside the screen of a phone.
+  select(row);const title=$('review-title');title.tabIndex=-1;title.focus({preventScroll:true});title.scrollIntoView({block:'center'});
+});
 // Ask outside action() so lockControls() does not disable the dialog buttons.
 $('recovery-queue').onclick=e=>{const id=e.target.closest('[data-recovery-id]')?.dataset.recoveryId;if(!id||busy)return;if(typed())askThenClose(()=>openRequest(id));else openRequest(id);};
 $('recovery-refresh').onclick=()=>void action(async()=>{const rows=await load();$('feedback').textContent='';if(selected){const row=rows.find(r=>r.id===selected.id);if(row)select(row,typed());}});

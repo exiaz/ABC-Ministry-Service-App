@@ -72,10 +72,11 @@ async function acceptSession(p,current){
   if(current!==generation)return;if(!validSession(p))throw Error('Respons akun belum dapat diperiksa.');
   profile=p;token=p.token;accessExpiresAt=p.accessExpiresAt;sessionExpiresAt=p.sessionExpiresAt;checking=false;message='';$('account-session-retry').hidden=true;render();scheduleRenewal();await client.restore();
 }
-async function restoreSession(){
+// "first" is the check when the page opens: someone who never signed in has done nothing wrong.
+async function restoreSession(first=false){
   const current=++generation;checking=true;checkMessage='Memeriksa sesi akun…';reset('');const expected=generation;
   try{const p=await sessionRequest('restore');if(current+1!==generation)return;await acceptSession(p,expected);}
-  catch(e){if(expected!==generation)return;if(e.status===401||e.status===403){checking=false;reset('Sesi tidak berlaku. Masuk kembali.');}else unavailable(e.status===429?'Terlalu banyak pemeriksaan sesi. Tunggu beberapa menit lalu coba lagi.':'Sesi belum dapat diperiksa. Periksa koneksi lalu coba lagi.');}
+  catch(e){if(expected!==generation)return;if(e.status===401||e.status===403){checking=false;reset(first?'':'Sesi tidak berlaku. Masuk kembali.');}else unavailable(e.status===429?'Terlalu banyak pemeriksaan sesi. Tunggu beberapa menit lalu coba lagi.':'Sesi belum dapat diperiksa. Periksa koneksi lalu coba lagi.');}
 }
 async function renewSession(){
   if(!token||Date.now()>=accessExpiresAt)return restoreSession();
@@ -219,4 +220,4 @@ window.addEventListener('focus',()=>{if(token&&!busy)void action(persistentMode&
 window.addEventListener('pagehide',e=>{if(persistentMode&&e.persisted){checking=true;checkMessage='Memeriksa sesi akun…';reset('');}});
 window.addEventListener('pageshow',e=>{if(persistentMode&&e.persisted)void action(restoreSession);});
 render();
-if(persistentMode)void action(restoreSession);
+if(persistentMode)void action(()=>restoreSession(true));

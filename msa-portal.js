@@ -137,7 +137,7 @@ $('portal-show').onclick=()=>{const show=$('portal-password').type==='password';
 // at once (WCAG 3.3.1). #portal-feedback still announces the message; a connection failure keeps focus on the message.
 function invalidLogin(offline){const field=$('portal-password');if(offline||!$('portal-workspace').hidden)return $('portal-feedback');field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby','portal-feedback');return field;}
 for(const id of ['portal-username','portal-password'])$(id).oninput=()=>{$('portal-password').removeAttribute?.('aria-invalid');$('portal-password').removeAttribute?.('aria-describedby');};
-$('portal-login').onsubmit=e=>{e.preventDefault();void action(async()=>{note('Memeriksa akun dan izin…');let password=$('portal-password').value;$('portal-password').value='';try{await show(await request('login',{username:$('portal-username').value,password}));note('');}finally{password='';}},invalidLogin);};
+$('portal-login').onsubmit=e=>{e.preventDefault();void action(async()=>{note('Memeriksa akun dan izin…');let password=$('portal-password').value;$('portal-password').value='';try{await show(await request('login',{username:$('portal-username').value,password}));}finally{password='';}},invalidLogin);};
 // The page closes only when the server refuses the session (see request()), not when the connection is down.
 $('portal-refresh').onclick=()=>void action(async()=>{await show(await request('session'));});
 $('portal-tasks').onclick=e=>{if(e.target.closest('[data-act=retry-tasks]'))void renderHome(generation).then(()=>{const title=$('portal-tasks-title');if(title){title.tabIndex=-1;title.focus({preventScroll:true});}});};
@@ -165,6 +165,16 @@ void action(async()=>{
   }
 });
 $('portal-retry').onclick=()=>location.reload();
-window.addEventListener('focus',()=>{if(!$('portal-workspace').hidden)void action(async()=>{await show(await request('session'),true);});});
+// Outside action(): a check in the background must not lock the buttons, or the first tap after coming back (such as "Keluar") is lost.
+let checking=false;
+window.addEventListener('focus',()=>{
+  if(busy||checking||$('portal-workspace').hidden)return;checking=true;const current=generation;
+  void request('session').then(profile=>current===generation&&!busy?show(profile,true):undefined).catch(e=>{
+    // Signed out or signed in again meanwhile: this answer says nothing about the page of now.
+    if(busy||generation>current+1)return;
+    note(e.name==='TimeoutError'||e instanceof TypeError?'Koneksi belum tersedia. Coba lagi.':e.message,'error');
+    if($('portal-workspace').hidden)$('portal-feedback').focus();
+  }).finally(()=>{checking=false;});
+});
 window.addEventListener('pageshow',e=>{if(e.persisted){$('portal-welcome').hidden=$('portal-login').hidden=$('portal-workspace').hidden=$('portal-heading').hidden=true;$('portal-retry').hidden=true;$('portal-pending').hidden=false;}});
 window.addEventListener('hashchange',()=>{route();note('');if($('portal-workspace').hidden)$(location.hash==='#masuk'||location.hash==='#portal-login'?'portal-title':'welcome-title').focus();});

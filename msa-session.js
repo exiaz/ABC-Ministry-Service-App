@@ -24,7 +24,7 @@ async function orgRevoked(){
   const gone=msaActiveOrganization();
   let fresh;try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});if(r.ok)fresh=await r.json();}catch{/* Daftar lokal dipakai. */}
   orgs=Array.isArray(fresh?.organizations)?fresh.organizations:orgs.filter(o=>o.id!==activeOrg);activeOrg='';
-  orgRevokedNote='Akses ke '+(gone?.name??'organisasi ini')+' berakhir. Pilih organisasi lain.';
+  orgRevokedNote='Akses ke '+(gone?.name??'organisasi ini')+' berakhir.'+(orgs.length?' Pilih organisasi lain.':'');
   orgUi?.revoke(orgRevokedNote);
 }
 export async function msaFetch(path,options={}){
@@ -97,7 +97,10 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
     warnSessionEnd(profile.expiresAt);
     if(Number.isFinite(profile.expiresAt))setTimeout(()=>{stored(endedKey,true);window.dispatchEvent(new Event('msa-session-ended'));clearMsaShell();hideMain();location.replace('/');},Math.max(0,profile.expiresAt-Date.now()));
     const verify=async()=>{
-      try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});const allowed=r.ok&&profilePaths(await r.json()).includes(location.pathname);if(r.status===401||r.status===403||r.ok&&!allowed){if(r.status===401)stored(endedKey,true);window.dispatchEvent(new Event('msa-session-ended'));hideMain();location.replace('/');}}catch{/* Existing page requests still fail closed on connectivity loss. */}
+      try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});const fresh=r.ok?await r.json():null;
+        // Another account signed in from another tab: this page still shows the data of the first one.
+        if(fresh&&fresh.uid!==profile.uid){window.dispatchEvent(new Event('msa-session-ended'));hideMain();location.reload();return;}
+        const allowed=!!fresh&&profilePaths(fresh).includes(location.pathname);if(r.status===401||r.status===403||r.ok&&!allowed){if(r.status===401)stored(endedKey,true);window.dispatchEvent(new Event('msa-session-ended'));hideMain();location.replace('/');}}catch{/* Existing page requests still fail closed on connectivity loss. */}
     };
     window.addEventListener('focus',verify);
     window.addEventListener('pageshow',e=>{if(e.persisted){hideMain();location.reload();}});
@@ -430,9 +433,11 @@ function orgSwitcher(profile,media,main){
       row.innerHTML='<span class="msa-org-initial" aria-hidden="true">'+uiEsc(initial(o))+'</span><span class="msa-org-row__body"><strong>'+uiEsc(o.name)+'</strong><span class="msa-org-row__meta"><span class="msa-org-status'+(active?'':' msa-org-status--off')+'">'+uiIcon(active?'circle-check':'ban')+(active?'Aktif':'Nonaktif')+'</span><span>'+count+' modul aktif</span></span></span>';
       row.onclick=()=>choose(o);return row;
     }));
-    if(!orgs.length){const none=document.createElement('p');none.className='msa-org-empty';none.textContent='Belum ada organisasi aktif. Hubungi Admin organisasi Anda.';group.append(none);}
+    if(!orgs.length){const none=document.createElement('p');none.className='msa-org-empty';none.textContent='Belum ada organisasi aktif. Hubungi Admin organisasi Anda.';
+      // Nothing to choose, and this sheet cannot be closed: Beranda has the account menu.
+      const home=document.createElement('a');home.className='ui-btn ui-btn--primary';home.href='/';home.textContent='Ke Beranda';home.onclick=()=>{leaving=true;};group.append(none,home);}
   };
-  const rows=()=>[...group.querySelectorAll('[role=radio]')],sheetMode=()=>!sheetEl.hidden&&!media.matches;
+  const rows=()=>[...group.querySelectorAll('[role=radio],a')],sheetMode=()=>!sheetEl.hidden&&!media.matches;
   let endWatch;
   function open(text){
     renderRows();note.hidden=!text;note.textContent=text??'';sheetEl.hidden=false;backdrop.hidden=false;trigger?.setAttribute('aria-expanded','true');
@@ -449,7 +454,9 @@ function orgSwitcher(profile,media,main){
   function choose(o){
     if(o.id===activeOrg){close();return;}
     try{sessionStorage.setItem(orgKey(profile.uid),o.id);}catch{/* Hanya petunjuk tampilan. */}
-    locked=false;document.body.style.overflow='';leaving=true;location.reload();
+    locked=false;document.body.style.overflow='';leaving=true;
+    // Address and history entry can still name a service or a person of the organization that is left.
+    location.replace(subPages[location.pathname]??location.pathname);
   }
   const key=e=>{
     if(sheetEl.hidden)return;
@@ -466,7 +473,7 @@ function orgSwitcher(profile,media,main){
   const ui={
     // Organisasi dicabut: isi halaman dikosongkan dan lembar menjadi wajib-pilih (tidak dapat ditutup).
     revoke(text){forced=true;main.hidden=true;renderTrigger();open(text);},
-    cleanup(){document.removeEventListener('keydown',key);document.removeEventListener('click',outside);media.removeEventListener('change',widen);document.body.style.overflow='';}
+    cleanup(){document.removeEventListener('keydown',key);document.removeEventListener('click',outside);media.removeEventListener('change',widen);document.body.style.overflow='';if(forced)main.hidden=false;}
   };
   if(orgRevokedNote){forced=true;main.hidden=true;renderTrigger();queueMicrotask(()=>open(orgRevokedNote));}
   return {root,ui};

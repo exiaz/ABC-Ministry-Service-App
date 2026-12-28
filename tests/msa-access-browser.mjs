@@ -93,12 +93,14 @@ test('M1 UI: kapsul organisasi, lembar pilih, header konteks, organisasi dicabut
     assert.equal(await sheet.isVisible(),true);await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});await page.setViewportSize({width:390,height:900});
 
     // 3. Ganti organisasi: tanpa tombol Simpan, halaman dimuat ulang dan header berganti.
+    // The address of a service belongs to the organization that is left, so it does not go along.
+    await page.evaluate(()=>history.replaceState(null,'','/#organization=org-lama&event=layanan-lama'));
     await trigger.click();await sheet.waitFor({state:'visible'});
     const request=page.waitForRequest(r=>r.url().includes('/api/portal/dispatch/api/stage9b2/dashboard')&&r.headers()['x-msa-organization']===other.id);
     await page.locator('#msa-org-sheet [data-org="'+other.id+'"]').click();await request;
     await page.waitForSelector('#portal-org .msa-org-card');
     assert.equal(await page.locator('#msa-org button.msa-org-trigger').getAttribute('aria-label'),'Organisasi aktif: '+other.name+'. Ganti organisasi');
-    assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).some(k=>k.startsWith('msa-org:'))),true);
+    assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).some(k=>k.startsWith('msa-org:'))),true);assert.equal(page.url(),origin+'/');
     // A new service starts in the active organization, not in the first one of the list.
     const orgList='**/api/portal/dispatch/api/stage9a/organizations',orgOther=orgList+'/'+other.id+'/**',known=route=>({...route.request().headers(),'x-msa-organization':first.id});
     await page.route(orgOther,route=>route.continue({url:route.request().url().replace(other.id,first.id),headers:known(route)}));
@@ -116,6 +118,11 @@ test('M1 UI: kapsul organisasi, lembar pilih, header konteks, organisasi dicabut
     await capture('org-revoked');
     await page.unroute(dashboard);await page.locator('#msa-org-sheet [data-org="'+first.id+'"]').click();
     await page.waitForSelector('#portal-org .msa-org-card');await sheet.waitFor({state:'hidden'});assert.equal(await page.locator('#msa-main').isVisible(),true);
+    // The last organization is revoked: nothing to choose, so the sheet offers the way to Beranda.
+    await page.unroute(profileUrl);let none=false;await page.route(profileUrl,async route=>{const response=await route.fetch(),body=await response.json();await route.fulfill({response,json:Array.isArray(body.organizations)?{...body,organizations:none?[]:[first]}:body});});
+    await page.route(dashboard,route=>{none=true;return route.fulfill({status:403,json:{error:'Akses ke organisasi ini berakhir.',code:'organization-revoked'}});});
+    await page.goto(origin+'/');await sheet.waitFor({state:'visible'});assert.match(await page.locator('#msa-org-sheet .msa-org-note').textContent(),/^Akses ke .+ berakhir\.$/);
+    await page.locator('#msa-org-sheet').getByRole('link',{name:'Ke Beranda',exact:true}).click();await page.waitForSelector('#portal-workspace:not([hidden])');await page.waitForFunction(()=>!document.querySelector('#msa-main').hidden);await page.unroute(dashboard);
     await page.unroute(profileUrl);await page.unroute(dispatchUrl);
 
     // 5. Halaman Akses efektif: cari akun → organisasi → keputusan (ikon + teks), alasan, tanpa kontrol ubah.

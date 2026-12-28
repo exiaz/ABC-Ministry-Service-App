@@ -18,14 +18,14 @@ const feedback=(text,tone)=>{const el=$('feedback');el.textContent=text;if(tone)
 const labels={pending:'Menunggu',active:'Disetujui',rejected:'Ditolak',suspended:'Ditangguhkan',disabled:'Nonaktif'};
 async function request(path,body){
   const response=await msaFetch(path,{method:body===undefined?'GET':'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
-  const value=await response.json();if(!response.ok){if([401,403].includes(response.status)&&token){token='';devicesUI?.reset();if(deviceRoot)deviceRoot.hidden=true;$('review-workspace').hidden=true;$('review-login').hidden=false;$('queue').replaceChildren();$('detail').hidden=true;$('account-info').textContent='';$('history').replaceChildren();selected=undefined;pending=undefined;$('confirmation').close();}throw Error(value.error??'Permintaan belum dapat diproses.');}return value;
+  const value=await response.json();if(!response.ok){/* 403 is also the answer to one refused action; only a refused queue ends the right to review. */if(token&&(response.status===401||response.status===403&&path.endsWith('/queue'))){token='';devicesUI?.reset();if(deviceRoot)deviceRoot.hidden=true;$('review-workspace').hidden=true;$('review-login').hidden=false;$('queue').replaceChildren();$('detail').hidden=true;$('account-info').textContent='';$('history').replaceChildren();selected=undefined;pending=undefined;$('confirmation').close();}throw Object.assign(Error(value.error??'Permintaan belum dapat diproses.'),{status:response.status});}return value;
 }
 async function action(fn){if(busy)return;busy=true;const unlock=lockControls('button'),inDialog=$('confirmation-feedback');if(inDialog)inDialog.hidden=true;try{await fn();}catch(e){/* An open dialog covers the page message. */const say=$('confirmation')?.open?text=>{inDialog.textContent=text;inDialog.hidden=false;}:feedback;say(e.name==='TimeoutError'||e instanceof TypeError?'Koneksi terputus. Periksa jaringan, lalu coba lagi.':e.message,'error');}finally{busy=false;unlock();}}
 if($('registration')){
   $('registration').onsubmit=e=>{e.preventDefault();void action(async()=>{
     const value={fullName:$('full-name').value,phone:$('phone').value,username:$('username').value,password:$('password').value},key=JSON.stringify([value.fullName,value.phone,value.username]);
     if(key!==inputKey){requestId=crypto.randomUUID();inputKey=key;}
-    try{const result=await request('/api/a2-2/register',{...value,requestId});$('registration').classList.add('is-sent');feedback(result.message);$('registration').reset();requestId=crypto.randomUUID();inputKey='';}finally{$('password').value='';}
+    try{const result=await request('/api/a2-2/register',{...value,requestId});$('registration').classList.add('is-sent');feedback(result.message);/* The form with the pressed button is hidden now. */$('feedback').tabIndex=-1;$('feedback').focus({preventScroll:true});$('registration').reset();requestId=crypto.randomUUID();inputKey='';}finally{$('password').value='';}
   });};
 }else{
   void resumeMsaSession(async(_profile,marker)=>{token=marker;$('review-login').hidden=true;$('review-workspace').hidden=false;/* a failed load keeps "Muat ulang antrean" at hand; request() brings the login back on 401/403 */await action(load);});
@@ -61,7 +61,7 @@ if($('registration')){
     if(kept){for(const [id,value] of Object.entries(kept.values))$(id).value=value;$('evidence-confirmed').checked=kept.revision===a.revision&&kept.confirmed;markScope();}
     else{$('reason').value='';$('evidence-reference').value='';$('mentor-id').value='';$('reviewer-id').value='';$('evidence-confirmed').checked=false;$('operation').value='pending';}
     operation();
-    $('defaults').textContent='';if(a.mentorLink){const r=await request(base(uid)+'/defaults');$('defaults').textContent=`Penugasan tetap yang cocok: ${r.assignments.length}. Akses absensi dan perangkat tetap memerlukan otorisasi terpisah.`;}
+    $('defaults').textContent='';if(a.mentorLink)try{const r=await request(base(uid)+'/defaults');$('defaults').textContent=`Penugasan tetap yang cocok: ${r.assignments.length}. Akses absensi dan perangkat tetap memerlukan otorisasi terpisah.`;}catch(e){/* A suspended account has none; its review stays open. */if(e.status!==403)throw e;$('defaults').textContent='Penugasan tetap tidak dapat diperiksa: '+e.message;}
   }
   function operation(){const op=$('operation').value,proof=['approve','link'].includes(op);$('evidence-fields').hidden=!proof;$('evidence-reference').required=proof;$('evidence-confirmed').required=proof;$('mentor-field').hidden=op!=='link';$('mentor-id').required=op==='link';$('reviewer-field').hidden=op!=='delegate';$('reviewer-id').required=op==='delegate';}
   $('operation').onchange=operation;
