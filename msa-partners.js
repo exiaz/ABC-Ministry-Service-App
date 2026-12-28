@@ -5,9 +5,9 @@ import {backToList,msaActiveOrganization,msaAnnounce,msaConflictText,msaFetch,ms
 const root=document.getElementById('partners-root'),API='/api/stage9a/';
 const $=id=>document.getElementById(id);
 const STATUS=[['','Semua'],['active','Aktif'],['archived','Diarsipkan']];
-let org='',kinds=[],kindsReady,activeCount,filters={q:'',kind:'',area:'',status:''},seqList=0,seqDetail=0,detail,timer;
+let org='',kinds=[],kindsReady,kindsFailed=false,activeCount,filters={q:'',kind:'',area:'',status:''},seqList=0,seqDetail=0,detail,timer;
 const areas=new Set();
-const kindLabel=id=>kinds.find(k=>k.id===id)?.label??id;
+const kindLabel=id=>kinds.find(k=>k.id===id)?.label??(kinds.length?id:'');
 const dateText=d=>d?new Date(d+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'';
 const base=()=>API+'organizations/'+encodeURIComponent(org)+'/partners';
 const route=()=>{const m=/^#mitra\/(.+)$/.exec(location.hash);return m?decodeURIComponent(m[1]):'';};
@@ -219,11 +219,11 @@ root.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.filter){filters[t.dataset.filter]=t.dataset.value;renderChips();void loadList();return;}
   const act=t.dataset.act,p=detail?.partner,c=findContact(t.dataset.contact);
-  if(act==='add')return void Promise.resolve(kindsReady).then(()=>partnerSheet({id:crypto.randomUUID(),revision:0,status:'active'}));
+  if(act==='add')return void openPartner({id:crypto.randomUUID(),revision:0,status:'active'});
   if(act==='clear'){filters={q:'',kind:'',area:'',status:''};const q=$('ptn-q');if(q)q.value='';renderChips();void loadList();return;}
   if(act==='retry-list')return void loadList();
   if(act==='retry-detail')return void showDetail(route());
-  if(act==='edit')return partnerSheet(p);
+  if(act==='edit')return void openPartner(p);
   if(act==='archive')return confirmSheet('Arsipkan '+p.name+'?','Mitra diarsipkan, bukan dihapus. Riwayat pelayanan tidak berubah dan mitra dapat diaktifkan kembali.','Arsipkan mitra',v=>savePartner(p,v,{status:'archived'}),'Mitra diarsipkan.');
   if(act==='reactivate')return confirmSheet('Aktifkan kembali '+p.name+'?','Mitra akan tampil lagi sebagai mitra aktif.','Aktifkan kembali',v=>savePartner(p,v,{status:'active'}),'Mitra diaktifkan kembali.');
   if(act==='contact-add')return contactSheet({id:crypto.randomUUID(),revision:0,status:'active'});
@@ -238,10 +238,19 @@ let opened='';
 async function render(){const id=route();if(id){opened=id;await showDetail(id);}else showList();}
 
 async function loadKinds(){
+  kindsFailed=true;
   try{
     const {response,data}=await api(API+'partner-kinds?organizationId='+encodeURIComponent(org));
-    if(response.ok&&Array.isArray(data?.kinds))kinds=[...data.kinds].sort((a,b)=>a.order-b.order);
-  }catch{/* Daftar tetap tampil; jenis memakai ID bila label tidak ada. */}
+    if(response.ok&&Array.isArray(data?.kinds)){kinds=[...data.kinds].sort((a,b)=>a.order-b.order);kindsFailed=false;}
+  }catch{/* The list still shows, without the kind. */}
+}
+// The form requires a kind, so a list that did not arrive is asked for again first.
+async function openPartner(p){
+  await kindsReady;
+  if(!kinds.length){kindsReady=loadKinds();await kindsReady;renderChips();}
+  if(kindsFailed)return toast('Jenis mitra belum dapat dimuat. Periksa koneksi, lalu coba lagi.');
+  // A second press while the kinds were loading.
+  if(!document.querySelector('dialog[open]'))partnerSheet(p);
 }
 void resumeMsaSession(async()=>{
   org=msaActiveOrganization()?.id??'';

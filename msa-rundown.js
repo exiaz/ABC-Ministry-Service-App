@@ -14,7 +14,7 @@ const LISTS={
 };
 const APPROVAL={pending:['Belum disetujui','circle-alert'],approved:['Disetujui','circle-check'],skipped:['Dilewati','ban']};
 const wide=matchMedia('(min-width:1100px)');
-let org='',eventId='',event=null,doc=null,srv=null,dirty=false,tab='rundown',phase='loading',flags={offline:false,conflict:false,denied:false,busy:false,message:''},canPublish=true,seq=0,tmp=0,focusKey='',createData=null;
+let org='',eventId='',event=null,eventFailed=false,doc=null,srv=null,dirty=false,tab='rundown',phase='loading',flags={offline:false,conflict:false,denied:false,busy:false,message:''},canPublish=true,seq=0,tmp=0,focusKey='',createData=null;
 const base=()=>API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId)+'/rundown';
 const tplBase=()=>API+'organizations/'+encodeURIComponent(org)+'/rundown-templates';
 const dots=t=>t?String(t).replace(':','.'):'—';
@@ -94,7 +94,7 @@ function giveFocus(){if(lost)refocus(root.querySelector(lost+':not([disabled])')
 
 // ---------- Memuat ----------
 async function loadEvent(){
-  try{const {response,data}=await api(API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId));event=response.ok?data?.event??null:null;}catch{event=null;}
+  try{const {response,data}=await api(API+'organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId));event=response.ok?data?.event??null:null;eventFailed=response.status===429||response.status>=500;}catch{event=null;eventFailed=true;}
 }
 async function load(){
   noteFocus();const mine=++seq;phase='loading';root.setAttribute('aria-busy','true');lock();
@@ -113,11 +113,12 @@ async function load(){
 }
 
 // ---------- Tampilan ----------
-const titleOf=()=>event?.name??'Susunan acara';
+const RELOAD='<button type="button" class="ui-btn ui-btn--secondary" data-act="reload">Muat ulang</button>';
+const titleOf=()=>event?.name??(eventFailed?'Nama pelayanan belum dimuat':'Susunan acara');
 function head(){
   const st=srv?(srv.publishedVersion?chip('Terbit versi '+srv.publishedVersion,'circle-check','ok'):chip('Draf, belum terbit','file-pen')):'';
   const sub=event?[event.startDate?longDate(event.startDate):'',event.startTime?'mulai '+dots(event.startTime):'',event.venue].filter(Boolean).join(' · '):'';
-  return '<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="'+esc(serviceHref(org,eventId))+'" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="rdn-h1" tabindex="-1">Susunan acara</h1><p>'+esc(titleOf())+(sub?' · '+esc(sub):'')+'</p></div></header>'+(st?'<div class="rdn-tags">'+st+(srv?chip('Revisi draf '+srv.revision,'history'):'')+(srv?.publishedVersion?'<a class="ui-btn ui-btn--gray" href="/msa-rundown-field.html?org='+encodeURIComponent(org)+'&event='+encodeURIComponent(eventId)+'">Buka Field versi '+srv.publishedVersion+'</a>':'')+'</div>':'');
+  return '<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="'+esc(serviceHref(org,eventId))+'" aria-label="Kembali ke pelayanan">'+icon('arrow-left')+'</a><div class="ptn-title"><h1 id="rdn-h1" tabindex="-1">Susunan acara</h1><p>'+esc(titleOf())+(sub?' · '+esc(sub):'')+'</p></div></header>'+(eventFailed?notice('Tanggal, jam, dan tempat pelayanan ini belum dapat dimuat.','circle-alert','warn','<br>'+RELOAD):'')+(st?'<div class="rdn-tags">'+st+(srv?chip('Revisi draf '+srv.revision,'history'):'')+(srv?.publishedVersion?'<a class="ui-btn ui-btn--gray" href="/msa-rundown-field.html?org='+encodeURIComponent(org)+'&event='+encodeURIComponent(eventId)+'">Buka Field versi '+srv.publishedVersion+'</a>':'')+'</div>':'');
 }
 const offlineNotice=()=>notice('Koneksi terputus atau server tidak menjawab. Perubahan Anda masih ada di layar, tetapi belum pasti tersimpan.','circle-x','error','<br><button type="button" class="ui-btn ui-btn--secondary" data-act="save">Coba simpan lagi</button>');
 function banners(){
@@ -234,7 +235,7 @@ function createHtml(){
   const evOpt=c?.events?.length?c.events.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name+(e.startDate?' · '+longDate(e.startDate):''))+'</option>').join(''):'';
   return head()+(readOnly()?notice('Pelayanan ini dibatalkan. Susunan acara tidak dapat dibuat.','ban','warn'):'')+'<div class="rdn-create"><p class="ptn-text" id="rdn-create-msg" role="status"></p>'
     +'<section class="ui-card" aria-labelledby="rdn-c0"><h2 id="rdn-c0">Ambil dari Google Sheets</h2><p class="ptn-text">Pakai tab MASTER atau FIELD yang biasa diisi tim. Agenda, menit, PIC, brief, kelompok dan barang ikut terisi.</p><button type="button" class="ui-btn ui-btn--primary" data-act="sheet"'+ro+'>Ambil dari sheet</button></section>'
-    +'<section class="ui-card" aria-labelledby="rdn-c1"><h2 id="rdn-c1">Salin dari pelayanan sebelumnya</h2>'+(c===null?'<p class="ptn-text">Memuat daftar pelayanan…</p>':!c.events?'<p class="ptn-text">Daftar pelayanan tidak dapat dimuat.</p>':'<form id="rdn-copy" class="ptn-form">'
+    +'<section class="ui-card" aria-labelledby="rdn-c1"><h2 id="rdn-c1">Salin dari pelayanan sebelumnya</h2>'+(c===null?'<p class="ptn-text">Memuat daftar pelayanan…</p>':!c.events?'<p class="ptn-text">Daftar pelayanan tidak dapat dimuat.</p>'+RELOAD:'<form id="rdn-copy" class="ptn-form">'
     +field('Pelayanan sumber','rdn-src','<select id="rdn-src" class="ui-select" required><option value="">Pilih pelayanan…</option>'+evOpt+'</select>','Hanya pelayanan yang susunan acaranya sudah terbit yang dapat disalin. Semua persetujuan dikembalikan ke Belum disetujui.')
     +'<label class="ui-check-label"><input type="checkbox" id="rdn-keep" checked>Bawa PIC, pendukung, kelompok dan mentor</label><button type="submit" class="ui-btn ui-btn--secondary"'+ro+'>Salin susunan acara</button></form>')+'</section>'
     +'<section class="ui-card" aria-labelledby="rdn-c2"><h2 id="rdn-c2">Pakai template</h2>'+(c===null?'<p class="ptn-text">Memuat template…</p>':!c.templates?'<p class="ptn-text">Template tidak dapat dimuat atau Anda belum berwenang melihatnya.</p>':!c.templates.length?'<p class="ptn-text">Belum ada template di organisasi ini.</p>'
@@ -488,7 +489,7 @@ function templateSheet(){
 const find=key=>doc.items.findIndex(x=>x.key===key);
 function move(key,by){const i=find(key),j=i+by;if(i<0||j<0||j>=doc.items.length)return;const [it]=doc.items.splice(i,1);doc.items.splice(j,0,it);dirty=true;focusKey=(by<0?'up:':'down:')+key;render();}
 root.addEventListener('click',e=>{
-  const t=e.target.closest('button');if(!t||!doc&&!['retry','blank','use-template','sheet'].includes(t.dataset.act))return;
+  const t=e.target.closest('button');if(!t||!doc&&!['retry','reload','blank','use-template','sheet'].includes(t.dataset.act))return;
   if(t.dataset.tab){tab=t.dataset.tab;render();$('rdn-tab-'+tab)?.focus();return;}
   const a=t.dataset.act,key=t.dataset.key,it=key?doc?.items[find(key)]:null;
   if(a==='retry')return void load();

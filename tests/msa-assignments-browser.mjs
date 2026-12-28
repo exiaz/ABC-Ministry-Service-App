@@ -91,7 +91,7 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
         else S.assignments.push(seed(id,post.uid,S.candidates.find(c=>c.uid===post.uid).displayName,post.type,{divisionId:post.divisionId,resource:{type:post.type==='program-pic'?'program':'event',id:post.resourceId,organizationId:'o'},revision:1}));
         return json(route,200,{updated:true,id,revision:1});
       }
-      if(sub==='/divisions'&&!post)return json(route,200,{divisions:S.divisions,canManage:S.canManageDivisions,notice:'Dikelola staf fulltimer'});
+      if(sub==='/divisions'&&!post)return S.divisionsFail?json(route,500,{error:'Galat uji divisi.'}):json(route,200,{divisions:S.divisions,canManage:S.canManageDivisions,notice:'Dikelola staf fulltimer'});
       if(sub.startsWith('/divisions/')&&post){S.divisions.push({id:sub.split('/')[2],programId:post.programId,label:post.label,order:post.order,status:post.status,revision:1});return json(route,200,{updated:true,id:'x',revision:1});}
       if(sub==='/tags'&&!post)return json(route,200,{tags:S.tags,canDefine:S.canDefineTags});
       if(sub.startsWith('/tags/')&&post){const id=sub.split('/')[2];if(S.lost){S.lost=false;return route.abort();}if(!S.tags.some(t=>t.id===id))S.tags.push({id:sub.split('/')[2],label:post.label,color:post.color,description:post.description,assignableBy:post.assignableBy,order:post.order,status:post.status,revision:1,canAssign:true});return json(route,200,{updated:true,id:'x',revision:1});}
@@ -132,6 +132,9 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     const created=lastPost('/assignments/');
     assert.equal(created.type,'event-team');assert.equal(created.uid,'u-budi');assert.equal(created.resourceId,'ev-uji');assert.equal(created.expectedRevision,0);assert.equal(created.confirmed,true);assert.equal(created.reason,'Menambah tim musik.');assert.match(created.requestId,/^[0-9a-f-]{36}$/);assert.equal('validFrom' in created,false);
     await page.waitForFunction(()=>document.querySelector('#asg-event').innerText.includes('Budi Uji'));
+    // Without the divisions the team is not shown as if it had none.
+    S.divisionsFail=true;await page.locator('#asg-event-select').dispatchEvent('change');await page.locator('#asg-event [role=alert]',{hasText:'Galat uji divisi.'}).waitFor();S.divisionsFail=false;await page.locator('#asg-event [data-act=retry]').click();
+    await page.waitForFunction(()=>document.querySelector('#asg-event').innerText.includes('Budi Uji')&&document.activeElement.id==='asg-panel');
 
     // 3. Penerima tidak memenuhi syarat: alasan server tampil, tombol tetap nonaktif.
     await page.getByRole('button',{name:'Tambah ke tim'}).click();await dialog.waitFor({state:'visible'});

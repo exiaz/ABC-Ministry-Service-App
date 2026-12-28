@@ -162,6 +162,9 @@ test('4D-2 Chrome: office point, check-in with privacy notice, supervisor review
     const rootAccount=await f.account();
     await f.root.collection('msaAccounts').doc(rootAccount.uid).update({category:'staff',fullName:'Fiktif root'});
     await f.putGrant('of-root',rootAccount.uid,'platform-superadmin',{type:'platform'});
+    // A tab that got no answer stays and can be loaded again; one that is refused stays hidden.
+    const isSites=url=>url.pathname.endsWith('/office-sites');await m.page.route(isSites,route=>route.fulfill({status:500,json:{error:'Uji'}}));await goto(m.page,'kantor');await m.page.reload();
+    await m.page.getByText('Titik kantor tidak dapat ditampilkan').waitFor();await m.page.unroute(isSites);await m.page.locator('#of-panel [data-act=retry]').click();await m.page.locator('[data-act=site-add]').waitFor();await m.page.waitForFunction(()=>document.activeElement.id==='of-tab-kantor');
     assert.equal(await m.page.locator('#of-tab-kecuali').count(),0,'manager sees no exceptions tab');
     const r=await open(await login(rootAccount));
     await goto(r.page,'kecuali');

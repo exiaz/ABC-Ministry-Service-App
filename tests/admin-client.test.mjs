@@ -59,6 +59,11 @@ test('Login distinguishes credentials from setup/network failures without exposi
   }
   const f=fixture();f.setHandler(async()=>{throw Error('UPSTREAM_PRIVATE');});await f.client.login('fictional@example.invalid','fictional-password');assert.match(f.client.state.message,/Server Admin tidak dapat dihubungi/);assert.equal(f.client.state.canVerify,false);
 });
+test('A list that fails to load does not mention an email; a failed save still does',async()=>{
+  const f=fixture();await f.client.login('fictional@example.invalid','fictional-password');f.setHandler(async()=>response(500,{error:'UPSTREAM_PRIVATE'}));
+  await assert.rejects(f.client.readAccounts(),{message:'Data belum dapat dimuat. Periksa koneksi, lalu muat ulang.'});
+  await assert.rejects(f.client.createAccount({}),/email sudah dipakai/);
+});
 test('Logout errors block login and protected reads until server revocation is confirmed',async()=>{
   const f=fixture();await f.client.login('fictional@example.invalid','fictional-password');f.setHandler(async()=>{throw Error();});await f.client.logout();assert.equal(f.client.state.phase,'logout-error');
   const length=f.calls.length;await f.client.verify();await f.client.login('fictional@example.invalid','fictional-password');assert.equal(f.calls.length,length);

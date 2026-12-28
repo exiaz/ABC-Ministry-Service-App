@@ -78,7 +78,7 @@ test('2D-verify Chrome 360/768/1365 px: nav, list, filter, detail, contact revea
     await page.getByText('Tidak ada Volunteer yang cocok dengan filter.').waitFor();
     await page.getByLabel('Status',{exact:true}).selectOption('');
     await page.getByRole('button',{name:'Terapkan filter',exact:true}).click();
-    await card.waitFor();
+    await card.waitFor();await page.waitForFunction(()=>document.activeElement.type==='submit');
 
     // Open detail: hash route, assignment history, contact still hidden until requested.
     await page.getByRole('button',{name:`Detail ${volunteerName}`,exact:true}).click();

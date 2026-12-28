@@ -345,7 +345,9 @@ function exceptionSheet(){
 }
 
 function availableTabs(){
-  return [...(mine?.status===403?[]:[['saya','Saya']]),...(reviewer?[['tinjau','Tinjau']]:[]),...(sites&&!sites.error?[['kantor','Titik kantor']]:[]),...(exceptions&&!exceptions.error?[['kecuali','Pengecualian']]:[])];
+  // A tab that got no answer stays, with its own "Coba lagi"; only a refusal hides it. When nothing loads, one message is enough.
+  const shown=x=>x&&(!x.error||x.failed&&!mine?.failed);
+  return [...(mine?.status===403?[]:[['saya','Saya']]),...(reviewer?[['tinjau','Tinjau']]:[]),...(shown(sites)?[['kantor','Titik kantor']]:[]),...(shown(exceptions)?[['kecuali','Pengecualian']]:[])];
 }
 function render(){
   root.removeAttribute('aria-busy');day=today();
@@ -355,12 +357,14 @@ function render(){
   root.innerHTML=head()+(tabs.length>1?'<div class="ui-tabs" role="tablist" aria-label="Bagian absensi kantor">'+tabs.map(([k,l])=>'<button type="button" role="tab" class="ui-tab" id="of-tab-'+k+'" aria-controls="of-panel" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>':'')
     +'<div id="of-panel"'+(tabs.length>1?' role="tabpanel" aria-labelledby="of-tab-'+tab+'"':'')+'>'+(tab==='tinjau'?queuePanel():tab==='kantor'?sitesPanel():tab==='kecuali'?exceptionsPanel():minePanel())+'</div>';
 }
-const reason=error=>error.status===403?'Akun Anda belum punya izin melihat bagian ini.':error.status===503?'Absensi kantor belum aktif di server ini.':'Server tidak menjawab. Coba lagi.';
+// The server also answers 503 when the feature is switched off or not set up; that is not a failed load.
+const inactive=error=>error.status===503&&/absensi kantor/i.test(error.message);
+const reason=error=>error.status===403?'Akun Anda belum punya izin melihat bagian ini.':inactive(error)?'Absensi kantor belum aktif di server ini.':'Server tidak menjawab. Coba lagi.';
 async function loadAll(){
   async function read(path,key){
     const extra={};
     try{const rows=await all(path,key,extra);return {rows,people:extra.people,policy:extra.policy,reviewer:extra.reviewer};}
-    catch(error){return {error:reason(error),status:error.status};}
+    catch(error){return {error:reason(error),status:error.status,failed:(!error.status||error.status===429||error.status>=500)&&!inactive(error)};}
   }
   [mine,sites,exceptions]=await Promise.all([
     read(base('attendance')+'?uid='+encodeURIComponent(uid),'records'),
@@ -379,7 +383,7 @@ root.addEventListener('click',async e=>{
   if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);render();document.getElementById('of-tab-'+tab)?.focus();return;}
   const a=t.dataset.act,id=t.dataset.id;
   const r=[...(mine?.rows??[]),...(queue?.rows??[])].find(x=>x.id===id);
-  if(a==='retry')return void refresh();
+  if(a==='retry')return void refresh().then(()=>{if(document.activeElement===document.body)(document.getElementById('of-tab-'+tab)??root.querySelector('button'))?.focus({preventScroll:true});});
   if(a==='step')return stepSheet(r??null);
   if(a==='notice')return infoDialog('Pemberitahuan privasi lokasi',policy?.notice??'');
   if(a==='correct'){if(!r)return;return openSheet({title:'Ajukan koreksi absensi',label:'Ajukan',text:dateText(r.date)+'. Tulis apa yang perlu dikoreksi (misalnya lupa check-out atau rapat di luar kantor). Supervisor akan meninjau; catatan lama tetap tersimpan.',fields:reasonField('Minimal 5 huruf.'),
@@ -420,6 +424,5 @@ void resumeMsaSession(async profile=>{
   // This page has no organization switch, so it says where a check-in goes when there is more than one.
   if(profile.organizations.length>1)orgName=chosen.name;
   await loadAll();
-  if(mine?.status===403&&!reviewer&&(!sites||sites.error)&&(!exceptions||exceptions.error))return denied();
   render();
 },{onDenied:()=>denied()});

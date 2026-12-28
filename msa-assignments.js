@@ -96,6 +96,8 @@ async function loadEvent(mine=seq){
   const [list,divs]=await Promise.all([call('/assignments?resourceType=event&resourceId='+enc(ev.id)),call('/divisions'+(ev.programId?'?programId='+enc(ev.programId):''))]);
   if(stale(mine)||st.eventId!==ev.id)return;
   if(!list.ok)return failView(box,list);
+  // Without the divisions, members would seem to have none and could be moved out of theirs by accident.
+  if(!divs.ok&&(!divs.status||divs.status===429||divs.status>=500))return failView(box,divs);
   st.list=list.data.assignments??[];st.teamSize=list.data.teamSize??0;st.divs=divs.ok?(divs.data.divisions??[]).filter(d=>d.status==='active'):[];
   renderEvent();
 }
@@ -418,7 +420,7 @@ function onClick(e){
   if(t.dataset.tagToggle){const tag=st.tagData.tags.find(x=>x.id===t.dataset.tagToggle);if(tag)tagToggleDialog(tag,t.dataset.on==='true');return;}
   const ev=currentEvent();
   switch(t.dataset.act){
-    case 'retry':void(catalog.failed?boot():setTab(tab));break;
+    case 'retry':void(catalog.failed?boot():setTab(tab)).then(()=>{if(document.activeElement===document.body)$('asg-panel')?.focus({preventScroll:true});});break;
     case 'add-pic':assignDialog({type:'event-pic',resourceType:'event',resourceId:ev.id,title:'Tugaskan PIC pelayanan',after:reloadEvent});break;
     case 'add-team':assignDialog({type:'event-team',resourceType:'event',resourceId:ev.id,title:'Tambah ke tim',divisions:st.divs,after:reloadEvent});break;
     case 'reassign':{const first=st.list.find(x=>x.statusLabel===STALE);if(first)assignDialog({type:first.type==='event-division'?'event-team':first.type,resourceType:'event',resourceId:ev.id,title:'Tugaskan ulang',divisions:st.divs,after:reloadEvent});break;}

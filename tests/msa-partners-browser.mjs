@@ -63,6 +63,11 @@ test('UI 2A: direktori mitra, kontak, arsip, jenis mitra dan keadaan wajib',{tim
     assert.equal(await page.locator('[data-act=add].ui-btn--primary').count(),1);
     await capture('mitra-kosong');
 
+    // Without the kinds the form cannot be completed: say so, and ask for them again on the next press.
+    const isKinds=url=>url.pathname.endsWith('/partner-kinds');await page.route(isKinds,route=>route.fulfill({status:500,json:{error:'Uji'}}));await page.reload();await page.waitForSelector('.ptn-hero');
+    await page.locator('[data-act=add]').click();await page.getByText('Jenis mitra belum dapat dimuat.').waitFor();assert.equal(await page.locator('dialog[open]').count(),0);
+    await page.unroute(isKinds);await page.locator('[data-act=add]').evaluate(b=>{b.focus();b.click();b.click();});await page.locator('dialog #ptn-kind option').nth(1).waitFor({state:'attached'});await page.waitForTimeout(300);assert.equal(await page.locator('dialog[open]').count(),1);await page.keyboard.press('Escape');await page.locator('dialog[open]').waitFor({state:'detached'});
+
     // 2. Tambah mitra, lalu mitra dengan nama sama → peringatan duplikat lunak + tautan "Lihat".
     const add=async()=>{
       await page.locator('[data-act=add]').click();await page.locator('dialog #ptn-name').waitFor();

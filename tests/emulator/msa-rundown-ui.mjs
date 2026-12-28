@@ -227,6 +227,10 @@ test(`2F ${engine}: event detail, Master, published Field and share confirmation
     assert.match(await nightPage.locator('#fld-now').innerText(),/00[.:]00 WITA/);assert.match(await nightPage.locator('.fld-now__row').first().innerText(),/Doa Tahun Baru/);
     await nightPage.close();
 
+    // The service itself did not load and there is no rundown yet: the page says so, and Muat ulang works.
+    await page.route(isRundown,route=>route.fulfill({status:404,json:{error:'Uji'}}));const isEvent=url=>url.pathname.endsWith('/events/'+eventId);await page.route(isEvent,route=>route.fulfill({status:500,json:{error:'Uji'}}));
+    await page.goto(f.portalBase+'/msa-rundown.html?'+query);await master.getByText('Nama pelayanan belum dimuat').waitFor();await page.unroute(isRundown);await page.unroute(isEvent);
+    await master.locator('.rdn-notice [data-act=reload]').click();await master.locator('#rdn-savebar').waitFor();assert.equal(await master.getByText('Nama pelayanan belum dimuat').count(),0);
     // The first save is stored but its answer is lost. What is typed afterwards is saved as well, without a conflict with the first save.
     await page.setViewportSize(viewports[0]);await page.goto(f.portalBase+'/msa-rundown.html?'+query);
     const add=async agenda=>{await master.locator('[data-act=add]').first().click();await page.locator('#rdn-i-agenda').fill(agenda);await page.getByRole('button',{name:'Terapkan',exact:true}).click();await master.locator('.rdn-item__name').filter({hasText:agenda}).waitFor();assert.match(await page.evaluate(()=>document.activeElement.textContent),new RegExp('Ubah '+agenda),'focus is on the new item');};

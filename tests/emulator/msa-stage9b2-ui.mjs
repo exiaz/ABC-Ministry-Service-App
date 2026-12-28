@@ -31,7 +31,9 @@ test('Stage 9B.2 Chrome dashboard, recurrence preview/confirmation/retry, empty/
     // Opened on Beranda: Batal in the form returns to this service and Back to Beranda (old: the list and the agenda of this week).
     const opened=await page.locator('#calendar-detail h2').innerText();await page.locator('#calendar-edit').click();await page.locator('#event-form').waitFor();await idle();await page.locator('#event-cancel').click();await page.locator('#calendar-back').waitFor();await idle();
     assert.equal(await page.locator('#calendar-detail h2').innerText(),opened);assert.equal(await page.locator('#event-organization').isVisible(),false);
-    await page.evaluate(()=>history.back());await page.waitForSelector('#dashboard-content article');await idle();assert.equal(await page.evaluate(()=>document.activeElement.id),'dashboard-title');
+    await page.evaluate(()=>history.back());await page.waitForSelector('#dashboard-content article');await idle();
+    // Old: the title. New: the card that was opened, also inside "pelayanan lainnya".
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.dashboardEvent),'upcoming');
     // Back from Kalender and from an untouched new form shows Beranda again; typed text is asked about first.
     const visit=async(hash,ready)=>{await page.evaluate(h=>{location.hash=h;},hash);await page.waitForSelector(ready);await idle();},home=async()=>{await page.waitForSelector('#dashboard-content article');await idle();assert.equal(await page.evaluate(()=>location.hash),'');};
     await visit('#kalender','#calendar-workspace:not([hidden])');await page.evaluate(()=>history.back());await home();assert.equal(await page.locator('#calendar-workspace').isVisible(),false);

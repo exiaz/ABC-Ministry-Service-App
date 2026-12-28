@@ -409,6 +409,9 @@ async function loadList(){
   }
 }
 
+// The result redraws the pressed button; the keyboard stays there.
+const reloadList=()=>void loadList().then(()=>{if(document.activeElement===document.body)root.querySelector('.vol-filterform [type=submit],[data-act="retry-list"]')?.focus({preventScroll:true});});
+
 async function openDetail(uid,{keepFeedback=false,focusId=''}={}){
   const mine=++seq;
   view='detail';
@@ -653,7 +656,7 @@ root.addEventListener('submit',event=>{
       channel:String(data.get('channel')??''),
       interest:String(data.get('interest')??'')
     };
-    void loadList();
+    reloadList();
   }else if(kind==='profile'){
     void submitProfile(form);
   }else if(kind==='contact'){
@@ -673,7 +676,7 @@ root.addEventListener('click',event=>{
   }else if(act==='back-list'){
     backToList();
   }else if(act==='retry-list'){
-    void loadList();
+    reloadList();
   }else if(act==='reload-detail'&&selectedUid){
     void openDetail(selectedUid);
   }else if(act==='load-contact'){

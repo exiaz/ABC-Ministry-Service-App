@@ -99,7 +99,7 @@ function renderGroups(row){
 // Unsaved input in the full-page form. Browser Back, links and reload get the browser's own warning; Batal asks with the MSA dialog.
 let edited=false,formOrg='';
 // Where Batal in the form and the back button of a calendar detail return to, when that is not the list next to them.
-let formBack,fromDashboard=false,fromList=false;
+let formBack,fromDashboard=false,fromList=false,dashboardPart;
 const mayDiscard=async()=>!edited||await msaConfirm('Buang isian?','Isian yang belum disimpan akan hilang.','Buang isian');
 // The view tabs close the form as well, so they ask first.
 const leaveFor=fn=>async()=>{if(!busy&&await mayDiscard())void action(fn);};
@@ -305,7 +305,7 @@ async function calendarDetail(organizationId,eventId,source){
       return;
     }
     void action(async()=>{
-      if(fromDashboard)return toDashboard();
+      if(fromDashboard)return toDashboard(eventId);
       if(fromList){await showDrafts();focusAfter=[...$('event-list').querySelectorAll('[data-event]')].find(b=>b.dataset.event===eventId)??'draft-show';return;}
       await showCalendar();focusAfter='calendar-show';
       // An empty agenda is a dead end (a draft or another week); the dashboard still lists the service.
@@ -445,11 +445,17 @@ async function showDashboard(early){
     $('dashboard-content').innerHTML=[['Mendatang',r.upcoming,'Belum ada pelayanan terbit mendatang.'],['Tanggung jawab Anda',r.assigned,'Belum ada pelayanan mendatang yang menugaskan Anda sebagai penanggung jawab.'],['Draf perlu ditinjau',r.drafts,'Tidak ada draf yang memerlukan tindakan sesuai izin Anda.']].map(([title,rows,empty])=>`<section><h3 class="ui-h-title">${title}</h3>${rows.length?dashboardCards(rows.slice(0,3))+(rows.length>3?'<details><summary>Lihat '+(rows.length-3)+' pelayanan lainnya</summary>'+dashboardCards(rows.slice(3,3+LIST_STEP))+(rows.length>3+LIST_STEP?'<p class="msa-empty">'+LIST_STEP+' pertama ditampilkan. Selengkapnya ada di '+$('draft-show').textContent.trim()+'.</p>':'')+'</details>':''):'<p class="msa-empty">'+empty+'</p>'}</section>`).join('');note('');
   }catch(e){$('dashboard-result').textContent='Beranda belum dapat dimuat. Periksa koneksi atau izin, lalu muat ulang. Kalender tetap tersedia untuk mempersempit hasil.';throw e;}
 }
-const toDashboard=async()=>{await showDashboard();focusAfter='dashboard-title';};
+// Back from a service returns to its card, also inside "pelayanan lainnya"; one service can stand in two parts.
+const toDashboard=async eventId=>{
+  await showDashboard();
+  const card=[...($('dashboard-content').children[dashboardPart]??$('dashboard-content')).querySelectorAll('[data-dashboard-event]')].find(b=>b.dataset.dashboardEvent===eventId);
+  if(card?.closest('details'))card.closest('details').open=true;
+  focusAfter=card??'dashboard-title';
+};
 // This button hides itself with the dashboard open; the title takes focus, and a reload stays on the dashboard.
 $('dashboard-show').onclick=leaveFor(async()=>{if(location.hash==='#kalender')history.replaceState(null,'',location.pathname+location.search);await toDashboard();});$('dashboard-retry').onclick=()=>void action(()=>showDashboard());
 $('dashboard-new').onclick=()=>void action(async()=>{const first=creatable();if(!first)return;backStep();clearDashboard();clearCalendar();$('calendar-workspace').hidden=true;$('event-org').value=first.id;await openOrganization({creating:true});formBack=toDashboard;note('Pastikan organisasi penyelenggara sesuai sebelum menyimpan.');});
-$('dashboard-content').onclick=e=>{const b=e.target.closest('[data-dashboard-event]');if(b)void action(async()=>{backStep();clearDashboard();$('calendar-workspace').hidden=false;fromDashboard=true;fromList=false;await calendarDetail(b.dataset.dashboardOrg,b.dataset.dashboardEvent);});};
+$('dashboard-content').onclick=e=>{const b=e.target.closest('[data-dashboard-event]');if(b)void action(async()=>{const part=[...$('dashboard-content').children].indexOf(b.closest('section'));backStep();clearDashboard();$('calendar-workspace').hidden=false;fromDashboard=true;fromList=false;dashboardPart=part;await calendarDetail(b.dataset.dashboardOrg,b.dataset.dashboardEvent);});};
 
 // Back presses the page's own back or cancel button, unsaved-input question included.
 const backControl=()=>['event-cancel','event-back','calendar-back'].map($).find(b=>b?.getClientRects().length);
