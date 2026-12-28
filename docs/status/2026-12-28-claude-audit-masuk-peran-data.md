@@ -38,7 +38,8 @@ Data:
 - New modules in `server.mjs`: no
 - Proposed `PROJECT_STATUS.md` index line: Audit masuk, peran, dan data: 21 dari 24 temuan dibetulkan di tampilan; sisanya menunggu izin ubahan server.
 
-## Temuan server (belum dikerjakan, perlu izin)
+## Temuan server (sudah dibetulkan pada hari yang sama)
+Pengguna memberi izin sesudah audit ini. Hasilnya ada di [update development](2026-12-28-claude-update-development.md). Daftar di bawah adalah keadaan saat audit.
 1. PIC Program melihat "Buat Pelayanan Baru", tetapi server selalu menolak: `backend/msa-scheduling.mjs:27,37` memeriksa izin tanpa `programId`.
 2. Impor riwayat membaca teks "1.000" sebagai 1: `backend/msa-import-parser.mjs:61-66`.
 3. Nomor baris di pratinjau dan CSV galat impor meleset bila sheet punya baris kosong: `backend/msa-import-parser.mjs:120,122`, bersama `xlsx-reader.js`.
