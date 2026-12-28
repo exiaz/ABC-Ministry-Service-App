@@ -69,7 +69,7 @@ test('Ukuran huruf mengikuti pengaturan HP: rem di CSS dan meta text-scale di se
 });
 
 test('Pil: token tipografi, jarak dan fokus dua warna memenuhi D0',()=>{
- for(const value of ['--type-hero:800 min(3rem,14vw)/1.0833 var(--font-display)','--type-subtitle:700 1.5rem/1.75rem var(--font-display)','--type-row:600 1rem/1.25rem var(--font-body)','--type-body:400 1rem/1.5rem var(--font-body)','--gap-row:8px','--gap-card:10px','--pad-card:16px','--pad-screen:24px'])assert.ok(tokens.includes(value),value);
+ for(const value of ['--type-hero:800 min(3rem,14vw)/calc(13/12) var(--font-display)','--type-subtitle:700 1.5rem/1.75rem var(--font-display)','--type-row:600 1rem/1.25rem var(--font-body)','--type-body:400 1rem/1.5rem var(--font-body)','--gap-row:8px','--gap-card:10px','--pad-card:16px','--pad-screen:24px'])assert.ok(tokens.includes(value),value);
  for(const [a,b] of [['focus-ring','surface-100'],['surface-100','primary'],['surface-100','ink']]){
   const contrast=ratio(token(a),token(b));assert.ok(contrast>=3,a+'/'+b);console.log(a+'/'+b+': '+contrast.toFixed(2)+':1');
  }
