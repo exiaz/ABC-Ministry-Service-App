@@ -139,3 +139,20 @@ test('home summary 4E: leader gets counts-only current-month summary from orgRep
   const noLeader=await buildHomeSummary({uid:'test-staff',can:()=>false,api:{orgReports},today:'2026-12-16'});
   assert.equal(noLeader.leader,undefined);
 });
+
+test('home summary 6B: invitation follow-up task links to single event or queue, honors program scope, and isolates 409 overflow',async()=>{
+  const singleInv={enabled(){},followUps:async()=>({total:2,eventCount:1,more:false,events:[{eventId:'ev-1',href:'/msa-invitations.html?org=org-a&event=ev-1&filter=follow'}]})};
+  const multiInv={enabled(){},followUps:async()=>({total:5,eventCount:2,more:false,events:[{eventId:'ev-1',href:'/msa-invitations.html?org=org-a&event=ev-1&filter=follow'},{eventId:'ev-2',href:'/msa-invitations.html?org=org-a&event=ev-2&filter=follow'}]})};
+  const singleRes=await buildHomeSummary({uid:'test-me',can:p=>p==='invitations:send',api:{invitations:singleInv},today:'2026-12-16',orgId:'org-a'});
+  assert.deepEqual(singleRes.tasks,[{kind:'invitations-followup',count:2,more:false,href:'/msa-invitations.html?org=org-a&event=ev-1&filter=follow'}]);
+  const multiRes=await buildHomeSummary({uid:'test-me',can:p=>p==='invitations:send',api:{invitations:multiInv},today:'2026-12-16',orgId:'org-a'});
+  assert.deepEqual(multiRes.tasks,[{kind:'invitations-followup',count:5,more:false,href:'/msa-invitations.html?org=org-a&view=queue'}]);
+  const progRes=await buildHomeSummary({uid:'test-me',can:()=>false,api:{invitations:multiInv},today:'2026-12-16',orgId:'org-a',canInvitationFollowUps:true});
+  assert.equal(progRes.tasks[0].kind,'invitations-followup');
+  // 409 pilot overflow is isolated so other Beranda tasks still load; 500 still surfaces.
+  const overflowRes=await buildHomeSummary({uid:'test-me',can:p=>['invitations:send','office:attendance:review'].includes(p),api:{...api,invitations:{enabled(){},followUps:async()=>{throw err(409);}}},today:'2026-12-16',orgId:'org-a'});
+  assert.deepEqual(overflowRes.tasks.map(t=>t.kind),['office-review']);
+  await assert.rejects(buildHomeSummary({uid:'test-me',can:p=>p==='invitations:send',api:{invitations:{enabled(){},followUps:async()=>{throw err(500);}}},today:'2026-12-16',orgId:'org-a'}),e=>e.status===500);
+  const noneRes=await buildHomeSummary({uid:'test-me',can:()=>false,api:{invitations:singleInv},today:'2026-12-16',orgId:'org-a'});
+  assert.deepEqual(noneRes.tasks,[]);
+});

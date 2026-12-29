@@ -71,6 +71,18 @@ export async function volunteersRoute({req,url,authorization,local,adminAuthenti
 }
 
 export async function invitationsRoute({req,url,authorization,local,adminAuthentication,send}){
+  const queue=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/invitations\/follow-ups$/.exec(url.pathname);
+  if(queue){
+    const [,org]=queue,a1=adminAuthentication?.a1,api=a1?.invitations;
+    if(!local||!api)fail(503,'Undangan uji tidak aktif.');
+    requireAdminOrigin(req);api.enabled();
+    if(req.method!=='GET')fail(405,'Metode undangan tidak diizinkan.');
+    if(url.search)fail(400,'Parameter undangan tidak valid.');
+    const actor=await resolveMsaActor(adminAuthentication,authorization);
+    const selectedOrg=req.headers['x-msa-organization'];
+    if(selectedOrg!==undefined&&selectedOrg!==org)fail(403,'Organisasi undangan tidak sesuai dengan pilihan aktif.');
+    send(200,await api.followUps(actor,org));return true;
+  }
   const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/events\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/invitations(?:\/([-\w]{1,128})(?:\/(preview|open))?)?$/.exec(url.pathname);
   if(!match)return false;
   const [,org,eventId,key,sub]=match,a1=adminAuthentication?.a1,api=a1?.invitations;

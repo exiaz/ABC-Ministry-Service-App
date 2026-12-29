@@ -17,6 +17,7 @@ const TASKS={
   'receipt-fix':{icon:'receipt',title:n=>n+' nota Anda perlu dilengkapi',meta:'Lengkapi data atau keterangan nota'},
   'count-variance':{icon:'scale',title:n=>n+' opname',meta:'Ada selisih, menunggu persetujuan'},
   'group-no-mentor':{icon:'users',title:n=>n+' Kelompok tanpa Mentor',meta:'Tetapkan Mentor tetap'},
+  'invitations-followup':{icon:'users',title:n=>n+' tindak lanjut undangan',meta:'Periksa pesan gagal, pengingat, atau jawaban Volunteer'},
   'transfer-incoming':{icon:'truck',title:n=>n+' transfer',meta:'Dalam perjalanan, menunggu diterima'},
   'unit-incoming':{icon:'truck',title:n=>n+' unit aset menuju gudang',meta:'Konfirmasi penerimaan di lokasi Anda'},
   'batch-expiring':{icon:'clock',title:n=>n+' batch segera kedaluwarsa',meta:'Bagikan lebih dulu (FEFO) atau musnahkan'},

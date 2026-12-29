@@ -38,6 +38,17 @@ export function renderMessage(kind,event,name){
   return {text:fill(templates[kind].body),subject:fill(templates[kind].subject)};
 }
 export const expiredStatus=(inv,event,at)=>['pending','tentative'].includes(inv.invitationStatus)&&at>=event.startAt?'expired':inv.invitationStatus;
+export function followUpKind(inv,event,at){
+  if(!event||!['draft','published'].includes(event.status)||at>=event.startAt)return null;
+  const status=expiredStatus(inv,event,at);
+  if(!['pending','tentative'].includes(status))return null;
+  if(inv.messageStatus==='failed')return 'failed';
+  if(inv.messageStatus==='marked-sent')return 'awaiting-reply';
+  if(inv.messageKind==='reminder')return inv.messageStatus==='draft'?'reminder-draft':'reminder-opened';
+  return null;
+}
+const MAX_FOLLOWUP_EVENTS=25,EVENT_SCAN_BATCH=100,EVENT_SCAN_MAX_BATCHES=5;
+const jakartaDate=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(ms);
 const invitationId=(org,eventId,uid)=>hash('invitation:'+org+':'+eventId+':'+uid).slice(0,40);
 const ineligible=()=>fail(409,'Volunteer belum setuju dihubungi atau tidak aktif.');
 
@@ -119,6 +130,100 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
       const invitations=all.map(inv=>view(inv,event,at,names,assigned.get(inv.volunteerUid))).sort((a,b)=>a.displayName.localeCompare(b.displayName,'id')||a.volunteerUid.localeCompare(b.volunteerUid)),counts={};
       for(const r of invitations)counts[r.invitationStatus]=(counts[r.invitationStatus]??0)+1;
       return {event:{id:event.id,name:event.name,startDate:event.startDate,closed:closedBy(event,at)},invitations,counts};
+    });},
+    async followUps(actor,org){enabled();if(!id(org))fail(400,'ID organisasi tidak valid.');return db.runTransaction(async tx=>{
+      const at=now();if(!await actor.check()||!await provider(actor.uid))denied();
+      const loadAuth=async()=>{
+        const {input,o}=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck:provider});
+        if(o?.id!==org||o.status!=='active')denied();
+        const orgAllowed=evaluate({...input,permission:'invitations:send'}).allowed;
+        const programs=new Map(),programIds=[];
+        if(!orgAllowed){
+          const seen=new Set();
+          for(const g of input.grants){
+            if(g.scope?.type!=='program'||g.scope.organizationId!==org||!id(g.scope.programId)||seen.has(g.scope.programId))continue;
+            seen.add(g.scope.programId);
+            const p=(await tx.get(col('msaCorePrograms').doc(g.scope.programId))).data();
+            programs.set(g.scope.programId,p);
+            if(p?.id===g.scope.programId&&p.organizationId===org&&p.status==='active'&&evaluate({...input,resource:{type:'event',id:'_pending',organizationId:org,organization:input.resource.organization,programId:p.id,event:{id:'_pending',organizationId:org,programId:p.id},program:p},permission:'invitations:send'}).allowed){
+              programIds.push(p.id);
+            }
+          }
+          if(!programIds.length)denied();
+        }
+        return {input,orgAllowed,programs,programIds};
+      };
+      const {input,orgAllowed,programs,programIds}=await loadAuth();
+      const since=jakartaDate(at-86400000),orgResource=input.resource;
+      const canSendEvent=async ev=>{
+        let program;
+        if(ev.programId){
+          if(!programs.has(ev.programId))programs.set(ev.programId,(await tx.get(col('msaCorePrograms').doc(ev.programId))).data());
+          program=programs.get(ev.programId);
+        }
+        return evaluate({...input,resource:{type:'event',id:ev.id,organizationId:org,organization:orgResource.organization,programId:ev.programId??null,event:ev,program},permission:'invitations:send'}).allowed;
+      };
+      // Scan upcoming open events through existing (organizationId[, programId], status, startDate) composite indexes,
+      // counting only authorized events toward the 25-event window and finishing the boundary startDate so same-day
+      // earlier startAt events are never dropped and forbidden events never flip `more`.
+      const scanQuery=async baseQuery=>{
+        const picked=[];let cursor=null,cutoffDate=null;
+        for(let step=0;step<EVENT_SCAN_MAX_BATCHES;step++){
+          const paged=cursor&&typeof baseQuery.startAfter==='function'?baseQuery.startAfter(cursor):baseQuery;
+          const snap=await tx.get(paged.limit(EVENT_SCAN_BATCH));
+          for(const doc of snap.docs){
+            const raw=doc.data();
+            if(!raw||raw.id!==doc.id||raw.organizationId!==org||!['draft','published'].includes(raw.status)||!(at<raw.startAt))continue;
+            if(cutoffDate&&raw.startDate>cutoffDate)return picked;
+            if(await canSendEvent(raw)){
+              picked.push(raw);
+              if(!cutoffDate&&picked.length>MAX_FOLLOWUP_EVENTS)cutoffDate=raw.startDate;
+            }
+          }
+          if(snap.docs.length<EVENT_SCAN_BATCH||typeof baseQuery.startAfter!=='function')break;
+          cursor=snap.docs[snap.docs.length-1];
+        }
+        return picked;
+      };
+      const queries=orgAllowed
+        ?['published','draft'].map(st=>col('msaServiceEvents').where('organizationId','==',org).where('status','==',st).where('startDate','>=',since))
+        :programIds.flatMap(pid=>['published','draft'].map(st=>col('msaServiceEvents').where('organizationId','==',org).where('programId','==',pid).where('status','==',st).where('startDate','>=',since)));
+      const scanned=await Promise.all(queries.map(scanQuery));
+      const byId=new Map();
+      for(const part of scanned){
+        for(const ev of part)if(!byId.has(ev.id))byId.set(ev.id,ev);
+      }
+      const authorized=[...byId.values()].sort((a,b)=>(a.startAt??0)-(b.startAt??0)||a.id.localeCompare(b.id));
+      const more=authorized.length>MAX_FOLLOWUP_EVENTS;
+      const selected=authorized.slice(0,MAX_FOLLOWUP_EVENTS);
+      const lists=await Promise.all(selected.map(ev=>rows(tx,col('msaInvitations').where('organizationId','==',org).where('eventId','==',ev.id))));
+      await loadAuth();if(!await actor.check())denied();
+      const events=[];let grandTotal=0;
+      for(let i=0;i<selected.length;i++){
+        const ev=selected[i];
+        let total=0,failed=0,awaitingReply=0,reminderDraft=0,reminderOpened=0,oldestUpdatedAt=Infinity;
+        for(const inv of lists[i]){
+          const kind=followUpKind(inv,ev,at);
+          if(!kind)continue;
+          total++;
+          if(kind==='failed')failed++;
+          else if(kind==='awaiting-reply')awaitingReply++;
+          else if(kind==='reminder-draft')reminderDraft++;
+          else if(kind==='reminder-opened')reminderOpened++;
+          if(Number.isFinite(inv.updatedAt)&&inv.updatedAt<oldestUpdatedAt)oldestUpdatedAt=inv.updatedAt;
+        }
+        if(!total)continue;
+        grandTotal+=total;
+        events.push({
+          eventId:ev.id,name:ev.name,startDate:ev.startDate,startTime:ev.startTime,timezone:ev.timezone,
+          total,failed,awaitingReply,reminderDraft,reminderOpened,
+          oldestUpdatedAt:Number.isFinite(oldestUpdatedAt)?oldestUpdatedAt:null,
+          href:'/msa-invitations.html?org='+encodeURIComponent(org)+'&event='+encodeURIComponent(ev.id)+'&filter=follow',
+          _startAt:ev.startAt??0
+        });
+      }
+      events.sort((a,b)=>Number(b.failed>0)-Number(a.failed>0)||(a._startAt-b._startAt)||((a.oldestUpdatedAt??Infinity)-(b.oldestUpdatedAt??Infinity))||a.eventId.localeCompare(b.eventId));
+      return {organizationId:org,total:grandTotal,eventCount:events.length,more,events:events.map(({_startAt,...row})=>row)};
     });},
     async candidates(actor,org,eventId){enabled();return db.runTransaction(async tx=>{
       const at=now();await gate(tx,actor,org,eventId,at,['volunteers:read']);

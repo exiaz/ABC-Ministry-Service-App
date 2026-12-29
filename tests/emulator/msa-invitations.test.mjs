@@ -40,8 +40,41 @@ test('2E HTTP: invitation flow, separate statuses, contact only in the open link
   assert.equal(fullHistory[5].reminderCount,1);
   assert.equal(fullHistory[8].messageKind,'reminder');
   const detail=await (await request('/api/stage9a/organizations/'+coreOrgA+'/volunteers/'+u)).json();seen.push(detail);assert.deepEqual(detail.invitations.map(i=>[i.eventId,i.invitationStatus]),[['event-undang','accepted']]);
+  // 6B: organization-level follow-up queue over real Firestore composite indexes + program-scoped staff isolation.
+  const queueBase='/api/stage9a/organizations/'+coreOrgA+'/invitations/follow-ups';
+  assert.equal((await get(queueBase)).body.total,0,'accepted invitation has no pending follow-up');
+  assert.equal((await post(base+'/'+u,control({action:'rsvp',expectedRevision:11,answer:'tentative'}))).status,200);
+  const qRes=await get(queueBase);
+  assert.equal(qRes.status,200);assert.equal(qRes.body.total,1);assert.equal(qRes.body.eventCount,1);assert.equal(qRes.body.more,false);
+  assert.equal(qRes.body.events[0].eventId,'event-undang');
+  assert.equal(qRes.body.events[0].href,'/msa-invitations.html?org='+coreOrgA+'&event=event-undang&filter=follow');
+  assert.equal((await request(queueBase+'?x=1')).status,400);
+  assert.equal((await request(queueBase,control())).status,405);
+  assert.equal((await request(queueBase,undefined,vSession.token)).status,403);
+  // Program-scoped staff (no org-level grant) gets followUps for own program only, plus /home and profile.invitations.
+  const progStaff=await f.account(),progSession=await f.signIn(progStaff);
+  await f.root.collection('msaAccounts').doc(progStaff.uid).update({category:'staff'});
+  await f.root.collection('msaCorePrograms').doc('prog-inv-a').set({id:'prog-inv-a',organizationId:coreOrgA,name:'Program Undangan A',status:'active',revision:1});
+  await f.putGrant('prog-inv-grant',progStaff.uid,'staff',{type:'program',organizationId:coreOrgA,programId:'prog-inv-a'});
+  assert.equal((await f.request(f.eventBase(coreOrgA)+'/event-prog-a',f.draft({startDate:'2027-06-02',name:'Pelayanan Program A',programId:'prog-inv-a'}))).status,200);
+  await f.root.collection('msaServiceEvents').doc('event-prog-a').update({status:'published'});
+  const progBase='/api/stage9a/organizations/'+coreOrgA+'/events/event-prog-a/invitations';
+  assert.equal((await post(progBase+'/'+u,control({action:'create',channel:'whatsapp'}))).status,200);
+  assert.equal((await request(progBase+'/'+u+'/open',control({expectedRevision:1}))).status,200);
+  assert.equal((await post(progBase+'/'+u,control({action:'mark-failed',expectedRevision:2}))).status,200);
+  const progQueue=await (await request(queueBase,undefined,progSession.token)).json();
+  assert.equal(progQueue.total,1);assert.deepEqual(progQueue.events.map(e=>e.eventId),['event-prog-a'],'does not see non-program event-undang');
+  const progHome=await request('/api/stage9a/organizations/'+coreOrgA+'/home',undefined,progSession.token);
+  assert.equal(progHome.status,200);
+  const progHomeBody=await progHome.json();
+  assert.deepEqual(progHomeBody.tasks.find(x=>x.kind==='invitations-followup'),{kind:'invitations-followup',count:1,more:false,href:'/msa-invitations.html?org='+coreOrgA+'&event=event-prog-a&filter=follow'});
+  const progPortal=await f.portalLogin(progStaff);
+  const progProfile=await (await f.portalGet(progPortal,'/api/portal/session')).json();
+  assert.equal(progProfile.organizations.find(o=>o.id===coreOrgA)?.invitations,true);
+  // Restore event-undang RSVP back to accepted for remaining checks below.
+  assert.equal((await post(base+'/'+u,control({action:'rsvp',expectedRevision:12,answer:'accepted',note:'Bisa hadir'}))).status,200);
   // The list says when invitations can only be read, by the same rule that refuses every write.
-  const service=f.root.collection('msaServiceEvents').doc('event-undang'),{startAt}=(await service.get()).data(),write=()=>post(base+'/'+u,control({action:'rsvp',expectedRevision:11,answer:'declined'}));
+  const service=f.root.collection('msaServiceEvents').doc('event-undang'),{startAt}=(await service.get()).data(),write=()=>post(base+'/'+u,control({action:'rsvp',expectedRevision:13,answer:'declined'}));
   assert.equal(list.body.event.closed,null);
   for(const [patch,closed] of [[{status:'cancelled'},'cancelled'],[{status:'published',startAt:Date.now()-60000},'started']]){await service.update(patch);assert.equal((await get(base)).body.event.closed,closed);assert.equal((await write()).status,409);}
   await service.update({status:'draft',startAt});assert.equal((await get(base)).body.event.closed,null);

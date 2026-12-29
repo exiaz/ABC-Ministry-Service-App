@@ -164,7 +164,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,appearance,ass
     return modules;
   }
   // 5B-2: read-only visual simulation summary (navigation, center quick actions, Beranda sections). Never exposes private data.
-  function buildPreview({allowed,isSuper,managesRoles,managesAssignments,programPic,custodian,duties}){
+  function buildPreview({allowed,isSuper,managesRoles,managesAssignments,programPic,custodian,canInvite=false,duties}){
     const dutyList=[...duties.values()].map(d=>({label:d.label,until:new Date(d.until).toISOString()}));
     const hasEventDuty=[...duties.values()].some(d=>Boolean(d.href));
     const modules=buildModules({allowed,isSuper,managesRoles,managesAssignments,programPic,custodian,hasEventDuty});
@@ -177,16 +177,16 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,appearance,ass
     if(process.env.ABC_MSA_INVENTORY_STOCK==='1'&&(has('inventory:stock:record')||custodian))centerActions.push({kind:'stock-record',label:'Catat barang',href:'/msa-inventory.html#stok'});
     if(process.env.ABC_MSA_INVENTORY_LOANS==='1'&&has('inventory:loans:request'))centerActions.push({kind:'loan-request',label:'Pinjam barang',href:'/msa-inventory.html#pinjam'});
     const bottomNav=[{id:'home',label:'Beranda',available:true},{id:'events',label:'Pelayanan',available:hasEvents,missing:hasEvents?[]:['events:read']},{id:'center',label:'Tombol cepat (+)',available:centerActions.length>0},{id:'manage',label:'Kelola ('+modules.length+' modul)',available:modules.length>0},{id:'account',label:'Akun',available:true}];
-    const taskPerms=['office:attendance:review','finance:receipts:review','finance:receipts:approve','finance:receipts:submit','inventory:counts:approve','inventory:transfers:manage','inventory:stock:record','inventory:loans:approve','inventory:loans:release','assignments:manage'];
-    const canTasks=custodian||taskPerms.some(has);
+    const taskPerms=['office:attendance:review','finance:receipts:review','finance:receipts:approve','finance:receipts:submit','inventory:counts:approve','inventory:transfers:manage','inventory:stock:record','inventory:loans:approve','inventory:loans:release','assignments:manage','invitations:send'];
+    const canTasks=custodian||canInvite||taskPerms.some(has);
     const dashboardSections=[
       {id:'today-office',label:'Kartu Hari ini (Absensi kantor)',available:process.env.ABC_MSA_OFFICE_ATTENDANCE==='1'&&has('office:attendance:record'),missing:has('office:attendance:record')?[]:['office:attendance:record']},
       {id:'custody-card',label:'Kartu Gudang yang dijaga',available:custodian,missing:custodian?[]:['inventory-custodian']},
-      {id:'tasks-queue',label:'Daftar Perlu tindakan',available:canTasks,missing:canTasks?[]:['office:attendance:review / finance:receipts:review / inventory:* / assignments:manage']},
+      {id:'tasks-queue',label:'Daftar Perlu tindakan',available:canTasks,missing:canTasks?[]:['office:attendance:review / finance:receipts:review / inventory:* / assignments:manage / invitations:send']},
       {id:'leader-summary',label:'Ringkasan bulanan Pemimpin',available:process.env.ABC_MSA_ORG_REPORTS==='1'&&has('reports:organization:read'),missing:has('reports:organization:read')?[]:['reports:organization:read']},
       {id:'services-schedule',label:'Jadwal & kartu Pelayanan Anda',available:hasEvents,missing:hasEvents?[]:['events:read']}
     ];
-    return {simulation:true,accessible:isSuper||allowed.length>0||managesAssignments||programPic||custodian||dutyList.length>0,modules,bottomNav,centerActions,dashboardSections,assignments:dutyList};
+    return {simulation:true,accessible:isSuper||allowed.length>0||managesAssignments||programPic||custodian||canInvite||dutyList.length>0,invitations:canInvite,modules,bottomNav,centerActions,dashboardSections,assignments:dutyList};
   }
   async function evaluateOrgContext(tx,snap,organizationId,organization,isSuper,managesRoles,managesAppearance=false){
     const allowed=permissions(snap,organization.name).filter(p=>p.decision==='allowed').map(p=>p.code);
@@ -195,6 +195,14 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,appearance,ass
       for(const g of snap.base.input.grants.filter(g=>g.scope?.type==='program'&&g.scope.organizationId===organizationId)){
         const program=(await tx.get(col('msaCorePrograms').doc(g.scope.programId))).data();
         if(evaluate({...snap.base.input,resource:{...snap.base.input.resource,type:'program',id:g.scope.programId,program},permission:'assignments:manage'}).allowed){managesAssignments=true;break;}
+      }
+    }
+    let canInvite=process.env.ABC_MSA_AUTHZ_M3==='1'&&organization.status==='active'&&allowed.includes('invitations:send');
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&organization.status==='active'&&!canInvite){
+      const input=snap.base.input;
+      for(const g of input.grants.filter(g=>g.scope?.type==='program'&&g.scope.organizationId===organizationId)){
+        const program=(await tx.get(col('msaCorePrograms').doc(g.scope.programId))).data();
+        if(program?.id===g.scope.programId&&program.organizationId===organizationId&&program.status==='active'&&evaluate({...input,resource:{type:'event',id:'_pending',organizationId,organization:input.resource.organization,event:{id:'_pending',organizationId,programId:program.id},programId:program.id,program},permission:'invitations:send'}).allowed){canInvite=true;break;}
       }
     }
     let programPic=false;
@@ -213,7 +221,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,appearance,ass
         resource:{type:'location',id:a.resource.id,organizationId,organization:input.resource.organization,location:{id:a.resource.id,organizationId,status:'active',ancestorIds:[]}},permission:'inventory:stock:read'}).allowed);
     }
     const duties=process.env.ABC_MSA_AUTHZ_M3==='1'?await activeDuties(tx,snap.base.input,organizationId):new Map();
-    return {allowed,managesAssignments,programPic,custodian,duties,isSuper,managesRoles,managesAppearance};
+    return {allowed,managesAssignments,programPic,custodian,canInvite,duties,isSuper,managesRoles,managesAppearance};
   }
   async function organizations(tx,actor,at,isSuper,managesRoles=false,managesAppearance=false){
     // Organizations are evaluated independently and in parallel; the result keeps the stored order.
@@ -222,9 +230,9 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,appearance,ass
       if(!id(organizationId)||!['active','inactive'].includes(status))return null;
       const snap=await snapshot(tx,actor,organizationId,at);
       const ctx=await evaluateOrgContext(tx,snap,organizationId,organization,isSuper,managesRoles,managesAppearance);
-      const {allowed,managesAssignments,programPic,custodian,duties}=ctx;
+      const {allowed,managesAssignments,programPic,custodian,canInvite,duties}=ctx;
       // A Volunteer role holds no permission: an active duty alone also shows the organization, with at most the events module.
-      if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian&&!duties.size)return null;
+      if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian&&!canInvite&&!duties.size)return null;
       const modules=buildModules({...ctx,hasEventDuty:[...duties.values()].some(d=>Boolean(d.href))});
       // The recorded PIC needs both a membership and an event grant, and only the services that name this membership can be a duty.
       if(snap.event?.g&&snap.base.m){
@@ -238,7 +246,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,appearance,ass
           if(decision.allowed&&decision.reasons.includes('Penugasan: '+a.id))keepDuty(duties,'PIC Pelayanan ',event.id,event.name,a.validUntil,eventHref(organizationId,event.id));
         }
       }
-      return {id:organizationId,name,status,modules,assignments:[...duties.values()].map(d=>({...d,until:new Date(d.until).toISOString()}))};
+      return {id:organizationId,name,status,modules,...(canInvite?{invitations:true}:{}),assignments:[...duties.values()].map(d=>({...d,until:new Date(d.until).toISOString()}))};
     }))).filter(Boolean);
   }
   return {

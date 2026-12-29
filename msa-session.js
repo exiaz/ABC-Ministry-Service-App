@@ -20,7 +20,22 @@ export const msaOrganizations=()=>orgs.slice();
 // Daftar halaman yang diizinkan server: modul global ditambah modul per organisasi.
 // Sub-pages without their own module tile open under their parent module; the server still checks each request.
 const subPages={'/msa-rundown.html':'/msa-events.html','/msa-rundown-field.html':'/msa-events.html','/msa-invitations.html':'/msa-events.html'};
-const profilePaths=profile=>{const paths=[...profile.modules,...(profile.organizations??[]).flatMap(o=>o.modules??[])].map(m=>m.href);return [...paths,...Object.keys(subPages).filter(p=>paths.includes(subPages[p]))];};
+const profilePaths=(profile,pathname=typeof location!=='undefined'?location.pathname:'',search=typeof location!=='undefined'?location.search:'')=>{
+  const orgs=profile.organizations??[];
+  const basePaths=profile.modules.map(m=>m.href);
+  if(pathname==='/msa-invitations.html'&&Array.isArray(profile.organizations)){
+    const targetOrg=new URLSearchParams(search).get('org')?.trim()||activeOrg;
+    const scoped=targetOrg?orgs.filter(o=>o.id===targetOrg):orgs;
+    const orgPaths=scoped.flatMap(o=>o.modules??[]).map(m=>m.href);
+    const extras=Object.keys(subPages).filter(p=>orgPaths.includes(subPages[p]));
+    if(scoped.some(o=>o.invitations===true)&&!orgPaths.includes('/msa-invitations.html')&&!extras.includes('/msa-invitations.html'))extras.push('/msa-invitations.html');
+    return [...orgPaths,...extras];
+  }
+  const paths=[...basePaths,...orgs.flatMap(o=>o.modules??[])].map(m=>m.href);
+  const extras=Object.keys(subPages).filter(p=>paths.includes(subPages[p]));
+  if(orgs.some(o=>o.invitations===true)&&!paths.includes('/msa-invitations.html')&&!extras.includes('/msa-invitations.html'))extras.push('/msa-invitations.html');
+  return [...paths,...extras];
+};
 async function orgRevoked(){
   const gone=msaActiveOrganization();
   let fresh;try{const r=await msaFetch('/api/portal/session',{signal:AbortSignal.timeout(15000)});if(r.ok)fresh=await r.json();}catch{/* Daftar lokal dipakai. */}

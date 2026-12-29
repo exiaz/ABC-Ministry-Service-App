@@ -1,8 +1,8 @@
-import {invitationFollowUp,msaFetch,msaStaleText,resumeMsaSession,serviceHref,uiEsc,uiIcon} from './msa-session.js';
+import {invitationFollowUp,msaActiveOrganization,msaFetch,msaStaleText,resumeMsaSession,serviceHref,uiEsc,uiIcon,zoneName} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const params=new URLSearchParams(location.search);
-const org=params.get('org')?.trim(),eventId=params.get('event')?.trim();
+const org=params.get('org')?.trim(),eventId=params.get('event')?.trim(),viewMode=params.get('view')==='queue'?'queue':'event';
 const base='/api/stage9a/organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId)+'/invitations';
 const denied='Akun Anda tidak punya izin mengelola undangan pelayanan ini.';
 const contactDenied='Akun Anda tidak punya izin membuka kontak Volunteer.';
@@ -23,8 +23,9 @@ const loading=message=>`<div class="ui-state" role="status"><span class="ui-spin
 const badge=(label,symbol)=>`<span class="inv-status">${icon(symbol)}${label}</span>`;
 const reload=label=>button(label,'data-reload');
 const requested=params.get('filter');
-let invitations=[],counts={},closed='',filter=requested==='follow'||Object.hasOwn(statuses,requested)?requested:'all';
+let invitations=[],counts={},closed='',filter=requested==='follow'||Object.hasOwn(statuses,requested)?requested:'all',sessionProfile=null;
 const timestamp=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'});
+const formatDay=d=>/^\d{4}-\d{2}-\d{2}$/.test(d??'')?new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z')):'';
 function when(at){
   if(!Number.isFinite(at))return '';
   const date=new Date(at);
@@ -143,14 +144,94 @@ function renderList(){
 
 function showEvent(event){
   if(!event?.name)return;
-  const date=/^\d{4}-\d{2}-\d{2}$/.test(event.startDate??'')?new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'UTC'}).format(new Date(event.startDate+'T00:00:00Z')):'';
+  const date=formatDay(event.startDate);
   const title=root.querySelector('.ptn-title');
   title.querySelector('p')?.remove();
   title.insertAdjacentHTML('beforeend',`<p>${esc([event.name,date].filter(Boolean).join(' · '))}</p>`);
 }
 
-function showDenied(){
-  content.innerHTML=state(denied,true);
+function setHeader({heading,subtitle='',backHref,backLabel}){
+  const back=root.querySelector('.ptn-head a');
+  if(back&&backHref){back.href=backHref;back.setAttribute('aria-label',backLabel);}
+  const h1=root.querySelector('.ptn-title h1');
+  if(h1&&heading)h1.textContent=heading;
+  const title=root.querySelector('.ptn-title');
+  title.querySelector('p')?.remove();
+  if(subtitle)title.insertAdjacentHTML('beforeend',`<p>${esc(subtitle)}</p>`);
+}
+
+const hasEventsModule=(profile,targetOrg)=>{
+  if(Array.isArray(profile?.organizations)){
+    const scoped=targetOrg?profile.organizations.filter(o=>o.id===targetOrg):profile.organizations;
+    return scoped.some(o=>(o.modules??[]).some(m=>m.href==='/msa-events.html'));
+  }
+  return (profile?.modules??[]).some(m=>m.href==='/msa-events.html');
+};
+
+async function loadQueue(profile=sessionProfile){
+  sessionProfile=profile;
+  const queueOrg=org||msaActiveOrganization()?.id||'';
+  const canEvents=hasEventsModule(profile,queueOrg);
+  const backHref=canEvents?'/msa-events.html':'/',backLabel=canEvents?'Kembali ke pelayanan':'Kembali ke Beranda';
+  setHeader({heading:'Tindak lanjut undangan',backHref,backLabel});
+  if(!queueOrg){
+    root.removeAttribute('aria-busy');
+    content.innerHTML=state('Pilih organisasi aktif di Beranda terlebih dahulu.',true,'<a class="ui-btn ui-btn--secondary" href="/">Kembali ke Beranda</a>');
+    return;
+  }
+  content.setAttribute('aria-busy','true');
+  content.innerHTML=loading('Memuat antrean tindak lanjut…');
+  try{
+    const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(queueOrg)+'/invitations/follow-ups',{
+      organization:queueOrg,
+      signal:AbortSignal.timeout(30000)
+    });
+    const data=await response.json().catch(()=>null);
+    if(!response.ok){
+      const message=[401,403].includes(response.status)?'Akun Anda tidak punya izin mengelola undangan organisasi ini.':data?.error||genericError;
+      throw Object.assign(new Error(message),{status:response.status});
+    }
+    if(!data||!Array.isArray(data.events))throw new Error(genericError);
+    const subtitle=data.total
+      ?`${data.total}${data.more?'+':''} undangan di ${data.eventCount} pelayanan mendatang`
+      :'Semua pelayanan mendatang';
+    setHeader({heading:'Tindak lanjut undangan',subtitle,backHref,backLabel});
+    const cards=data.events.map(item=>{
+      const day=formatDay(item.startDate);
+      const time=item.startTime?`${item.startTime} ${zoneName(item.timezone)}`.trim():'';
+      const whenLine=[day,time].filter(Boolean).join(' · ');
+      const badges=[];
+      if(item.failed>0)badges.push(badge(`${esc(item.failed)} pesan gagal`,'circle-alert'));
+      if(item.reminderDraft>0)badges.push(badge(`${esc(item.reminderDraft)} draf pengingat`,'clock'));
+      if(item.reminderOpened>0)badges.push(badge(`${esc(item.reminderOpened)} pengingat dibuka`,'info'));
+      if(item.awaitingReply>0)badges.push(badge(`${esc(item.awaitingReply)} menunggu jawaban`,'info'));
+      const oldest=when(item.oldestUpdatedAt);
+      const openHref=typeof item.href==='string'&&item.href.startsWith('/msa-invitations.html?')
+        ?item.href:`/msa-invitations.html?org=${encodeURIComponent(queueOrg)}&event=${encodeURIComponent(item.eventId)}&filter=follow`;
+      return `<li class="ui-card inv-card"><h2>${esc(item.name)}</h2>${whenLine?`<p class="inv-task">${esc(whenLine)}</p>`:''}
+        ${oldest?`<p class="inv-task">Pembaruan terlama ${oldest}</p>`:''}
+        <div class="inv-queue-badges">${badges.join('')}</div>
+        <div class="inv-actions"><a class="ui-btn ui-btn--primary" href="${esc(openHref)}">Buka tindak lanjut (${esc(item.total)})</a>
+          ${canEvents?`<a class="ui-btn ui-btn--secondary" href="${esc(serviceHref(queueOrg,item.eventId))}">Detail pelayanan</a>`:''}</div></li>`;
+    });
+    const moreNote=data.more?'<p class="inv-task">Menampilkan 25 pelayanan mendatang pertama. Buka daftar Pelayanan untuk jadwal lainnya.</p>':'';
+    content.innerHTML=moreNote+(cards.length
+      ?`<ul class="inv-queue" aria-label="Antrean tindak lanjut lintas pelayanan">${cards.join('')}</ul>`
+      :state('Tidak ada undangan yang perlu ditindaklanjuti saat ini.',false,`<a class="ui-btn ui-btn--secondary" href="${esc(backHref)}">${canEvents?'Buka pelayanan':'Kembali ke Beranda'}</a>`));
+  }catch(error){
+    if(permissionError(error))showDenied(error.message);
+    else if(error.status===503&&error.message==='Undangan uji tidak aktif.'){
+      content.innerHTML=state('Undangan Volunteer belum aktif di pilot lokal.')+
+        `<a class="ui-btn ui-btn--primary" href="${esc(backHref)}">${esc(backLabel)}</a>`;
+    }else content.innerHTML=state(errorText(error),true)+reload(error.status===409?'Muat ulang':'Coba lagi');
+  }finally{
+    content.removeAttribute('aria-busy');
+    root.removeAttribute('aria-busy');
+  }
+}
+
+function showDenied(message=denied){
+  content.innerHTML=state(message,true);
   root.removeAttribute('aria-busy');
 }
 
@@ -349,13 +430,15 @@ root.addEventListener('click',event=>{
   }else if(control.hasAttribute('data-reload')){
     feedback.innerHTML='';
     // The pressed button is gone after the load.
-    void loadList().then(()=>{if(document.activeElement===document.body)(content.querySelector('[data-reload]')??root.querySelector('h1')).focus({preventScroll:true});});
+    const load=org&&eventId?loadList:()=>loadQueue(sessionProfile);
+    void load().then(()=>{if(document.activeElement===document.body)(content.querySelector('[data-reload]')??root.querySelector('h1')).focus({preventScroll:true});});
   }else if(control.hasAttribute('data-invite'))void invite();
   else if(control.dataset.action)act(invitations[Number(control.dataset.row)],control.dataset.action,control.textContent);
 });
 
-if(org&&eventId)void resumeMsaSession(loadList,{onDenied:showDenied});
+if(org&&eventId)void resumeMsaSession(profile=>{sessionProfile=profile;if(!hasEventsModule(profile,org))setHeader({backHref:'/',backLabel:'Kembali ke Beranda'});return loadList();},{onDenied:()=>showDenied()});
+else if(viewMode==='queue')void resumeMsaSession(loadQueue,{onDenied:()=>showDenied('Akun Anda tidak punya izin mengelola undangan organisasi ini.')});
 else void resumeMsaSession(()=>{
   root.removeAttribute('aria-busy');
   content.innerHTML=state('Buka halaman ini dari detail pelayanan.',true,'<a class="ui-btn ui-btn--secondary" href="/msa-events.html">Kembali ke pelayanan</a>');
-},{onDenied:showDenied});
+},{onDenied:()=>showDenied()});

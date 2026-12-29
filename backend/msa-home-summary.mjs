@@ -9,7 +9,7 @@ const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v)
 const denied=()=>fail(403,'Akses ringkasan beranda ditolak.');
 const PERMISSIONS=['organization:read','office:attendance:record','office:attendance:review','finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve',
   'inventory:stock:record','inventory:counts:approve','inventory:loans:read','inventory:loans:request','inventory:loans:approve','inventory:loans:release','inventory:transfers:manage','assignments:manage',
-  'reports:organization:read','attendance:summary:read'];
+  'invitations:send','reports:organization:read','attendance:summary:read'];
 const ACTIONS=[
   {kind:'receipt-submit',label:'Ajukan nota',href:'/msa-finance.html#nota',icon:'receipt',permission:'finance:receipts:submit',api:'financeReceipts'},
   {kind:'office-checkin',label:'Check-in',href:'/msa-office.html#saya',icon:'map-pin',permission:'office:attendance:record',api:'officeAttendance'},
@@ -22,7 +22,7 @@ async function optional(run){try{return await run();}catch(e){if([403,404,503].i
 
 // Pure part, unit-tested: turns permission answers and module list results into the response.
 // today: YYYY-MM-DD in Asia/Jakarta, used for due dates, personal today status, and current-month summary.
-export async function buildHomeSummary({uid,can,api,today,custodyLocations=[]}){
+export async function buildHomeSummary({uid,can,api,today,custodyLocations=[],orgId='',canInvitationFollowUps=false}){
   const tasks=[],actions=[];
   let officeToday;
   if(can('office:attendance:record')&&today&&api.officeAttendance){
@@ -125,6 +125,15 @@ export async function buildHomeSummary({uid,can,api,today,custodyLocations=[]}){
     const count=view?.groups?.filter(g=>g.canChange===true&&!g.mentor?.mentorId).length??0;
     if(count)tasks.push({kind:'group-no-mentor',count,more:false,href:'/msa-assignments.html#mentor'});
   }
+  if((can('invitations:send')||canInvitationFollowUps)&&api.invitations?.followUps){
+    // Isolate 409 pilot overflow as well so an invitation cap never breaks the rest of Beranda.
+    const queue=await optional(async()=>{try{return await api.invitations.followUps();}catch(e){if(e.status===409)return undefined;throw e;}});
+    if(queue?.total>0){
+      const single=queue.events?.length===1&&!queue.more&&typeof queue.events[0]?.href==='string'&&queue.events[0].href.startsWith('/msa-invitations.html')?queue.events[0]:null;
+      const href=single?single.href:orgId?'/msa-invitations.html?org='+encodeURIComponent(orgId)+'&view=queue':'/msa-events.html';
+      tasks.push({kind:'invitations-followup',count:queue.total,more:Boolean(queue.more),href});
+    }
+  }
   let leader;
   if(can('reports:organization:read')&&today&&api.orgReports?.report){
     const month=today.slice(0,7);
@@ -154,25 +163,41 @@ export function createMsaHomeSummary({db,root,auth,core,api,now=Date.now}){
     if(!validId(org))fail(400,'ID organisasi tidak valid.');
     if(!actor||!await actor.check()||!await providerCheck(actor.uid))denied();
     const at=now();
-    const {input,o}=await db.runTransaction(tx=>loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck}));
+    const {input,o,hasProgramInvitations}=await db.runTransaction(async tx=>{
+      const snap=await loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck});
+      let progInvite=false;
+      if(snap.o?.id===org&&snap.o.status==='active'&&process.env.ABC_MSA_AUTHZ_M3==='1'&&!evaluate({...snap.input,permission:'invitations:send'}).allowed){
+        const seen=new Set();
+        for(const g of snap.input.grants){
+          if(g.scope?.type!=='program'||g.scope.organizationId!==org||!validId(g.scope.programId)||seen.has(g.scope.programId))continue;
+          seen.add(g.scope.programId);
+          const program=(await tx.get(root.collection('msaCorePrograms').doc(g.scope.programId))).data();
+          if(program?.id===g.scope.programId&&program.organizationId===org&&program.status==='active'&&evaluate({...snap.input,resource:{type:'event',id:'_pending',organizationId:org,organization:snap.input.resource.organization,programId:program.id,event:{id:'_pending',organizationId:org,programId:program.id},program},permission:'invitations:send'}).allowed){progInvite=true;break;}
+        }
+      }
+      return {...snap,hasProgramInvitations:progInvite};
+    });
     if(o?.id!==org||o.status!=='active')denied();
     const allowed=new Set(PERMISSIONS.filter(permission=>evaluate({...input,permission}).allowed));
     const hasCustodyAssignment=custodianEnabled()&&input.assignments.some(a=>a.type==='inventory-custodian'&&a.resource?.organizationId===org);
-    // Same answer as other organization endpoints for an account with no role or live custody assignment here.
-    if(!allowed.size&&!hasCustodyAssignment)denied();
+    // Same answer as other organization endpoints for an account with no role, live custody, or program invitation authority here.
+    if(!allowed.size&&!hasCustodyAssignment&&!hasProgramInvitations)denied();
     const bound=Object.fromEntries(Object.entries(api).filter(([,m])=>m&&typeof m.list==='function'&&typeof m.enabled==='function')
       .map(([name,m])=>[name,{enabled:()=>m.enabled(),list:filter=>m.list(actor,org,filter),...(typeof m.mentors==='function'?{mentors:()=>m.mentors(actor,org)}:{})}]));
     if(typeof api.orgReports?.report==='function'&&typeof api.orgReports?.enabled==='function'){
       bound.orgReports={enabled:()=>api.orgReports.enabled(),report:filter=>api.orgReports.report(actor,org,filter)};
+    }
+    if(typeof api.invitations?.followUps==='function'&&typeof api.invitations?.enabled==='function'){
+      bound.invitations={enabled:()=>api.invitations.enabled(),followUps:()=>api.invitations.followUps(actor,org)};
     }
     let custodyLocations=[];
     if(hasCustodyAssignment&&bound.inventoryStock){
       const view=await optional(()=>bound.inventoryStock.list({custody:'1'}));
       custodyLocations=Array.isArray(view?.locations)?view.locations:[];
     }
-    if(!allowed.size&&!custodyLocations.length)denied();
+    if(!allowed.size&&!custodyLocations.length&&!hasProgramInvitations)denied();
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(at);
-    const result=await buildHomeSummary({uid:actor.uid,can:p=>allowed.has(p),api:bound,today,custodyLocations});
+    const result=await buildHomeSummary({uid:actor.uid,can:p=>allowed.has(p),api:bound,today,custodyLocations,orgId:org,canInvitationFollowUps:hasProgramInvitations});
     if(!await actor.check())fail(401,'Sesi berakhir. Masuk kembali.');
     return {organizationId:org,...result};
   }

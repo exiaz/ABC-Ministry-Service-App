@@ -112,3 +112,32 @@ test('home summary: groups without a fixed Mentor today come from the mentors AP
   const staff=await get('/api/stage9a/organizations/'+coreOrgA+'/home',people.staff);
   assert.equal(staff.tasks.some(t=>t.kind==='group-no-mentor'),false,'staff cannot manage Mentors');
 });
+
+test('home summary 6B: invitation follow-up task appears for invitations:send (1 event -> direct, 2 events -> queue) and hides for viewer',async t=>{
+  const f=await authzFixture(t),manager=await f.account(),viewer=await f.account(),vol=await f.account();
+  await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
+  await f.putGrant('hm-inv-mgr',manager.uid,'org-manager',f.orgScope(coreOrgA));
+  await f.putGrant('hm-inv-view',viewer.uid,'org-viewer',f.orgScope(coreOrgA));
+  await f.putGrant('hm-inv-vol',vol.uid,'volunteer',f.orgScope(coreOrgA));
+  const mgrToken=(await f.signIn(manager)).token,viewToken=(await f.signIn(viewer)).token;
+  await f.root.collection('msaVolunteers').doc(vol.uid).set({id:vol.uid,uid:vol.uid,organizationIds:[coreOrgA],displayName:'Relawan Beranda Uji',status:'active',interests:[],skills:[],preferredChannel:'whatsapp',consent:{contact:true,note:'',recordedAt:1,recordedBy:manager.uid},revision:1});
+  await f.root.collection('msaVolunteerContacts').doc(vol.uid).set({uid:vol.uid,whatsapp:'08123450009',email:'beranda@example.test',revision:1});
+  const seedEvent=async(id,date,name)=>{
+    assert.equal((await f.request(f.eventBase(coreOrgA)+'/'+id,f.draft({startDate:date,name}))).status,200);
+    await f.root.collection('msaServiceEvents').doc(id).update({status:'published'});
+    const b='/api/stage9a/organizations/'+coreOrgA+'/events/'+id+'/invitations';
+    assert.equal((await f.request(b+'/'+vol.uid,{...meta(0),action:'create',channel:'whatsapp'},mgrToken)).status,200);
+    assert.equal((await f.request(b+'/'+vol.uid+'/open',meta(1),mgrToken)).status,200);
+    assert.equal((await f.request(b+'/'+vol.uid,{...meta(2),action:'mark-sent'},mgrToken)).status,200);
+  };
+  await seedEvent('ev-home-1','2027-07-01','Pelayanan Beranda Satu');
+  const home1=await (await f.request('/api/stage9a/organizations/'+coreOrgA+'/home',undefined,mgrToken)).json();
+  assert.deepEqual(home1.tasks.find(x=>x.kind==='invitations-followup'),{kind:'invitations-followup',count:1,more:false,href:'/msa-invitations.html?org='+coreOrgA+'&event=ev-home-1&filter=follow'});
+  const viewHome=await (await f.request('/api/stage9a/organizations/'+coreOrgA+'/home',undefined,viewToken)).json();
+  assert.equal(viewHome.tasks.some(x=>x.kind==='invitations-followup'),false);
+  await seedEvent('ev-home-2','2027-07-02','Pelayanan Beranda Dua');
+  const home2=await (await f.request('/api/stage9a/organizations/'+coreOrgA+'/home',undefined,mgrToken)).json();
+  assert.deepEqual(home2.tasks.find(x=>x.kind==='invitations-followup'),{kind:'invitations-followup',count:2,more:false,href:'/msa-invitations.html?org='+coreOrgA+'&view=queue'});
+  assert.equal(JSON.stringify(home2).includes('08123450009'),false);
+  assert.equal(JSON.stringify(home2).includes(vol.uid),false);
+});

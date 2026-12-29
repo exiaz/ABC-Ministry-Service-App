@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createMsaCore} from '../backend/msa-core.mjs';
-import {createMsaInvitations,renderMessage} from '../backend/msa-invitations.mjs';
+import {createMsaInvitations,followUpKind,renderMessage} from '../backend/msa-invitations.mjs';
 import {createMsaVolunteers} from '../backend/msa-volunteers.mjs';
 import {permissionCatalog,assignmentTypes} from '../backend/msa-authz.mjs';
 
@@ -11,11 +11,11 @@ function fixture(t,{role='org-manager',category='staff',namespace='test-invitati
   const keys=['ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3','ABC_MSA_STAGE8'],prior=keys.map(k=>process.env[k]);keys.forEach(k=>process.env[k]='1');
   t.after(()=>keys.forEach((k,i)=>prior[i]===undefined?delete process.env[k]:process.env[k]=prior[i]));
   const data=new Map(),put=(name,key,row)=>data.set(name+'/'+key,structuredClone(row)),clock={t:NOW};
-  const query=(name,filters=[],max=Infinity)=>({name,filters,max,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>{assert.ok(['==','array-contains'].includes(op));return query(name,[...filters,[k,v,op]],max);},limit:n=>query(name,filters,n)});
+  const query=(name,filters=[],max=Infinity,after=null)=>({name,filters,max,after,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>{assert.ok(['==','array-contains','>='].includes(op));return query(name,[...filters,[k,v,op]],max,after);},limit:n=>query(name,filters,n,after),startAfter:doc=>query(name,filters,max,doc?.id??doc)});
   const root={id:namespace,collection:name=>query(name)},auth={getUser:async uid=>({uid,disabled:false})};
   const db={runTransaction:async fn=>{
     const writes=[],snap=(path,id)=>({id,data:()=>structuredClone(data.get(path))});
-    const tx={get:async ref=>{assert.equal(writes.length,0,'all reads precede writes');if(ref.path)return snap(ref.path,ref.id);const found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want,op])=>{const have=field.split('.').reduce((value,key)=>value?.[key],v);return op==='array-contains'?have?.includes(want):op==='in'?want.includes(have):have===want;})).slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>{assert.ok(!data.has(ref.path));writes.push([ref.path,row]);}};
+    const tx={get:async ref=>{assert.equal(writes.length,0,'all reads precede writes');if(ref.path)return snap(ref.path,ref.id);let found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want,op])=>{const have=field.split('.').reduce((value,key)=>value?.[key],v);return op==='array-contains'?have?.includes(want):op==='in'?want.includes(have):op==='>='?have>=want:have===want;})).sort(([a,va],[b,vb])=>String(va?.startDate??'').localeCompare(String(vb?.startDate??''))||a.localeCompare(b));if(ref.after){const idx=found.findIndex(([k])=>k.slice(ref.name.length+1)===ref.after);found=idx>=0?found.slice(idx+1):[];}found=found.slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>{assert.ok(!data.has(ref.path));writes.push([ref.path,row]);}};
     const result=await fn(tx);for(const [key,row] of writes)data.set(key,structuredClone(row));return result;
   }};
   const account=(uid,patch={})=>put('msaAccounts',uid,{uid,state:'active',provisioning:'ready',revision:1,identity:{state:'verified',revision:1},category:'volunteer',username:uid,fullName:'Relawan '+uid,...patch});
@@ -168,4 +168,81 @@ test('invitations: idempotency, revisions, input validation, limits and gates',a
   process.env.ABC_MSA_AUTHZ_M3='0';await rejects(()=>a.list(u,'org-a','e1'),503);
   const outside=fixture(t,{namespace:'bukan-uji'});await rejects(()=>outside.api.list(outside.actor,'org-a','e1'),503);
   assert.equal(renderMessage('invitation',{name:'N',startAt:NOW,startTime:'08:00',timezone:'Asia/Makassar',venue:'V'},'A').text.includes('08:00 WITA'),true);
+});
+
+test('invitations 6B: followUps aggregates open authorized events, honors program scope, pagination and privacy',async t=>{
+  const f=fixture(t),a=f.api,u=f.actor;
+  const dayStr=offset=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(NOW+offset*DAY);
+  f.volunteer('v2');f.volunteer('v3');
+  f.event('e1',{name:'Pelayanan Awal',startDate:dayStr(1),startAt:NOW+DAY,venue:'Ruang Rahasia 1'});
+  f.event('e2',{name:'Pelayanan Gagal',startDate:dayStr(3),startAt:NOW+3*DAY,venue:'Ruang Rahasia 2'});
+  f.event('e-past',{name:'Pelayanan Lewat',startDate:dayStr(-2),startAt:NOW-2*DAY});
+  f.event('e-cancel',{name:'Pelayanan Batal',startDate:dayStr(2),startAt:NOW+2*DAY,status:'cancelled'});
+  // e1: awaiting reply (v1), draft initial (v2 - not follow-up), accepted (v3 - not follow-up)
+  await act(f,'create',{channel:'whatsapp'},'v1','e1');await a.open(u,'org-a','e1','v1',control({expectedRevision:1}));await act(f,'mark-sent',{expectedRevision:2},'v1','e1');
+  await act(f,'create',{channel:'whatsapp'},'v2','e1');
+  await act(f,'create',{channel:'whatsapp'},'v3','e1');await act(f,'rsvp',{expectedRevision:1,answer:'accepted'},'v3','e1');
+  // e2: failed (v1) + reminder draft (v2)
+  await act(f,'create',{channel:'whatsapp'},'v1','e2');await a.open(u,'org-a','e2','v1',control({expectedRevision:1}));await act(f,'mark-failed',{expectedRevision:2},'v1','e2');
+  await act(f,'create',{channel:'whatsapp'},'v2','e2');await a.open(u,'org-a','e2','v2',control({expectedRevision:1}));await act(f,'mark-sent',{expectedRevision:2},'v2','e2');await act(f,'remind',{expectedRevision:3},'v2','e2');
+  // followUpKind parity
+  assert.equal(followUpKind({invitationStatus:'pending',messageStatus:'failed'},{status:'published',startAt:NOW+DAY},NOW),'failed');
+  assert.equal(followUpKind({invitationStatus:'tentative',messageStatus:'marked-sent'},{status:'published',startAt:NOW+DAY},NOW),'awaiting-reply');
+  assert.equal(followUpKind({invitationStatus:'pending',messageKind:'reminder',messageStatus:'draft'},{status:'published',startAt:NOW+DAY},NOW),'reminder-draft');
+  assert.equal(followUpKind({invitationStatus:'pending',messageKind:'reminder',messageStatus:'opened-by-staff'},{status:'published',startAt:NOW+DAY},NOW),'reminder-opened');
+  assert.equal(followUpKind({invitationStatus:'accepted',messageStatus:'failed'},{status:'published',startAt:NOW+DAY},NOW),null);
+  assert.equal(followUpKind({invitationStatus:'pending',messageStatus:'failed'},{status:'cancelled',startAt:NOW+DAY},NOW),null);
+
+  const q=await a.followUps(u,'org-a');
+  assert.equal(q.organizationId,'org-a');assert.equal(q.total,3);assert.equal(q.eventCount,2);assert.equal(q.more,false);
+  // e2 has a failed message, so it sorts before e1 even though e1 is earlier.
+  assert.deepEqual(q.events.map(e=>[e.eventId,e.total,e.failed,e.reminderDraft,e.awaitingReply]),[['e2',2,1,1,0],['e1',1,0,0,1]]);
+  assert.equal(q.events[0].href,'/msa-invitations.html?org=org-a&event=e2&filter=follow');
+  const raw=JSON.stringify(q);
+  for(const forbidden of [phone,mail,'Ruang Rahasia','Relawan Uji','v1','v2','v3'])assert.ok(!raw.includes(forbidden),'no leak: '+forbidden);
+
+  // Program-scoped staff: sees ONLY px, never sees or gets more:true from 30 forbidden py events.
+  const ps=fixture(t,{role:'staff',scope:{type:'program',organizationId:'org-a',programId:'px'}});
+  for(const id of ['px','py'])ps.put('msaCorePrograms',id,{id,organizationId:'org-a',name:'Program '+id,status:'active'});
+  ps.event('ex',{programId:'px',name:'Event PX',startDate:dayStr(5),startAt:NOW+5*DAY});
+  ps.put('msaInvitations','inv-ex',{id:'inv-ex',organizationId:'org-a',eventId:'ex',volunteerUid:'v1',channel:'whatsapp',messageKind:'invitation',messageStatus:'marked-sent',invitationStatus:'pending',reminderCount:0,updatedAt:NOW,history:[]});
+  for(let i=0;i<30;i++){
+    const eid='ey-'+String(i).padStart(2,'0');
+    ps.event(eid,{programId:'py',name:'Event PY '+i,startDate:dayStr(1),startAt:NOW+DAY+i});
+    ps.put('msaInvitations','inv-'+eid,{id:'inv-'+eid,organizationId:'org-a',eventId:eid,volunteerUid:'v1',channel:'whatsapp',messageKind:'invitation',messageStatus:'failed',invitationStatus:'pending',reminderCount:0,updatedAt:NOW,history:[]});
+  }
+  const pq=await ps.api.followUps(ps.actor,'org-a');
+  assert.equal(pq.total,1);assert.equal(pq.more,false,'forbidden program events must not set more=true');
+  assert.deepEqual(pq.events.map(e=>e.eventId),['ex']);
+
+  // Post-authorization cap: 26 authorized open events on the same startDate finishes the boundary date before sorting by startAt,
+  // so a lexicographically later ID with an earlier startAt is never dropped, and a mismatched doc.id is ignored.
+  const many=fixture(t);
+  for(let i=0;i<26;i++){
+    const eid='m-'+String(i).padStart(2,'0');
+    many.event(eid,{name:'Event '+i,startDate:dayStr(1),startAt:NOW+DAY+3600000+i*1000});
+  }
+  many.event('z-early',{name:'Event Paling Awal',startDate:dayStr(1),startAt:NOW+DAY});
+  many.put('msaInvitations','inv-z-early',{id:'inv-z-early',organizationId:'org-a',eventId:'z-early',volunteerUid:'v1',channel:'whatsapp',messageKind:'invitation',messageStatus:'failed',invitationStatus:'pending',reminderCount:0,updatedAt:NOW,history:[]});
+  many.put('msaServiceEvents','corrupt-doc',{id:'different-id',organizationId:'org-a',programId:null,name:'Korup',startDate:dayStr(1),startTime:'08:00',timezone:'Asia/Jakarta',startAt:NOW+DAY-1000,venue:'V',status:'published',revision:1});
+  many.put('msaInvitations','inv-corrupt',{id:'inv-corrupt',organizationId:'org-a',eventId:'corrupt-doc',volunteerUid:'v1',channel:'whatsapp',messageKind:'invitation',messageStatus:'failed',invitationStatus:'pending',reminderCount:0,updatedAt:NOW,history:[]});
+  const mq=await many.api.followUps(many.actor,'org-a');
+  assert.equal(mq.more,true);assert.equal(mq.total,1);assert.deepEqual(mq.events.map(e=>e.eventId),['z-early']);
+
+  // Denied events beyond 500 scan cap never flip `more` to true for a restricted actor.
+  const restricted=fixture(t,{role:'staff'});
+  restricted.put('msaCorePrograms','p-block',{id:'p-block',organizationId:'org-a',name:'Program Blokir',status:'active'});
+  restricted.put('msaRestrictions','rest-block',{id:'rest-block',uid:'user',permission:'invitations:send',scope:{type:'program',organizationId:'org-a',programId:'p-block'},status:'active',revision:1,validFrom:0,reason:'Dibatasi'});
+  restricted.data.delete('msaServiceEvents/e1');
+  for(let i=0;i<505;i++){
+    const eid='blk-'+String(i).padStart(3,'0');
+    restricted.event(eid,{programId:'p-block',name:'Blocked '+i,startDate:dayStr(1),startAt:NOW+DAY+i});
+  }
+  const rq=await restricted.api.followUps(restricted.actor,'org-a');
+  assert.equal(rq.more,false,'restricted events must never leak through more=true');assert.equal(rq.total,0);
+
+  // Denied roles and categories.
+  for(const role of ['volunteer','leader','org-viewer']){const d=fixture(t,{role});if(role==='leader')d.grant('user','leader');await rejects(()=>d.api.followUps(d.actor,'org-a'),403);}
+  const cat=fixture(t,{category:'volunteer'});await rejects(()=>cat.api.followUps(cat.actor,'org-a'),403);
+  await rejects(()=>a.followUps(u,'org-b'),403);
 });

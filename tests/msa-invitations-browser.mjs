@@ -59,7 +59,7 @@ const previews=[],posts=[],errors=[];
 // A service that is still to come, whatever the day of the test (old: 20 December 2026).
 let closed=null,startDate=new Date(Date.now()+20*86400000).toISOString().slice(0,10);
 const dateText=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'UTC'}).format(Date.parse(startDate));
-let denied=false,browser;
+let denied=false,queueEvents=null,queueMore=false,withEventsModule=true,browser;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const pageUrl='http://127.0.0.1:'+server.address().port+'/msa-invitations.html?org=test-org';
 try{
@@ -77,9 +77,17 @@ try{
     const org={id:'test-org',name:'Organisasi Uji',status:'active'};
     if(pathname==='/api/portal/session')return reply(200,{
       uid:'test-admin',role:'admin',expiresAt:Date.now()+3.6e6,modules:[],
-      organizations:[{...org,modules:[{href:'/msa-invitations.html',label:'Undangan'}]}]
+      organizations:[
+        {...org,invitations:true,modules:withEventsModule?[{href:'/msa-events.html',label:'Pelayanan'},{href:'/msa-invitations.html',label:'Undangan'}]:[]},
+        {id:'other-org',name:'Organisasi Lain',status:'active',invitations:true,modules:[{href:'/msa-events.html',label:'Pelayanan'}]}
+      ]
     });
     if(pathname==='/api/stage9a/organizations')return reply(200,{organizations:[org]});
+    if(req.method()==='GET'&&pathname==='/api/stage9a/organizations/test-org/invitations/follow-ups'){
+      if(denied)return reply(403,{});
+      const events=queueEvents??[];
+      return reply(200,{organizationId:'test-org',total:events.reduce((s,e)=>s+e.total,0),eventCount:events.length,more:queueMore,events});
+    }
     if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{event:{id:'test-ev',name:'Pelayanan Uji Natal',startDate,closed},invitations,counts:{pending:4,tentative:1,accepted:1,declined:1}});
     if(req.method()==='GET'&&pathname===base+'/candidates')return reply(200,{candidates});
     if(pathname.startsWith(base+'/')){
@@ -279,6 +287,41 @@ try{
   await page.getByText('Akun Anda tidak punya izin mengelola undangan pelayanan ini.',{exact:true}).waitFor();
   await page.goto(pageUrl);
   await page.getByText('Buka halaman ini dari detail pelayanan.',{exact:true}).waitFor();
+
+  // 6B: cross-event follow-up queue view (?org=test-org&view=queue)
+  denied=false;
+  queueMore=true;
+  queueEvents=[
+    {eventId:'ev-1',name:'Pelayanan Natal Uji',startDate,startTime:'09:00',timezone:'Asia/Jakarta',total:2,failed:1,awaitingReply:0,reminderDraft:1,reminderOpened:0,oldestUpdatedAt:Date.UTC(2026,11,28,18,15),href:'/msa-invitations.html?org=test-org&event=ev-1&filter=follow'},
+    {eventId:'ev-2',name:'Pelayanan Paskah Uji',startDate,startTime:'14:00',timezone:'Asia/Makassar',total:2,failed:0,awaitingReply:2,reminderDraft:0,reminderOpened:0,oldestUpdatedAt:Date.UTC(2026,11,28,19,0),href:'/msa-invitations.html?org=test-org&event=ev-2&filter=follow'}
+  ];
+  await page.goto(pageUrl+'&view=queue');
+  await page.getByRole('heading',{name:'Tindak lanjut undangan',exact:true}).waitFor();
+  await page.locator('.ptn-title p',{hasText:'4+ undangan di 2 pelayanan mendatang'}).waitFor();
+  await page.getByText('1 pesan gagal',{exact:true}).waitFor();
+  await page.getByText('1 draf pengingat',{exact:true}).waitFor();
+  await page.getByText('2 menunggu jawaban',{exact:true}).waitFor();
+  await page.getByText(/Menampilkan 25 pelayanan mendatang pertama/).waitFor();
+  assert.equal(await page.locator('.inv-queue a[href="/msa-invitations.html?org=test-org&event=ev-1&filter=follow"]').count(),1);
+  assert.equal(await page.locator('.inv-queue a',{hasText:'Detail pelayanan'}).count(),2);
+  await layout();
+  // Invitations-only capability on test-org (even when other-org has /msa-events.html) hides Detail pelayanan and links back to Beranda.
+  withEventsModule=false;queueMore=false;
+  await page.goto(pageUrl+'&view=queue');
+  await page.locator('.inv-queue li').first().waitFor();
+  assert.equal(await page.locator('.inv-queue a',{hasText:'Detail pelayanan'}).count(),0);
+  assert.equal(await page.locator('.ptn-head a[href="/"]').count(),1);
+  // Revoking test-org while other-org remains active (even when global profile.modules lists /msa-events.html) must deny test-org.
+  await page.route('**/api/portal/session',route=>route.fulfill({status:200,json:{
+    uid:'test-admin',role:'admin',expiresAt:Date.now()+3.6e6,modules:[{href:'/msa-events.html',label:'Pelayanan'}],
+    organizations:[{id:'other-org',name:'Organisasi Lain',status:'active',invitations:true,modules:[{href:'/msa-events.html',label:'Pelayanan'}]}]
+  }}),{times:1});
+  await page.goto(pageUrl+'&view=queue');
+  await page.getByText('Akun Anda tidak punya izin mengelola undangan organisasi ini.',{exact:true}).waitFor();
+  // Empty queue state
+  queueEvents=[];
+  await page.goto(pageUrl+'&view=queue');
+  await page.getByText('Tidak ada undangan yang perlu ditindaklanjuti saat ini.',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('UI 2E smoke: OK');
 }finally{
