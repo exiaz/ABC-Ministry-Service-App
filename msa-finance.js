@@ -12,7 +12,7 @@ const KIND={opening:'Saldo awal',replenish:'Isi ulang',payout:'Bayar nota',count
 const LINES=5,MAX_LINES=50;
 // Paket 2: money stays per legal entity (shown only when the server reports legalEntities).
 const ENTITY={'abc-movement':'ABC Movement','yayasan-abc':'Yayasan ABC'};
-const entityField=(id,value='')=>field('Badan hukum',id,select(id,'legalEntity',[['','Pilih badan hukum…'],...Object.entries(ENTITY)],value),'Uang ABC Movement dan Yayasan ABC dicatat terpisah.');
+const entityField=(id,value='')=>field('Badan hukum',id,select(id,'legalEntity',[['','Pilih…'],...Object.entries(ENTITY)],value),'Uang ABC Movement dan Yayasan ABC dicatat terpisah.');
 let org='',tab='nota',status='',receipts=null,funds=null,fund=null,seq=0;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/finance-'+resource;
 const rupiah=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
@@ -100,7 +100,7 @@ function receiptForm(r={}){
     +field('Kategori biaya','rc-cat','<input id="rc-cat" name="category" class="ui-input" required maxlength="60" autocomplete="off" value="'+uiEsc(r.category??'')+'">','Misalnya Konsumsi, Transportasi, Perlengkapan.')
     +'<fieldset class="fin-lines"><legend>Barang (isi minimal satu baris)</legend>'+Array.from({length:count},(_,i)=>receiptLine(i,lines[i])).join('')
       +'<button type="button" class="ui-btn ui-btn--gray" data-add-line'+(count<MAX_LINES?'':' hidden')+'>'+uiIcon('plus')+'Tambah baris</button></fieldset><p id="rc-total" class="fin-total"></p>'
-    +field('Nota fisik','rc-proof',select('rc-proof','proof',[['kept','Nota asli disimpan'],['missing','Nota hilang / belum ada']],r.proof??'kept'))
+    +field('Nota fisik','rc-proof',select('rc-proof','proof',[['kept','Asli disimpan'],['missing','Tidak tersedia']],r.proof??'kept'),'Pilih “Tidak tersedia” jika nota hilang atau belum ada.')
     +field('Catatan (opsional)','rc-notes','<textarea id="rc-notes" name="notes" class="ui-textarea" maxlength="1000" rows="2">'+uiEsc(r.notes??'')+'</textarea>');
 }
 // Shown while typing, so a missing or extra zero is seen before the receipt is sent. The server still calculates the real total.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkLargeText} from './fixtures/msa-large-text.mjs';
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -129,6 +130,7 @@ try{
   await page.locator('.ptn-filter summary').click();
   await page.getByLabel('Status',{exact:true}).selectOption('active');
   await page.getByLabel('Kanal',{exact:true}).selectOption('whatsapp');
+  await checkLargeText(page,360,'#vol-status,#vol-channel');
   await page.getByLabel('Minat',{exact:true}).fill('Musik');
   await page.getByRole('button',{name:'Terapkan filter',exact:true}).click();
   await page.waitForTimeout(150);

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {checkLargeText} from '../fixtures/msa-large-text.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -64,6 +65,7 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     assert.equal(await a.page.locator('dialog .ui-sheet__actions').evaluate(n=>getComputedStyle(n).position),'static');
     await a.page.keyboard.press('Escape');await a.page.locator('dialog').waitFor({state:'detached'});await a.page.setViewportSize({width:360,height:800});
     await a.page.locator('[data-act=rc-add]').click();
+    await checkLargeText(a.page,320,'#rc-entity,#rc-proof');
     await a.page.locator('dialog #rc-entity').selectOption('abc-movement');
     // Spaces alone are named at the field, not refused by the server without a field.
     await a.page.locator('dialog #rc-vendor').fill('   ');await a.page.locator('dialog [type=submit]').click();

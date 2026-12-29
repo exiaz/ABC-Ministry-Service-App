@@ -123,6 +123,14 @@ body.a1-users #msa-session p{margin:0;color:var(--ink-muted)}
 body.a1-users #msa-search{align-items:end}
 @media(min-width:721px){body.a1-users #msa-filter-details{grid-column:span 2}body.a1-users #msa-filter-details>summary{display:none}body.a1-users #msa-filter-details .grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}}
 body.a1-users #msa-detail:empty{display:none}
+/* Nested profile, form and fieldset padding must leave room for native select values. */
+body.a1-users #msa-detail{container-type:inline-size}
+body.a1-users #msa-role-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(240px,10rem)),1fr))}
+@container (max-width:18rem){
+  body.a1-users #msa-detail :is(article,form,fieldset){padding-inline:0;background:none}
+  body.a1-users #msa-change label{padding-left:0}
+  body.a1-users #msa-change select{padding-inline:var(--space-2)}
+}
 body.a1-users #msa-list{display:block}
 body.a1-users #msa-list .account-card{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) auto;gap:var(--space-1) var(--space-4);align-items:center;margin:var(--space-2) 0;padding:var(--space-4) var(--space-5);border-radius:var(--radius-xl);background:var(--surface-soft)}
 body.a1-users .account-card h3{grid-column:1;margin:0}

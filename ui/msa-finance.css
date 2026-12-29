@@ -4,6 +4,7 @@ body.msa-finance #msa-finance-page{max-width:960px}
 .msa-finance .fin-follow{list-style:none;margin:var(--space-4) 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:var(--space-3)}
 .msa-finance .fin-follow li{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-4);background:var(--surface-soft);border-radius:var(--radius-lg)}
 @media(max-width:600px){
+  body.msa-finance .ptn-dialog .ui-field select.ui-select{padding-inline:var(--space-3) 32px}
   .msa-finance .fin-follow{gap:var(--space-2);grid-template-columns:repeat(2,minmax(0,1fr))}
   .msa-finance .fin-follow li{padding:var(--space-3);border-radius:18px;font:var(--type-caption);overflow-wrap:anywhere}
   .msa-finance .fin-follow li:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;gap:var(--space-2)}

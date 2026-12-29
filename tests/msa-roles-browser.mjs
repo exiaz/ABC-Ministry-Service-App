@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {checkLargeText} from './fixtures/msa-large-text.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createAdminServer} from '../admin-server.mjs';
@@ -41,6 +42,11 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     await page.locator('[data-perm=edit]').click();
     await search.fill('');
     assert.equal(await category.evaluate(e=>e.open),true);
+    // A narrow screen with enlarged text must still show the selected filter and both actions.
+    await checkLargeText(page,320,'#rol-filter',async()=>{
+      const actions=await page.locator('.rol-savebar button').evaluateAll(buttons=>buttons.map(b=>b.getBoundingClientRect().top));
+      assert.equal(actions[0],actions[1],'reset and save stay together');
+    });
     const ask=page.locator('.msa-confirm');
     await page.locator('.rol-head a').click();
     assert.match(await ask.innerText(),/Tinggalkan halaman ini\?[^]*Batal[^]*Tinggalkan/);
