@@ -223,11 +223,19 @@ body.msa-shell-active>main>p:has(>a.btn[href="/"]:only-child){display:none}
 .msa-portal #portal-services .msa-section-heading{align-items:center}
 .msa-portal #portal-service-state{margin:0 0 var(--space-4);color:var(--ink-muted)}
 .msa-portal .portal-stats{margin:0 0 var(--space-5)}
-/* R3: Hari ini + Perlu tindakan di atas jadwal pelayanan. */
-.msa-portal :is(.portal-today,.portal-tasks){margin:0 0 var(--space-5)}
+/* R3 + 4E: Hari ini + Perlu tindakan + Ringkasan Pemimpin di atas jadwal pelayanan. */
+.msa-portal :is(.portal-today,.portal-tasks,.portal-leader){margin:0 0 var(--space-5)}
+.msa-portal .portal-today-grid{display:grid;gap:var(--space-2)}
 .msa-portal .portal-today .ui-tile{width:100%;padding:var(--space-3) var(--space-4);gap:var(--space-3);color:var(--ink);font:var(--type-row)}
+.msa-portal .portal-today .ui-action-card__body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.msa-portal .portal-tile-title{font:var(--type-row);color:var(--ink)}
+.msa-portal .portal-tile-meta{font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
 .msa-portal .portal-today .ui-tile .ui-icon:last-child{color:var(--ink-muted)}
-.msa-portal .portal-tasks .ui-section-head{margin-top:0}
+.msa-portal :is(.portal-tasks,.portal-leader) .ui-section-head{margin-top:0}
+.msa-portal .portal-leader-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:var(--space-2);margin:0 0 var(--space-3)}
+.msa-portal .portal-leader-stats .ui-stat__value{font-size:clamp(1.125rem,3.5vw,1.5rem);overflow-wrap:anywhere}
+.msa-portal .portal-leader-foot{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+@media(min-width:720px){.msa-portal .portal-today-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}}
 .msa-portal .portal-stats:empty{display:none}
 #portal-schedule{display:grid;gap:var(--space-5);align-items:start}
 #portal-schedule>section{min-width:0;display:flex;flex-direction:column;gap:var(--space-3)}

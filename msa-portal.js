@@ -13,13 +13,32 @@ const setCreate=value=>{canCreate=value;applyActions();};
 const TASKS={
   'office-review':{icon:'map-pin',title:n=>n+' absensi kantor',meta:'Perlu ditinjau'},
   'receipts-waiting':{icon:'receipt',title:n=>n+' nota',meta:'Menunggu pemeriksaan atau persetujuan Anda'},
+  'receipt-fix':{icon:'receipt',title:n=>n+' nota Anda perlu dilengkapi',meta:'Lengkapi data atau keterangan nota'},
   'count-variance':{icon:'scale',title:n=>n+' opname',meta:'Ada selisih, menunggu persetujuan'},
   'group-no-mentor':{icon:'users',title:n=>n+' Kelompok tanpa Mentor',meta:'Tetapkan Mentor tetap'},
   'transfer-incoming':{icon:'truck',title:n=>n+' transfer',meta:'Dalam perjalanan, menunggu diterima'},
+  'unit-incoming':{icon:'truck',title:n=>n+' unit aset menuju gudang',meta:'Konfirmasi penerimaan di lokasi Anda'},
   'batch-expiring':{icon:'clock',title:n=>n+' batch segera kedaluwarsa',meta:'Bagikan lebih dulu (FEFO) atau musnahkan'},
   'loan-approval':{icon:'hand',title:n=>n+' pengajuan pinjaman',meta:'Menunggu persetujuan'},
-  'loan-overdue':{icon:'hand',title:n=>n+' pinjaman terlambat',meta:'Lewat tanggal kembali, perlu ditindaklanjuti'}
+  'loan-overdue':{icon:'hand',title:n=>n+' pinjaman terlambat',meta:'Lewat tanggal kembali, perlu ditindaklanjuti'},
+  'my-loan-overdue':{icon:'hand',title:n=>n+' pinjaman Anda terlambat',meta:'Segera kembalikan ke petugas inventaris'}
 };
+const fmtNum=n=>new Intl.NumberFormat('id-ID').format(n??0);
+const fmtTime=ms=>typeof ms==='number'?new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(ms):'';
+const fmtMonth=m=>typeof m==='string'&&/^\d{4}-\d{2}$/.test(m)?new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'}).format(new Date(m+'-15T00:00:00+07:00')):'';
+const LEAVE_LABEL={izin:'Izin',sakit:'Sakit',cuti:'Cuti'};
+const officeStatusText=o=>{
+  if(!o)return '';
+  if(o.state==='none')return 'Belum check-in hari ini';
+  if(o.state==='checked_in')return 'Sudah check-in '+fmtTime(o.checkInAt)+' · Belum check-out';
+  if(o.state==='checked_out')return 'Selesai hari ini · '+fmtTime(o.checkInAt)+'–'+fmtTime(o.checkOutAt);
+  if(o.state==='leave'){
+    const kind=LEAVE_LABEL[o.leaveType]??'Izin';
+    return o.status==='accepted'?kind+' disetujui':o.status==='rejected'?kind+' tidak disetujui · Bisa check-in':kind+' · Menunggu tinjauan';
+  }
+  return '';
+};
+const leaderEntityKey=(x,text)=>{const list=x?.byEntity?Object.values(x.byEntity):x?[x]:[];return list.length===1?text(list[0]):list.length?fmtNum(list.length)+' badan hukum':'Belum ada';};
 const note=(text,tone)=>{const el=$('portal-feedback');el.textContent=text;if(text&&tone)el.setAttribute('data-tone',tone);else el.removeAttribute?.('data-tone');};
 function route(){
   if(!$('portal-workspace').hidden)return;
@@ -32,7 +51,7 @@ function clear(){
   if(!$('portal-workspace').hidden)history.replaceState(null,'',location.pathname+'#masuk');
   generation++;clearTimeout(expiry);clearMsaShell();$('portal-org')?.remove();$('portal-eyebrow').hidden=false;
   $('portal-workspace').hidden=true;$('portal-account').textContent='';$('portal-personal').hidden=true;
-  canCreate=false;homeActions=[];$('portal-today').hidden=true;$('portal-today').replaceChildren();$('portal-tasks').hidden=true;$('portal-tasks').replaceChildren();
+  canCreate=false;homeActions=[];$('portal-today').hidden=true;$('portal-today').replaceChildren();$('portal-tasks').hidden=true;$('portal-tasks').replaceChildren();if($('portal-leader')){$('portal-leader').hidden=true;$('portal-leader').replaceChildren();}
   $('portal-schedule').replaceChildren();$('portal-schedule').className='';$('portal-stats').replaceChildren();$('portal-services').hidden=true;$('portal-new').hidden=true;
   $('portal-title').textContent='Selamat datang kembali';$('portal-eyebrow').textContent='SELAMAT DATANG';$('portal-back').hidden=false;
   $('portal-intro').textContent='Masuk untuk melihat jadwal dan ruang pelayanan Anda.';
@@ -58,7 +77,7 @@ async function renderHome(current){
   let r,denied=false;
   try{const response=await msaFetch('/api/stage9a/organizations/'+encodeURIComponent(org.id)+'/home',{signal:AbortSignal.timeout(15000)});denied=[401,403].includes(response.status);if(response.ok)r=await response.json();}catch{/* Reported below. */}
   if(current!==generation)return;
-  if(denied){homeShown='';homeActions=[];applyActions();$('portal-today').hidden=$('portal-tasks').hidden=true;return;}
+  if(denied){homeShown='';homeActions=[];applyActions();$('portal-today').hidden=$('portal-tasks').hidden=true;if($('portal-leader'))$('portal-leader').hidden=true;return;}
   if(!r||r.organizationId!==org.id){
     // Without this the missing section reads as "no tasks". A list that is already shown stays.
     if(!$('portal-tasks').querySelector('.ui-action-list,.portal-empty'))$('portal-tasks').innerHTML='<div class="ui-section-head"><h2 id="portal-tasks-title" class="ui-section-head__title">Perlu tindakan</h2></div><div class="ui-state ui-state--error" role="alert"><span class="ui-state__icon">'+uiIcon('circle-alert')+'</span><p class="ui-state__text">Daftar tugas belum dapat dimuat. Periksa koneksi Anda.</p><button type="button" class="ui-btn ui-btn--secondary" data-act="retry-tasks">Coba lagi</button></div>';
@@ -67,12 +86,38 @@ async function renderHome(current){
   // Coming back with the same answer leaves the links, and the keyboard focus on them, alone.
   const text=JSON.stringify(r);if(text===homeShown)return;homeShown=text;
   homeActions=(Array.isArray(r.actions)?r.actions:[]).filter(a=>typeof a?.href==='string'&&typeof a.label==='string').map(({href,label,icon})=>({href,label,icon}));
-  const checkin=homeActions.find(a=>a.href==='/msa-office.html#saya');$('portal-today').hidden=!checkin;
+  const checkin=homeActions.find(a=>a.href==='/msa-office.html#saya');
+  const todayTiles=[];
   if(checkin){
     checkin.label='Absensi kantor';
-    $('portal-today').innerHTML='<h2 id="portal-today-title" class="ui-sr-only">Hari ini</h2><a class="ui-tile" href="'+uiEsc(checkin.href)+'"><span class="ui-disc ui-disc--yellow">'+uiIcon('map-pin')+'</span><span class="ui-action-card__body">Absensi kantor</span>'+uiIcon('chevron-right')+'</a>';
+    const sub=officeStatusText(r.today?.office);
+    todayTiles.push('<a class="ui-tile" href="'+uiEsc(checkin.href)+'"><span class="ui-disc ui-disc--yellow">'+uiIcon('map-pin')+'</span><span class="ui-action-card__body"><span class="portal-tile-title">Absensi kantor</span>'+(sub?'<span class="portal-tile-meta">'+uiEsc(sub)+'</span>':'')+'</span>'+uiIcon('chevron-right')+'</a>');
   }
+  if(r.custody?.locations>0){
+    todayTiles.push('<a class="ui-tile" href="/msa-inventory.html#stok"><span class="ui-disc ui-disc--yellow">'+uiIcon('package')+'</span><span class="ui-action-card__body"><span class="portal-tile-title">Gudang yang Anda jaga</span><span class="portal-tile-meta">'+uiEsc(fmtNum(r.custody.locations)+' lokasi aktif')+'</span></span>'+uiIcon('chevron-right')+'</a>');
+  }
+  if(r.personal?.activeLoans>0){
+    const sub=fmtNum(r.personal.activeLoans)+' pinjaman aktif'+(r.personal.overdueLoans?' · '+fmtNum(r.personal.overdueLoans)+' terlambat':'');
+    todayTiles.push('<a class="ui-tile" href="/msa-inventory.html#pinjam"><span class="ui-disc ui-disc--yellow">'+uiIcon('hand')+'</span><span class="ui-action-card__body"><span class="portal-tile-title">Pinjaman barang Anda</span><span class="portal-tile-meta">'+uiEsc(sub)+'</span></span>'+uiIcon('chevron-right')+'</a>');
+  }
+  $('portal-today').hidden=!todayTiles.length;
+  $('portal-today').innerHTML=todayTiles.length?'<h2 id="portal-today-title" class="ui-sr-only">Hari ini</h2><div class="portal-today-grid">'+todayTiles.join('')+'</div>':'';
   applyActions();
+  const leaderHost=$('portal-leader');
+  if(leaderHost){
+    if(r.leader?.sections?.length){
+      const l=r.leader,tiles=[];
+      if(l.services)tiles.push(['Pelayanan',fmtNum(l.services.count),'']);
+      if(l.volunteers)tiles.push(['Volunteer melayani',fmtNum(l.volunteers.distinct),'yellow']);
+      if(l.receipts)tiles.push(['Nota disetujui',leaderEntityKey(l.receipts,x=>'Rp '+fmtNum(x.approvedTotal)),'']);
+      if(l.office)tiles.push(['Check-in kantor',fmtNum(l.office.checkIns),'dark']);
+      const reportLink=(org.modules??[]).some(m=>m.href==='/msa-reports.html')?'<a class="ui-btn ui-btn--secondary" href="/msa-reports.html">Buka laporan lengkap</a>':'';
+      leaderHost.innerHTML='<div class="ui-section-head"><h2 id="portal-leader-title" class="ui-section-head__title">Ringkasan '+uiEsc(fmtMonth(l.month)||'bulan ini')+'</h2></div>'
+        +(tiles.length?'<div class="ui-stat-row portal-leader-stats" role="group" aria-label="Ringkasan bulan berjalan">'+tiles.map(([label,val,tone])=>'<div class="ui-stat'+(tone?' ui-stat--'+tone:'')+'"><p class="ui-stat__value">'+uiEsc(val)+'</p><p class="ui-stat__label">'+uiEsc(label)+'</p></div>').join('')+'</div>':'')
+        +(reportLink?'<div class="portal-leader-foot">'+reportLink+'</div>':'');
+      leaderHost.hidden=!tiles.length;
+    }else{leaderHost.hidden=true;leaderHost.replaceChildren();}
+  }
   const tasks=(Array.isArray(r.tasks)?r.tasks:[]).filter(t=>TASKS[t?.kind]&&Number.isSafeInteger(t.count)&&t.count>0&&typeof t.href==='string'&&t.href.startsWith('/msa-'));
   if(!tasks.length){
     // R9: say so plainly instead of hiding the section; link to the schedule only when the events module is active.
@@ -88,7 +133,7 @@ async function renderHome(current){
 // "back" is a return to the open page: with the same profile only changed data is drawn again, so the menu, the schedule and the keyboard focus stay.
 async function show(profile,back=false){
   const current=++generation;clearTimeout(expiry);setMsaOrganizations(profile);
-  const key=JSON.stringify([{...profile,expiresAt:0},msaActiveOrganization()?.id]),same=back&&key===shown;shown=key;if(!same){homeShown='';homeActions=[];for(const id of ['portal-today','portal-tasks']){$(id).hidden=true;$(id).replaceChildren();}}
+  const key=JSON.stringify([{...profile,expiresAt:0},msaActiveOrganization()?.id]),same=back&&key===shown;shown=key;if(!same){homeShown='';homeActions=[];for(const id of ['portal-today','portal-tasks','portal-leader']){if($(id)){$(id).hidden=true;$(id).replaceChildren();}}}
   $('portal-login').hidden=true;$('portal-welcome').hidden=true;$('portal-heading').hidden=false;$('portal-back').hidden=true;$('portal-workspace').hidden=false;$('portal-local').hidden=true;delete document.body.dataset.authScreen;
   $('portal-title').textContent='Hai, '+(profile.fullName??profile.username);const noRole=Array.isArray(profile.organizations)&&!profile.role;$('portal-eyebrow').textContent=noRole?'':msaRoleLabel(profile.role);$('portal-eyebrow').hidden=noRole;
   $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;

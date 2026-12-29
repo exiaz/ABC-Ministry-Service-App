@@ -40,11 +40,58 @@ test('R2: home summary tasks and actions follow the account permissions per orga
   const staff=await home('staffA');
   assert.equal(staff.tasks.some(t=>t.kind==='office-review'),false,'staff cannot review, not even their own record');
   assert.ok(staff.actions.some(a=>a.kind==='office-checkin'),'staff may check in');
+  assert.equal(staff.today?.office?.state,'checked_in','staff sees own today office check-in status');
   for(const body of [supervisor,staff])assert.equal(JSON.stringify(body).includes(people.staffA.uid),false,'no account ids in the summary');
 
   await home('outsider',{status:403});
   await home('supervisor',{org:coreOrgB,status:403});
   await call('/api/stage9a/organizations/'+coreOrgA+'/home?x=1',{who:'supervisor',status:400});
+});
+
+test('4E: pure location custodian and leader each get responsibility-scoped home summary without leaks',async t=>{
+  const flags=['ABC_MSA_INVENTORY_LOCATIONS','ABC_MSA_INVENTORY_ITEMS','ABC_MSA_INVENTORY_STOCK','ABC_MSA_INVENTORY_CUSTODIAN','ABC_MSA_INVENTORY_UNITS','ABC_MSA_ORG_REPORTS','ABC_MSA_FINANCE_RECEIPTS'];
+  const prior=Object.fromEntries(flags.map(k=>[k,process.env[k]]));
+  t.after(()=>{for(const [k,v] of Object.entries(prior))if(v===undefined)delete process.env[k];else process.env[k]=v;});
+  for(const k of flags)process.env[k]='1';
+  const f=await authzFixture(t);
+  const people={};
+  for(const [name,role] of [['manager','org-manager'],['custodian',null],['leader','leader']]){
+    const account=await f.account();
+    if(role)await f.putGrant(name,account.uid,role,f.orgScope(coreOrgA));
+    people[name]={uid:account.uid,name:account.fullName,token:(await f.signIn(account)).token};
+  }
+  const call=async(path,{who,value,status=200})=>{
+    const response=await f.request(path,value,people[who].token),body=await response.json();
+    assert.equal(response.status,status,path+' '+JSON.stringify(body));return body;
+  };
+  const locA=await call('/api/stage9a/organizations/'+coreOrgA+'/inventory-locations',{who:'manager',value:{...meta(0),name:'Gudang Utama',type:'building',parentId:null,status:'active'}});
+  const locB=await call('/api/stage9a/organizations/'+coreOrgA+'/inventory-locations',{who:'manager',value:{...meta(0),name:'Gudang Tujuan',type:'building',parentId:null,status:'active'}});
+  const item=await call('/api/stage9a/organizations/'+coreOrgA+'/inventory-items',{who:'manager',value:{...meta(0),name:'Proyektor Uji',category:'Multimedia',type:'durable',tracking:'individual',acquisitionSource:'purchased',unit:'unit',status:'active'}});
+  const unit=await call('/api/stage9a/organizations/'+coreOrgA+'/inventory-units',{who:'manager',value:{...meta(0),itemId:item.id,locationId:locA.id,tag:'PRJ-4E1',condition:'good'}});
+  await call('/api/stage9a/organizations/'+coreOrgA+'/inventory-units/'+unit.id,{who:'manager',value:{...meta(unit.revision),action:'dispatch',locationId:locB.id}});
+  // Pure custodian assignment on locB only (no org-level role grant).
+  const {accountRevision,identityRevision}=await f.bind(people.custodian.uid);
+  const custRef=f.root.collection('msaAssignments').doc('test-cust-4e');
+  await custRef.set({id:'test-cust-4e',uid:people.custodian.uid,type:'inventory-custodian',status:'active',revision:1,accountRevision,identityRevision,
+    validFrom:Date.now()-60000,validUntil:Date.now()+86400000,resource:{type:'location',id:locB.id,organizationId:coreOrgA},scope:{type:'resource',resourceType:'location',id:locB.id,organizationId:coreOrgA},authority:'superadmin',grantorUid:f.uid});
+  const custHome=await call('/api/stage9a/organizations/'+coreOrgA+'/home',{who:'custodian'});
+  assert.deepEqual(custHome.custody,{locations:1});
+  assert.ok(custHome.actions.some(a=>a.kind==='stock-record'),'custodian gets quick stock action');
+  assert.deepEqual(custHome.tasks.find(x=>x.kind==='unit-incoming'),{kind:'unit-incoming',count:1,more:false,href:'/msa-inventory.html#stok'});
+  // Revoking the custodian assignment closes /home back to 403.
+  await custRef.update({status:'revoked'});
+  await call('/api/stage9a/organizations/'+coreOrgA+'/home',{who:'custodian',status:403});
+
+  // Leader receives monthly summary counts with zero person names or uids.
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(Date.now());
+  await call('/api/stage9a/organizations/'+coreOrgA+'/finance-receipts',{who:'manager',value:{...meta(0),vendor:'Toko Rahasia Fiktif',purchaseDate:today,category:'Konsumsi',proof:'kept',notes:'',lines:[{description:'Kertas',quantity:1,unitPrice:25000}]}});
+  const leaderHome=await call('/api/stage9a/organizations/'+coreOrgA+'/home',{who:'leader'});
+  assert.equal(leaderHome.leader?.month,today.slice(0,7));
+  assert.ok(leaderHome.leader?.sections?.includes('receipts'));
+  assert.equal(leaderHome.leader?.receipts?.waiting,1);
+  const raw=JSON.stringify(leaderHome);
+  assert.equal(raw.includes('Toko Rahasia Fiktif'),false,'no vendor name in leader summary');
+  assert.equal(raw.includes(people.manager.uid),false,'no uid in leader summary');
 });
 
 test('home summary: groups without a fixed Mentor today come from the mentors API for assignments:manage only',async t=>{

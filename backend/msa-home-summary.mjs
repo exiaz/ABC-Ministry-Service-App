@@ -1,14 +1,15 @@
-import {fail} from './msa-accounts.mjs';
-import {evaluate} from './msa-authz.mjs';
+import {fail,hash} from './msa-accounts.mjs';
+import {custodianEnabled,evaluate} from './msa-authz.mjs';
 import {loadSnapshot} from './msa-authz-store.mjs';
 import {authProvider} from './msa-core.mjs';
 
-// R2: read-only home summary ("Perlu tindakan" + center-button actions) for one organization.
-// Counts come from the modules' own list() calls, so per-item authorization stays in those modules.
+// R2 + 4E: read-only home summary ("Hari ini", "Perlu tindakan", tanggung jawab kustodian/pribadi/pemimpin, + aksi tombol tengah).
+// Every count and status comes from the owning module's own authorized call, so per-item authorization stays in those modules.
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
 const denied=()=>fail(403,'Akses ringkasan beranda ditolak.');
 const PERMISSIONS=['organization:read','office:attendance:record','office:attendance:review','finance:receipts:read','finance:receipts:submit','finance:receipts:review','finance:receipts:approve',
-  'inventory:stock:record','inventory:counts:approve','inventory:loans:request','inventory:loans:approve','inventory:loans:release','inventory:transfers:manage','assignments:manage'];
+  'inventory:stock:record','inventory:counts:approve','inventory:loans:read','inventory:loans:request','inventory:loans:approve','inventory:loans:release','inventory:transfers:manage','assignments:manage',
+  'reports:organization:read','attendance:summary:read'];
 const ACTIONS=[
   {kind:'receipt-submit',label:'Ajukan nota',href:'/msa-finance.html#nota',icon:'receipt',permission:'finance:receipts:submit',api:'financeReceipts'},
   {kind:'office-checkin',label:'Check-in',href:'/msa-office.html#saya',icon:'map-pin',permission:'office:attendance:record',api:'officeAttendance'},
@@ -20,20 +21,39 @@ const ACTIONS=[
 async function optional(run){try{return await run();}catch(e){if([403,404,503].includes(e.status))return undefined;throw e;}}
 
 // Pure part, unit-tested: turns permission answers and module list results into the response.
-// today: YYYY-MM-DD in Asia/Jakarta, used for due dates.
-export async function buildHomeSummary({uid,can,api,today}){
+// today: YYYY-MM-DD in Asia/Jakarta, used for due dates, personal today status, and current-month summary.
+export async function buildHomeSummary({uid,can,api,today,custodyLocations=[]}){
   const tasks=[],actions=[];
+  let officeToday;
+  if(can('office:attendance:record')&&today&&api.officeAttendance){
+    try{
+      await api.officeAttendance.enabled();
+      const own=await api.officeAttendance.list({recordId:'att-'+hash(JSON.stringify([uid,today])).slice(0,24)});
+      const rec=own?.record;
+      if(rec?.kind==='leave')officeToday={state:'leave',leaveType:rec.leave?.type??'izin',status:rec.status};
+      else if(rec?.checkOut)officeToday={state:'checked_out',checkInAt:rec.checkIn?.at,checkOutAt:rec.checkOut.at,status:rec.status};
+      else if(rec)officeToday={state:'checked_in',checkInAt:rec.checkIn?.at,status:rec.status};
+    }catch(e){
+      if(e.status===404)officeToday={state:'none'};
+      else if(![403,503].includes(e.status))throw e;
+    }
+  }
   if(can('office:attendance:review')&&api.officeAttendance){
     // shortcut: counts the first 100 records under review; add a count() aggregation when review queues grow past that.
     const page=await optional(()=>api.officeAttendance.list({status:'review',limit:'100'}));
     const count=page?.records?.filter(r=>r.uid!==uid).length??0;
     if(count)tasks.push({kind:'office-review',count,more:Boolean(page.nextCursor),href:'/msa-office.html#tinjau'});
   }
-  const review=can('finance:receipts:review'),approve=can('finance:receipts:approve');
-  if((review||approve)&&api.financeReceipts){
+  const review=can('finance:receipts:review'),approve=can('finance:receipts:approve'),submitOwn=can('finance:receipts:submit')&&can('finance:receipts:read');
+  if((review||approve||submitOwn)&&api.financeReceipts){
     const page=await optional(()=>api.financeReceipts.list({limit:'1'}));
     const count=(review?page?.followUp?.submitted??0:0)+(approve?page?.followUp?.pendingVerification??0:0);
     if(count)tasks.push({kind:'receipts-waiting',count,more:false,href:'/msa-finance.html#nota'});
+    if(submitOwn&&page?.followUp?.missingInfo>0){
+      const missing=await optional(()=>api.financeReceipts.list({status:'missing_info',limit:'100'}));
+      const mine=missing?.receipts?.filter(r=>r.purchaserUid===uid).length??0;
+      if(mine)tasks.push({kind:'receipt-fix',count:mine,more:Boolean(missing.nextCursor),href:'/msa-finance.html#nota'});
+    }
   }
   if(can('inventory:counts:approve')&&api.inventoryCounts){
     // shortcut: reads the first 100 counts of the organization; filter by status in the store when counts grow past that.
@@ -55,7 +75,9 @@ export async function buildHomeSummary({uid,can,api,today}){
     if(count)tasks.push({kind:'batch-expiring',count,more:Boolean(page.more),href:'/msa-inventory.html#stok'});
   }
   const approver=can('inventory:loans:approve'),releaser=can('inventory:loans:release')&&Boolean(today);
-  if((approver||releaser)&&api.inventoryLoans){
+  const borrower=can('inventory:loans:request')&&can('inventory:loans:read')&&Boolean(today);
+  let personal;
+  if((approver||releaser||borrower)&&api.inventoryLoans){
     // shortcut: reads the first 100 loans of the organization; filter by status in the store when loans grow past that.
     const page=await optional(()=>api.inventoryLoans.list({limit:'100'}));
     const more=Boolean(page?.nextCursor),loans=page?.loans??[];
@@ -65,6 +87,36 @@ export async function buildHomeSummary({uid,can,api,today}){
     // Loans still out after their due date (brief §8 "Return verification"); the releaser follows them up.
     const late=releaser?loans.filter(l=>l.status==='checked_out'&&typeof l.dueOn==='string'&&l.dueOn<today).length:0;
     if(late)tasks.push({kind:'loan-overdue',count:late,more,href:'/msa-inventory.html#pinjam'});
+    if(borrower){
+      const mine=loans.filter(l=>l.borrowerUid===uid&&l.status==='checked_out');
+      const myLate=mine.filter(l=>typeof l.dueOn==='string'&&l.dueOn<today).length;
+      if(myLate)tasks.push({kind:'my-loan-overdue',count:myLate,more,href:'/msa-inventory.html#pinjam'});
+      if(mine.length)personal={activeLoans:mine.length,overdueLoans:myLate};
+    }
+  }
+  let custody;
+  if(custodyLocations.length){
+    custody={locations:custodyLocations.length};
+    // shortcut: caps location-scoped custody scans at 20 locations per home load.
+    const locs=custodyLocations.slice(0,20);
+    if(!releaser&&today&&api.inventoryLoans){
+      const seen=new Set();let more=custodyLocations.length>locs.length;
+      for(const loc of locs){
+        const page=await optional(()=>api.inventoryLoans.list({locationId:loc.id,limit:'100'}));
+        if(page?.nextCursor)more=true;
+        for(const l of page?.loans??[])if(l.status==='checked_out'&&typeof l.dueOn==='string'&&l.dueOn<today&&l.id)seen.add(l.id);
+      }
+      if(seen.size)tasks.push({kind:'loan-overdue',count:seen.size,more,href:'/msa-inventory.html#pinjam'});
+    }
+    if(api.inventoryUnits){
+      const seen=new Set();let more=custodyLocations.length>locs.length;
+      for(const loc of locs){
+        const page=await optional(()=>api.inventoryUnits.list({toLocationId:loc.id,limit:'100'}));
+        if(page?.nextCursor)more=true;
+        for(const u of page?.units??[])if(u.transit?.senderUid!==uid&&u.id)seen.add(u.id);
+      }
+      if(seen.size)tasks.push({kind:'unit-incoming',count:seen.size,more,href:'/msa-inventory.html#stok'});
+    }
   }
   if(can('assignments:manage')&&api.assignments?.mentors){
     // Groups this account may change that have no fixed Mentor today (defaultMentorAt always returns an object; mentorId is empty then).
@@ -73,11 +125,26 @@ export async function buildHomeSummary({uid,can,api,today}){
     const count=view?.groups?.filter(g=>g.canChange===true&&!g.mentor?.mentorId).length??0;
     if(count)tasks.push({kind:'group-no-mentor',count,more:false,href:'/msa-assignments.html#mentor'});
   }
+  let leader;
+  if(can('reports:organization:read')&&today&&api.orgReports?.report){
+    const month=today.slice(0,7);
+    const data=await optional(()=>api.orgReports.report({month}));
+    const rep=data?.report;
+    if(rep?.sections?.length){
+      leader={month:rep.month,sections:rep.sections,
+        ...(rep.services?{services:{count:rep.services.count,children:rep.services.children,adults:rep.services.adults}}:{}),
+        ...(rep.volunteers?{volunteers:rep.volunteers}:{}),
+        ...(rep.receipts?{receipts:rep.receipts}:{}),
+        ...(rep.cash?{cash:rep.cash}:{}),
+        ...(rep.office?{office:{daysWithCheckIn:rep.office.daysWithCheckIn,checkIns:rep.office.checkIns}}:{})};
+    }
+  }
   for(const action of ACTIONS){
-    if(!can(action.permission)||!api[action.api])continue;
+    const allowedAction=can(action.permission)||(action.kind==='stock-record'&&custodyLocations.length>0);
+    if(!allowedAction||!api[action.api])continue;
     if(await optional(async()=>{await api[action.api].enabled();return true;})){const {permission,api:_,...view}=action;actions.push(view);}
   }
-  return {tasks,actions};
+  return {tasks,actions,...(officeToday?{today:{office:officeToday}}:{}),...(personal?{personal}:{}),...(custody?{custody}:{}),...(leader?{leader}:{})};
 }
 
 export function createMsaHomeSummary({db,root,auth,core,api,now=Date.now}){
@@ -90,12 +157,22 @@ export function createMsaHomeSummary({db,root,auth,core,api,now=Date.now}){
     const {input,o}=await db.runTransaction(tx=>loadSnapshot(tx,{root,actor,organizationId:org,subject:core.authority.subject,now:()=>at,providerCheck}));
     if(o?.id!==org||o.status!=='active')denied();
     const allowed=new Set(PERMISSIONS.filter(permission=>evaluate({...input,permission}).allowed));
-    // Same answer as other organization endpoints for an account with no role here.
-    if(!allowed.size)denied();
+    const hasCustodyAssignment=custodianEnabled()&&input.assignments.some(a=>a.type==='inventory-custodian'&&a.resource?.organizationId===org);
+    // Same answer as other organization endpoints for an account with no role or live custody assignment here.
+    if(!allowed.size&&!hasCustodyAssignment)denied();
     const bound=Object.fromEntries(Object.entries(api).filter(([,m])=>m&&typeof m.list==='function'&&typeof m.enabled==='function')
       .map(([name,m])=>[name,{enabled:()=>m.enabled(),list:filter=>m.list(actor,org,filter),...(typeof m.mentors==='function'?{mentors:()=>m.mentors(actor,org)}:{})}]));
+    if(typeof api.orgReports?.report==='function'&&typeof api.orgReports?.enabled==='function'){
+      bound.orgReports={enabled:()=>api.orgReports.enabled(),report:filter=>api.orgReports.report(actor,org,filter)};
+    }
+    let custodyLocations=[];
+    if(hasCustodyAssignment&&bound.inventoryStock){
+      const view=await optional(()=>bound.inventoryStock.list({custody:'1'}));
+      custodyLocations=Array.isArray(view?.locations)?view.locations:[];
+    }
+    if(!allowed.size&&!custodyLocations.length)denied();
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(at);
-    const result=await buildHomeSummary({uid:actor.uid,can:p=>allowed.has(p),api:bound,today});
+    const result=await buildHomeSummary({uid:actor.uid,can:p=>allowed.has(p),api:bound,today,custodyLocations});
     if(!await actor.check())fail(401,'Sesi berakhir. Masuk kembali.');
     return {organizationId:org,...result};
   }

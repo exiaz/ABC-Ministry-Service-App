@@ -90,3 +90,52 @@ test('home summary: loan requests waiting for approval skip the account own requ
   assert.deepEqual((await run2(['inventory:loans:approve'])).tasks,[{kind:'loan-approval',count:1,more:false,href:'/msa-inventory.html#pinjam'}]);
   assert.deepEqual((await run2(['inventory:loans:approve','inventory:loans:release'])).tasks.map(t=>[t.kind,t.count]),[['loan-approval',1],['loan-overdue',1]]);
 });
+
+test('home summary 4E: personal office today status, own missing-info receipts, and borrower loans',async()=>{
+  const officeCheckedIn=module(async f=>{assert.ok(typeof f.recordId==='string'&&f.recordId.startsWith('att-'));return {record:{kind:'office',status:'present',checkIn:{at:1700000000000},checkOut:null}};});
+  const officeNone=module(async()=>{throw err(404);});
+  const officeOff=module(async()=>{throw err(503);},()=>{throw err(503);});
+  const financeReceipts=module(async f=>f.status==='missing_info'
+    ?{receipts:[{purchaserUid:'test-me'},{purchaserUid:'test-other'}],nextCursor:null}
+    :{receipts:[],followUp:{submitted:0,missingInfo:2,pendingVerification:0}});
+  const inventoryLoans=module(async()=>({loans:[
+    {id:'l1',status:'checked_out',borrowerUid:'test-me',dueOn:'2026-12-10'},
+    {id:'l2',status:'checked_out',borrowerUid:'test-me',dueOn:'2026-12-20'},
+    {id:'l3',status:'checked_out',borrowerUid:'test-other',dueOn:'2026-12-01'}]}));
+  const res=await buildHomeSummary({uid:'test-me',can:p=>['office:attendance:record','finance:receipts:submit','finance:receipts:read','inventory:loans:request','inventory:loans:read'].includes(p),
+    api:{...api,officeAttendance:officeCheckedIn,financeReceipts,inventoryLoans},today:'2026-12-16'});
+  assert.deepEqual(res.today,{office:{state:'checked_in',checkInAt:1700000000000,status:'present'}});
+  assert.deepEqual(res.personal,{activeLoans:2,overdueLoans:1});
+  assert.deepEqual(res.tasks,[
+    {kind:'receipt-fix',count:1,more:false,href:'/msa-finance.html#nota'},
+    {kind:'my-loan-overdue',count:1,more:false,href:'/msa-inventory.html#pinjam'}]);
+  const noneRes=await buildHomeSummary({uid:'test-me',can:p=>p==='office:attendance:record',api:{officeAttendance:officeNone},today:'2026-12-16'});
+  assert.deepEqual(noneRes.today,{office:{state:'none'}});
+  const offRes=await buildHomeSummary({uid:'test-me',can:p=>p==='office:attendance:record',api:{officeAttendance:officeOff},today:'2026-12-16'});
+  assert.equal(offRes.today,undefined,'disabled office module must not report none');
+});
+
+test('home summary 4E: location-scoped custodian sees custody tasks and stock action without org permissions',async()=>{
+  const inventoryLoans=module(async f=>{assert.equal(f.locationId,'loc-1');return {loans:[{id:'loan-late',status:'checked_out',dueOn:'2026-12-01'}]};});
+  const inventoryUnits=module(async f=>{assert.equal(f.toLocationId,'loc-1');return {units:[
+    {id:'u-1',transit:{senderUid:'test-other'}},{id:'u-2',transit:{senderUid:'test-me'}}]};});
+  const res=await buildHomeSummary({uid:'test-me',can:()=>false,api:{inventoryStock:module(async()=>({})),inventoryLoans,inventoryUnits},today:'2026-12-16',custodyLocations:[{id:'loc-1'}]});
+  assert.deepEqual(res.custody,{locations:1});
+  assert.deepEqual(res.tasks,[
+    {kind:'loan-overdue',count:1,more:false,href:'/msa-inventory.html#pinjam'},
+    {kind:'unit-incoming',count:1,more:false,href:'/msa-inventory.html#stok'}]);
+  assert.deepEqual(res.actions.map(a=>a.kind),['stock-record']);
+});
+
+test('home summary 4E: leader gets counts-only current-month summary from orgReports',async()=>{
+  const orgReports={enabled(){},report:async f=>{assert.deepEqual(f,{month:'2026-12'});return {report:{
+    organizationId:'org-a',month:'2026-12',sections:['services','receipts'],
+    services:{count:4,children:{total:120,blank:0},adults:{total:30,blank:0},byProgram:[{name:'Natal',count:4}]},
+    receipts:{approved:2,approvedTotal:350000,waiting:1,rejected:0}}};}};
+  const res=await buildHomeSummary({uid:'test-leader',can:p=>p==='reports:organization:read',api:{orgReports},today:'2026-12-16'});
+  assert.deepEqual(res.leader,{month:'2026-12',sections:['services','receipts'],
+    services:{count:4,children:{total:120,blank:0},adults:{total:30,blank:0}},
+    receipts:{approved:2,approvedTotal:350000,waiting:1,rejected:0}});
+  const noLeader=await buildHomeSummary({uid:'test-staff',can:()=>false,api:{orgReports},today:'2026-12-16'});
+  assert.equal(noLeader.leader,undefined);
+});
