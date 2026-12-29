@@ -92,11 +92,26 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
             fail(405,'Metode sesi tidak diizinkan.');
           }
           if(url.pathname==='/api/portal/roles'||url.pathname.startsWith('/api/portal/roles/')){
-            // R10 role editor. The service gates the flag, M3 and the absolute Superadmin check.
+            // R10 + 5B-1 role editor & per-account grants/restrictions. The service gates the flag, M3 and absolute Superadmin.
             if(!s)fail(401,'Sesi berakhir. Masuk kembali.');
             const roles=authentication.a1.roles;if(!roles)fail(503,'Editor peran uji tidak aktif.');
+            const a=await actor(s);
+            // Accounts routes come BEFORE :roleId (and 'accounts' is reserved in msa-roles.mjs).
+            if(url.pathname==='/api/portal/roles/accounts'){
+              if(req.method!=='GET')fail(405,'Metode peran tidak diizinkan.');
+              if([...url.searchParams.keys()].some(k=>!['q','category'].includes(k))||['q','category'].some(k=>url.searchParams.getAll(k).length>1))fail(400,'Filter akun tidak valid.');
+              send(200,await roles.searchAccounts(a,{q:url.searchParams.get('q')??'',category:url.searchParams.get('category')??''}));return true;
+            }
             if(url.search)fail(400,'Parameter peran tidak diizinkan.');
-            const a=await actor(s),match=/^\/api\/portal\/roles\/([a-z][a-z0-9-]{2,47})$/.exec(url.pathname);
+            const accMatch=/^\/api\/portal\/roles\/accounts\/([A-Za-z0-9_-]{1,128})(?:\/(grants|restrictions))?$/.exec(url.pathname);
+            if(accMatch){
+              const [,uid,sub]=accMatch;
+              if(!sub&&req.method==='GET'){send(200,await roles.accountDetail(a,uid));return true;}
+              if(sub==='grants'&&req.method==='POST'){const value=await json(req,8192);try{send(200,await roles.saveGrant(a,uid,value));}finally{value.password='';}return true;}
+              if(sub==='restrictions'&&req.method==='POST'){const value=await json(req,8192);try{send(200,await roles.saveRestriction(a,uid,value));}finally{value.password='';}return true;}
+              fail(405,'Metode peran tidak diizinkan.');
+            }
+            const match=/^\/api\/portal\/roles\/([a-z][a-z0-9-]{2,47})$/.exec(url.pathname);
             if(url.pathname==='/api/portal/roles'&&req.method==='GET'){send(200,await roles.list(a));return true;}
             if(match&&req.method==='GET'){send(200,await roles.detail(a,match[1]));return true;}
             if(match&&req.method==='POST'){const value=await json(req,8192);try{send(200,await roles.save(a,match[1],value));}finally{value.password='';}return true;}

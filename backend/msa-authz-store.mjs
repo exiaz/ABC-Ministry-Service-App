@@ -1,11 +1,55 @@
 import {accountDutyLimit,coreMembershipId} from './msa-core.mjs';
-import {mapLegacy,systemRoles} from './msa-authz.mjs';
+import {checkSuperadminGuard,evaluate,mapLegacy,systemRoles} from './msa-authz.mjs';
 
 const LIMIT=200;
 const idLike=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
 // Virtual legacy IDs are reserved; stored documents may not shadow them.
+// Note: migration grants use 'legacy-' ids and MUST be loaded normally.
 const reserved=/^(stage8|stage9|a1-manager)-/;
 const limited=()=>Object.assign(Error('Batas data pilot tercapai. Hubungi operator untuk peninjauan.'),{status:409});
+
+// Authoritative active subject lookup shared by guards that run without a core instance (e.g. msa-accounts).
+export async function readSubject(tx,root,uid){
+  if(!idLike(uid))return null;
+  const col=name=>root.collection(name);
+  const [p,a,l]=(await tx.getAll(col('msaAccounts').doc(uid),col('adminAccounts').doc(uid),col('msaLegacyUsernameLinks').doc(uid))).map(d=>d.data());
+  if(p&&a)return null;
+  if(p){
+    if(p.uid!==uid||p.state!=='active'||p.provisioning!=='ready'||p.identity?.state!=='verified'||p.recoveryLock||!Number.isSafeInteger(p.revision)||p.revision<1||!Number.isSafeInteger(p.identity.revision??p.revision))return null;
+    return {uid,accountRevision:p.revision,identityRevision:p.identity.revision??p.revision};
+  }
+  if(a?.uid!==uid||a.state!=='active'||l?.uid!==uid||l.state!=='active'||l.identity?.state!=='verified'||!Number.isSafeInteger(a.revision)||a.revision<1||!Number.isSafeInteger(l.revision)||l.revision<1)return null;
+  return {uid,accountRevision:a.revision,identityRevision:l.revision};
+}
+
+// Shared new-model last-Superadmin guard (ADR §12.5). Callers must hold msaSecurity/roleChanges in the same transaction.
+// Counts only valid new-model platform-superadmin grants whose holder is active, provider-active, revision-matched,
+// within the 200-grant cap, and passes evaluate('system:roles:manage') with "Superadmin platform aktif.".
+export async function assertRemainingPlatformSuperadmin(tx,{root,excludeGrantId,excludeUid,subject,providerCheck,now}){
+  const snap=await tx.get(root.collection('msaRoleGrants').where('roleId','==','platform-superadmin').where('status','==','active').limit(LIMIT+1));
+  if(snap.size>LIMIT)throw limited();
+  const resolveSubject=subject
+    ?async uid=>{try{return await subject(tx,uid);}catch(e){if(e.status===403)return null;throw e;}}
+    :uid=>readSubject(tx,root,uid);
+  const activeSources=[];
+  for(const doc of snap.docs){
+    const g={...doc.data(),id:doc.id??doc.data().id};
+    if(reserved.test(g.id??'')||g.id===excludeGrantId||g.uid===excludeUid)continue;
+    if(g.roleId!=='platform-superadmin'||g.scope?.type!=='platform'||g.validUntil!==undefined||!Number.isSafeInteger(g.validFrom)||g.validFrom>now)continue;
+    const s=await resolveSubject(g.uid);
+    if(!s||s.accountRevision!==g.accountRevision||s.identityRevision!==g.identityRevision)continue;
+    if(!providerCheck||await providerCheck(g.uid)!==true)continue;
+    let authz;
+    try{authz=await loadAuthority(tx,{root,uid:g.uid,subject:async(t,u)=>{const r=await resolveSubject(u);if(!r)throw Object.assign(Error('denied'),{status:403});return r;},providerCheck,now,nested:true});}
+    catch(e){if(e.status===409)continue;throw e;}
+    const actor={...s,status:'active',identityVerified:true,providerActive:true,sessionRevision:s.accountRevision};
+    const decision=evaluate({actor,now,resource:{type:'platform',id:'platform'},grants:authz.grants,roles:authz.roles,restrictions:authz.restrictions,assignments:[],permission:'system:roles:manage'});
+    if(!decision.allowed||!decision.reasons.includes('Superadmin platform aktif.'))continue;
+    activeSources.push({actor,grant:g,model:'new'});
+  }
+  const guard=checkSuperadminGuard(activeSources,{now,removeSourceIds:excludeGrantId?[excludeGrantId]:[],deactivateUids:excludeUid?[excludeUid]:[]});
+  if(!guard.allowed)throw Object.assign(Error('Superadmin aktif terakhir tidak dapat dinonaktifkan atau dicabut.'),{status:409,adminAccountError:true});
+}
 
 // M3 sources need all three: authorization flag, test namespace and the M3 switch. Anything else keeps the M2 behaviour.
 export const m3Enabled=root=>process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_MSA_AUTHZ_M3==='1'&&String(root?.id).startsWith('test-');

@@ -200,3 +200,78 @@ test('R10 concurrency: two saves with the same expected revision leave one revis
   assert.deepEqual([...f.data.keys()].filter(k=>k.startsWith('msaRoleRevisions/')),['msaRoleRevisions/peran-c-1']);
   assert.equal(events(f).filter(e=>e.event==='role-created').length,1);
 });
+
+test('5B-1: accounts id is reserved, list returns templates and organizations, detail includes members and revision snapshot',async t=>{
+  const f=fixture(t);
+  await rejects(()=>f.roles.save(f.boss,'accounts',body()),403);
+  await rejects(()=>f.roles.detail(f.boss,'accounts'),400);
+  const listed=await f.roles.list(f.boss);
+  assert.ok(listed.templates.length>=4);
+  assert.ok(listed.templates.every(tpl=>tpl.permissions.every(selectable)));
+  assert.deepEqual(listed.organizations.map(o=>o.id),['org-a']);
+  await f.roles.save(f.boss,'peran-dup',body({label:'Tim dup fiktif',permissions:['partners:read']}));
+  f.grant('g-dup','holder','peran-dup');
+  const d=await f.roles.detail(f.boss,'peran-dup');
+  assert.equal(d.members.length,1);assert.equal(d.members[0].uid,'holder');
+  assert.deepEqual(d.history[0].permissions,['partners:read']);
+});
+
+test('5B-1: per-account grants enforce K5, idempotency, revision binding, 200-cap, and last-Superadmin guard',async t=>{
+  const f=fixture(t);
+  await rejects(()=>f.roles.searchAccounts(f.actor('supervisor'),{q:'ho'}),403);
+  await rejects(()=>f.roles.accountDetail(f.actor('supervisor'),'holder'),403);
+  const found=await f.roles.searchAccounts(f.boss,{q:'hold'});
+  assert.deepEqual(found.accounts.map(a=>a.uid),['holder']);
+  const req1='req-grant-1111';
+  const grantBody=(patch={})=>({action:'grant',requestId:req1,roleId:'staff',scope:{type:'organization',organizationId:'org-a'},expectedAccountRevision:1,expectedIdentityRevision:1,reason:'Pemberian peran uji 5B-1',password:PASSWORD,...patch});
+  // Wrong password -> 403 and no write.
+  await rejects(()=>f.roles.saveGrant(f.boss,'holder',grantBody({password:'salah'})),403,'reauth-failed');
+  // Non-superadmin -> 403.
+  await rejects(()=>f.roles.saveGrant(f.actor('supervisor'),'holder',grantBody()),403);
+  // Stale account revision -> 409.
+  await rejects(()=>f.roles.saveGrant(f.boss,'holder',grantBody({expectedAccountRevision:2,requestId:'req-stale-rev'})),409);
+  // Valid grant + idempotent replay + fingerprint mismatch 409.
+  const granted=await f.roles.saveGrant(f.boss,'holder',grantBody());
+  assert.equal(granted.saved,true);
+  assert.deepEqual(await f.roles.saveGrant(f.boss,'holder',grantBody()),granted,'same requestId replays cleanly');
+  await rejects(()=>f.roles.saveGrant(f.boss,'holder',grantBody({roleId:'leader'})),409);
+  // Duplicate active grant -> 409.
+  await rejects(()=>f.roles.saveGrant(f.boss,'holder',grantBody({requestId:'req-dup-grant'})),409);
+  assert.equal(await allowed(f,'holder','events:read'),true);
+  // Revoke grant -> immediate 403 on access.
+  const revoked=await f.roles.saveGrant(f.boss,'holder',{action:'revoke',requestId:'req-rev-grant',grantId:granted.grantId,expectedRevision:1,reason:'Pencabutan peran uji 5B-1',password:PASSWORD});
+  assert.equal(revoked.revision,2);
+  assert.equal(await allowed(f,'holder','events:read'),false);
+  // Last-Superadmin guard: revoking the only platform-superadmin grant is blocked 409.
+  await rejects(()=>f.roles.saveGrant(f.boss,'boss',{action:'revoke',requestId:'req-last-super',grantId:'g-boss',expectedRevision:1,reason:'Coba cabut superadmin terakhir',password:PASSWORD}),409);
+  // Granting a second platform-superadmin allows revoking the first.
+  const secondSuper=await f.roles.saveGrant(f.boss,'manager',{action:'grant',requestId:'req-super-2',roleId:'platform-superadmin',scope:{type:'platform'},expectedAccountRevision:1,expectedIdentityRevision:1,reason:'Tambah superadmin kedua fiktif',password:PASSWORD});
+  assert.equal(secondSuper.saved,true);
+  const okRev=await f.roles.saveGrant(f.boss,'boss',{action:'revoke',requestId:'req-rev-first',grantId:'g-boss',expectedRevision:1,reason:'Cabut superadmin pertama setelah ada pengganti',password:PASSWORD});
+  assert.equal(okRev.saved,true);
+  // Capacity cap: 200 active grants blocks the 201st.
+  for(let i=0;i<200;i++)f.grant('g-cap-'+i,'recipient','volunteer',{type:'organization',organizationId:'org-a'});
+  await rejects(()=>f.roles.saveGrant(f.actor('manager'),'recipient',grantBody({requestId:'req-cap-201',roleId:'leader'})),409);
+});
+
+test('5B-1: restrictions block permissions, reject Superadmin targets & system:*, and survive account revision changes',async t=>{
+  const f=fixture(t);
+  f.grant('g-hold-staff','holder','staff');
+  assert.equal(await allowed(f,'holder','partners:read'),true);
+  // Reject system:* and active platform-superadmin target.
+  await rejects(()=>f.roles.saveRestriction(f.boss,'holder',{action:'add',requestId:'req-r-sys',permission:'system:roles:manage',scope:{type:'organization',organizationId:'org-a'},reason:'Izin sistem tidak boleh',password:PASSWORD}),400);
+  await rejects(()=>f.roles.saveRestriction(f.boss,'boss',{action:'add',requestId:'req-r-super',permission:'partners:read',scope:{type:'organization',organizationId:'org-a'},reason:'Coba batasi superadmin',password:PASSWORD}),409);
+  const added=await f.roles.saveRestriction(f.boss,'holder',{action:'add',requestId:'req-rest-1111',permission:'partners:read',scope:{type:'organization',organizationId:'org-a'},reason:'Pembatasan sementara fiktif',password:PASSWORD});
+  assert.equal(added.saved,true);
+  assert.equal(await allowed(f,'holder','partners:read'),false);
+  // Revoke restores access.
+  await f.roles.saveRestriction(f.boss,'holder',{action:'revoke',requestId:'req-rest-2222',restrictionId:added.restrictionId,expectedRevision:1,reason:'Cabut pembatasan fiktif',password:PASSWORD});
+  assert.equal(await allowed(f,'holder','partners:read'),true);
+  // Platform-only permission and non-string scope IDs rejected 400; 200+ revoked grants do not 409 accountDetail; legacy-* grants stay visible.
+  await rejects(()=>f.roles.saveRestriction(f.boss,'holder',{action:'add',requestId:'req-rest-plat',permission:'tags:define',scope:{type:'organization',organizationId:'org-a'},reason:'Izin platform tidak cocok',password:PASSWORD}),400);
+  await rejects(()=>f.roles.saveRestriction(f.boss,'holder',{action:'add',requestId:'req-rest-obj',permission:'partners:read',scope:{type:'organization',organizationId:{toString:()=>'org-a'}},reason:'ID bukan string',password:PASSWORD}),400);
+  f.grant('legacy-mig-1','holder','staff');
+  for(let i=0;i<210;i++)f.put('msaRoleGrants','g-rev-'+i,{id:'g-rev-'+i,uid:'holder',roleId:'volunteer',scope:{type:'organization',organizationId:'org-a'},status:'revoked',revision:2,accountRevision:1,identityRevision:1,validFrom:0});
+  const acc=await f.roles.accountDetail(f.boss,'holder');
+  assert.ok(acc.grants.some(g=>g.id==='legacy-mig-1'),'migrated legacy-* grant stays visible in accountDetail');
+});

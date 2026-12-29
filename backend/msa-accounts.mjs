@@ -135,12 +135,25 @@ export function createMsaAccounts({db,root,auth,assertLocal,now=Date.now}){
         if(nextState==='active'&&row.identity?.state!=='verified')fail(403,'Identitas belum terverifikasi.');
         if(nextState==='active'&&row.recoveryLock)fail(403,'Akun sedang dipulihkan dan belum dapat diaktifkan.');
         if(nextState==='active'&&(stateChange||value.status==='active')&&!await providerActive(uid))fail(403,'Identitas provider tidak tersedia atau nonaktif.');
+        let guardLocked=false;
         if(row.roles.some(g=>g.role==='superadmin'&&g.status==='active')&&(nextState!=='active'||!nextRoles.some(g=>g.role==='superadmin'&&g.status==='active'))){
           // Shared guard plus transactional query serialize concurrent removals.
-          const guard=root.collection('msaSecurity').doc('roleChanges');await tx.get(guard);
+          const guard=root.collection('msaSecurity').doc('roleChanges');await tx.get(guard);guardLocked=true;
           const all=await tx.get(accounts.where('state','==','active'));
           const candidates=all.docs.filter(d=>d.id!==uid&&d.data().provisioning==='ready'&&d.data().identity?.state==='verified'&&d.data().roles.some(g=>g.role==='superadmin'&&g.status==='active'&&g.scope.organizationId===null));
           if(!(await Promise.all(candidates.map(d=>providerActive(d.id)))).some(Boolean))fail(409,'Superadmin aktif terakhir tidak dapat dinonaktifkan atau dicabut.');
+        }
+        // Any update bumps row.revision, which invalidates new-model msaRoleGrants bound to this accountRevision.
+        // Serialize on the same msaSecurity/roleChanges lock so the last new-model platform-superadmin is never locked out.
+        if(process.env.ABC_MSA_AUTHZ==='1'&&process.env.ABC_MSA_AUTHZ_M3==='1'&&String(root?.id).startsWith('test-')){
+          const ownSuper=await tx.get(root.collection('msaRoleGrants').where('uid','==',uid).where('roleId','==','platform-superadmin').where('status','==','active').limit(201));
+          const rev=row.identity?.revision??row.revision;
+          const holdsSuper=ownSuper.docs.some(d=>{const g=d.data();return !/^(stage8|stage9|a1-manager)-/.test(d.id)&&g.scope?.type==='platform'&&g.validUntil===undefined&&g.accountRevision===row.revision&&g.identityRevision===rev;});
+          if(holdsSuper){
+            const {assertRemainingPlatformSuperadmin}=await import('./msa-authz-store.mjs');
+            if(!guardLocked){await tx.get(root.collection('msaSecurity').doc('roleChanges'));guardLocked=true;}
+            await assertRemainingPlatformSuperadmin(tx,{root,excludeUid:uid,providerCheck:providerActive,now:now()});
+          }
         }
         await manager(tx,actor);
         const next={state:nextState,roles:nextRoles,revision:row.revision+1};

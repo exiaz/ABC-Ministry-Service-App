@@ -47,3 +47,35 @@ test('R10 HTTP: Superadmin lists and edits custom roles with password re-entry; 
   process.env.ABC_MSA_ROLES='0';
   try{assert.equal((await f.portalGet(session,'/api/portal/roles')).status,503);}finally{process.env.ABC_MSA_ROLES='1';}
 });
+
+test('5B-1 HTTP: per-account grants, restrictions, route priority, and cross-model last-Superadmin guard',async t=>{
+  const prior=process.env.ABC_MSA_ROLES;process.env.ABC_MSA_ROLES='1';
+  t.after(()=>{if(prior===undefined)delete process.env.ABC_MSA_ROLES;else process.env.ABC_MSA_ROLES=prior;});
+  const f=await authzFixture(t),boss=await f.account(),target=await f.account();
+  await f.putGrant('boss',boss.uid,'platform-superadmin',{type:'platform'});
+  await f.role('peran-uji-5b1','Peran Uji 5B1',['partners:read','stories:read']);
+  const session=await f.portalLogin(boss),targetSignIn=await f.signIn(target);
+  assert.equal(session.response.status,200);
+  const search=await f.portalGet(session,'/api/portal/roles/accounts?q='+encodeURIComponent(target.username.slice(0,4)));
+  assert.equal(search.status,200,'accounts route does not collide with :roleId');
+  assert.ok((await search.json()).accounts.some(a=>a.uid===target.uid));
+  const tAcc=await (await f.portalGet(session,'/api/portal/roles/accounts/'+target.uid)).json();
+  assert.equal(tAcc.account.uid,target.uid);
+  const postAcc=(uid,sub,val)=>fetch(f.portalBase+'/api/portal/roles/accounts/'+uid+'/'+sub,{method:'POST',headers:{'Content-Type':'application/json',Origin:f.portalBase,'X-MSA-Portal':'1',Cookie:session.cookie},body:JSON.stringify(val)});
+  // Grant custom role, verify live access, apply restriction, revoke restriction, revoke grant.
+  const grantRes=await postAcc(target.uid,'grants',{action:'grant',requestId:'req-5b1-grant-1',roleId:'peran-uji-5b1',scope:{type:'organization',organizationId:coreOrgA},expectedAccountRevision:tAcc.account.accountRevision,expectedIdentityRevision:tAcc.account.identityRevision,reason:'Uji pemberian peran emulator',password:boss.password});
+  assert.equal(grantRes.status,200);const {grantId}=await grantRes.json();
+  assert.equal((await f.request('/api/stage9a/organizations/'+coreOrgA+'/partners',undefined,targetSignIn.token)).status,200,'grant takes effect immediately');
+  const restRes=await postAcc(target.uid,'restrictions',{action:'add',requestId:'req-5b1-rest-1',permission:'partners:read',scope:{type:'organization',organizationId:coreOrgA},reason:'Uji pembatasan emulator',password:boss.password});
+  assert.equal(restRes.status,200);const {restrictionId}=await restRes.json();
+  assert.equal((await f.request('/api/stage9a/organizations/'+coreOrgA+'/partners',undefined,targetSignIn.token)).status,403,'restriction blocks immediately');
+  assert.equal((await postAcc(target.uid,'restrictions',{action:'revoke',requestId:'req-5b1-rest-2',restrictionId,expectedRevision:1,reason:'Cabut pembatasan emulator',password:boss.password})).status,200);
+  assert.equal((await f.request('/api/stage9a/organizations/'+coreOrgA+'/partners',undefined,targetSignIn.token)).status,200,'revoked restriction restores access');
+  assert.equal((await postAcc(target.uid,'grants',{action:'revoke',requestId:'req-5b1-rev-1',grantId,expectedRevision:1,reason:'Cabut peran emulator',password:boss.password})).status,200);
+  assert.equal((await f.request('/api/stage9a/organizations/'+coreOrgA+'/partners',undefined,targetSignIn.token)).status,403,'revoked grant stops access immediately');
+  // Last-Superadmin guard: both /roles/accounts/:boss/grants revoke AND A1 /api/a1/accounts/:boss/change are blocked 409.
+  assert.equal((await postAcc(boss.uid,'grants',{action:'revoke',requestId:'req-5b1-last-1',grantId:'boss',expectedRevision:1,reason:'Coba cabut superadmin terakhir',password:boss.password})).status,409);
+  const bossDoc=(await f.root.collection('msaAccounts').doc(boss.uid).get()).data();
+  const a1Change=await f.request('/api/a1/accounts/'+boss.uid+'/change',{state:'suspended',expectedRevision:bossDoc.revision,requestId:'req-5b1-a1-last',reason:'Coba tangguhkan superadmin model baru terakhir'});
+  assert.equal(a1Change.status,409,'A1 update cannot invalidate the last new-model platform-superadmin');
+});

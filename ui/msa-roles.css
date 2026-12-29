@@ -118,6 +118,20 @@ body.msa-roles dialog.rol-dialog{padding:0;overflow:hidden}
 @media (max-width:899px){
   body.msa-roles dialog.rol-dialog{margin:auto auto 0;border-radius:24px 24px 0 0}
 }
+/* 5B-1: Tabs, presets, duplicate/restore actions, per-account grants & restrictions. */
+body.msa-roles .rol-tabs{margin:0 0 var(--space-4)}
+body.msa-roles .rol-tabs .ui-tab{text-decoration:none}
+body.msa-roles .rol-presets{margin:0 0 var(--space-4);display:grid;gap:var(--space-2)}
+body.msa-roles .rol-presets .ui-chip-row{flex-wrap:wrap;gap:var(--space-2)}
+body.msa-roles .rol-actions-inline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0 0 var(--space-4)}
+body.msa-roles .rol-restore{padding-inline:0;min-height:var(--control);justify-content:flex-start}
+body.msa-roles .rol-acc-form{display:grid;gap:var(--space-3);margin:0 0 var(--space-4)}
+body.msa-roles .rol-acc-form .ui-chip-row{flex-wrap:wrap;gap:var(--space-2)}
+body.msa-roles .rol-grant-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) var(--space-4)}
+body.msa-roles .rol-grant-end{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+body.msa-roles .rol-grant-reason{font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
+body.msa-roles dialog.rol-dialog:modal{overscroll-behavior:contain}
+body.msa-roles dialog.rol-dialog::backdrop{overflow:hidden;overscroll-behavior:contain}
 .rol-toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-clearance) + var(--safe-bottom) + var(--space-3));z-index:40;padding:var(--space-3) var(--space-5);border-radius:var(--radius-lg);background:var(--ink);color:var(--surface-100);font:var(--type-caption);box-shadow:var(--shadow-float)}
 @media (min-width:1101px){.rol-toast{left:auto;right:var(--space-5);bottom:var(--space-5);max-width:420px}}
 /* Phones with enlarged text: the name gets the full width, tags go below it. */
