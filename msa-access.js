@@ -1,4 +1,4 @@
-import {historyStep,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
+import {historyStep,lockControls,msaFetch,resumeMsaSession,uiEsc,uiIcon} from './msa-session.js';
 
 // Halaman baca-saja "Akses efektif" (khusus Superadmin). Semua keputusan dan alasan dipakai apa adanya dari server;
 // menyembunyikan halaman bagi non-Superadmin bukan kontrol akses, server tetap menolak dengan 403.
@@ -6,7 +6,7 @@ const root=document.getElementById('access-root');
 const CATEGORIES=[['','Semua'],['staff','Staf'],['supervisor','Supervisor'],['leader','Pemimpin'],['volunteer','Volunteer']];
 const categoryLabel=value=>CATEGORIES.find(([v])=>v===value)?.[1]??'Akun pelayanan';
 const FILTERS=[['all','Semua'],['allowed','Diizinkan'],['denied','Ditolak']];
-let orgs=[],query='',category='',account,orgId='',filter='all',viewTab='perms',simResult=null,simBusy=false,seqSearch=0,seqLoad=0,lastResult;
+let orgs=[],query='',category='',account,orgId='',filter='all',viewTab='perms',seqSearch=0,seqLoad=0,lastResult;
 const $=id=>document.getElementById(id);
 
 function denied(){
@@ -109,7 +109,7 @@ async function load(){
     if([401,403].includes(response.status))return denied();
     if(response.status===404)return stateBox(host,'Akun atau organisasi tidak ditemukan',data?.error??'Pilih akun atau organisasi lain.',{alert:true});
     if(!response.ok||!Array.isArray(data?.permissions))return stateBox(host,'Akses efektif gagal dimuat',data?.error??'Server tidak menjawab. Tidak ada yang berubah pada akun ini.',{alert:true,retry:'load'});
-    lastResult=data;simResult=null;renderResult();
+    lastResult=data;renderResult();
   }catch{if(mine===seqLoad)stateBox(host,'Akses efektif gagal dimuat','Server tidak menjawab. Tidak ada yang berubah pada akun ini.',{alert:true,retry:'load'});}
 }
 
@@ -131,17 +131,11 @@ function renderPreviewPanel(data,acc,org){
   const secHtml='<ul class="acc-sim-list">'+pv.dashboardSections.map(s=>'<li class="acc-sim-row"><div class="acc-sim-row__body"><strong>'+uiEsc(s.label)+'</strong>'+(s.available?'<span>Tampil di Beranda</span>':'<span>Tersembunyi · perlu izin: '+uiEsc((s.missing??[]).join(', '))+'</span>')+'</div>'+decisionPill(s.available)+'</li>').join('')+'</ul>';
   const asgHtml=pv.assignments.length?'<ul class="acc-sim-list">'+pv.assignments.map(a=>'<li class="acc-sim-row"><div class="acc-sim-row__body"><strong>'+uiEsc(a.label)+'</strong><span>Aktif sampai '+uiEsc(new Date(a.until).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}))+'</span></div></li>').join('')+'</ul>':'<p class="acc-noreason">Belum ada penugasan aktif.</p>';
   const opts=data.permissions.filter(p=>!p.code.startsWith('system:')&&!p.reasons?.some(r=>r.kind==='planned'));
-  const simOut=simResult?'<div class="acc-sim-diff" role="status"><h4>Hasil simulasi perubahan (tidak disimpan)</h4><p>Izin aktif: <strong>'+simResult.before.allowedCount+' → '+simResult.after.allowedCount+'</strong></p>'
-    +(simResult.diff.gainedPermissions.length?'<p>Bertambah: '+simResult.diff.gainedPermissions.map(p=>uiEsc(p.name)).join(', ')+'</p>':'')
-    +(simResult.diff.lostPermissions.length?'<p>Berkurang: '+simResult.diff.lostPermissions.map(p=>uiEsc(p.name)).join(', ')+'</p>':'')
-    +(simResult.diff.gainedModules.length?'<p>Modul terbuka: '+simResult.diff.gainedModules.map(m=>uiEsc(m.label)).join(', ')+'</p>':'')
-    +(simResult.diff.lostModules.length?'<p>Modul tertutup: '+simResult.diff.lostModules.map(m=>uiEsc(m.label)).join(', ')+'</p>':'')
-    +(!simResult.diff.gainedPermissions.length&&!simResult.diff.lostPermissions.length?'<p>Tidak ada perubahan izin efektif (periksa kategori akun atau pembatasan).</p>':'')+'</div>':'';
-  const whatIf='<details class="acc-group acc-whatif"'+(simResult?' open':'')+'><summary>Simulasi dampak perubahan izin (baca-saja)'+uiIcon('chevron-down')+'</summary><div class="acc-whatif-body">'
+  const whatIf='<details class="acc-group acc-whatif"><summary>Simulasi dampak perubahan izin (baca-saja)'+uiIcon('chevron-down')+'</summary><div class="acc-whatif-body">'
     +'<div class="ui-field"><label class="ui-field__label" for="acc-sim-add">Coba tambah izin (opsional)</label><select id="acc-sim-add" class="ui-select"><option value="">— Tidak menambah —</option>'+opts.map(p=>'<option value="'+uiEsc(p.code)+'">'+uiEsc(p.name)+' ('+uiEsc(p.category)+')</option>').join('')+'</select></div>'
     +'<div class="ui-field"><label class="ui-field__label" for="acc-sim-rem">Coba cabut izin (opsional)</label><select id="acc-sim-rem" class="ui-select"><option value="">— Tidak mencabut —</option>'+opts.map(p=>'<option value="'+uiEsc(p.code)+'">'+uiEsc(p.name)+' ('+uiEsc(p.category)+')</option>').join('')+'</select></div>'
-    +'<button type="button" class="ui-btn ui-btn--secondary" data-act="run-sim"'+(simBusy?' disabled':'')+'>'+(simBusy?'Menghitung simulasi…':'Jalankan simulasi')+'</button>'
-    +simOut+'</div></details>';
+    +'<button type="button" class="ui-btn ui-btn--secondary" data-act="run-sim">Jalankan simulasi</button>'
+    +'<div id="acc-sim-output"></div></div></details>';
   return '<section class="acc-sim" aria-label="Simulasi tampilan pengguna">'+simBanner
     +(!pv.accessible?'<p class="acc-note" role="status">Akun ini tidak dapat membuka organisasi '+uiEsc(org)+'.</p>':'')
     +'<h3>Navigasi utama</h3>'+navHtml
@@ -151,17 +145,30 @@ function renderPreviewPanel(data,acc,org){
     +'<h3>Penugasan aktif</h3>'+asgHtml
     +whatIf+'</section>';
 }
-async function runSimulation(){
-  if(!account||!orgId||simBusy)return;
-  const add=$('acc-sim-add')?.value,rem=$('acc-sim-rem')?.value;
-  if(!add&&!rem){simResult=null;renderResult();return;}
-  simBusy=true;renderResult();
+function simulationHtml(simResult){
+  return '<div class="acc-sim-diff" role="status"><h4>Hasil simulasi perubahan (tidak disimpan)</h4><p>Izin aktif: <strong>'+simResult.before.allowedCount+' → '+simResult.after.allowedCount+'</strong></p>'
+    +(simResult.diff.gainedPermissions.length?'<p>Bertambah: '+simResult.diff.gainedPermissions.map(p=>uiEsc(p.name)).join(', ')+'</p>':'')
+    +(simResult.diff.lostPermissions.length?'<p>Berkurang: '+simResult.diff.lostPermissions.map(p=>uiEsc(p.name)).join(', ')+'</p>':'')
+    +(simResult.diff.gainedModules.length?'<p>Modul terbuka: '+simResult.diff.gainedModules.map(m=>uiEsc(m.label)).join(', ')+'</p>':'')
+    +(simResult.diff.lostModules.length?'<p>Modul tertutup: '+simResult.diff.lostModules.map(m=>uiEsc(m.label)).join(', ')+'</p>':'')
+    +(!simResult.diff.gainedPermissions.length&&!simResult.diff.lostPermissions.length?'<p>Tidak ada perubahan izin efektif (periksa kategori akun atau pembatasan).</p>':'')+'</div>';
+}
+async function runSimulation(button){
+  if(!account||!orgId||button.disabled)return;
+  const add=$('acc-sim-add').value,rem=$('acc-sim-rem').value,output=$('acc-sim-output');
+  const error=text=>stateBox(output,'Simulasi belum berhasil',text,{alert:true});
+  if(!add&&!rem)return error('Pilih izin yang ingin ditambah atau dicabut.');
+  const unlock=lockControls('.acc-whatif select,.acc-whatif button');
+  output.innerHTML=busyHtml('Menghitung simulasi…');
   try{
     const response=await msaFetch('/api/portal/access/accounts/'+encodeURIComponent(account.uid)+'/organizations/'+encodeURIComponent(orgId)+'/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({addPermissions:add?[add]:[],removePermissions:rem?[rem]:[]}),signal:AbortSignal.timeout(15000)});
     const data=await response.json().catch(()=>null);
     if([401,403].includes(response.status))return denied();
-    if(response.ok&&data?.simulation)simResult=data;
-  }finally{simBusy=false;renderResult();}
+    if(!output.isConnected)return;
+    if(!response.ok||!data?.simulation)return error(data?.error??'Coba lagi.');
+    output.innerHTML=simulationHtml(data);
+  }catch{error('Server tidak menjawab. Coba lagi.');}
+  finally{unlock();}
 }
 function renderResult(){
   const data=lastResult,host=$('acc-result');if(!data)return;
@@ -178,6 +185,14 @@ function renderResult(){
     +(data.preview?'<div class="ui-tabs acc-view-tabs" role="tablist" aria-label="Tampilan pemeriksaan"><button type="button" class="ui-tab" role="tab" data-view="perms" aria-selected="'+(viewTab==='perms')+'">Izin efektif</button><button type="button" class="ui-tab" role="tab" data-view="preview" aria-selected="'+(viewTab==='preview')+'">Simulasi tampilan</button></div>':'');
   if(viewTab==='preview'&&data.preview){
     host.innerHTML=card+renderPreviewPanel(data,acc,org);
+    host.querySelector('.acc-whatif').onchange=()=>{
+      const add=$('acc-sim-add'),rem=$('acc-sim-rem');
+      // Android can truncate the selected permission in a native select.
+      $('acc-sim-output').textContent=[
+        add.value&&'Coba tambah '+add.selectedOptions[0].text+'.',
+        rem.value&&'Coba cabut '+rem.selectedOptions[0].text+'.'
+      ].filter(Boolean).join(' ');
+    };
     return;
   }
   const permsHead=(allowed===0?'<p class="acc-note" role="status">Akun ini tidak punya akses di '+uiEsc(org)+'.</p>':'')
@@ -196,7 +211,7 @@ function onClick(e){
   if(t.dataset.account){pickAccount(t.dataset.account);pickStep();return;}
   if(t.dataset.org){void pickOrg(t.dataset.org);return;}
   if(t.dataset.reason){const open=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',String(open));document.getElementById(t.dataset.reason).hidden=!open;return;}
-  if(t.dataset.act==='run-sim'){void runSimulation();return;}
+  if(t.dataset.act==='run-sim'){void runSimulation(t);return;}
   if(t.dataset.act==='search'){void search();return;}
   if(t.dataset.act==='load'){void load();return;}
   if(t.dataset.act==='restart')restart();

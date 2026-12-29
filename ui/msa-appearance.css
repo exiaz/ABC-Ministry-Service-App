@@ -12,10 +12,10 @@ body.msa-appearance .apr-card h2{margin:0;font:var(--type-title)}
 body.msa-appearance .apr-card h3{margin:0;font:var(--type-row)}
 body.msa-appearance .apr-presets{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 body.msa-appearance .apr-dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:middle}
-body.msa-appearance .apr-colors{display:grid;gap:var(--space-3)}
+body.msa-appearance .apr-colors{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
 body.msa-appearance .apr-color-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
-body.msa-appearance .apr-swatch{width:48px;height:48px;min-width:48px;min-height:48px;padding:4px;border:1.5px solid var(--control-border);border-radius:12px;background:var(--surface-100);cursor:pointer}
-body.msa-appearance .apr-color-row .ui-input{width:110px;font-family:ui-monospace,Consolas,monospace}
+body.msa-appearance .apr-color-row .apr-swatch{width:48px;height:48px;min-width:48px;min-height:48px;padding:4px;border:1.5px solid var(--control-border);border-radius:12px;background:var(--surface-100);cursor:pointer}
+body.msa-appearance .apr-color-row .ui-input{width:calc(8ch + 28px);padding-inline:12px;font-family:ui-monospace,Consolas,monospace}
 body.msa-appearance .apr-fieldset{border:0;margin:0;padding:0;display:grid;gap:var(--space-2)}
 body.msa-appearance .apr-radio,body.msa-appearance .apr-check{display:flex;align-items:center;gap:var(--space-2);min-height:48px;cursor:pointer;font:var(--type-body)}
 body.msa-appearance .apr-radio input,body.msa-appearance .apr-check input{width:22px;height:22px;min-width:22px;min-height:22px;accent-color:var(--primary)}

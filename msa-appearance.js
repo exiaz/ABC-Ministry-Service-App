@@ -46,7 +46,8 @@ function updatePreview(){
   box.dataset.mode=previewMode;
   const pc=contrastWithWhite(draft.primaryColor),ac=contrastWithWhite(draft.accentTextColor);
   const badge=(el,ratio)=>{if(!el)return;el.textContent=(ratio>=4.5?'AA ✓ ':'Kontras rendah ')+ratio.toFixed(1)+':1';el.className='ui-badge '+(ratio>=4.5?'ui-badge--active':'ui-badge--cancelled');};
-  badge($('apr-pc-ratio'),pc);badge($('apr-ac-ratio'),ac);
+  if($('apr-primary-hex').validity.valid)badge($('apr-pc-ratio'),pc);
+  if($('apr-accent-hex').validity.valid)badge($('apr-ac-ratio'),ac);
   const logo=$('apr-pv-logo');if(logo)logo.hidden=draft.logoMode==='text-only';
   $('apr-pv-brand').textContent=draft.brandTitle+(draft.brandSubtitle?' · '+draft.brandSubtitle:'');
   $('apr-pv-kicker').textContent=draft.welcomeKicker||' ';
@@ -93,12 +94,21 @@ function render(){
 
 function bindForm(){
   const form=$('apr-form');if(!form)return;
-  const syncColor=(inputId,hexId,key)=>{
-    $(inputId).addEventListener('input',e=>{draft[key]=e.target.value.toLowerCase();$(hexId).value=draft[key];updatePreview();});
-    $(hexId).addEventListener('input',e=>{const v=e.target.value.trim().toLowerCase();if(/^#[0-9a-f]{6}$/.test(v)){draft[key]=v;$(inputId).value=v;updatePreview();}});
+  const syncColor=(inputId,hexId,key,badgeId)=>{
+    const picker=$(inputId),hex=$(hexId),badge=$(badgeId);
+    hex.setAttribute('aria-describedby',badgeId);
+    picker.addEventListener('input',()=>{hex.value=picker.value;sync();});
+    hex.addEventListener('input',sync);
+    function sync(){
+      const value=hex.value.toLowerCase(),valid=/^#[0-9a-f]{6}$/.test(value);
+      hex.setCustomValidity(valid?'':'Masukkan kode warna seperti #da2032.');
+      hex.setAttribute('aria-invalid',String(!valid));
+      if(!valid){badge.className='ui-field__error';badge.textContent=hex.validationMessage;return;}
+      picker.value=value;draft[key]=value;updatePreview();
+    }
   };
-  syncColor('apr-primary','apr-primary-hex','primaryColor');
-  syncColor('apr-accent','apr-accent-hex','accentTextColor');
+  syncColor('apr-primary','apr-primary-hex','primaryColor','apr-pc-ratio');
+  syncColor('apr-accent','apr-accent-hex','accentTextColor','apr-ac-ratio');
   form.querySelectorAll('input[name=font]').forEach(r=>r.addEventListener('change',e=>{draft.font=e.target.value;updatePreview();}));
   form.querySelectorAll('input[name=logoMode]').forEach(r=>r.addEventListener('change',e=>{draft.logoMode=e.target.value;updatePreview();}));
   for(const [id,key] of [['apr-brand-title','brandTitle'],['apr-brand-sub','brandSubtitle'],['apr-kicker','welcomeKicker'],['apr-headline','welcomeHeadline'],['apr-lead','welcomeLead']]){
@@ -164,6 +174,7 @@ root.addEventListener('click',e=>{
   }
   const act=t.dataset.act;
   if(act==='reload')return void load();
+  if(act==='save-draft'&&(!$('apr-primary-hex').reportValidity()||!$('apr-accent-hex').reportValidity()))return;
   if(act==='save-draft')return openConfirm({title:'Simpan draf tampilan?',text:'Draf disimpan secara privat dan belum mengubah tampilan pengguna sebelum diterbitkan.',endpoint:'draft',extra:{config:draft},submitLabel:'Simpan draf',doneText:'Draf tampilan disimpan.'});
   if(act==='publish')return openConfirm({title:'Terbitkan draf tampilan?',text:'Perubahan warna, font, teks merek, dan widget akan berlaku untuk seluruh pengguna.',endpoint:'publish',submitLabel:'Terbitkan sekarang',doneText:'Tampilan baru berhasil diterbitkan.'});
   if(act==='restore')return openConfirm({title:'Kembalikan ke tampilan bawaan?',text:'Semua warna, font, teks, dan widget akan kembali ke setelan bawaan Pil ABC.',endpoint:'restore',submitLabel:'Kembalikan bawaan',doneText:'Tampilan dikembalikan ke bawaan.'});

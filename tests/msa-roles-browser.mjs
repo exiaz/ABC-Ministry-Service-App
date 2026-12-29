@@ -234,6 +234,15 @@ test('Role editor filters permissions, previews unsaved changes and keeps built-
     await page.locator('#rol-reason').fill('Alasan uji');await page.locator('#rol-password').fill('fiktif');await page.locator('.rol-dialog [type=submit]').click();
     await page.waitForFunction(()=>location.hash==='#peran/custom');await page.locator('.rol-head h1',{hasText:'Tim uji'}).waitFor();
     await page.goBack();await page.locator('[data-act=create]').waitFor();assert.equal(await page.evaluate(()=>location.hash),'');
+    // Enlarged text must not overlap the grant status or revoke action.
+    await page.route('**/api/portal/roles/accounts/staff-test',r=>r.fulfill({json:{
+      account:{displayName:'Staf Uji',username:'staf.uji',category:'staff',active:true},
+      grants:[{id:'g1',roleLabel:'Operasional Staf Uji',scopeLabel:'Organisasi Contoh',status:'active'}],restrictions:[]
+    }}));
+    await page.setViewportSize({width:360,height:740});
+    await page.evaluate(()=>{location.hash='#akun/staff-test';document.documentElement.style.fontSize='200%';});
+    await page.locator('[data-revoke-grant]').waitFor();
+    assert.ok(await page.locator('.rol-grant-card .rol-row__body').evaluate(n=>n.scrollWidth<=n.clientWidth));
     assert.deepEqual(errors,[]);
   }finally{
     await browser?.close();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});

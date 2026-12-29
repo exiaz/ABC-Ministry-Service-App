@@ -58,7 +58,7 @@ test('5B-2 browser: Preview Access as User tab and what-if simulation stay read-
       ],
       preview:{
         simulation:true,accessible:true,
-        modules:[{href:'/msa-events.html',label:'Beranda pelayanan & kalender'}],
+        modules:[{href:'/msa-events.html',label:'Beranda pelayanan & kalender'},{href:'/msa-inventory.html',label:'Inventaris'}],
         bottomNav:[{id:'home',label:'Beranda',available:true},{id:'events',label:'Pelayanan',available:true},{id:'center',label:'Tombol cepat (+)',available:false},{id:'manage',label:'Kelola (1 modul)',available:true},{id:'account',label:'Akun',available:true}],
         centerActions:[],
         dashboardSections:[
@@ -96,11 +96,28 @@ test('5B-2 browser: Preview Access as User tab and what-if simulation stay read-
 
     await page.locator('.acc-whatif summary').click();
     await page.selectOption('#acc-sim-add','finance:receipts:read');
+    assert.match(await page.innerText('#acc-sim-output'),/Lihat nota \(Keuangan\)/);
     await page.locator('[data-act="run-sim"]').click();
     await page.waitForSelector('.acc-sim-diff');
     assert.deepEqual(simBody,{addPermissions:['finance:receipts:read'],removePermissions:[]});
     assert.match(await page.locator('.acc-sim-diff').innerText(),/2 → 3[^]*Lihat nota[^]*Keuangan/);
+    assert.equal(await page.inputValue('#acc-sim-add'),'finance:receipts:read');
+    await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    assert.ok(await page.locator('.acc-sim-tile').evaluateAll(tiles=>tiles.every(t=>t.scrollWidth<=t.clientWidth)));
+    await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+    await page.selectOption('#acc-sim-rem','events:read');
+    assert.equal(await page.locator('.acc-sim-diff').count(),0);
+    assert.match(await page.innerText('#acc-sim-output'),/Lihat nota[^]*Lihat pelayanan/);
+    await page.route('**/simulate',route=>route.abort(),{times:1});
+    await page.locator('[data-act="run-sim"]').click();
+    await page.locator('.acc-whatif [role="alert"]').waitFor();
+    assert.equal(await page.inputValue('#acc-sim-rem'),'events:read');
+    assert.ok(await page.locator('[data-act="run-sim"]').isEnabled());
     await assertLayout(page,'5B-2 msa-access preview');
+    await page.route('**/simulate',route=>route.fulfill({status:403,json:{error:'Ditolak.'}}),{times:1});
+    await page.locator('[data-act="run-sim"]').click();
+    await page.locator('.acc-denied').waitFor();
+    assert.equal(await page.locator('#acc-result').count(),0);
     assert.deepEqual(errors,[]);
   });
 });
@@ -157,6 +174,29 @@ test('5C browser: Appearance Editor previews contrast, saves draft, publishes, a
     await page.waitForSelector('#apr-form');
     assert.match(await page.locator('#apr-pc-ratio').innerText(),/AA ✓/);
     assert.equal(await page.locator('[data-act="publish"]').isDisabled(),true);
+    for(const size of ['200%','100%']){
+      await page.evaluate(size=>{document.documentElement.style.fontSize=size;},size);
+      await page.evaluate(()=>document.fonts.ready);
+      for(const id of ['apr-primary-hex','apr-accent-hex']){
+        assert.ok(await page.locator('#'+id).evaluate(n=>n.scrollWidth<=n.clientWidth),id+' clipped at '+size);
+      }
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+
+    // An incomplete hex must not leave a passing badge or save the previous color.
+    await page.fill('#apr-accent-hex','#12');
+    await page.fill('#apr-primary-hex','#da2032');
+    await page.locator('[data-act="save-draft"]').click();
+    assert.equal(await page.locator('dialog[open]').count(),0);
+    assert.equal(await page.locator('#apr-accent-hex').getAttribute('aria-invalid'),'true');
+    assert.doesNotMatch(await page.innerText('#apr-ac-ratio'),/AA ✓/);
+    assert.equal(calls.length,0);
+    await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+    await page.fill('#apr-accent','#0074a5');
+    assert.equal(await page.inputValue('#apr-accent-hex'),'#0074a5');
+    assert.match(await page.innerText('#apr-ac-ratio'),/AA ✓/);
 
     // Low-contrast hex immediately warns in badge; preset restores AA.
     await page.locator('#apr-primary-hex').fill('#dddddd');
