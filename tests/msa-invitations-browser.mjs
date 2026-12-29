@@ -32,10 +32,10 @@ const invitations=[
   {...common,volunteerUid:'test-draft',displayName:'Budi Santoso',messageStatus:'draft',revision:3},
   {...common,volunteerUid:'test-opened',displayName:'Siti Aminah',messageStatus:'opened-by-staff',revision:7},
   {...common,volunteerUid:'test-sent',displayName:'Tia Uji',messageStatus:'marked-sent',revision:2,updatedAt:20},
-  {...common,volunteerUid:'test-maybe',displayName:'Umi Uji',messageStatus:'marked-sent',invitationStatus:'tentative',revision:3,updatedAt:10},
-  {...common,volunteerUid:'test-yes',displayName:'Vina Uji',messageStatus:'failed',invitationStatus:'accepted',revision:4},
-  {...common,volunteerUid:'test-no',displayName:'Wati Uji',messageStatus:'marked-sent',invitationStatus:'declined',revision:5},
-  {...common,volunteerUid:'test-failed',displayName:'Yani Uji',messageStatus:'failed',revision:9,updatedAt:30}
+  {...common,volunteerUid:'test-maybe',displayName:'Umi Uji',messageStatus:'marked-sent',invitationStatus:'tentative',revision:3,updatedAt:10,rsvp:{recordedAt:10}},
+  {...common,volunteerUid:'test-yes',displayName:'Vina Uji',messageKind:'reminder',messageStatus:'failed',invitationStatus:'accepted',revision:4},
+  {...common,volunteerUid:'test-no',displayName:'Wati Uji',messageKind:'reminder',messageStatus:'draft',channel:'email',invitationStatus:'declined',revision:5},
+  {...common,volunteerUid:'test-failed',displayName:'Yani Uji',messageStatus:'failed',revision:9,updatedAt:Date.UTC(2026,11,28,18,15)}
 ];
 const candidates=[
   {uid:'test-andi',displayName:'Andi Uji',eligible:true},
@@ -116,6 +116,11 @@ try{
   assert.equal(await button(draft,'Tandai sudah dikirim untuk Budi Santoso').count(),0);
   const open=button(draft,'Buka WhatsApp untuk Budi Santoso');
   await open.waitFor();
+  for(const name of ['Vina Uji','Wati Uji']){
+    const answered=page.locator('.inv-card').filter({hasText:name});
+    assert.equal(await answered.locator('[data-action=open],[data-action=remind]').count(),0);
+    assert.equal(await answered.locator('[data-action=rsvp]').count(),1);
+  }
   await layout();
 
   const follow=button(page,'Tindak lanjut (3)');
@@ -123,6 +128,11 @@ try{
   assert.equal(await follow.evaluate(el=>el===document.activeElement),true);
   assert.equal(await follow.getAttribute('aria-pressed'),'true');
   assert.deepEqual(await page.locator('.inv-card h2').allTextContents(),['Yani Uji','Umi Uji','Tia Uji']);
+  assert.equal(new URL(page.url()).searchParams.get('filter'),'follow');
+  assert.match(await page.locator('.inv-card time').first().innerText(),/29 Des 2026.*01[.:]15 WIB/);
+  await page.reload();
+  await page.locator('[data-inv-filter="follow"][aria-pressed="true"]').waitFor();
+  assert.equal(await page.locator('.inv-card').count(),3);
   await layout();
   await page.setViewportSize({width:1365,height:900});
   assert.deepEqual(await page.locator('.inv-table tbody th').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent)),['Yani Uji','Umi Uji','Tia Uji']);
@@ -130,9 +140,12 @@ try{
   await button(dialog,'Batal').click();
   await button(page,'Mungkin (1)').click();
   assert.deepEqual(await page.locator('.inv-card h2').allTextContents(),['Umi Uji']);
+  assert.equal(await page.locator('.inv-card time').count(),1);
+  assert.match(await page.locator('.inv-card').innerText(),/Jawaban dicatat/);
   assert.equal(posts.length,0);
   assert.deepEqual(await page.evaluate(()=>window.openCalls),[]);
   await button(page,'Semua (7)').click();
+  assert.equal(new URL(page.url()).searchParams.has('filter'),false);
   await page.setViewportSize({width:360,height:800});
 
   await button(page,'Tandai sudah dikirim untuk Siti Aminah').click();
@@ -222,7 +235,9 @@ try{
   // A service that is over: the invitations can only be read.
   // Old: only a date in the past. New: also cancelled, or started earlier today; the server says which.
   for(const [why,date,text] of [['cancelled',startDate,'dibatalkan'],['started',new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'}),'sudah dimulai'],['started','2026-11-20','sudah lewat']]){
-    closed=why;startDate=date;await page.goto(pageUrl+'&event=test-ev');await page.getByText('Pelayanan ini '+text+'. Undangan hanya dapat dibaca.',{exact:true}).waitFor();
+    closed=why;startDate=date;await page.goto(pageUrl+'&event=test-ev&filter=follow');await page.getByText('Pelayanan ini '+text+'. Undangan hanya dapat dibaca.',{exact:true}).waitFor();
+    assert.equal(new URL(page.url()).searchParams.has('filter'),false);
+    assert.equal(await page.locator('.inv-card').count(),invitations.length);
     assert.equal(await page.locator('[data-inv-filter="follow"]').count(),0);
     assert.equal(await page.getByRole('button',{name:'Undang Volunteer',exact:true}).count(),0);assert.ok(invitations.length>0);assert.equal(await page.locator('tbody button').count(),0);assert.equal(await page.getByRole('columnheader',{name:'Tindakan'}).count(),0);
   }

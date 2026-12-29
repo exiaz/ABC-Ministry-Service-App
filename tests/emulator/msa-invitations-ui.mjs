@@ -109,11 +109,18 @@ test('2E Chrome: invite volunteers, open WhatsApp, record sending and RSVP, deny
     const html=await page.locator('body').innerHTML();
     for(const value of [opened,'wa.me/',first.phone,'62'+first.phone.slice(1)])assert.ok(!html.includes(value));
     await act('Tandai sudah dikirim','Ditandai terkirim');
-    await button(page,'Tindak lanjut (1)').click();
+    assert.equal(await page.evaluate(()=>window.openCalls.length),1);
+    assert.equal(await detail(page),200);
+    const follow=page.locator('#event-invitations a[href*="filter=follow"]');
+    assert.equal(await follow.innerText(),'Tindak lanjut (1)');
+    await follow.click();
+    await page.waitForURL(url+'&filter=follow');
+    assert.equal(await button(page,'Tindak lanjut (1)').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('.inv-card').count(),1);
+    assert.match(await row.locator('time').first().innerText(),/WIB/);
     await act('Siapkan pengingat','Draf');
     await row.getByText('Buka draf pengingat.').waitFor();
-    assert.equal(await page.evaluate(()=>window.openCalls.length),1);
+    assert.equal(await page.evaluate(()=>window.openCalls.length),0,'preparing a reminder must not open a messaging app');
     await act('Buka WhatsApp','Dibuka staf');
     await act('Tandai sudah dikirim','Ditandai terkirim');
     await button(page,'Catat jawaban untuk '+first.name).click();
@@ -133,6 +140,8 @@ test('2E Chrome: invite volunteers, open WhatsApp, record sending and RSVP, deny
     assert.equal(invitation.reminderCount,1);
     assert.equal(invitation.invitationStatus,'accepted');
     assert.doesNotMatch(JSON.stringify(invitation),/"[^"]*url"\s*:|wa\.me\//i);
+    assert.equal(await detail(page),200);
+    assert.equal(await follow.count(),0);
     assert.deepEqual(staff.errors,[]);
     await staff.context.close();
 

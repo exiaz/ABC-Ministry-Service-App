@@ -1,4 +1,4 @@
-import {closeOnBack,historyStep,isMsaPortal,lockControls,mayLeave,msaActiveOrganization,msaAnnounce,msaConfirm,msaFetch,msaFocusAdded,reopened,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
+import {closeOnBack,historyStep,invitationFollowUp,isMsaPortal,lockControls,mayLeave,msaActiveOrganization,msaAnnounce,msaConfirm,msaFetch,msaFocusAdded,reopened,resumeMsaSession,setMsaCreate,serviceCardHtml,statusBadge,uiIcon,zoneName} from './msa-session.js';
 import {msaBrand} from './msa-brand.js';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('event-brand').innerHTML=msaBrand();let token='',busy=false,organizations=[],options={programs:[],pics:[]},editing=null,pending,focusAfter,calendarOrganizations=[],calendarEvents=[],calendarCurrent,calendarPending,calendarAvailable=false,schedulingAvailable=false,seriesPending;
@@ -227,7 +227,9 @@ async function invitationsCard(e,boxId='event-invitations'){
   const box=$(boxId);if(!box||box.dataset.id!==e.id||!r.ok)return;
   const d=await r.json().catch(()=>null);if(!d)return failed();
   const q=`?org=${encodeURIComponent(e.organizationId)}&event=${encodeURIComponent(e.id)}`;
-  box.innerHTML='<h3>Undangan Volunteer</h3><p>'+(d.invitations.length?d.invitations.length+' undangan':'Belum ada undangan')+'</p><a class="ui-btn ui-btn--secondary" href="/msa-invitations.html'+q+'">Kelola undangan</a>';
+  const follow=d.invitations.filter(row=>invitationFollowUp(row,d.event?.closed)).length;
+  box.innerHTML='<h3>Undangan Volunteer</h3><p>'+(d.invitations.length?d.invitations.length+' undangan':'Belum ada undangan')+'</p><a class="ui-btn ui-btn--secondary" href="/msa-invitations.html'+q+'">Kelola undangan</a>'+
+    (follow?' <a class="ui-btn ui-btn--secondary" href="/msa-invitations.html'+q+'&amp;filter=follow">Tindak lanjut ('+follow+')</a>':'');
 }
 // Kartu susunan acara (2F-3): 200 = editor dengan draf, 404 = editor tanpa draf, selain itu kartu tidak ditampilkan (server yang memutuskan akses).
 async function rundownCard(e,boxId='event-rundown'){

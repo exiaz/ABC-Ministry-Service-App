@@ -1,4 +1,4 @@
-import {msaFetch,msaStaleText,resumeMsaSession,serviceHref,uiEsc,uiIcon} from './msa-session.js';
+import {invitationFollowUp,msaFetch,msaStaleText,resumeMsaSession,serviceHref,uiEsc,uiIcon} from './msa-session.js';
 
 const root=document.getElementById('partners-root');
 const params=new URLSearchParams(location.search);
@@ -22,7 +22,14 @@ const loading=message=>`<div class="ui-state" role="status"><span class="ui-spin
   <p class="ui-state__text">${message}</p></div>`;
 const badge=(label,symbol)=>`<span class="inv-status">${icon(symbol)}${label}</span>`;
 const reload=label=>button(label,'data-reload');
-let invitations=[],counts={},closed='',filter='all';
+const requested=params.get('filter');
+let invitations=[],counts={},closed='',filter=requested==='follow'||Object.hasOwn(statuses,requested)?requested:'all';
+const timestamp=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'});
+function when(at){
+  if(!Number.isFinite(at))return '';
+  const date=new Date(at);
+  return Number.isFinite(date.getTime())?`<time datetime="${date.toISOString()}">${timestamp.format(date)} WIB</time>`:'';
+}
 
 root.innerHTML=`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="${esc(serviceHref(org,eventId))}" aria-label="Kembali ke pelayanan">${uiIcon('arrow-left')}</a>
   <div class="ptn-title"><h1 tabindex="-1">Undangan Volunteer</h1></div></header>
@@ -48,23 +55,15 @@ const errorText=error=>error instanceof TypeError||error.name==='TimeoutError'?'
   error.status===409&&/sudah berubah/.test(error.message)?msaStaleText:error.message;
 const permissionError=error=>[401,403].includes(error.status);
 
-const awaitingAnswer=row=>['pending','tentative'].includes(row.invitationStatus);
-function followUp(row){
-  if(closed||!awaitingAnswer(row))return '';
-  if(row.messageStatus==='failed')return 'Periksa pesan yang gagal.';
-  if(row.messageStatus==='marked-sent')return 'Periksa jawaban sebelum mengingatkan Volunteer.';
-  if(row.messageKind==='reminder')return row.messageStatus==='draft'?'Buka draf pengingat.':'Periksa apakah pengingat sudah dikirim.';
-  return '';
-}
-
-function rowActions(row,index){
+function rowActions(row,index,task){
   if(closed)return '';
   const {messageStatus:message,channel,displayName}=row;
   const allowed=[];
-  if(['draft','opened-by-staff','failed'].includes(message))allowed.push(['open',channel==='email'?'Buka email':'Buka WhatsApp']);
+  const obsoleteReminder=row.messageKind==='reminder'&&!task;
+  if(!obsoleteReminder&&['draft','opened-by-staff','failed'].includes(message))allowed.push(['open',channel==='email'?'Buka email':'Buka WhatsApp']);
   if(message==='opened-by-staff')allowed.push(['mark-sent',actions['mark-sent']]);
   if(['opened-by-staff','marked-sent'].includes(message))allowed.push(['mark-failed',actions['mark-failed']]);
-  if(awaitingAnswer(row)&&['marked-sent','failed'].includes(message))allowed.push(['remind',actions.remind]);
+  if(task&&['marked-sent','failed'].includes(message))allowed.push(['remind',actions.remind]);
   allowed.push(['rsvp',actions.rsvp]);
   return `<div class="inv-actions">${allowed.map(([action,label])=>button(label,
     `data-action="${action}" data-row="${index}" aria-label="${esc(label+' untuk '+displayName)}"`)).join('')}</div>`;
@@ -82,15 +81,22 @@ function rowDetails(row){
 
 function renderList(){
   if(closed&&filter==='follow')filter='all';
-  const items=invitations.map((row,index)=>({row,index,task:followUp(row)}));
+  if((params.get('filter')||'all')!==filter){
+    if(filter==='all')params.delete('filter');else params.set('filter',filter);
+    history.replaceState(history.state,'','?'+params+location.hash);
+  }
+  const items=invitations.map((row,index)=>({row,index,task:invitationFollowUp(row,closed)}));
   const queue=items.filter(item=>item.task);
   const visible=filter==='all'?items:filter==='follow'
     ?queue.sort((a,b)=>Number(b.row.messageStatus==='failed')-Number(a.row.messageStatus==='failed')||a.row.updatedAt-b.row.updatedAt)
     :items.filter(({row})=>row.invitationStatus===filter);
   const cards=[],rows=[];
   for(const {row,index,task} of visible){
-    const values=rowDetails(row),controls=rowActions(row,index),name=esc(row.displayName);
-    const hint=filter==='follow'?`<p class="inv-task">${task}</p>`:'';
+    const values=rowDetails(row),controls=rowActions(row,index,task),name=esc(row.displayName);
+    const updated=when(row.updatedAt),answered=when(row.rsvp?.recordedAt);
+    const hint=(filter==='follow'?`<p class="inv-task">${task}</p>`:'')+
+      (updated&&row.updatedAt!==row.rsvp?.recordedAt?`<p class="inv-task">Diperbarui ${updated}</p>`:'')+
+      (answered?`<p class="inv-task">Jawaban dicatat ${answered}</p>`:'');
     const channel=channels[row.channel]??'—';
     const reminder=row.reminderCount>0?`<br>Pengingat ke-${esc(row.reminderCount)}`:'';
     cards.push(`<li class="ui-card inv-card"><h2>${name}</h2>${hint}<div><strong>Kanal</strong> ${channel}${reminder}</div>

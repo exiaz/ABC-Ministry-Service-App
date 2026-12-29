@@ -177,6 +177,14 @@ if(typeof window!=='undefined')window.addEventListener('hashchange',e=>{if(locat
 export const backToList=()=>{if(history.state?.fromList)history.back();else location.replace('#');};
 // The page of one service; without a service the services module itself.
 export const serviceHref=(org,event)=>'/msa-events.html'+(org&&event?'#organization='+encodeURIComponent(org)+'&event='+encodeURIComponent(event):'');
+// Keep the service shortcut and the invitation queue on the same eligibility rule.
+export function invitationFollowUp(row,closed){
+  if(closed||!['pending','tentative'].includes(row.invitationStatus))return '';
+  if(row.messageStatus==='failed')return 'Periksa pesan yang gagal.';
+  if(row.messageStatus==='marked-sent')return 'Periksa jawaban sebelum mengingatkan Volunteer.';
+  if(row.messageKind==='reminder')return row.messageStatus==='draft'?'Buka draf pengingat.':'Periksa apakah pengingat sudah dikirim.';
+  return '';
+}
 function fillNavItem(el,label,iconName){
   const glyph=document.createElement('span'),text=document.createElement('span');
   glyph.className='ui-nav__icon msa-nav-icon';glyph.setAttribute('aria-hidden','true');glyph.append(icon(iconName));text.textContent=label;el.append(glyph,text);return el;
