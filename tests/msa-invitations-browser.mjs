@@ -30,7 +30,12 @@ const base='/api/stage9a/organizations/test-org/events/test-ev/invitations';
 const common={channel:'whatsapp',reminderCount:0,invitationStatus:'pending',assignment:null};
 const invitations=[
   {...common,volunteerUid:'test-draft',displayName:'Budi Santoso',messageStatus:'draft',revision:3},
-  {...common,volunteerUid:'test-opened',displayName:'Siti Aminah',messageStatus:'opened-by-staff',revision:7}
+  {...common,volunteerUid:'test-opened',displayName:'Siti Aminah',messageStatus:'opened-by-staff',revision:7},
+  {...common,volunteerUid:'test-sent',displayName:'Tia Uji',messageStatus:'marked-sent',revision:2,updatedAt:20},
+  {...common,volunteerUid:'test-maybe',displayName:'Umi Uji',messageStatus:'marked-sent',invitationStatus:'tentative',revision:3,updatedAt:10},
+  {...common,volunteerUid:'test-yes',displayName:'Vina Uji',messageStatus:'failed',invitationStatus:'accepted',revision:4},
+  {...common,volunteerUid:'test-no',displayName:'Wati Uji',messageStatus:'marked-sent',invitationStatus:'declined',revision:5},
+  {...common,volunteerUid:'test-failed',displayName:'Yani Uji',messageStatus:'failed',revision:9,updatedAt:30}
 ];
 const candidates=[
   {uid:'test-andi',displayName:'Andi Uji',eligible:true},
@@ -65,7 +70,7 @@ try{
       organizations:[{...org,modules:[{href:'/msa-invitations.html',label:'Undangan'}]}]
     });
     if(pathname==='/api/stage9a/organizations')return reply(200,{organizations:[org]});
-    if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{event:{id:'test-ev',name:'Pelayanan Uji Natal',startDate,closed},invitations,counts:{pending:2}});
+    if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{event:{id:'test-ev',name:'Pelayanan Uji Natal',startDate,closed},invitations,counts:{pending:4,tentative:1,accepted:1,declined:1}});
     if(req.method()==='GET'&&pathname===base+'/candidates')return reply(200,{candidates});
     if(pathname.startsWith(base+'/')){
       const suffix=pathname.slice(base.length+1);
@@ -112,6 +117,23 @@ try{
   const open=button(draft,'Buka WhatsApp untuk Budi Santoso');
   await open.waitFor();
   await layout();
+
+  const follow=button(page,'Tindak lanjut (3)');
+  await follow.press('Enter');
+  assert.equal(await follow.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await follow.getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await page.locator('.inv-card h2').allTextContents(),['Yani Uji','Umi Uji','Tia Uji']);
+  await layout();
+  await page.setViewportSize({width:1365,height:900});
+  assert.deepEqual(await page.locator('.inv-table tbody th').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent)),['Yani Uji','Umi Uji','Tia Uji']);
+  await button(page,'Siapkan pengingat untuk Yani Uji').click();
+  await button(dialog,'Batal').click();
+  await button(page,'Mungkin (1)').click();
+  assert.deepEqual(await page.locator('.inv-card h2').allTextContents(),['Umi Uji']);
+  assert.equal(posts.length,0);
+  assert.deepEqual(await page.evaluate(()=>window.openCalls),[]);
+  await button(page,'Semua (7)').click();
+  await page.setViewportSize({width:360,height:800});
 
   await button(page,'Tandai sudah dikirim untuk Siti Aminah').click();
   await confirm('Tandai sudah dikirim');
@@ -172,6 +194,16 @@ try{
   await button(discard,'Buang isian').click();
   await page.getByRole('dialog').waitFor({state:'hidden'});
 
+  // The first row in the sorted queue is the last item in the API response.
+  await follow.click();
+  await button(page,'Siapkan pengingat untuk Yani Uji').click();
+  await confirm('Siapkan pengingat');
+  assert.equal(posts.at(-1).suffix,'test-failed');
+  assert.equal(posts.at(-1).body.expectedRevision,9);
+  assert.equal(posts.at(-1).body.action,'remind');
+  assert.equal(await follow.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>window.openCalls.length),1);
+
   for(const [error,inactive] of [['Undangan uji tidak aktif.',true],['Server sibuk.',false]]){
     await page.route('**/events/test-ev/invitations',route=>route.fulfill({status:503,json:{error}}),{times:1});
     await page.goto(pageUrl+'&event=test-ev');
@@ -191,6 +223,7 @@ try{
   // Old: only a date in the past. New: also cancelled, or started earlier today; the server says which.
   for(const [why,date,text] of [['cancelled',startDate,'dibatalkan'],['started',new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'}),'sudah dimulai'],['started','2026-11-20','sudah lewat']]){
     closed=why;startDate=date;await page.goto(pageUrl+'&event=test-ev');await page.getByText('Pelayanan ini '+text+'. Undangan hanya dapat dibaca.',{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-inv-filter="follow"]').count(),0);
     assert.equal(await page.getByRole('button',{name:'Undang Volunteer',exact:true}).count(),0);assert.ok(invitations.length>0);assert.equal(await page.locator('tbody button').count(),0);assert.equal(await page.getByRole('columnheader',{name:'Tindakan'}).count(),0);
   }
   denied=true;

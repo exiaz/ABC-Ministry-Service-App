@@ -10,7 +10,7 @@ const genericError='Permintaan gagal. Silakan coba lagi.';
 const messages={draft:'Draf','opened-by-staff':'Dibuka staf','marked-sent':'Ditandai terkirim',failed:'Gagal'};
 const statuses={pending:'Menunggu',accepted:'Bersedia',declined:'Tidak bisa',tentative:'Mungkin',expired:'Kedaluwarsa'};
 const channels={whatsapp:'WhatsApp',email:'Email'};
-const actions={'mark-sent':'Tandai sudah dikirim','mark-failed':'Tandai gagal',remind:'Kirim pengingat',rsvp:'Catat jawaban'};
+const actions={'mark-sent':'Tandai sudah dikirim','mark-failed':'Tandai gagal',remind:'Siapkan pengingat',rsvp:'Catat jawaban'};
 const labels=['Pesan','Undangan','Penugasan','Kehadiran'];
 const esc=uiEsc;
 const pathFor=uid=>'/'+encodeURIComponent(uid);
@@ -22,7 +22,7 @@ const loading=message=>`<div class="ui-state" role="status"><span class="ui-spin
   <p class="ui-state__text">${message}</p></div>`;
 const badge=(label,symbol)=>`<span class="inv-status">${icon(symbol)}${label}</span>`;
 const reload=label=>button(label,'data-reload');
-let invitations=[],closed='';
+let invitations=[],counts={},closed='',filter='all';
 
 root.innerHTML=`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="${esc(serviceHref(org,eventId))}" aria-label="Kembali ke pelayanan">${uiIcon('arrow-left')}</a>
   <div class="ptn-title"><h1 tabindex="-1">Undangan Volunteer</h1></div></header>
@@ -48,14 +48,23 @@ const errorText=error=>error instanceof TypeError||error.name==='TimeoutError'?'
   error.status===409&&/sudah berubah/.test(error.message)?msaStaleText:error.message;
 const permissionError=error=>[401,403].includes(error.status);
 
+const awaitingAnswer=row=>['pending','tentative'].includes(row.invitationStatus);
+function followUp(row){
+  if(closed||!awaitingAnswer(row))return '';
+  if(row.messageStatus==='failed')return 'Periksa pesan yang gagal.';
+  if(row.messageStatus==='marked-sent')return 'Periksa jawaban sebelum mengingatkan Volunteer.';
+  if(row.messageKind==='reminder')return row.messageStatus==='draft'?'Buka draf pengingat.':'Periksa apakah pengingat sudah dikirim.';
+  return '';
+}
+
 function rowActions(row,index){
   if(closed)return '';
-  const {messageStatus:message,invitationStatus:status,channel,displayName}=row;
+  const {messageStatus:message,channel,displayName}=row;
   const allowed=[];
   if(['draft','opened-by-staff','failed'].includes(message))allowed.push(['open',channel==='email'?'Buka email':'Buka WhatsApp']);
   if(message==='opened-by-staff')allowed.push(['mark-sent',actions['mark-sent']]);
   if(['opened-by-staff','marked-sent'].includes(message))allowed.push(['mark-failed',actions['mark-failed']]);
-  if(['pending','tentative'].includes(status)&&['marked-sent','failed'].includes(message))allowed.push(['remind',actions.remind]);
+  if(awaitingAnswer(row)&&['marked-sent','failed'].includes(message))allowed.push(['remind',actions.remind]);
   allowed.push(['rsvp',actions.rsvp]);
   return `<div class="inv-actions">${allowed.map(([action,label])=>button(label,
     `data-action="${action}" data-row="${index}" aria-label="${esc(label+' untuk '+displayName)}"`)).join('')}</div>`;
@@ -71,23 +80,37 @@ function rowDetails(row){
   ];
 }
 
-function renderList(counts){
+function renderList(){
+  if(closed&&filter==='follow')filter='all';
+  const items=invitations.map((row,index)=>({row,index,task:followUp(row)}));
+  const queue=items.filter(item=>item.task);
+  const visible=filter==='all'?items:filter==='follow'
+    ?queue.sort((a,b)=>Number(b.row.messageStatus==='failed')-Number(a.row.messageStatus==='failed')||a.row.updatedAt-b.row.updatedAt)
+    :items.filter(({row})=>row.invitationStatus===filter);
   const cards=[],rows=[];
-  invitations.forEach((row,index)=>{
+  for(const {row,index,task} of visible){
     const values=rowDetails(row),controls=rowActions(row,index),name=esc(row.displayName);
+    const hint=filter==='follow'?`<p class="inv-task">${task}</p>`:'';
     const channel=channels[row.channel]??'—';
     const reminder=row.reminderCount>0?`<br>Pengingat ke-${esc(row.reminderCount)}`:'';
-    cards.push(`<li class="ui-card inv-card"><h2>${name}</h2><div><strong>Kanal</strong> ${channel}${reminder}</div>
+    cards.push(`<li class="ui-card inv-card"><h2>${name}</h2>${hint}<div><strong>Kanal</strong> ${channel}${reminder}</div>
       <dl class="inv-facts">${labels.map((label,i)=>`<div><dt>${label}</dt><dd>${values[i]}</dd></div>`).join('')}</dl>${controls}</li>`);
-    rows.push(`<tr><th scope="row">${name}</th><td>${channel}${reminder}</td>${values.map(value=>`<td>${value}</td>`).join('')}${closed?'':`<td>${controls}</td>`}</tr>`);
-  });
-  const summary=`<dl class="ui-card inv-summary" aria-label="Ringkasan undangan">${Object.entries(statuses)
-    .map(([key,label])=>`<div><dt>${label}</dt><dd>${esc(counts[key]??0)}</dd></div>`).join('')}</dl>`;
-  content.innerHTML=(rows.length?summary:'')+(closed?`<p>Pelayanan ini ${closed}. Undangan hanya dapat dibaca.</p>`:button('Undang Volunteer','data-invite'))+
+    rows.push(`<tr><th scope="row">${name}${hint}</th><td>${channel}${reminder}</td>${values.map(value=>`<td>${value}</td>`).join('')}${closed?'':`<td>${controls}</td>`}</tr>`);
+  }
+  const filters=[['all','Semua',items.length]];
+  if(!closed)filters.push(['follow','Tindak lanjut',queue.length]);
+  for(const [key,label] of Object.entries(statuses)){
+    const count=counts[key]??0;
+    if(count||filter===key)filters.push([key,label,count]);
+  }
+  const summary=`<div class="inv-summary" role="group" aria-label="Saring undangan">${filters.map(([key,label,count])=>
+    `<button type="button" class="ui-chip" data-inv-filter="${key}" aria-pressed="${filter===key}">${label} (${esc(count)})</button>`).join('')}</div>`;
+  content.innerHTML=(items.length?summary:'')+(closed?`<p>Pelayanan ini ${closed}. Undangan hanya dapat dibaca.</p>`:button('Undang Volunteer','data-invite'))+
     (rows.length?`<ul class="inv-list" aria-label="Daftar undangan">${cards.join('')}</ul>
       <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabel undangan"><table class="inv-table"><thead><tr>
         ${['Volunteer','Kanal',...labels,...(closed?[]:['Tindakan'])].map(label=>`<th scope="col">${label}</th>`).join('')}
-      </tr></thead><tbody>${rows.join('')}</tbody></table></div>`:state('Belum ada undangan untuk pelayanan ini.'));
+      </tr></thead><tbody>${rows.join('')}</tbody></table></div>`:state(!items.length?'Belum ada undangan untuk pelayanan ini.':
+        filter==='follow'?'Tidak ada undangan yang perlu ditindaklanjuti.':'Tidak ada undangan dengan status ini.'));
 }
 
 function showEvent(event){
@@ -108,11 +131,11 @@ async function loadList(){
   content.innerHTML=loading('Memuat undangan…');
   try{
     const data=await request();
-    invitations=data.invitations;
+    invitations=data.invitations;counts=data.counts;
     // The server refuses every change once the service has started; the answer names only the day.
     const why=data.event?.closed;closed=!why?'':why==='cancelled'?'dibatalkan':data.event.startDate<new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'})?'sudah lewat':'sudah dimulai';
     showEvent(data.event);
-    renderList(data.counts);
+    renderList();
   }catch(error){
     if(permissionError(error))showDenied();
     else if(error.status===503&&error.message==='Undangan uji tidak aktif.'){
@@ -218,7 +241,8 @@ function act(row,action,label){
         return;
       }
     }
-    const message=action==='open'?'Pembukaan pesan dicatat. Kirim pesan dari aplikasi di perangkat Anda.':'Perubahan undangan disimpan.';
+    const message=action==='open'?'Pembukaan pesan dicatat. Kirim pesan dari aplikasi di perangkat Anda.':
+      action==='remind'?'Draf pengingat siap. Buka pesan untuk mengirimnya dari perangkat Anda.':'Perubahan undangan disimpan.';
     await finish(dialog,state(message),{refresh:true});
   });
 }
@@ -278,6 +302,7 @@ async function invite(){
           }catch(error){message=errorText(error);conflict ||= error.status===409;}
           results.push(`<li><strong>${esc(person.displayName)}</strong> — ${esc(message)}</li>`);
         }
+        filter='all';
         await finish(dialog,`<ul aria-label="Hasil pembuatan undangan">${results.join('')}</ul>`,{refresh:true,conflict});
       });
       submit.focus();
@@ -289,7 +314,11 @@ async function invite(){
 root.addEventListener('click',event=>{
   const control=event.target.closest('button');
   if(!control)return;
-  if(control.hasAttribute('data-reload')){
+  if(control.dataset.invFilter){
+    filter=control.dataset.invFilter;
+    renderList();
+    content.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  }else if(control.hasAttribute('data-reload')){
     feedback.innerHTML='';
     // The pressed button is gone after the load.
     void loadList().then(()=>{if(document.activeElement===document.body)(content.querySelector('[data-reload]')??root.querySelector('h1')).focus({preventScroll:true});});
