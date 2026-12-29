@@ -41,6 +41,7 @@ const coreModule={href:'/msa-core.html',label:'Organisasi, program & keanggotaan
 const inspectorModule={href:'/msa-access.html',label:'Akses efektif'};
 const rolesModule={href:'/msa-roles.html',label:'Peran'};
 const appearanceModule={href:'/msa-appearance.html',label:'Tampilan & merek'};
+const templatesModule={href:'/msa-templates.html',label:'Templat & katalog'};
 
 export function inspectPermissions(input,{organizationName='organisasi ini',diagnostics=[]}={}){
   return Object.keys(permissionCatalog).map(code=>{
@@ -158,6 +159,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,appearance,ass
     if(isSuper)modules.push(inspectorModule);
     if(managesRoles)modules.push(rolesModule);
     if(managesAppearance)modules.push(appearanceModule);
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_TEMPLATES==='1'&&allowed.includes('programs:write'))modules.push(templatesModule);
     if(isSuper&&process.env.ABC_MSA_AUTHZ_M3==='1')modules.push({href:'/msa-partner-kinds.html',label:'Jenis mitra'});
     return modules;
   }

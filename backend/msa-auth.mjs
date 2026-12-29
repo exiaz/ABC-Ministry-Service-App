@@ -205,6 +205,10 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
     const importsService=()=>imports??=import('./msa-imports.mjs').then(({createMsaImports})=>createMsaImports({db,root,auth,core:api.core,assertLocal,now}));
     api.imports=Object.fromEntries(['preview','commit','list','rollback'].map(name=>[name,async(...args)=>(await importsService())[name](...args)]));
     api.imports.enabled=()=>{assertLocal();if(process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Impor riwayat uji tidak aktif.');api.core.enabled();};
+    let templates;
+    const templatesService=()=>templates??=import('./msa-templates.mjs').then(({createMsaTemplates})=>createMsaTemplates({db,root,auth,core:api.core,assertLocal,now}));
+    api.templates=Object.fromEntries(['list','save'].map(name=>[name,async(...args)=>(await templatesService())[name](...args)]));
+    api.templates.enabled=()=>{assertLocal();if(process.env.ABC_MSA_TEMPLATES!=='1'||process.env.ABC_MSA_AUTHZ!=='1'||process.env.ABC_MSA_AUTHZ_M3!=='1'||!root.id.startsWith('test-'))fail(503,'Katalog templat uji tidak aktif.');api.core.enabled();};
   }
   if(api.core&&process.env.ABC_MSA_STAGE9A==='1')api.events=createMsaEvents({db,root,auth,core:api.core,now});
   if(api.events&&api.imports){

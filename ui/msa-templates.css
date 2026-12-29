@@ -1,0 +1,36 @@
+/* 5D Configurable Templates & Reference Catalogs — mobile-first 360px, Pil tokens, WCAG AA. */
+body.msa-templates #templates-root{min-width:0;display:grid;gap:var(--space-4)}
+body.msa-templates .tpl-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+body.msa-templates .tpl-title{flex:1;min-width:0}
+body.msa-templates .tpl-title h1{margin:0;overflow-wrap:anywhere}
+body.msa-templates .tpl-title p{margin:var(--space-1) 0 0;color:var(--ink-muted);font:var(--type-caption)}
+body.msa-templates .tpl-denied{margin:var(--space-6) auto;max-width:480px}
+body.msa-templates .tpl-note{display:flex;align-items:flex-start;gap:var(--space-2);margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);background:var(--surface-soft);color:var(--ink-muted);font:var(--type-caption)}
+body.msa-templates .tpl-note .ui-icon{flex:none;margin-top:2px}
+body.msa-templates .tpl-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
+body.msa-templates .tpl-filters{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+body.msa-templates .tpl-hint{margin:0;color:var(--ink-muted);font:var(--type-caption)}
+body.msa-templates .tpl-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
+body.msa-templates .tpl-card{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface-100);min-width:0}
+body.msa-templates .tpl-card--archived{background:var(--surface-soft)}
+body.msa-templates .tpl-card__top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-2)}
+body.msa-templates .tpl-card__head{display:grid;gap:4px;min-width:0;flex:1}
+body.msa-templates .tpl-card__title{margin:0;font:var(--type-title);overflow-wrap:anywhere}
+body.msa-templates .tpl-card__meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);font:var(--type-caption);color:var(--ink-muted)}
+body.msa-templates .tpl-id{font-family:ui-monospace,Consolas,monospace;font-size:.8125rem;padding:2px 8px;border-radius:999px;background:var(--surface-200);color:var(--ink);overflow-wrap:anywhere}
+body.msa-templates .tpl-card__desc{margin:0;font:var(--type-body);color:var(--ink-muted);overflow-wrap:anywhere}
+body.msa-templates .tpl-body{display:grid;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-md);background:var(--surface-soft);min-width:0}
+body.msa-templates .tpl-tags{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0;list-style:none}
+body.msa-templates .tpl-tag{padding:4px 10px;border-radius:999px;background:var(--surface-100);border:1px solid var(--line);font:var(--type-caption)}
+body.msa-templates .tpl-msg{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:var(--type-body);color:var(--ink)}
+body.msa-templates .tpl-steps{margin:0;padding-left:20px;display:grid;gap:4px;font:var(--type-body)}
+body.msa-templates .tpl-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+body.msa-templates .tpl-toast{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-clearance,96px) + 8px);z-index:60;max-width:420px;margin:0 auto;padding:12px 16px;border-radius:16px;background:var(--ink);color:#fff;font:var(--type-caption);text-align:center}
+body.msa-templates dialog.tpl-dialog{width:min(520px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:var(--space-5);border:0;border-radius:var(--radius-xl);background:var(--surface-100);color:var(--ink);box-shadow:var(--shadow-float)}
+body.msa-templates dialog.tpl-dialog::backdrop{background:rgba(35,31,32,.55);overflow:hidden;overscroll-behavior:contain}
+body.msa-templates .tpl-form{display:grid;gap:var(--space-3)}
+body.msa-templates .tpl-form h2,body.msa-templates .tpl-dtext,body.msa-templates .tpl-err{margin:0}
+body.msa-templates .tpl-fieldset{border:0;margin:0;padding:0;display:grid;gap:var(--space-2)}
+body.msa-templates .tpl-radio{display:flex;align-items:center;gap:var(--space-2);min-height:48px;cursor:pointer;font:var(--type-body)}
+body.msa-templates .tpl-radio input{width:22px;height:22px;min-width:22px;min-height:22px;accent-color:var(--primary)}
+@media(min-width:720px){body.msa-templates .tpl-list{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -23,6 +23,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   if(await rundownTemplatesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await importsRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   if(await recapRoute({req,url,authorization,local,adminAuthentication,send}))return true;
+  if(await templatesRoute({req,url,authorization,local,adminAuthentication,send}))return true;
   const kindPath='/api/stage9a/partner-kinds',base=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/partners(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?(?:\/(contacts)(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,95}))?)?$/;
   const kinds=url.pathname===kindPath||url.pathname.startsWith(kindPath+'/'),match=base.exec(url.pathname);
   if(!kinds&&!match)return false;
@@ -292,4 +293,24 @@ export async function recapRoute({req,url,authorization,local,adminAuthenticatio
   if(exported)sendWorkbook(send,await api.exportXlsx(actor,org,filter),'rekap-riwayat.xlsx');
   else send(200,await api.list(actor,org,filter));
   return true;
+}
+
+// 5D: organization-scoped configurable templates & reference catalogs (off unless ABC_MSA_TEMPLATES=1 + M3).
+export async function templatesRoute({req,url,authorization,local,adminAuthentication,send}){
+  const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/templates(?:\/([A-Za-z0-9_-]{1,96}))?$/.exec(url.pathname);
+  if(!match)return false;
+  const [,org,templateId]=match,a1=adminAuthentication?.a1,api=a1?.templates;
+  if(!local||!api)fail(503,'Katalog templat uji tidak aktif.');
+  requireAdminOrigin(req);api.enabled();
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
+  const keys=[...url.searchParams.keys()];
+  if(req.method==='GET'&&!templateId){
+    if(keys.some(k=>url.searchParams.getAll(k).length!==1))fail(400,'Filter katalog templat tidak valid.');
+    send(200,await api.list(actor,org,Object.fromEntries(url.searchParams)));return true;
+  }
+  if(req.method==='POST'&&templateId){
+    if(keys.length)fail(400,'Parameter katalog templat tidak valid.');
+    send(200,await api.save(actor,org,templateId,await json(req,8192)));return true;
+  }
+  fail(405,'Metode templat tidak diizinkan.');
 }
