@@ -1,5 +1,18 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 29 Desember 2026 (2) — Flag pilot O2, filter nota badan hukum O3, konsolidasi `actor.check()`, dan paginasi `orgMonth()`
+
+**O2 (3 flag satu organisasi di unified pilot & Mode Uji), O3 (filter nota per badan hukum API + UI), konsolidasi `resolveMsaActor` di seluruh rute, dan paginasi `orgMonth()` (lokal, belum di-push sesudah `3f381a5`): IMPLEMENTED; verifikasi HP fisik / Safari / TalkBack: belum.** Semua tetap di lingkup `test-*`.
+
+- **O2:** `local-auth-pilot.mjs` (`unified: true`) kini menyalakan `ABC_MSA_FINANCE_ENTITIES`, `ABC_MSA_INVENTORY_FUNDING`, dan `ABC_MSA_EVENT_CONTENT_TYPE`; `tests/emulator/msa-test-build.mjs` menambah `ABC_MSA_EVENT_CONTENT_TYPE` (`tests/auth-pilot.test.mjs` diperbarui).
+- **O3:** `GET /api/stage9a/organizations/:org/finance-receipts?legalEntity=` tersedia saat `ABC_MSA_FINANCE_ENTITIES='1'`, saling eksklusif dengan `status`/`receiptId` (tanpa composite index baru); `msa-finance.js` menambah chip filter "Badan hukum" di `#rc-filter` dengan hitungan filter aktif dan fokus terjaga (`backend/msa-route.mjs`, `backend/msa-finance-receipts.mjs`, `msa-finance.js`).
+- **Hardening:** `resolveMsaActor` diekspor dari `backend/msa-http.mjs` dan menggantikan sembilan salinan `catch{return false;}` di `backend/msa-route.mjs` dengan logging allowlist aman; `orgMonth()` di `backend/msa-inventory-stock.mjs` memaginasi `inventoryStockPresence` per 500 dokumen dengan batas pasangan (1.000) dan batas scan penanda (10.000) terpisah (setelah review read-only Codex Astra). Laporan: [2026-12-29-antigravity-o2-o3-hardening.md](docs/status/2026-12-29-antigravity-o2-o3-hardening.md).
+- **Tes (dijalankan 29 Des):** `node tests/check.mjs` 369/369; `npm.cmd test` 520/520; emulator terisolasi 20/20 (`msa-finance-receipts` 3/3, `msa-finance-cash` 3/3, `msa-finance-ui` 1/1, `msa-inventory-stock` 5/5 diulang pasca review, `msa-org-reports` 3/3, `msa-event-content-type` 4/4, `msa-event-content-type-ui` 1/1); `ABC_PORTAL_PART=pic msa-portal-browser` 1/1 lulus di unified pilot.
+- **Push:** `origin/development` di `3f381a5`; commit paket ini masih lokal.
+- **Belum diuji / terbuka:** `msa-portal-browser` bagian `owner`/`auth`, HP fisik, Safari/iOS, TalkBack; keputusan O1 (nama tampilan organisasi tunggal), O4–O5, unggah nota, serta pilihan paket besar berikutnya (dasbor per tanggung jawab Fase 4 / Fase 5).
+
+Produksi: NO-GO.
+
 ## 29 Desember 2026 — Audit UI/UX, paket teks besar Codex, 6 perbaikan lanjutan, dan cek Android 15
 
 **Audit UI/UX & 6 perbaikan server (17–28 Des, `4100783..d0a4a45`, sudah di-push ke `origin/development`): IMPLEMENTED; paket teks besar Codex (`5bf6893`, lokal): IMPLEMENTED; 6 perbaikan backend/UI lanjutan (`b89fc79`, lokal): IMPLEMENTED; cek emulator Android 15 (`Luna_API35`): PASS 6/6; verifikasi HP fisik / Safari / TalkBack: belum.** Semua tetap di lingkup `test-*` dan flag yang ada.

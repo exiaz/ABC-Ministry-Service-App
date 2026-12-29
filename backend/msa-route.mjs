@@ -1,5 +1,6 @@
 import {requireAdminOrigin} from './admin-session-http.mjs';
 import {fail} from './msa-accounts.mjs';
+import {resolveMsaActor} from './msa-http.mjs';
 import {sendWorkbook} from './msa-xlsx.mjs';
 
 async function json(req,limit=4096){
@@ -28,9 +29,7 @@ export async function partnersRoute({req,url,authorization,local,adminAuthentica
   const a1=adminAuthentication?.a1;
   if(!local||!a1?.partners)fail(503,'Direktori mitra uji tidak aktif.');
   requireAdminOrigin(req);a1.partners.enabled();
-  const legacy=await adminAuthentication.authorize(authorization);let actor;
-  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
   const filter=allowed=>{if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Parameter mitra tidak valid.');return Object.fromEntries(url.searchParams);};
   const api=a1.partners;
   if(kinds){
@@ -59,9 +58,7 @@ export async function volunteersRoute({req,url,authorization,local,adminAuthenti
   const [,org,key,contact]=match,a1=adminAuthentication?.a1,api=a1?.volunteers;
   if(!local||!api)fail(503,'Direktori Volunteer uji tidak aktif.');
   requireAdminOrigin(req);api.enabled();
-  const legacy=await adminAuthentication.authorize(authorization);let actor;
-  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
   const filter=allowed=>{if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Parameter Volunteer tidak valid.');return Object.fromEntries(url.searchParams);};
   if(req.method==='GET'){
     if(!key){send(200,await api.list(actor,org,filter(['q','status','interest','channel'])));return true;}
@@ -78,9 +75,7 @@ export async function invitationsRoute({req,url,authorization,local,adminAuthent
   const [,org,eventId,key,sub]=match,a1=adminAuthentication?.a1,api=a1?.invitations;
   if(!local||!api)fail(503,'Undangan uji tidak aktif.');
   requireAdminOrigin(req);api.enabled();
-  const legacy=await adminAuthentication.authorize(authorization);let actor;
-  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
   const filter=allowed=>{if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Parameter undangan tidak valid.');return Object.fromEntries(url.searchParams);};
   if(req.method==='GET'){
     if(!key){filter([]);send(200,await api.list(actor,org,eventId));return true;}
@@ -99,9 +94,7 @@ export async function assignmentsRoute({req,url,authorization,local,adminAuthent
   const [,org,kind,key,subkey]=match,a1=adminAuthentication?.a1,api=a1?.assignments;
   if(!local||!api)fail(503,'Pengelolaan penugasan uji tidak aktif.');
   requireAdminOrigin(req);api.enabled();
-  const legacy=await adminAuthentication.authorize(authorization);let actor;
-  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
   const filter=allowed=>{if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Parameter penugasan tidak valid.');return Object.fromEntries(url.searchParams);};
   if(mentor){filter([]);if(!['POST','PUT'].includes(req.method))fail(405,'Metode penugasan Mentor tidak diizinkan.');send(200,await api.changeMentor(actor,org,mentor[2],mentor[3]==='permanent'?'permanent':'temporary',await json(req),mentor[4]));return true;}
   if(link){filter([]);if(req.method!=='POST')fail(405,'Metode program kelompok tidak diizinkan.');send(200,await api.changeMentor(actor,org,link[2],'program',await json(req)));return true;}
@@ -131,20 +124,7 @@ export async function assignmentsRoute({req,url,authorization,local,adminAuthent
   fail(405,'Metode penugasan tidak diizinkan.');
 }
 
-async function catalogActor(adminAuthentication,authorization){
-  const legacy=await adminAuthentication.authorize(authorization);
-  if(legacy.kind==='ok')return {uid:legacy.uid,revision:legacy.revision,check:async()=>{
-    const fresh=await adminAuthentication.authorize(authorization);
-    return fresh.kind==='ok'&&fresh.uid===legacy.uid&&fresh.revision===legacy.revision;
-  }};
-  const a1=adminAuthentication.a1,actor=await a1.authorize(authorization);
-  return {...actor,check:async()=>{
-    try{
-      const fresh=await a1.authorize(authorization);
-      return fresh.uid===actor.uid&&fresh.revision===actor.revision;
-    }catch{return false;}
-  }};
-}
+const catalogActor=(adminAuthentication,authorization)=>resolveMsaActor(adminAuthentication,authorization);
 
 // R2: read-only home summary for the active organization; each count is authorized by its own module.
 async function homeRoute({req,url,authorization,local,adminAuthentication,send}){
@@ -194,7 +174,7 @@ async function inventoryRoute({req,url,authorization,local,adminAuthentication,s
     counts:{api:a1?.inventoryCounts,label:'opname',filters:['countId','locationId'],disabled:'Opname inventaris uji tidak aktif.'},
     loans:{api:a1?.inventoryLoans,label:'peminjaman',filters:['loanId','itemId','locationId'],disabled:'Peminjaman inventaris uji tidak aktif.'},
     units:{api:a1?.inventoryUnits,label:'unit',filters:['unitId','itemId','locationId','toLocationId'],disabled:'Registri unit aset uji tidak aktif.'},
-    receipts:{api:a1?.financeReceipts,label:'nota',filters:['receiptId','status'],disabled:'Nota pembelian uji tidak aktif.'},
+    receipts:{api:a1?.financeReceipts,label:'nota',filters:['receiptId','status','legalEntity'],disabled:'Nota pembelian uji tidak aktif.'},
     cash:{api:a1?.financeCash,label:'kas kecil',filters:['fundId'],disabled:'Kas kecil uji tidak aktif.'},
     sites:{api:a1?.officeSites,label:'titik kantor',filters:[],disabled:'Absensi kantor uji tidak aktif.'},
     attendance:{api:a1?.officeAttendance,label:'absensi kantor',filters:['recordId','uid','status'],disabled:'Absensi kantor uji tidak aktif.'},
@@ -241,9 +221,7 @@ export async function rundownRoute({req,url,authorization,local,adminAuthenticat
   const [,org,eventId,action,number]=match,a1=adminAuthentication?.a1,api=a1?.rundown;
   if(!local||!api)fail(503,'Susunan acara uji tidak aktif.');
   requireAdminOrigin(req);api.enabled();
-  const legacy=await adminAuthentication.authorize(authorization);let actor;
-  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
   // Only the workbook takes one parameter: source=published (Field page exports the published version, also for editors).
   const params=[...url.searchParams],published=action==='workbook'&&params.length===1&&params[0][0]==='source'&&params[0][1]==='published';
   if(params.length&&!published)fail(400,'Parameter susunan acara tidak valid.');
@@ -269,9 +247,7 @@ export async function rundownTemplatesRoute({req,url,authorization,local,adminAu
   const [,org,templateId]=match,a1=adminAuthentication?.a1,api=a1?.rundown;
   if(!local||!api)fail(503,'Susunan acara uji tidak aktif.');
   requireAdminOrigin(req);api.enabled();
-  const legacy=await adminAuthentication.authorize(authorization);let actor;
-  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
   const keys=[...url.searchParams.keys()];
   if(req.method==='GET'&&!templateId){
     if(keys.length!==1||keys[0]!=='eventId'||url.searchParams.getAll('eventId').length!==1||!url.searchParams.get('eventId'))fail(400,'Pilih pelayanan.');
@@ -291,9 +267,7 @@ export async function importsRoute({req,url,authorization,local,adminAuthenticat
   const [,org,action,batchId]=match,a1=adminAuthentication?.a1,api=a1?.imports;
   if(!local||!api)fail(503,'Impor riwayat uji tidak aktif.');
   requireAdminOrigin(req);api.enabled();
-  const legacy=await adminAuthentication.authorize(authorization);let actor;
-  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
   if([...url.searchParams.keys()].length)fail(400,'Parameter impor tidak valid.');
   if(req.method==='GET'&&!action){send(200,await api.list(actor,org));return true;}
   if(req.method==='POST'&&action){
@@ -311,9 +285,7 @@ export async function recapRoute({req,url,authorization,local,adminAuthenticatio
   const [,org,exported]=match,a1=adminAuthentication?.a1,api=a1?.recap;
   if(!local||!api)fail(503,'Rekap riwayat uji tidak aktif.');
   requireAdminOrigin(req);api.enabled();
-  const legacy=await adminAuthentication.authorize(authorization);let actor;
-  if(legacy.kind==='ok')actor={uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{const p=await a1.authorize(authorization);actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};}
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
   if(req.method!=='GET')fail(405,'Metode rekap tidak diizinkan.');
   if([...url.searchParams.keys()].some(k=>url.searchParams.getAll(k).length!==1))fail(400,'Filter rekap tidak valid.');
   const filter=Object.fromEntries(url.searchParams);

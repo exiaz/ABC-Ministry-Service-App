@@ -13,7 +13,7 @@ const LINES=5,MAX_LINES=50;
 // Paket 2: money stays per legal entity (shown only when the server reports legalEntities).
 const ENTITY={'abc-movement':'ABC Movement','yayasan-abc':'Yayasan ABC'};
 const entityField=(id,value='')=>field('Badan hukum',id,select(id,'legalEntity',[['','Pilih…'],...Object.entries(ENTITY)],value),'Uang ABC Movement dan Yayasan ABC dicatat terpisah.');
-let org='',tab='nota',status='',receipts=null,funds=null,fund=null,seq=0;
+let org='',tab='nota',status='',entity='',receipts=null,funds=null,fund=null,seq=0;
 const base=resource=>API+'organizations/'+encodeURIComponent(org)+'/finance-'+resource;
 const rupiah=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
 const signed=n=>(n>0?'+':'−')+rupiah(Math.abs(n));
@@ -156,12 +156,17 @@ function receiptsPanel(){
   const f=receipts.followUp??{};
   const open=FOLLOW.filter(([k])=>f[k]>0),stats=open.length?'<ul class="fin-follow" aria-label="Tindak lanjut nota">'+open.map(([k,l,s])=>{const text='<span class="fin-follow__n">'+f[k]+'</span><span>'+l+'</span>';return '<li class="ui-card">'+(s?'<button type="button" class="ui-btn ui-btn--gray" data-filter="'+s+'" aria-pressed="'+(s===status)+'">'+text+uiIcon('chevron-right')+'</button>':text)+'</li>';}).join('')+'</ul>':'';
   // Folded on phones because seven chips take three rows; a re-render keeps what the user opened.
-  const unfold=root.querySelector('#rc-filter')?.open??(status!==''||matchMedia('(min-width:768px)').matches);
-  const chips='<details id="rc-filter" class="ptn-filter"'+(unfold?' open':'')+'><summary>Filter'+(status?' · 1 aktif':'')+'</summary><div class="ptn-group"><p class="ptn-group__label" id="rc-g">Status</p><div class="ui-chip-row" role="group" aria-labelledby="rc-g">'+[['','Semua'],...Object.entries(STATUS).map(([k,[l]])=>[k,l])].map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+v+'" aria-pressed="'+(v===status)+'">'+l+'</button>').join('')+'</div></div></details>';
+  const active=(status?1:0)+(receipts.legalEntities&&entity?1:0);
+  const unfold=root.querySelector('#rc-filter')?.open??(active>0||matchMedia('(min-width:768px)').matches);
+  const hasUnrecorded=receipts.legalEntities&&receipts.rows.some(r=>!r.legalEntity);
+  const entityGroup=receipts.legalEntities?'<div class="ptn-group"><p class="ptn-group__label" id="rc-e">Badan hukum</p><div class="ui-chip-row" role="group" aria-labelledby="rc-e">'+[['','Semua'],...Object.entries(ENTITY),...(hasUnrecorded?[['unrecorded','Belum dicatat']]:[])].map(([v,l])=>'<button type="button" class="ui-chip" data-entity-filter="'+v+'" aria-pressed="'+(v===entity)+'">'+l+'</button>').join('')+'</div></div>':'';
+  const chips='<details id="rc-filter" class="ptn-filter"'+(unfold?' open':'')+'><summary>Filter'+(active?' · '+active+' aktif':'')+'</summary><div class="ptn-group"><p class="ptn-group__label" id="rc-g">Status</p><div class="ui-chip-row" role="group" aria-labelledby="rc-g">'+[['','Semua'],...Object.entries(STATUS).map(([k,[l]])=>[k,l])].map(([v,l])=>'<button type="button" class="ui-chip" data-filter="'+v+'" aria-pressed="'+(v===status)+'">'+l+'</button>').join('')+'</div></div>'+entityGroup+'</details>';
   // Notes to complete come first; then newest change first.
-  const rows=receipts.rows.filter(r=>!status||r.status===status).sort((a,b)=>(b.status==='missing_info')-(a.status==='missing_info')||(b.updatedAt??0)-(a.updatedAt??0));
+  const matchEntity=r=>!receipts.legalEntities||!entity||(entity==='unrecorded'?!r.legalEntity:r.legalEntity===entity);
+  const rows=receipts.rows.filter(r=>(!status||r.status===status)&&matchEntity(r)).sort((a,b)=>(b.status==='missing_info')-(a.status==='missing_info')||(b.updatedAt??0)-(a.updatedAt??0));
+  const emptyTitle=!receipts.rows.length?'Belum ada nota':entity&&status?'Tidak ada nota yang sesuai dengan filter ini':entity?'Tidak ada nota untuk badan hukum ini':'Tidak ada nota dengan status ini';
   return '<div class="ptn-tools"><button type="button" class="ui-btn ui-btn--primary" data-act="rc-add">'+uiIcon('plus')+'Catat nota</button></div>'+stats+chips
-    +(rows.length?'<ul class="ptn-list">'+rows.map(receiptCard).join('')+'</ul>':stateHtml(receipts.rows.length?'Tidak ada nota dengan status ini':'Belum ada nota','Catat nota pembelian dengan tombol Catat nota.'));
+    +(rows.length?'<ul class="ptn-list">'+rows.map(receiptCard).join('')+'</ul>':stateHtml(emptyTitle,'Catat nota pembelian dengan tombol Catat nota.'));
 }
 
 // ---------- Kas kecil ----------
@@ -247,6 +252,7 @@ root.addEventListener('click',async e=>{
     render();if(keep)document.getElementById('fin-tab-'+tab)?.focus();return;
   }
   if(t.hasAttribute('data-filter')){status=t.dataset.filter;render();root.querySelector('[data-filter="'+status+'"]')?.focus();return;}
+  if(t.hasAttribute('data-entity-filter')){entity=t.dataset.entityFilter;render();root.querySelector('[data-entity-filter="'+entity+'"]')?.focus();return;}
   const a=t.dataset.act,r=receipts?.rows?.find(x=>x.id===t.dataset.id),
     // The open book is read again when it is opened, so its balance and revision are newer than those of the list.
     x=fund?.fund?.revision&&fund.fund.id===t.dataset.id?fund.fund:funds?.rows?.find(y=>y.id===t.dataset.id);

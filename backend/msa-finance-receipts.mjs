@@ -3,7 +3,7 @@ import {fail,hash} from './msa-accounts.mjs';
 import {evaluate} from './msa-authz.mjs';
 import {loadSnapshot,m3Enabled} from './msa-authz-store.mjs';
 import {authProvider,coreMutationInput} from './msa-core.mjs';
-import {checkEntity,entitiesEnabled,entityKey,entityOf,storedEntityValid} from './msa-finance-entities.mjs';
+import {LEGAL_ENTITIES,checkEntity,entitiesEnabled,entityKey,entityOf,storedEntityValid} from './msa-finance-entities.mjs';
 
 // 4A purchase receipts (nota): status workflow and follow-up counts. Amounts are whole rupiah; the server computes the total.
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
@@ -123,8 +123,12 @@ export function createMsaFinanceReceipts({db,root,auth,core,assertLocal=()=>{},n
   }
   async function list(actor,org,filter={}){
     enabled();
-    const {receiptId,status,cursor,limit='50'}=filter;
-    if(!validId(org)||(receiptId!==undefined&&!validId(receiptId))||(status!==undefined&&!statuses.includes(status))||(receiptId&&status)||
+    const {receiptId,status,legalEntity,cursor,limit='50'}=filter;
+    if(legalEntity!==undefined&&!entitiesEnabled())fail(400,'Pemisahan keuangan per badan hukum belum aktif.');
+    // O3: legalEntity filter stays single-field (mutually exclusive with status and receiptId) so no composite index is required.
+    const scopeCount=[receiptId,status,legalEntity].filter(value=>value!==undefined).length;
+    if(!validId(org)||(receiptId!==undefined&&!validId(receiptId))||(status!==undefined&&!statuses.includes(status))||
+      (legalEntity!==undefined&&!LEGAL_ENTITIES.includes(legalEntity))||scopeCount>1||
       (cursor!==undefined&&!validId(cursor))||typeof limit!=='string'||!/^\d{1,3}$/.test(limit)||Number(limit)<1||Number(limit)>100){
       fail(400,'Filter nota tidak valid.');
     }
@@ -139,7 +143,7 @@ export function createMsaFinanceReceipts({db,root,auth,core,assertLocal=()=>{},n
         if(!row)fail(404,'Nota tidak ditemukan.');
         collection=ref.collection('history');
       }
-      let query=row?collection.orderBy('revision','desc'):status?collection.where('status','==',status).orderBy(FieldPath.documentId()):collection.orderBy(FieldPath.documentId());
+      let query=row?collection.orderBy('revision','desc'):status?collection.where('status','==',status).orderBy(FieldPath.documentId()):legalEntity?collection.where('legalEntity','==',legalEntity).orderBy(FieldPath.documentId()):collection.orderBy(FieldPath.documentId());
       if(cursor!==undefined){
         const anchor=await tx.get(collection.doc(cursor));
         if(!anchor.exists)fail(400,'Penanda halaman nota tidak valid.');

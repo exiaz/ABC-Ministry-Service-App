@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createMsaAttendanceSummary} from '../backend/msa-attendance-summary.mjs';
 import {createMsaAccounts} from '../backend/msa-accounts.mjs';
 import {msaRoute} from '../backend/msa-http.mjs';
+import {partnersRoute} from '../backend/msa-route.mjs';
 import {createPortalSessions} from '../backend/msa-portal-session.mjs';
 
 function fixture(){
@@ -179,6 +180,11 @@ test('msaRoute actor.check stays quiet on 401/403 and logs unexpected errors wit
   assert.equal(logged.length,1);assert.match(logged[0],/UNAVAILABLE/);assert.doesNotMatch(logged[0],/secret-token-value|secret-in-message/);
   assert.equal(await invokeCheck(new TypeError('sensitive-detail-never-logged')),false);
   assert.equal(logged.length,2);assert.match(logged[1],/TypeError/);assert.doesNotMatch(logged[1],/secret-token-value|sensitive-detail/);
+  // partnersRoute (and all routes in msa-route.mjs) share the same allowlist-only actor.check() logger.
+  let calls=0,checked;
+  const a1={homeSummary:{enabled(){},summary:async actor=>{checked=await actor.check();return {checked};}},authorize:async()=>{calls++;if(calls===1)return {kind:'msa',uid:'u1',revision:1};throw Object.assign(Error('token-never-logged'),{code:'DEADLINE_EXCEEDED'});}};
+  let out;await partnersRoute({req:{method:'GET',headers:{host:'127.0.0.1:1234'},socket:{localPort:1234}},url:new URL('/api/stage9a/organizations/org-a/home','http://127.0.0.1:1234'),authorization:secret,local:true,adminAuthentication:{a1,authorize:async()=>({kind:'none'})},send:(code,body)=>{out={code,body};}});
+  assert.equal(out.body.checked,false);assert.equal(logged.length,3);assert.match(logged[2],/DEADLINE_EXCEEDED/);assert.doesNotMatch(logged[2],/secret-token-value|token-never-logged/);
 });
 test('portal dispatch rejects absent session with 401 for summary route',async()=>{
   const portal=createPortalSessions({}),req={url:'/api/portal/dispatch/api/stage9b2/attendance-summary',method:'GET',headers:{host:'127.0.0.1:1234','x-msa-portal':'1'},socket:{localPort:1234}},res={writeHead(n){this.status=n;},end(){}};

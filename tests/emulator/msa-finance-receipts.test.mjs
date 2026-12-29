@@ -85,3 +85,17 @@ test('4A: validation, organization isolation, reject is final, races and flag ga
   await request({status:503});
   process.env.ABC_MSA_FINANCE_RECEIPTS='1';
 });
+
+test('O3: receipts legalEntity filter requires flag and stays mutually exclusive with status/receiptId',async t=>{
+  const {request}=await fixture(t);
+  await request({path:'?legalEntity=abc-movement',status:400});
+  const prior=process.env.ABC_MSA_FINANCE_ENTITIES;process.env.ABC_MSA_FINANCE_ENTITIES='1';
+  t.after(()=>{if(prior===undefined)delete process.env.ABC_MSA_FINANCE_ENTITIES;else process.env.ABC_MSA_FINANCE_ENTITIES=prior;});
+  const abc=await request({value:{...nota(),legalEntity:'abc-movement',...meta(0)}});
+  const yayasan=await request({value:{...nota(),legalEntity:'yayasan-abc',...meta(0)}});
+  assert.deepEqual((await request({path:'?legalEntity=abc-movement'})).receipts.map(r=>r.id),[abc.id]);
+  assert.deepEqual((await request({path:'?legalEntity=yayasan-abc'})).receipts.map(r=>r.id),[yayasan.id]);
+  await request({path:'?legalEntity=abc-movement&status=submitted',status:400});
+  await request({path:'?legalEntity=abc-movement&receiptId='+abc.id,status:400});
+  await request({path:'?legalEntity=other',status:400});
+});

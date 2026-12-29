@@ -345,10 +345,18 @@ export function createMsaInventoryStock({db,root,auth,core,assertLocal=()=>{},no
       const check=async()=>{try{await access(tx,actor,org,at,'inventory:stock:read');}catch(e){if(e.status!==403||!reportReader)throw e;await access(tx,actor,org,at,'reports:organization:read');}};
       await check();
       // Pair presence docs have exactly itemId and locationId; markers (count-, loan-, unit-, transfer) carry more keys.
-      // shortcut: reads at most 1000 pairs and 2000 movements per report; add a monthly projection past that.
-      const presence=await tx.get(orgRef(org).collection('inventoryStockPresence').limit(1001));
-      if(presence.size>1000)fail(409,'Terlalu banyak pasangan stok untuk laporan bulanan.');
-      const pairs=presence.docs.map(doc=>doc.data()).filter(row=>Object.keys(row).length===2&&id(row.itemId)&&id(row.locationId));
+      // Paginate presence so non-pair markers cannot push the scan past the 1000-pair limit (same pattern as atLocation).
+      const query=orgRef(org).collection('inventoryStockPresence'),pairs=[];
+      let scanned=0;
+      for(let last;;){
+        const page=await tx.get((last?query.startAfter(last):query).limit(500));
+        scanned+=page.size;
+        for(const doc of page.docs){const row=doc.data();if(Object.keys(row).length===2&&id(row.itemId)&&id(row.locationId)&&doc.id===hash(JSON.stringify([row.itemId,row.locationId])))pairs.push(row);}
+        if(pairs.length>1000)fail(409,'Terlalu banyak pasangan stok untuk laporan bulanan.');
+        if(scanned>10000)fail(409,'Data penanda inventaris terlalu banyak untuk dibaca dalam satu laporan bulanan.');
+        if(page.size<500)break;
+        last=page.docs.at(-1);
+      }
       const units=new Map();let movements=0;
       const bucket=unit=>{if(!units.has(unit))units.set(unit,{unit,received:{purchased:0,donated:0,transferred:0,other:0},issued:{distribute:0,dispose:0,transfer:0,loan:0,other:0},adjustments:{in:0,out:0},loanReturns:0});return units.get(unit);};
       for(const {itemId,locationId} of pairs){

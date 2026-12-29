@@ -267,4 +267,14 @@ test('Paket 3: purchases record their funding source, only behind ABC_MSA_INVENT
   assert.deepEqual([dus.received.purchased,dus.funding],[16,{unrecorded:4,hibah:8,operasional:4}]);
   // Grant purchases per program (year · name), the O6 report view.
   assert.deepEqual(dus.grants,{'2025 · Hibah Peralatan Fiktif':4,'2026 · Hibah Kedua Fiktif':4});
+  // Non-pair markers past 1,000 docs in inventoryStockPresence must not break monthly org reports.
+  const presence=orgDoc(f).collection('inventoryStockPresence');
+  for(let start=0;start<1005;start+=400){
+    const batch=f.root.firestore.batch();
+    for(let n=start;n<Math.min(start+400,1005);n++)batch.set(presence.doc('unit-marker-'+String(n).padStart(4,'0')),{itemId:item.id,locationId:location.id,unitId:'u-'+n});
+    await batch.commit();
+  }
+  const afterMarkers=await f.request({path:'?month='+month});
+  assert.equal(afterMarkers.organizationReport.pairs,1);
+  assert.deepEqual(afterMarkers.organizationReport.byUnit.find(u=>u.unit==='dus').funding,{unrecorded:4,hibah:8,operasional:4});
 });

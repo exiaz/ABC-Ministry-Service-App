@@ -109,6 +109,19 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     await waitText(a.page,/Rp\s?30\.000/);
     assert.match(await a.page.locator('#fin-panel').innerText(),/ABC Movement/);
     assert.match(await a.page.locator('#fin-panel').innerText(),/1\s*Menunggu diperiksa/);
+    // O3: filter receipts by legal entity (and together with status) without losing chip focus.
+    if(!await a.page.locator('#rc-filter').evaluate(n=>n.open))await a.page.locator('#rc-filter summary').click();
+    await a.page.locator('#rc-filter [data-entity-filter=yayasan-abc]').click();
+    assert.equal(await a.page.evaluate(()=>document.activeElement?.dataset.entityFilter),'yayasan-abc');
+    assert.match(await a.page.locator('#rc-filter summary').innerText(),/1 aktif/);
+    assert.match(await a.page.locator('#fin-panel').innerText(),/Tidak ada nota untuk badan hukum ini/);
+    await a.page.locator('#rc-filter [data-filter=submitted]').click();
+    assert.match(await a.page.locator('#rc-filter summary').innerText(),/2 aktif/);
+    assert.match(await a.page.locator('#fin-panel').innerText(),/Tidak ada nota yang sesuai dengan filter ini/);
+    await a.page.locator('#rc-filter [data-entity-filter=abc-movement]').click();
+    assert.match(await a.page.locator('#fin-panel').innerText(),/Toko Fiktif UI/);
+    await a.page.locator('#rc-filter [data-entity-filter=""]').click();
+    await a.page.locator('#rc-filter [data-filter=""]').click();
     await noOverflow(a.page,'receipts');
     // Checker forwards and approves.
     await goto(b.page,'nota');

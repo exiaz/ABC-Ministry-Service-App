@@ -15,6 +15,12 @@ async function readBody(req,limit){
   try{for await(const chunk of req.iterator({destroyOnReturn:false})){size+=chunk.length;if(size>limit){req.resume();fail(413,'Permintaan akun terlalu besar.');}chunks.push(chunk);}}finally{req.setTimeout(0);}
   return Buffer.concat(chunks,size);
 }
+export async function resolveMsaActor(adminAuthentication,authorization){
+  const legacy=await adminAuthentication.authorize(authorization);
+  if(legacy.kind==='ok')return {kind:'legacy',role:legacy.role,uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
+  const a1=adminAuthentication.a1,p=await a1.authorize(authorization);
+  return {...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch(error){if(!(error?.adminAccountError&&[401,403].includes(error.status))||error?.cause){const cause=error?.cause??error;const tag=typeof cause?.code==='string'&&/^[A-Za-z0-9/_.-]{1,64}$/.test(cause.code)?cause.code:Number.isInteger(cause?.status)?String(cause.status):typeof cause?.name==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(cause.name)?cause.name:'Error';console.error('[msa-http] actor.check failed:',tag);}return false;}}};
+}
 export async function msaRoute({req,url,authorization,local,adminAuthentication,send}){
   const intake=url.pathname.startsWith('/api/a2-2/');
   const lifecycle=url.pathname.startsWith('/api/a2-4/');
@@ -56,13 +62,7 @@ export async function msaRoute({req,url,authorization,local,adminAuthentication,
     const value=await json(req);if(Object.keys(value).some(k=>!['username','password'].includes(k)))fail(400,'Parameter login tidak valid.');
     send(200,await a1.login(value));return true;
   }
-  const legacy=await adminAuthentication.authorize(authorization);
-  let actor;
-  if(legacy.kind==='ok')actor={kind:'legacy',uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
-  else{
-    const p=await a1.authorize(authorization);
-    actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch(error){if(!(error?.adminAccountError&&[401,403].includes(error.status))||error?.cause){const cause=error?.cause??error;const tag=typeof cause?.code==='string'&&/^[A-Za-z0-9/_.-]{1,64}$/.test(cause.code)?cause.code:Number.isInteger(cause?.status)?String(cause.status):typeof cause?.name==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(cause.name)?cause.name:'Error';console.error('[msa-http] actor.check failed:',tag);}return false;}}};
-  }
+  const actor=await resolveMsaActor(adminAuthentication,authorization);
   if(xlsx){
     if(req.method!=='POST')fail(405,'Metode tidak diizinkan.');
     const operation=path.slice('/api/a1/xlsx/'.length);
@@ -178,7 +178,7 @@ export async function msaRoute({req,url,authorization,local,adminAuthentication,
     }
     send(404,{error:'Tidak ditemukan.'});return true;
   }
-  if(path==='/api/a1/session'&&req.method==='GET'&&!url.search){send(200,actor.kind==='legacy'?{uid:actor.uid,legacy:true,role:legacy.role}:actor.profile);return true;}
+  if(path==='/api/a1/session'&&req.method==='GET'&&!url.search){send(200,actor.kind==='legacy'?{uid:actor.uid,legacy:true,role:actor.role}:actor.profile);return true;}
   if(path==='/api/a1/logout'&&req.method==='POST'&&!url.search){a1.logout(authorization);if(actor.kind==='legacy')adminAuthentication.revoke(authorization.slice(7));send(200,{signedOut:true});return true;}
   if(path==='/api/a1/accounts'&&req.method==='GET'){
     if([...url.searchParams.keys()].some(k=>!['search','state','role'].includes(k)||url.searchParams.getAll(k).length!==1))fail(400,'Filter tidak valid.');

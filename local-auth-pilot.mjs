@@ -43,6 +43,8 @@ export function pilotEnvironment(base=process.env,{ports=PILOT_PORTS,id=randomUU
   if(unified){
     env.ABC_MSA_VISUAL_V1A='1';env.ABC_MSA_SESSION_1A='1';
     env.ABC_MSA_AUTHZ='1';env.ABC_MSA_AUTHZ_M3='1';env.ABC_MSA_OFFICE_ATTENDANCE='1';
+    // O2: enable the three one-organization flags in unified local pilot (still test-* only).
+    env.ABC_MSA_FINANCE_ENTITIES='1';env.ABC_MSA_INVENTORY_FUNDING='1';env.ABC_MSA_EVENT_CONTENT_TYPE='1';
   }else delete env.ABC_MSA_SESSION_1A;
   delete env.ABC_EMULATOR_IMPORT_DIR;return env;
 }
