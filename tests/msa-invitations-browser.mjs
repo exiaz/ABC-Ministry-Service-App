@@ -33,9 +33,19 @@ const invitations=[
   {...common,volunteerUid:'test-opened',displayName:'Siti Aminah',messageStatus:'opened-by-staff',revision:7},
   {...common,volunteerUid:'test-sent',displayName:'Tia Uji',messageStatus:'marked-sent',revision:2,updatedAt:20},
   {...common,volunteerUid:'test-maybe',displayName:'Umi Uji',messageStatus:'marked-sent',invitationStatus:'tentative',revision:3,updatedAt:10,rsvp:{recordedAt:10}},
-  {...common,volunteerUid:'test-yes',displayName:'Vina Uji',messageKind:'reminder',messageStatus:'failed',invitationStatus:'accepted',revision:4},
+  {...common,volunteerUid:'test-yes',displayName:'Vina Uji',messageKind:'reminder',reminderCount:1,messageStatus:'failed',invitationStatus:'accepted',revision:4,rsvp:{answer:'accepted',note:'Hadir tepat waktu',recordedAt:Date.UTC(2026,11,28,19,0)},history:[
+    {action:'create',messageStatus:'draft',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',at:Date.UTC(2026,11,28,10,0)},
+    {action:'open',messageStatus:'opened-by-staff',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',at:Date.UTC(2026,11,28,10,5)},
+    {action:'mark-sent',messageStatus:'marked-sent',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',at:Date.UTC(2026,11,28,10,10)},
+    {action:'remind',messageStatus:'draft',invitationStatus:'pending',channel:'whatsapp',messageKind:'reminder',reminderCount:1,at:Date.UTC(2026,11,28,15,0)},
+    {action:'rsvp',messageStatus:'failed',invitationStatus:'accepted',channel:'whatsapp',messageKind:'reminder',reminderCount:1,at:Date.UTC(2026,11,28,19,0)}
+  ]},
   {...common,volunteerUid:'test-no',displayName:'Wati Uji',messageKind:'reminder',messageStatus:'draft',channel:'email',invitationStatus:'declined',revision:5},
-  {...common,volunteerUid:'test-failed',displayName:'Yani Uji',messageStatus:'failed',revision:9,updatedAt:Date.UTC(2026,11,28,18,15)}
+  {...common,volunteerUid:'test-failed',displayName:'Yani Uji',messageStatus:'failed',revision:9,updatedAt:Date.UTC(2026,11,28,18,15),history:[
+    {action:'create',messageStatus:'draft',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',at:Date.UTC(2026,11,28,12,0)},
+    {action:'open',messageStatus:'opened-by-staff',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',at:Date.UTC(2026,11,28,12,10)},
+    {action:'mark-failed',messageStatus:'failed',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',at:Date.UTC(2026,11,28,18,15)}
+  ]}
 ];
 const candidates=[
   {uid:'test-andi',displayName:'Andi Uji',eligible:true},
@@ -99,7 +109,7 @@ try{
     for(const [width,height] of [[360,800],[768,900],[1365,900]]){
       await page.setViewportSize({width,height});
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false,'Overflow at '+width);
-      const small=await page.locator('#partners-root :is(a[href],button,input,select,textarea):visible').evaluateAll(controls=>
+      const small=await page.locator('#partners-root :is(a[href],button,summary,input,select,textarea):visible').evaluateAll(controls=>
         controls.map(el=>el.matches('[type=checkbox],[type=radio]')?el.closest('label')||el:el)
           .filter(el=>el.offsetWidth<48||el.offsetHeight<48).map(el=>el.textContent.trim()||el.name));
       assert.deepEqual(small,[],'Targets under 48px at '+width);
@@ -130,6 +140,16 @@ try{
   assert.deepEqual(await page.locator('.inv-card h2').allTextContents(),['Yani Uji','Umi Uji','Tia Uji']);
   assert.equal(new URL(page.url()).searchParams.get('filter'),'follow');
   assert.match(await page.locator('.inv-card time').first().innerText(),/29 Des 2026.*01[.:]15 WIB/);
+  const yaniHistory=page.locator('.inv-card').filter({hasText:'Yani Uji'}).locator('details.inv-history');
+  await yaniHistory.locator('summary').click();
+  assert.deepEqual(await yaniHistory.locator('.inv-history__action').allTextContents(),[
+    'Pesan ditandai gagal',
+    'Pesan dibuka staf (WhatsApp)',
+    'Undangan dibuat (WhatsApp)'
+  ]);
+  assert.match(await yaniHistory.locator('.inv-history__time').first().innerText(),/29 Des 2026.*01[.:]15 WIB/);
+  await layout();
+  await yaniHistory.locator('summary').click();
   await page.reload();
   await page.locator('[data-inv-filter="follow"][aria-pressed="true"]').waitFor();
   assert.equal(await page.locator('.inv-card').count(),3);
@@ -138,8 +158,21 @@ try{
   assert.deepEqual(await page.locator('.inv-table tbody th').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent)),['Yani Uji','Umi Uji','Tia Uji']);
   await button(page,'Siapkan pengingat untuk Yani Uji').click();
   await button(dialog,'Batal').click();
+  await button(page,'Bersedia (1)').click();
+  const vinaCard=page.locator('.inv-table tbody tr').filter({hasText:'Vina Uji'});
+  await vinaCard.getByText('Catatan jawaban: Hadir tepat waktu',{exact:true}).waitFor();
+  const vinaHistory=vinaCard.locator('details.inv-history');
+  await vinaHistory.locator('summary').click();
+  assert.deepEqual(await vinaHistory.locator('.inv-history__action').allTextContents(),[
+    'Jawaban dicatat: Bersedia',
+    'Pengingat ke-1 disiapkan (WhatsApp)',
+    'Pesan ditandai terkirim',
+    'Pesan dibuka staf (WhatsApp)',
+    'Undangan dibuat (WhatsApp)'
+  ]);
   await button(page,'Mungkin (1)').click();
   assert.deepEqual(await page.locator('.inv-card h2').allTextContents(),['Umi Uji']);
+  assert.equal(await page.locator('.inv-card details.inv-history').count(),0);
   assert.equal(await page.locator('.inv-card time').count(),1);
   assert.match(await page.locator('.inv-card').innerText(),/Jawaban dicatat/);
   assert.equal(posts.length,0);

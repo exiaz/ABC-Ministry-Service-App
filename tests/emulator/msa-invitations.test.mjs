@@ -24,9 +24,24 @@ test('2E HTTP: invitation flow, separate statuses, contact only in the open link
   const open=await request(base+'/'+u+'/open',control({expectedRevision:1})),opened=await open.json();assert.equal(open.status,200);assert.ok(opened.url.startsWith('https://wa.me/628123450001?text='));
   assert.equal((await post(base+'/'+u,control({action:'mark-sent',expectedRevision:2}))).status,200);assert.equal((await post(base+'/'+u,control({action:'rsvp',expectedRevision:3,answer:'accepted',note:'Bisa hadir'}))).status,200);
   const list=await get(base),row=list.body.invitations[0];assert.deepEqual([row.messageStatus,row.invitationStatus,row.assignment,row.attendance],['marked-sent','accepted',null,'not-recorded']);assert.equal((await f.root.collection('msaAssignments').get()).size,0,'RSVP tidak membuat penugasan');
+  assert.deepEqual(row.history.map(h=>h.action),['create','open','mark-sent','rsvp']);
+  assert.equal(row.history.every(h=>Number.isFinite(h.at)&&!('by' in h)&&!('eventRevision' in h)),true);
+  // Obsolete reminder enforcement over HTTP: prepare reminder on tentative, mark accepted -> open returns 409, back to tentative -> open succeeds.
+  assert.equal((await post(base+'/'+u,control({action:'rsvp',expectedRevision:4,answer:'tentative'}))).status,200);
+  assert.equal((await post(base+'/'+u,control({action:'remind',expectedRevision:5}))).status,200);
+  assert.equal((await post(base+'/'+u,control({action:'rsvp',expectedRevision:6,answer:'accepted'}))).status,200);
+  assert.equal((await post(base+'/'+u+'/open',control({expectedRevision:7}))).status,409);
+  assert.equal((await post(base+'/'+u,control({action:'rsvp',expectedRevision:7,answer:'tentative'}))).status,200);
+  assert.equal((await request(base+'/'+u+'/open',control({expectedRevision:8}))).status,200);
+  assert.equal((await post(base+'/'+u,control({action:'mark-sent',expectedRevision:9}))).status,200);
+  assert.equal((await post(base+'/'+u,control({action:'rsvp',expectedRevision:10,answer:'accepted',note:'Bisa hadir'}))).status,200);
+  const fullHistory=(await get(base)).body.invitations[0].history;
+  assert.deepEqual(fullHistory.map(h=>h.action),['create','open','mark-sent','rsvp','rsvp','remind','rsvp','rsvp','open','mark-sent','rsvp']);
+  assert.equal(fullHistory[5].reminderCount,1);
+  assert.equal(fullHistory[8].messageKind,'reminder');
   const detail=await (await request('/api/stage9a/organizations/'+coreOrgA+'/volunteers/'+u)).json();seen.push(detail);assert.deepEqual(detail.invitations.map(i=>[i.eventId,i.invitationStatus]),[['event-undang','accepted']]);
   // The list says when invitations can only be read, by the same rule that refuses every write.
-  const service=f.root.collection('msaServiceEvents').doc('event-undang'),{startAt}=(await service.get()).data(),write=()=>post(base+'/'+u,control({action:'rsvp',expectedRevision:4,answer:'declined'}));
+  const service=f.root.collection('msaServiceEvents').doc('event-undang'),{startAt}=(await service.get()).data(),write=()=>post(base+'/'+u,control({action:'rsvp',expectedRevision:11,answer:'declined'}));
   assert.equal(list.body.event.closed,null);
   for(const [patch,closed] of [[{status:'cancelled'},'cancelled'],[{status:'published',startAt:Date.now()-60000},'started']]){await service.update(patch);assert.equal((await get(base)).body.event.closed,closed);assert.equal((await write()).status,409);}
   await service.update({status:'draft',startAt});assert.equal((await get(base)).body.event.closed,null);

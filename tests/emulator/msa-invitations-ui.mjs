@@ -125,11 +125,27 @@ test('2E Chrome: invite volunteers, open WhatsApp, record sending and RSVP, deny
     await act('Tandai sudah dikirim','Ditandai terkirim');
     await button(page,'Catat jawaban untuk '+first.name).click();
     await dialog.getByRole('radio',{name:'Bersedia',exact:true}).check();
+    await dialog.locator('[name="note"]').fill('Hadir bersama tim');
     await confirm('Catat jawaban');
     await page.getByText('Tidak ada undangan yang perlu ditindaklanjuti.').waitFor();
     await button(page,'Bersedia (1)').click();
     await row.getByText('Bersedia',{exact:true}).waitFor();
+    await row.getByText('Catatan jawaban: Hadir bersama tim',{exact:true}).waitFor();
+    const history=row.locator('details.inv-history');
+    await history.locator('summary').click();
+    assert.deepEqual(await history.locator('.inv-history__action').allTextContents(),[
+      'Jawaban dicatat: Bersedia',
+      'Pengingat ke-1 ditandai terkirim',
+      'Pengingat ke-1 dibuka staf (WhatsApp)',
+      'Pengingat ke-1 disiapkan (WhatsApp)',
+      'Pesan ditandai terkirim',
+      'Pesan dibuka staf (WhatsApp)',
+      'Undangan dibuat (WhatsApp)'
+    ]);
+    assert.equal(await history.locator('time').count(),7);
     assert.equal(await button(page,'Bersedia (1)').getAttribute('aria-pressed'),'true');
+    const historyHtml=await page.locator('body').innerHTML();
+    for(const value of [opened,'wa.me/',first.phone,'62'+first.phone.slice(1),manager.uid])assert.ok(!historyHtml.includes(value));
     await noOverflow(page);
 
     const snapshot=await f.root.collection('msaInvitations').where('volunteerUid','==',first.uid).get();

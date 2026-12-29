@@ -30,6 +30,26 @@ function when(at){
   const date=new Date(at);
   return Number.isFinite(date.getTime())?`<time datetime="${date.toISOString()}">${timestamp.format(date)} WIB</time>`:'';
 }
+function historyLabel(entry){
+  if(!entry||typeof entry!=='object')return '';
+  const channel=channels[entry.channel];
+  const via=channel?' ('+channel+')':'';
+  const reminderNo=Number.isSafeInteger(entry.reminderCount)&&entry.reminderCount>0?' ke-'+entry.reminderCount:'';
+  const subject=entry.messageKind==='reminder'?'Pengingat'+reminderNo:'Pesan';
+  if(entry.action==='create')return 'Undangan dibuat'+via;
+  if(entry.action==='open')return subject+' dibuka staf'+via;
+  if(entry.action==='mark-sent')return subject+' ditandai terkirim';
+  if(entry.action==='mark-failed')return subject+' ditandai gagal';
+  if(entry.action==='remind')return 'Pengingat'+reminderNo+' disiapkan'+via;
+  if(entry.action==='rsvp')return 'Jawaban dicatat: '+(statuses[entry.invitationStatus]??'—');
+  return '';
+}
+function historyHtml(row){
+  const entries=Array.isArray(row.history)?row.history.filter(entry=>historyLabel(entry)&&when(entry.at)):[];
+  if(!entries.length)return '';
+  const items=[...entries].reverse().map(entry=>`<li class="inv-history__item"><span class="inv-history__action">${esc(historyLabel(entry))}</span><span class="inv-history__time">${when(entry.at)}</span></li>`).join('');
+  return `<details class="inv-history"><summary><span class="inv-history__chevron" aria-hidden="true">${uiIcon('chevron-right')}</span><span>Riwayat tindak lanjut (${esc(entries.length)})</span><span class="ui-sr-only"> untuk ${esc(row.displayName)}</span></summary><ol class="inv-history__list" aria-label="${esc('Riwayat tindak lanjut untuk '+row.displayName)}">${items}</ol></details>`;
+}
 
 root.innerHTML=`<header class="ptn-head"><a class="ui-btn ui-btn--icon" href="${esc(serviceHref(org,eventId))}" aria-label="Kembali ke pelayanan">${uiIcon('arrow-left')}</a>
   <div class="ptn-title"><h1 tabindex="-1">Undangan Volunteer</h1></div></header>
@@ -94,14 +114,16 @@ function renderList(){
   for(const {row,index,task} of visible){
     const values=rowDetails(row),controls=rowActions(row,index,task),name=esc(row.displayName);
     const updated=when(row.updatedAt),answered=when(row.rsvp?.recordedAt);
+    const rsvpNote=row.rsvp?.note?.trim()?`<p class="inv-note">Catatan jawaban: ${esc(row.rsvp.note.trim())}</p>`:'';
     const hint=(filter==='follow'?`<p class="inv-task">${task}</p>`:'')+
       (updated&&row.updatedAt!==row.rsvp?.recordedAt?`<p class="inv-task">Diperbarui ${updated}</p>`:'')+
-      (answered?`<p class="inv-task">Jawaban dicatat ${answered}</p>`:'');
+      (answered?`<p class="inv-task">Jawaban dicatat ${answered}</p>`:'')+rsvpNote;
+    const history=historyHtml(row);
     const channel=channels[row.channel]??'—';
     const reminder=row.reminderCount>0?`<br>Pengingat ke-${esc(row.reminderCount)}`:'';
     cards.push(`<li class="ui-card inv-card"><h2>${name}</h2>${hint}<div><strong>Kanal</strong> ${channel}${reminder}</div>
-      <dl class="inv-facts">${labels.map((label,i)=>`<div><dt>${label}</dt><dd>${values[i]}</dd></div>`).join('')}</dl>${controls}</li>`);
-    rows.push(`<tr><th scope="row">${name}${hint}</th><td>${channel}${reminder}</td>${values.map(value=>`<td>${value}</td>`).join('')}${closed?'':`<td>${controls}</td>`}</tr>`);
+      <dl class="inv-facts">${labels.map((label,i)=>`<div><dt>${label}</dt><dd>${values[i]}</dd></div>`).join('')}</dl>${history}${controls}</li>`);
+    rows.push(`<tr><th scope="row">${name}${hint}${history}</th><td>${channel}${reminder}</td>${values.map(value=>`<td>${value}</td>`).join('')}${closed?'':`<td>${controls}</td>`}</tr>`);
   }
   const filters=[['all','Semua',items.length]];
   if(!closed)filters.push(['follow','Tindak lanjut',queue.length]);

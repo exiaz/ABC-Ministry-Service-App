@@ -63,8 +63,19 @@ test('invitations: full manual flow with separate message, invitation, assignmen
   // Daftar: empat status terpisah, tanpa kontak.
   f.put('msaAssignments','tim',{id:'tim',uid:'v1',type:'event-team',resource:{type:'event',id:'e1',organizationId:'org-a'},status:'active',validFrom:1});
   for(let i=0;i<250;i++)f.put('msaAssignments','lama-'+i,{id:'lama-'+i,uid:'v1',type:'event-team',resource:{type:'event',id:'lama-'+i,organizationId:'org-a'},status:'active',validFrom:1});
-  const list=await a.list(u,'org-a','e1'),r1=list.invitations.find(r=>r.volunteerUid==='v1');
-  assert.deepEqual([r1.messageStatus,r1.invitationStatus,r1.assignment,r1.attendance],['marked-sent','declined',{id:'tim',type:'event-team',status:'active'},'not-recorded']);assert.equal(list.invitations.find(r=>r.volunteerUid==='v2').assignment,null);
+  const list=await a.list(u,'org-a','e1'),r1=list.invitations.find(r=>r.volunteerUid==='v1'),r2=list.invitations.find(r=>r.volunteerUid==='v2');
+  assert.deepEqual([r1.messageStatus,r1.invitationStatus,r1.assignment,r1.attendance],['marked-sent','declined',{id:'tim',type:'event-team',status:'active'},'not-recorded']);assert.equal(r2.assignment,null);
+  assert.deepEqual(r1.history.map(h=>[h.action,h.messageStatus,h.invitationStatus,h.channel,h.messageKind]),[
+    ['create','draft','pending','whatsapp','invitation'],
+    ['open','opened-by-staff','pending','whatsapp','invitation'],
+    ['mark-sent','marked-sent','pending','whatsapp','invitation'],
+    ['rsvp','marked-sent','accepted','whatsapp','invitation'],
+    ['rsvp','marked-sent','declined','whatsapp','invitation']
+  ]);
+  assert.deepEqual(r2.history.map(h=>[h.action,h.messageKind,h.reminderCount??0]),[
+    ['create','invitation',0],['open','invitation',0],['mark-failed','invitation',0],['open','invitation',0],['mark-sent','invitation',0],['remind','reminder',1]
+  ]);
+  assert.equal(r1.history.every(h=>Number.isFinite(h.at)&&!('by' in h)&&!('eventRevision' in h)),true,'riwayat bersih dari identitas staf');
   assert.equal(list.counts.declined,1);assert.equal(list.counts.pending,2);
   assert.deepEqual(list.event,{id:'e1',name:'Pelayanan Raya Fiktif',startDate:'2026-12-02',closed:null});assert.ok(!JSON.stringify(list).includes(mail)&&!JSON.stringify(list).includes('Ruang Fiktif'));
   // Terkait relawan: ringkasan di detail.
@@ -79,6 +90,22 @@ test('invitations: contact appears only in the open link; never in lists, previe
   const stored=JSON.stringify([...f.data].filter(([k])=>/^(msaInvitations|msaInvitationAudit|msaInvitationReceipts)\//.test(k)));
   for(const n of numbers){assert.ok(!JSON.stringify(outputs).includes(n),n);assert.ok(!stored.includes(n),n);}
   assert.ok(!stored.includes('wa.me')&&!stored.includes('Halo'),'tanpa tautan atau teks pesan');assert.ok(!stored.includes('Perubahan undangan fiktif'),'audit tanpa alasan bebas');
+  // Legacy history entries without channel/messageKind or with unexpected keys are sanitized.
+  doc(f).history.unshift({action:'create',messageStatus:'draft',invitationStatus:'pending',by:'secret-hash',actorUid:'user',reason:'rahasia',note:'rahasia',at:NOW-1000});
+  const sanitized=(await a.list(u,'org-a','e1')).invitations[0].history[0];
+  assert.deepEqual(sanitized,{action:'create',messageStatus:'draft',invitationStatus:'pending',at:NOW-1000});
+  // Obsolete reminder cannot be opened on the server (neither new request nor replay), until corrected back to tentative.
+  const h=fixture(t);await act(h,'create',{channel:'whatsapp'});await h.api.open(h.actor,'org-a','e1','v1',control({expectedRevision:1}));
+  await act(h,'mark-sent',{expectedRevision:2});await act(h,'remind',{expectedRevision:3});
+  const openReminder=control({expectedRevision:4});
+  assert.ok((await h.api.open(h.actor,'org-a','e1','v1',openReminder)).url.startsWith('https://wa.me/628123450001?'));
+  await act(h,'rsvp',{expectedRevision:5,answer:'accepted'});
+  await rejects(()=>h.api.open(h.actor,'org-a','e1','v1',control({expectedRevision:6})),409,'pengingat usang (accepted)');
+  await rejects(()=>h.api.open(h.actor,'org-a','e1','v1',openReminder),409,'replay pengingat usang ditolak');
+  await act(h,'rsvp',{expectedRevision:6,answer:'declined'});
+  await rejects(()=>h.api.open(h.actor,'org-a','e1','v1',control({expectedRevision:7})),409,'pengingat usang (declined)');
+  await act(h,'rsvp',{expectedRevision:7,answer:'tentative'});
+  assert.ok((await h.api.open(h.actor,'org-a','e1','v1',control({expectedRevision:8}))).url.startsWith('https://wa.me/628123450001?'));
   // Replay open: tautan dibangun ulang, kuitansi tanpa tautan.
   const v=control({expectedRevision:4});await a.open(u,'org-a','e1','v1',v).catch(e=>assert.equal(e.status,409));
   const g=fixture(t);await act(g,'create',{channel:'whatsapp'});const o=control({expectedRevision:1}),first=await g.api.open(g.actor,'org-a','e1','v1',o),again=await g.api.open(g.actor,'org-a','e1','v1',o);

@@ -11,6 +11,22 @@ const text=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.length<=max
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const denied=()=>fail(403,'Akses undangan ditolak.');
 const channels=['whatsapp','email'],answers=['accepted','declined','tentative'],zones={'Asia/Jakarta':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'};
+const historyActions=new Set(['create','open','mark-sent','mark-failed','remind','rsvp']);
+const messageStatuses=new Set(['draft','opened-by-staff','marked-sent','failed']);
+const invitationStatuses=new Set(['pending','accepted','declined','tentative']);
+const obsoleteReminder=inv=>inv?.messageKind==='reminder'&&!['pending','tentative'].includes(inv.invitationStatus);
+const historyView=list=>Array.isArray(list)?list
+  .filter(e=>e&&typeof e==='object'&&historyActions.has(e.action)&&Number.isFinite(e.at))
+  .slice(-50)
+  .map(e=>({
+    action:e.action,
+    messageStatus:messageStatuses.has(e.messageStatus)?e.messageStatus:null,
+    invitationStatus:invitationStatuses.has(e.invitationStatus)?e.invitationStatus:null,
+    ...(channels.includes(e.channel)?{channel:e.channel}:{}),
+    ...(e.messageKind==='invitation'||e.messageKind==='reminder'?{messageKind:e.messageKind}:{}),
+    ...(Number.isSafeInteger(e.reminderCount)&&e.reminderCount>0?{reminderCount:e.reminderCount}:{}),
+    at:e.at
+  })):[];
 const TEMPLATE_VERSION='server-v1';
 const templates={
   invitation:{body:'Halo {nama}, kami mengundang Anda melayani di {pelayanan} pada {tanggal} pukul {jam} di {lokasi}. Mohon balas pesan ini dengan Bersedia, Tidak bisa, atau Mungkin. Terima kasih.',subject:'Undangan pelayanan: {pelayanan}'},
@@ -64,7 +80,13 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
         if(prior.fingerprint!==fingerprint)fail(409,'ID pengajuan telah digunakan.');
         event=await gate(tx,actor,org,eventId,at,orgPermissions);
         // Replay rebuilds the link from current data and consent; the receipt never holds it.
-        return action==='open'?{...prior.result,url:await link(tx,org,event,uid,old??denied())}:prior.result;
+        if(action==='open'){
+          if(!old)denied();
+          writable(event,at);
+          if(obsoleteReminder(old))fail(409,'Status undangan tidak mengizinkan aksi ini.');
+          return {...prior.result,url:await link(tx,org,event,uid,old)};
+        }
+        return prior.result;
       }
       if(old&&(old.organizationId!==org||old.eventId!==eventId||old.volunteerUid!==uid))denied();
       if((old?.revision??0)!==value.expectedRevision)fail(409,'Undangan sudah berubah. Muat ulang sebelum mencoba lagi.');
@@ -72,7 +94,8 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
       const change=await fn(tx,old,event,at);
       if((old?.history?.length??0)>=50)fail(409,'Riwayat undangan penuh.');
       await gate(tx,actor,org,eventId,at,orgPermissions);enabled();if(!await actor.check())denied();
-      const fields=change.fields,entry={action,messageStatus:fields.messageStatus??old.messageStatus,invitationStatus:fields.invitationStatus??old.invitationStatus,by:hash(actor.uid).slice(0,16),at,eventRevision:event.revision??null};
+      const fields=change.fields,channel=fields.channel??old?.channel,messageKind=fields.messageKind??old?.messageKind,reminderCount=fields.reminderCount??old?.reminderCount??0;
+      const entry={action,messageStatus:fields.messageStatus??old.messageStatus,invitationStatus:fields.invitationStatus??old.invitationStatus,channel,messageKind,reminderCount,by:hash(actor.uid).slice(0,16),at,eventRevision:event.revision??null};
       const next={...(old??{}),...fields,id:key,organizationId:org,eventId,volunteerUid:uid,history:[...(old?.history??[]),entry],revision:(old?.revision??0)+1,createdAt:old?.createdAt??at,createdBy:old?.createdBy??actor.uid,updatedAt:at,updatedBy:actor.uid};
       const result={updated:true,id:key,revision:next.revision};
       tx.set(ref,next);
@@ -81,7 +104,7 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
       tx.create(receipt,{fingerprint,result});return change.url!==undefined?{...result,url:change.url}:result;
     });
   }
-  const view=(inv,event,at,names,assignment)=>({id:inv.id,volunteerUid:inv.volunteerUid,displayName:names.get(inv.volunteerUid)??inv.volunteerUid,channel:inv.channel,messageKind:inv.messageKind,reminderCount:inv.reminderCount,messageStatus:inv.messageStatus,invitationStatus:expiredStatus(inv,event,at),rsvp:inv.rsvp?{answer:inv.rsvp.answer,note:inv.rsvp.note,recordedAt:inv.rsvp.recordedAt,recordedByReference:hash(inv.rsvp.recordedBy).slice(0,16)}:null,assignment,attendance:'not-recorded',revision:inv.revision,updatedAt:inv.updatedAt});
+  const view=(inv,event,at,names,assignment)=>({id:inv.id,volunteerUid:inv.volunteerUid,displayName:names.get(inv.volunteerUid)??inv.volunteerUid,channel:inv.channel,messageKind:inv.messageKind,reminderCount:inv.reminderCount,messageStatus:inv.messageStatus,invitationStatus:expiredStatus(inv,event,at),rsvp:inv.rsvp?{answer:inv.rsvp.answer,note:inv.rsvp.note,recordedAt:inv.rsvp.recordedAt,recordedByReference:hash(inv.rsvp.recordedBy).slice(0,16)}:null,assignment,attendance:'not-recorded',history:historyView(inv.history),revision:inv.revision,updatedAt:inv.updatedAt});
   const channelOf=v=>{if(!channels.includes(v))fail(400,'Data undangan tidak valid.');return v;};
   return {
     enabled,
@@ -131,7 +154,7 @@ export function createMsaInvitations({db,root,auth,core,assertLocal=()=>{},now=D
     async open(actor,org,eventId,uid,value){enabled();coreMutationInput(value,[]);
       return mutate(actor,org,eventId,uid,value,'open',['volunteers:read','volunteer-contact:read'],async(tx,old,event)=>{
         if(!old)fail(409,'Undangan belum dibuat.');
-        if(!['draft','opened-by-staff','failed'].includes(old.messageStatus))fail(409,'Status undangan tidak mengizinkan aksi ini.');
+        if(!['draft','opened-by-staff','failed'].includes(old.messageStatus)||obsoleteReminder(old))fail(409,'Status undangan tidak mengizinkan aksi ini.');
         return {fields:{messageStatus:'opened-by-staff'},url:await link(tx,org,event,uid,old)};
       });
     }
