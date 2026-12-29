@@ -40,6 +40,7 @@ const eventModule={href:'/msa-events.html',label:'Beranda pelayanan & kalender'}
 const coreModule={href:'/msa-core.html',label:'Organisasi, program & keanggotaan'};
 const inspectorModule={href:'/msa-access.html',label:'Akses efektif'};
 const rolesModule={href:'/msa-roles.html',label:'Peran'};
+const appearanceModule={href:'/msa-appearance.html',label:'Tampilan & merek'};
 
 export function inspectPermissions(input,{organizationName='organisasi ini',diagnostics=[]}={}){
   return Object.keys(permissionCatalog).map(code=>{
@@ -71,7 +72,7 @@ export function inspectPermissions(input,{organizationName='organisasi ini',diag
 }
 
 // Legacy collections are always read; the new model collections are read only when ABC_MSA_AUTHZ_M3=1 (see msa-authz-store).
-export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()=>{},now=Date.now,events=false,calendar=false}){
+export function createMsaAccess({db,root,auth,core,accounts,roles,appearance,assertLocal=()=>{},now=Date.now,events=false,calendar=false}){
   const enabled=()=>process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-');
   const gate=()=>{assertLocal();if(!enabled())fail(503,'Inspektor akses uji tidak aktif.');core.enabled();};
   const col=name=>root.collection(name);
@@ -140,7 +141,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
     return duties;
   }
   // Shared module derivation used by both live profile() and read-only inspect()/simulate() preview (5B-2).
-  function buildModules({allowed,isSuper,managesRoles,managesAssignments,programPic,custodian,hasEventDuty}){
+  function buildModules({allowed,isSuper,managesRoles,managesAppearance=false,managesAssignments,programPic,custodian,hasEventDuty}){
     const modules=[];
     if(events&&(allowed.includes('events:read')||programPic||hasEventDuty))modules.push(eventModule);
     if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
@@ -156,6 +157,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
     if(allowed.includes('organization:read'))modules.push(coreModule);
     if(isSuper)modules.push(inspectorModule);
     if(managesRoles)modules.push(rolesModule);
+    if(managesAppearance)modules.push(appearanceModule);
     if(isSuper&&process.env.ABC_MSA_AUTHZ_M3==='1')modules.push({href:'/msa-partner-kinds.html',label:'Jenis mitra'});
     return modules;
   }
@@ -184,7 +186,7 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
     ];
     return {simulation:true,accessible:isSuper||allowed.length>0||managesAssignments||programPic||custodian||dutyList.length>0,modules,bottomNav,centerActions,dashboardSections,assignments:dutyList};
   }
-  async function evaluateOrgContext(tx,snap,organizationId,organization,isSuper,managesRoles){
+  async function evaluateOrgContext(tx,snap,organizationId,organization,isSuper,managesRoles,managesAppearance=false){
     const allowed=permissions(snap,organization.name).filter(p=>p.decision==='allowed').map(p=>p.code);
     let managesAssignments=allowed.includes('assignments:manage');
     if(process.env.ABC_MSA_AUTHZ_M3==='1'&&!managesAssignments){
@@ -209,15 +211,15 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
         resource:{type:'location',id:a.resource.id,organizationId,organization:input.resource.organization,location:{id:a.resource.id,organizationId,status:'active',ancestorIds:[]}},permission:'inventory:stock:read'}).allowed);
     }
     const duties=process.env.ABC_MSA_AUTHZ_M3==='1'?await activeDuties(tx,snap.base.input,organizationId):new Map();
-    return {allowed,managesAssignments,programPic,custodian,duties,isSuper,managesRoles};
+    return {allowed,managesAssignments,programPic,custodian,duties,isSuper,managesRoles,managesAppearance};
   }
-  async function organizations(tx,actor,at,isSuper,managesRoles=false){
+  async function organizations(tx,actor,at,isSuper,managesRoles=false,managesAppearance=false){
     // Organizations are evaluated independently and in parallel; the result keeps the stored order.
     return (await Promise.all((await rows(tx,'msaCoreOrganizations')).map(async organization=>{
       const {id:organizationId,name,status}=organization;
       if(!id(organizationId)||!['active','inactive'].includes(status))return null;
       const snap=await snapshot(tx,actor,organizationId,at);
-      const ctx=await evaluateOrgContext(tx,snap,organizationId,organization,isSuper,managesRoles);
+      const ctx=await evaluateOrgContext(tx,snap,organizationId,organization,isSuper,managesRoles,managesAppearance);
       const {allowed,managesAssignments,programPic,custodian,duties}=ctx;
       // A Volunteer role holds no permission: an active duty alone also shows the organization, with at most the events module.
       if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian&&!duties.size)return null;
@@ -242,7 +244,8 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
     async profile(actor){gate();return db.runTransaction(async tx=>{
       const at=now();await verified(tx,actor);const isSuper=await superadmin(tx,actor);
       const managesRoles=!!roles&&await roles.canManage(tx,actor,at);
-      const result={...(isSuper?{role:'superadmin'}:{}),organizations:await organizations(tx,actor,at,isSuper,managesRoles)};
+      const managesAppearance=!!appearance&&await appearance.canManage(tx,actor,at);
+      const result={...(isSuper?{role:'superadmin'}:{}),organizations:await organizations(tx,actor,at,isSuper,managesRoles,managesAppearance)};
       if(!await actor.check())fail(401,'Sesi berakhir. Masuk kembali.');return result;
     });},
     async search(actor,{q='',category:filter=''}={}){gate();return db.runTransaction(async tx=>{

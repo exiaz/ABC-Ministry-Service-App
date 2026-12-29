@@ -219,11 +219,14 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
   if(api.core&&process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-')){
     // Static import cycles through admin-auth/accounts before coreRoles is initialized.
     let access;
-    let roles;
+    let roles,appearance;
     const rolesService=()=>roles??=import('./msa-roles.mjs').then(({createMsaRoles})=>createMsaRoles({db,root,auth,core:api.core,verifyPassword,consumeAttempt,assertLocal,now}));
+    const appearanceService=()=>appearance??=import('./msa-appearance.mjs').then(({createMsaAppearance})=>createMsaAppearance({db,root,auth,core:api.core,assertLocal,now}));
     // R10 + 5B-1 role editor & per-account grants/restrictions: off unless ABC_MSA_ROLES=1 and M3 (checked inside service).
     api.roles=Object.fromEntries(['enabled','canManage','list','detail','save','searchAccounts','accountDetail','saveGrant','saveRestriction'].map(name=>[name,async(...args)=>(await rolesService())[name](...args)]));
-    const service=()=>access??=import('./msa-access.mjs').then(({createMsaAccess})=>createMsaAccess({db,root,auth,core:api.core,accounts,roles:api.roles,assertLocal,now,events:!!api.events,calendar:!!api.calendar}));
+    // 5C appearance editor: off unless ABC_MSA_APPEARANCE=1 and M3 (checked inside service).
+    api.appearance=Object.fromEntries(['enabled','canManage','status','saveDraft','publish','restoreDefault','revert','publicRead'].map(name=>[name,async(...args)=>(await appearanceService())[name](...args)]));
+    const service=()=>access??=import('./msa-access.mjs').then(({createMsaAccess})=>createMsaAccess({db,root,auth,core:api.core,accounts,roles:api.roles,appearance:api.appearance,assertLocal,now,events:!!api.events,calendar:!!api.calendar}));
     api.access={
       enabled:()=>process.env.ABC_MSA_AUTHZ==='1'&&root.id.startsWith('test-'),
       profile:async actor=>(await service()).profile(actor),

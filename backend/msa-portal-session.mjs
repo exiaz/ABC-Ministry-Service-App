@@ -123,6 +123,22 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
             if(match&&req.method==='POST'){const value=await json(req,8192);try{send(200,await roles.save(a,match[1],value));}finally{value.password='';}return true;}
             fail(405,'Metode peran tidak diizinkan.');
           }
+          if(url.pathname==='/api/portal/appearance'||url.pathname.startsWith('/api/portal/appearance/')){
+            // 5C Appearance Editor (system:appearance:manage, flag ABC_MSA_APPEARANCE=1 + M3).
+            if(!s)fail(401,'Sesi berakhir. Masuk kembali.');
+            const appearance=authentication.a1.appearance;if(!appearance)fail(503,'Editor tampilan uji tidak aktif.');
+            if(url.search)fail(400,'Parameter tampilan tidak diizinkan.');
+            const a=await actor(s);
+            if(url.pathname==='/api/portal/appearance'&&req.method==='GET'){send(200,await appearance.status(a));return true;}
+            if(req.method==='POST'){
+              const sub=url.pathname.slice('/api/portal/appearance/'.length);
+              if(sub==='draft'){send(200,await appearance.saveDraft(a,await json(req,8192)));return true;}
+              if(sub==='publish'){send(200,await appearance.publish(a,await json(req,8192)));return true;}
+              if(sub==='restore'){send(200,await appearance.restoreDefault(a,await json(req,8192)));return true;}
+              if(sub==='revert'){send(200,await appearance.revert(a,await json(req,8192)));return true;}
+            }
+            fail(405,'Metode tampilan tidak diizinkan.');
+          }
           if(url.search)fail(400,'Parameter sesi tidak diizinkan.');
           if(url.pathname==='/api/portal/login'&&req.method==='POST'){
             const value=await json(req);if(Object.keys(value).some(k=>!['username','password'].includes(k)))fail(400,'Parameter login tidak valid.');

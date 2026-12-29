@@ -1,6 +1,7 @@
 import {msaBrand} from './msa-brand.js';
 import {takeSessionEnded,msaFetch,mountMsaShell,clearMsaShell,setMsaActions,setMsaOrganizations,msaActiveOrganization,msaRoleLabel,serviceCardHtml,uiEsc,uiIcon} from './msa-session.js';
 import {mountVisuals} from './msa-visual.js';
+import {applyWidgetVisibility,getPublishedAppearance,loadPublishedAppearance} from './msa-appearance-runtime.js';
 const $=id=>document.getElementById(id);
 $('portal-brand').innerHTML=msaBrand();
 let welcomeVisuals;
@@ -43,6 +44,7 @@ const note=(text,tone)=>{const el=$('portal-feedback');el.textContent=text;if(te
 function route(){
   if(!$('portal-workspace').hidden)return;
   welcomeVisuals??=mountVisuals();
+  void loadPublishedAppearance();
   const login=location.hash==='#masuk'||location.hash==='#portal-login';
   $('portal-welcome').hidden=login;$('portal-heading').hidden=!login;$('portal-login').hidden=!login;document.body.dataset.authScreen=login?'login':'welcome';
   document.title='ABC Ministry Service App | '+(login?'Masuk':'Selamat datang');
@@ -123,12 +125,12 @@ async function renderHome(current){
     // R9: say so plainly instead of hiding the section; link to the schedule only when the events module is active.
     const events=(org.modules??[]).some(m=>m.href==='/msa-events.html');
     $('portal-tasks').innerHTML='<div class="ui-section-head"><h2 id="portal-tasks-title" class="ui-section-head__title">Perlu tindakan</h2></div><div class="ui-state portal-empty"><span class="ui-state__icon">'+uiIcon('circle-check')+'</span><h3 class="ui-state__title">Tidak ada tugas</h3><p class="ui-state__text">Belum ada yang menunggu tindakan Anda.</p>'+(events?'<a class="ui-btn ui-btn--secondary" href="/msa-events.html">Lihat jadwal</a>':'')+'</div>';
-    $('portal-tasks').hidden=false;return;
+    $('portal-tasks').hidden=false;applyWidgetVisibility(getPublishedAppearance());return;
   }
   const total=tasks.reduce((sum,t)=>sum+t.count,0),more=tasks.some(t=>t.more);
   $('portal-tasks').innerHTML='<div class="ui-section-head"><h2 id="portal-tasks-title" class="ui-section-head__title">Perlu tindakan <span class="ui-count" aria-label="'+total+(more?' lebih':'')+' item">'+total+(more?'+':'')+'</span></h2></div><ul class="ui-action-list">'
     +tasks.map(t=>{const v=TASKS[t.kind],n=t.count+(t.more?'+':'');return '<li class="ui-action-card"><span class="ui-disc ui-disc--yellow">'+uiIcon(v.icon)+'</span><div class="ui-action-card__body"><p class="ui-action-card__title">'+uiEsc(v.title(n))+'</p><p class="ui-action-card__meta">'+uiEsc(v.meta)+'</p></div><a class="ui-btn ui-btn--secondary" href="'+uiEsc(t.href)+'">Tinjau<span class="ui-sr-only"> '+uiEsc(v.title(n))+'</span></a></li>';}).join('')+'</ul>';
-  $('portal-tasks').hidden=false;
+  $('portal-tasks').hidden=false;applyWidgetVisibility(getPublishedAppearance());
 }
 // "back" is a return to the open page: with the same profile only changed data is drawn again, so the menu, the schedule and the keyboard focus stay.
 async function show(profile,back=false){
@@ -137,7 +139,7 @@ async function show(profile,back=false){
   $('portal-login').hidden=true;$('portal-welcome').hidden=true;$('portal-heading').hidden=false;$('portal-back').hidden=true;$('portal-workspace').hidden=false;$('portal-local').hidden=true;delete document.body.dataset.authScreen;
   $('portal-title').textContent='Hai, '+(profile.fullName??profile.username);const noRole=Array.isArray(profile.organizations)&&!profile.role;$('portal-eyebrow').textContent=noRole?'':msaRoleLabel(profile.role);$('portal-eyebrow').hidden=noRole;
   $('portal-intro').textContent=new Date().toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'});$('portal-account').textContent='@'+profile.username;
-  document.title='ABC Ministry Service App | Beranda';if(!same){void mountMsaShell(profile,{accountActions:$('portal-actions')});renderOrg(profile);}void renderHome(current);
+  document.title='ABC Ministry Service App | Beranda';if(!same){void mountMsaShell(profile,{accountActions:$('portal-actions')});renderOrg(profile);void loadPublishedAppearance().then(c=>c&&applyWidgetVisibility(c));}void renderHome(current);
   const modules=profile.modules,hasModules=modules.length>0||(profile.organizations??[]).some(o=>(o.modules?.length??0)>0);
   note(hasModules?'':'Belum ada modul pengelolaan yang diizinkan. Hubungi Admin.');
   $('portal-personal').hidden=hasModules;
@@ -145,7 +147,7 @@ async function show(profile,back=false){
   // The permission for services ended: what an earlier answer showed must not stay on the page.
   if(!modules.some(m=>m.href==='/msa-events.html')){dashboardShown='';$('portal-services').hidden=$('portal-new').hidden=true;$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();setCreate(false);return;}
   const keep=same&&$('portal-stats').children.length>0;
-  $('portal-services').hidden=false;$('portal-stats').setAttribute('aria-busy','true');
+  $('portal-services').hidden=false;applyWidgetVisibility(getPublishedAppearance());$('portal-stats').setAttribute('aria-busy','true');
   if(!keep){dashboardShown='';$('portal-service-state').textContent='Memuat jadwal pelayanan…';$('portal-schedule').replaceChildren();$('portal-stats').replaceChildren();$('portal-new').hidden=true;}
   try{
     const r=await request('dispatch/api/stage9b2/dashboard');if(current!==generation)return;

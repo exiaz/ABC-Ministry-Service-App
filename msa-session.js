@@ -1,4 +1,5 @@
 import {msaBrand} from './msa-brand.js';
+import {loadPublishedAppearance} from './msa-appearance-runtime.js';
 // This marker only controls local UI state. It is never accepted as a bearer;
 // the opt-in launcher server authenticates its HttpOnly cookie independently.
 export const portalMarker='portal-session';
@@ -91,6 +92,7 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
       if(onDenied){await onDenied(profile);await mountMsaShell(profile);return;}
       if(redirect)location.replace('/');return;
     }
+    if(isMsaPortal())void loadPublishedAppearance();
     // The page's own "Periksa ulang izin" and "Keluar" buttons move into the Akun menu instead of being shown twice.
     await Promise.all([ready(profile,portalMarker),mountMsaShell(profile,{accountActions:document.querySelector('.event-account-actions,.core-account-actions')??undefined})]);
     const hideMain=()=>{const m=document.getElementById('admin-root')??document.querySelector('main');if(m)m.hidden=true;};
@@ -115,7 +117,7 @@ export async function resumeMsaSession(ready,{redirect=true,onDenied}={}){
 export const msaRoleLabel=role=>({superadmin:'Superadmin',admin:'Admin',pic:'Admin',volunteer:'Mentor / Volunteer'}[role]??'Akun pelayanan');
 // Kerangka bersama halaman portal: sidebar terang (desktop), bilah bawah Beranda · Pelayanan · tombol tengah · Kelola · Akun (ponsel), banner pilot.
 const spriteHref='/assets/icons/ui-sprite.svg#ui-i-',createKey='msa-can-create',bannerKey='msa-pilot-banner-closed';
-const navIcons={'/':'house','/msa-roles.html':'key','/msa-events.html':'handshake','/msa-events.html#kalender':'calendar-days','/msa-partners.html':'school','/msa-stories.html':'book-open','/msa-recap.html':'chart-column','/msa-core.html':'layers','/msa-dashboard.html':'layout-dashboard','/msa-volunteers.html':'users','/msa-assignments.html':'arrow-left-right','/msa-inventory.html':'package','/msa-finance.html':'banknote','/msa-office.html':'map-pin','/msa-reports.html':'chart-column','/msa-users.html':'shield','/msa-devices.html':'phone','/msa-accounts.html':'key','/msa-access.html':'lock','/msa-partner-kinds.html':'list-checks','/msa-import.html':'upload','/identity-review.html':'eye','/account-recovery.html':'history','/migration-readiness.html':'clipboard-check','/visual-studio.html':'file-pen'};
+const navIcons={'/':'house','/msa-roles.html':'key','/msa-appearance.html':'file-pen','/msa-events.html':'handshake','/msa-events.html#kalender':'calendar-days','/msa-partners.html':'school','/msa-stories.html':'book-open','/msa-recap.html':'chart-column','/msa-core.html':'layers','/msa-dashboard.html':'layout-dashboard','/msa-volunteers.html':'users','/msa-assignments.html':'arrow-left-right','/msa-inventory.html':'package','/msa-finance.html':'banknote','/msa-office.html':'map-pin','/msa-reports.html':'chart-column','/msa-users.html':'shield','/msa-devices.html':'phone','/msa-accounts.html':'key','/msa-access.html':'lock','/msa-partner-kinds.html':'list-checks','/msa-import.html':'upload','/identity-review.html':'eye','/account-recovery.html':'history','/migration-readiness.html':'clipboard-check','/visual-studio.html':'file-pen'};
 let navigationMedia,navigationMediaChange,shellCleanup,createCleanup,shellToken=0,actionList=[];
 const stored=(key,value)=>{try{if(value===undefined)return sessionStorage.getItem(key)==='1';value?sessionStorage.setItem(key,'1'):sessionStorage.removeItem(key);}catch{/* Hanya petunjuk tampilan; server tetap memeriksa izin. */}return false;};
 // Display only: the server sets the end of the session. The home page reads the note once to explain why it shows the sign-in form.
@@ -522,7 +524,7 @@ export async function mountMsaShell(profile,options={}){
     ['Organisasi','yellow',['/msa-core.html','/msa-partner-kinds.html']],
     ['Akun & hak akses','dark',['/msa-users.html','/msa-accounts.html','/msa-roles.html','/msa-access.html']],
     ['Keamanan & perangkat','blue',['/identity-review.html','/msa-devices.html','/account-recovery.html']],
-    ['Data & sistem','dark',['/msa-import.html','/migration-readiness.html','/visual-studio.html']]
+    ['Data & sistem','dark',['/msa-import.html','/migration-readiness.html','/visual-studio.html','/msa-appearance.html']]
   ];
   // Kalender pindah ke kelompok Pelayanan; tautannya tetap /msa-events.html#kalender dan hanya ada bila modul pelayanan ada.
   const remaining=[...(events?[{href:'/msa-events.html#kalender',label:'Kalender'}]:[]),...navModules.filter(m=>m.href!=='/msa-events.html')];menu.hidden=remaining.length===0;

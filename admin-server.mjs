@@ -23,7 +23,7 @@ assets.set('/msa-devices.html','msa-devices.html');
 assets.set('/msa-devices.js','msa-devices.js');
 assets.set('/msa-accounts.html','msa-accounts.html');
 assets.set('/msa-accounts.js','msa-accounts.js');
-for(const file of ['msa-dashboard.html','msa-dashboard.js','ui/msa-charts.js','msa-access.html','msa-access.js','msa-roles.html','msa-roles.js','ui/msa-roles.css','msa-partners.html','msa-partners.js','msa-stories.html','msa-stories.js','msa-import.html','msa-import.js','ui/msa-import.css','msa-recap.html','msa-recap.js','ui/msa-recap.css','msa-volunteers.html','msa-volunteers.js','ui/msa-volunteers.css','msa-invitations.html','msa-invitations.js','ui/msa-invitations.css','msa-rundown.html','msa-rundown.js','rundown-sheet.js','ui/msa-rundown.css','msa-rundown-field.html','msa-rundown-field.js','ui/msa-rundown-field.css','msa-partner-kinds.html','msa-partner-kinds.js','ui/msa-partners.css','msa-assignments.html','msa-assignments.js','ui/msa-assignments.css','msa-inventory.html','msa-inventory.js','ui/msa-inventory.css','msa-finance.html','msa-finance.js','msa-office.html','msa-reports.html','msa-reports.js','xlsx.js','ui/msa-reports.css','msa-office.js','ui/msa-finance.css'])assets.set('/'+file,file);
+for(const file of ['msa-dashboard.html','msa-dashboard.js','ui/msa-charts.js','msa-access.html','msa-access.js','msa-roles.html','msa-roles.js','ui/msa-roles.css','msa-appearance.html','msa-appearance.js','msa-appearance-runtime.js','ui/msa-appearance.css','msa-partners.html','msa-partners.js','msa-stories.html','msa-stories.js','msa-import.html','msa-import.js','ui/msa-import.css','msa-recap.html','msa-recap.js','ui/msa-recap.css','msa-volunteers.html','msa-volunteers.js','ui/msa-volunteers.css','msa-invitations.html','msa-invitations.js','ui/msa-invitations.css','msa-rundown.html','msa-rundown.js','rundown-sheet.js','ui/msa-rundown.css','msa-rundown-field.html','msa-rundown-field.js','ui/msa-rundown-field.css','msa-partner-kinds.html','msa-partner-kinds.js','ui/msa-partners.css','msa-assignments.html','msa-assignments.js','ui/msa-assignments.css','msa-inventory.html','msa-inventory.js','ui/msa-inventory.css','msa-finance.html','msa-finance.js','msa-office.html','msa-reports.html','msa-reports.js','xlsx.js','ui/msa-reports.css','msa-office.js','ui/msa-finance.css'])assets.set('/'+file,file);
 assets.set('/msa-brand.js','msa-brand.js');
 // P7 (user approval 17 Dec 2026): QR encoder for printed unit tags, served from the installed package.
 assets.set('/vendor/qrcode.mjs','node_modules/qrcode-generator/dist/qrcode.mjs');
@@ -54,6 +54,15 @@ export function createAdminServer({adminAuthentication,pairing,portal=false}){
       requireAdminOrigin(req);
       let url=new URL(req.url,'http://127.0.0.1');
       if(await visualPublicRoute(req,res,url,adminAuthentication?.a1?.visual))return;
+      // 5C Appearance Editor: read-only published tokens & branding copy (never exposes drafts or audit).
+      if(url.pathname==='/appearance/published'){
+        if(!['GET','HEAD'].includes(req.method)||url.search||!adminAuthentication?.a1?.appearance){send(404,'Tidak ditemukan.');return;}
+        const pub=await adminAuthentication.a1.appearance.publicRead().catch(()=>null);
+        if(!pub){send(404,'Tidak ditemukan.');return;}
+        const body=Buffer.from(JSON.stringify(pub));
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"});
+        res.end(req.method==='HEAD'?undefined:body);return;
+      }
       // Static page sources contain no private data; the editor renders them in
       // a script-free sandbox and obtains private media only through its API.
       if(url.pathname.startsWith('/visual-preview-source/')){
