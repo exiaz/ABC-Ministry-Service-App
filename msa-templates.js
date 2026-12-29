@@ -111,7 +111,7 @@ function kindFields(kind,existing){
       +'<input id="tpl-subject" name="subject" class="ui-input" maxlength="120" value="'+uiEsc(c.subject??'')+'"></div>'
       +'<div class="ui-field"><label class="ui-field__label" for="tpl-body">Isi pesan</label>'
       +'<textarea id="tpl-body" name="body" class="ui-textarea" rows="5" required maxlength="800" aria-describedby="tpl-body-hint">'+uiEsc(c.body??'')+'</textarea>'
-      +'<p class="ui-field__hint" id="tpl-body-hint">1–800 karakter. Dapat memakai penanda seperti {nama}, {pelayanan}, {tanggal}. Templat tidak mengirim pesan otomatis.</p></div>';
+      +'<p class="ui-field__hint" id="tpl-body-hint">1–800 karakter. Dapat memakai penanda {nama}, {pelayanan}, {tanggal}, {jam}, {lokasi}. Templat tidak mengirim pesan otomatis.</p></div>';
   }
   const sc=c.scope??'event';
   const lines=Array.isArray(c.items)?c.items.join('\n'):'';

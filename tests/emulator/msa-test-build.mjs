@@ -37,7 +37,7 @@ const FLAGS={
   ABC_MSA_INVENTORY_CUSTODIAN:'1',ABC_MSA_INVENTORY_UNITS:'1',ABC_MSA_INVENTORY_DONORS:'1',
   ABC_MSA_INVENTORY_FUNDING:'1',ABC_MSA_INVENTORY_REPORTS:'1',
   ABC_MSA_FINANCE_RECEIPTS:'1',ABC_MSA_FINANCE_CASH:'1',ABC_MSA_FINANCE_ENTITIES:'1',
-  ABC_MSA_OFFICE_ATTENDANCE:'1',ABC_MSA_ORG_REPORTS:'1',ABC_MSA_XLSX:'1',
+  ABC_MSA_OFFICE_ATTENDANCE:'1',ABC_MSA_ORG_REPORTS:'1',ABC_MSA_XLSX:'1',ABC_MSA_TEMPLATES:'1',
 };
 Object.assign(process.env,FLAGS);
 
@@ -185,6 +185,16 @@ try{
     await dispatch(path+'/contact',body({whatsapp:'+628123450000',email:'volunteer.uji@example.test'}));
   });
   await seedStep('titik-kantor',()=>dispatch('/api/stage9a/organizations/'+ORG_ID+'/office-sites',body({name:'Kantor ABC',latitude:-6.1754,longitude:106.8272,radiusM:150,status:'active'})));
+  await seedStep('templat-komunikasi',async()=>{
+    await dispatch('/api/stage9a/organizations/'+ORG_ID+'/templates/undangan-pelayanan-ramah',body({
+      kind:'communication-template',label:'Undangan ramah (WA / Email)',description:'Ajakan pelayanan ramah untuk semua kanal.',order:1,status:'active',
+      config:{channel:'any',subject:'Undangan pelayanan ABC: {pelayanan}',body:'Shalom Kak {nama},\nKami mengundang Kakak melayani di {pelayanan} pada {tanggal} pukul {jam} di {lokasi}.\nMohon konfirmasi kesediaannya ya. Terima kasih!'}
+    }));
+    await dispatch('/api/stage9a/organizations/'+ORG_ID+'/templates/pengingat-h1-wa',body({
+      kind:'communication-template',label:'Pengingat H-1 WhatsApp',description:'Pengingat singkat khusus WhatsApp.',order:2,status:'active',
+      config:{channel:'whatsapp',subject:'',body:'Shalom Kak {nama}, pengingat pelayanan {pelayanan} pada {tanggal} pukul {jam} di {lokasi}. Mohon kabari jika ada kendala. Terima kasih!'}
+    }));
+  });
 
   // 5. Issue a fresh 1-time Mentor device activation code (and allow 1-click re-issue)
   let mentorActivationCode='';

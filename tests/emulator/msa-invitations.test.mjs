@@ -88,6 +88,36 @@ test('2E HTTP: invitation flow, separate statuses, contact only in the open link
   await f.root.collection('msaAccounts').doc(manager.uid).update({category:'volunteer'});assert.equal((await request(base)).status,403);await f.root.collection('msaAccounts').doc(manager.uid).update({category:'staff'});
   assert.equal((await request(base+'?x=1')).status,400);assert.equal((await request(base+'/'+u+'/preview?channel=a&channel=b')).status,400);assert.equal((await request(base+'/'+u+'/preview?channel=sms')).status,400);
   assert.equal((await request(base+'/candidates',control())).status,405);assert.equal((await request(base+'/'+u+'/open')).status,405);assert.equal((await request(base+'/'+u+'/preview',control())).status,405);
+  // 6C: optional 5D communication templates over HTTP + real Firestore Emulator
+  const priorTpl=process.env.ABC_MSA_TEMPLATES;process.env.ABC_MSA_TEMPLATES='1';
+  try{
+    const tplUrl='/api/stage9a/organizations/'+coreOrgA+'/templates/undangan-natal-6c';
+    const saveTpl=patch=>f.request(tplUrl,{kind:'communication-template',label:'Undangan Natal 6C',description:'Pesan uji 6C',order:1,status:'active',
+      config:{channel:'whatsapp',subject:'',body:'Shalom {nama}, hadir di {pelayanan} ya!'},expectedRevision:0,requestId:randomUUID(),reason:'Buat templat komunikasi uji 6C',confirmed:true,...patch},session.token);
+    assert.equal((await saveTpl()).status,200);
+    const tplListUrl='/api/stage9a/organizations/'+coreOrgA+'/invitations/templates?eventId=event-undang';
+    const tplListRes=await get(tplListUrl);
+    assert.equal(tplListRes.status,200);assert.equal(tplListRes.body.enabled,true);
+    assert.deepEqual(tplListRes.body.templates.map(x=>[x.id,x.revision]),[['undangan-natal-6c',1]]);
+    assert.equal((await request('/api/stage9a/organizations/'+coreOrgA+'/invitations/templates')).status,400,'missing eventId');
+    assert.equal((await request(tplListUrl,control())).status,405,'POST rejected');
+    assert.equal((await request(tplListUrl,undefined,vSession.token)).status,403,'volunteer denied');
+    // Second volunteer uses custom 5D template -> open renders custom body -> drift blocks open -> set-template unblocks
+    const v2=await f.account();await f.putGrant('undang-member-2',v2.uid,'volunteer',f.orgScope(coreOrgA));
+    await f.root.collection('msaVolunteers').doc(v2.uid).set({id:v2.uid,uid:v2.uid,organizationIds:[coreOrgA],displayName:'Relawan Uji Dua',status:'active',interests:[],skills:[],preferredChannel:'whatsapp',consent:{contact:true,note:'',recordedAt:1,recordedBy:manager.uid},revision:1});
+    await f.root.collection('msaVolunteerContacts').doc(v2.uid).set({uid:v2.uid,whatsapp:'08123450002',email:'dua@example.test',revision:1});
+    const prev6c=await get(base+'/'+v2.uid+'/preview?channel=whatsapp&templateId=undangan-natal-6c');
+    assert.equal(prev6c.status,200);assert.equal(prev6c.body.templateRevision,1);assert.equal(prev6c.body.text,'Shalom Relawan Uji Dua, hadir di Pelayanan Undangan Fiktif ya!');
+    assert.equal((await post(base+'/'+v2.uid,control({action:'create',channel:'whatsapp',templateId:'undangan-natal-6c',templateRevision:1}))).status,200);
+    // Edit wording (rev 2) -> open rejected 409 -> update template to rev 2 -> open renders new text!
+    assert.equal((await saveTpl({expectedRevision:1,config:{channel:'whatsapp',subject:'',body:'Halo baru {nama} di {pelayanan}!'}})).status,200);
+    assert.equal((await request(base+'/'+v2.uid+'/open',control({expectedRevision:1}))).status,409,'drifted template blocked');
+    assert.equal((await post(base+'/'+v2.uid,control({action:'set-template',expectedRevision:1,templateId:'undangan-natal-6c',templateRevision:2}))).status,200);
+    const open6c=await request(base+'/'+v2.uid+'/open',control({expectedRevision:2})),open6cBody=await open6c.json();
+    assert.equal(open6c.status,200);assert.ok(decodeURIComponent(open6cBody.url).includes('Halo baru Relawan Uji Dua di Pelayanan Undangan Fiktif!'));
+    const stored6c=JSON.stringify(await Promise.all(['msaInvitations','msaInvitationAudit','msaInvitationReceipts'].map(async n=>(await f.root.collection(n).get()).docs.map(d=>d.data()))));
+    assert.ok(!stored6c.includes('Halo baru')&&!stored6c.includes('Shalom'),'no template text stored in Firestore');
+  }finally{if(priorTpl===undefined)delete process.env.ABC_MSA_TEMPLATES;else process.env.ABC_MSA_TEMPLATES=priorTpl;}
   // Portal dan gerbang.
   const portal=await f.portalLogin(manager);assert.equal(portal.response.status,200);assert.equal((await f.portalGet(portal,base,{dispatch:true,organization:coreOrgA})).status,200);
   const prior=process.env.ABC_MSA_AUTHZ_M3;process.env.ABC_MSA_AUTHZ_M3='0';try{assert.equal((await request(base)).status,503);}finally{process.env.ABC_MSA_AUTHZ_M3=prior;}

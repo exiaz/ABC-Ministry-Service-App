@@ -71,17 +71,22 @@ export async function volunteersRoute({req,url,authorization,local,adminAuthenti
 }
 
 export async function invitationsRoute({req,url,authorization,local,adminAuthentication,send}){
-  const queue=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/invitations\/follow-ups$/.exec(url.pathname);
-  if(queue){
-    const [,org]=queue,a1=adminAuthentication?.a1,api=a1?.invitations;
+  const orgSub=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/invitations\/(follow-ups|templates)$/.exec(url.pathname);
+  if(orgSub){
+    const [,org,subKind]=orgSub,a1=adminAuthentication?.a1,api=a1?.invitations;
     if(!local||!api)fail(503,'Undangan uji tidak aktif.');
     requireAdminOrigin(req);api.enabled();
     if(req.method!=='GET')fail(405,'Metode undangan tidak diizinkan.');
-    if(url.search)fail(400,'Parameter undangan tidak valid.');
     const actor=await resolveMsaActor(adminAuthentication,authorization);
     const selectedOrg=req.headers['x-msa-organization'];
     if(selectedOrg!==undefined&&selectedOrg!==org)fail(403,'Organisasi undangan tidak sesuai dengan pilihan aktif.');
-    send(200,await api.followUps(actor,org));return true;
+    if(subKind==='follow-ups'){
+      if(url.search)fail(400,'Parameter undangan tidak valid.');
+      send(200,await api.followUps(actor,org));return true;
+    }
+    const keys=[...url.searchParams.keys()];
+    if(keys.length!==1||keys[0]!=='eventId'||url.searchParams.getAll('eventId').length!==1||!url.searchParams.get('eventId'))fail(400,'Parameter undangan tidak valid.');
+    send(200,await api.templates(actor,org,url.searchParams.get('eventId')));return true;
   }
   const match=/^\/api\/stage9a\/organizations\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/events\/([A-Za-z0-9][A-Za-z0-9_-]{0,95})\/invitations(?:\/([-\w]{1,128})(?:\/(preview|open))?)?$/.exec(url.pathname);
   if(!match)return false;
@@ -93,7 +98,7 @@ export async function invitationsRoute({req,url,authorization,local,adminAuthent
   if(req.method==='GET'){
     if(!key){filter([]);send(200,await api.list(actor,org,eventId));return true;}
     if(key==='candidates'&&!sub){filter([]);send(200,await api.candidates(actor,org,eventId));return true;}
-    if(sub==='preview'&&key!=='candidates'){send(200,await api.preview(actor,org,eventId,key,filter(['channel'])));return true;}
+    if(sub==='preview'&&key!=='candidates'){send(200,await api.preview(actor,org,eventId,key,filter(['channel','templateId','kind'])));return true;}
   }
   if(req.method==='POST'&&key&&key!=='candidates'&&sub!=='preview'){filter([]);send(200,sub==='open'?await api.open(actor,org,eventId,key,await json(req)):await api.save(actor,org,eventId,key,await json(req)));return true;}
   fail(405,'Metode undangan tidak diizinkan.');

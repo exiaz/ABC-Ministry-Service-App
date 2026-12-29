@@ -59,7 +59,7 @@ const previews=[],posts=[],errors=[];
 // A service that is still to come, whatever the day of the test (old: 20 December 2026).
 let closed=null,startDate=new Date(Date.now()+20*86400000).toISOString().slice(0,10);
 const dateText=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'UTC'}).format(Date.parse(startDate));
-let denied=false,queueEvents=null,queueMore=false,withEventsModule=true,browser;
+let denied=false,queueEvents=null,queueMore=false,withEventsModule=true,mockTemplates=[],failPreviewTpl='',browser;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const pageUrl='http://127.0.0.1:'+server.address().port+'/msa-invitations.html?org=test-org';
 try{
@@ -88,13 +88,22 @@ try{
       const events=queueEvents??[];
       return reply(200,{organizationId:'test-org',total:events.reduce((s,e)=>s+e.total,0),eventCount:events.length,more:queueMore,events});
     }
+    if(req.method()==='GET'&&pathname==='/api/stage9a/organizations/test-org/invitations/templates'){
+      return reply(200,{enabled:mockTemplates.length>0,templates:mockTemplates});
+    }
     if(req.method()==='GET'&&pathname===base)return denied?reply(403,{}):reply(200,{event:{id:'test-ev',name:'Pelayanan Uji Natal',startDate,closed},invitations,counts:{pending:4,tentative:1,accepted:1,declined:1}});
     if(req.method()==='GET'&&pathname===base+'/candidates')return reply(200,{candidates});
     if(pathname.startsWith(base+'/')){
       const suffix=pathname.slice(base.length+1);
       if(req.method()==='GET'&&suffix.endsWith('/preview')){
         previews.push(suffix+url.search);
-        return reply(200,{text:'Pesan uji '+suffix.split('/')[0]});
+        const tplId=url.searchParams.get('templateId')||'';
+        if(tplId&&tplId===failPreviewTpl)return reply(409,{error:'Templat pesan tidak tersedia atau tidak sesuai kanal undangan.'});
+        if(tplId){
+          const found=mockTemplates.find(t=>t.id===tplId);
+          return reply(200,{templateVersion:'org-template-v'+(found?.revision??1),templateId:tplId,templateLabel:found?.label??tplId,templateRevision:found?.revision??1,text:'Teks templat '+tplId+' untuk '+suffix.split('/')[0],...(url.searchParams.get('channel')==='email'?{subject:'Subjek '+tplId}:{})});
+        }
+        return reply(200,{text:'Pesan uji '+suffix.split('/')[0]+(url.searchParams.get('kind')==='reminder'?' (pengingat)':'')});
       }
       if(req.method()==='POST'){
         posts.push({suffix,body:req.postDataJSON()});
@@ -242,6 +251,7 @@ try{
   await dialog.getByText(/sudah berubah sejak lembar dibuka/).waitFor();
   assert.equal(await dialog.isVisible(),true);
   assert.equal(await dialog.locator('[name="reason"]').inputValue(),staleReason);
+  assert.equal(await button(dialog,'Tandai sudah dikirim').isDisabled(),true,'stale revision disables submit after 409');
   await button(dialog,'Batal').click();
   const discard=page.getByRole('dialog',{name:'Buang isian?'});
   await discard.waitFor();
@@ -322,6 +332,93 @@ try{
   queueEvents=[];
   await page.goto(pageUrl+'&view=queue');
   await page.getByText('Tidak ada undangan yang perlu ditindaklanjuti saat ini.',{exact:true}).waitFor();
+
+  // 6C: 5D communication template selector, live preview swap, submit block on preview error, remind & set-template
+  closed=null;
+  mockTemplates=[
+    {id:'undangan-ramah',label:'Undangan ramah',description:'Semua kanal',channel:'any',hasSubject:true,revision:2},
+    {id:'pengingat-wa',label:'Pengingat WA',description:'Khusus WA',channel:'whatsapp',hasSubject:false,revision:4}
+  ];
+  invitations[0]={...invitations[0],templateId:'undangan-ramah',templateLabel:'Undangan ramah',history:[
+    {action:'create',messageStatus:'draft',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',templateId:'undangan-ramah',at:Date.UTC(2026,11,28,10,0)}
+  ]};
+  await page.goto(pageUrl+'&event=test-ev');
+  await draft.getByText('Templat: Undangan ramah').waitFor();
+  await draft.locator('details.inv-history summary').click();
+  await draft.getByText('Undangan dibuat (WhatsApp) · templat undangan-ramah',{exact:true}).waitFor();
+  await draft.locator('details.inv-history summary').click();
+  await layout();
+
+  // Invite Step 2: switch template live, block submit when preview fails, then recover & submit pinned templateRevision.
+  const postsBefore6c=posts.length;
+  await button(page,'Undang Volunteer').click();
+  await dialog.getByRole('checkbox',{name:'Andi Uji'}).check();
+  await dialog.getByRole('checkbox',{name:'Ani Uji'}).check();
+  await dialog.getByLabel('Kanal untuk Ani Uji').selectOption('email');
+  await button(dialog,'Pratinjau pesan').click();
+  await dialog.getByLabel('Templat pesan untuk Ani Uji').waitFor();
+  // Ani uses email -> only 'any' template ('undangan-ramah') is compatible, not WA-only 'pengingat-wa'.
+  assert.deepEqual(await dialog.getByLabel('Templat pesan untuk Ani Uji').locator('option').allTextContents(),['Bawaan sistem','Undangan ramah']);
+  assert.deepEqual(await dialog.getByLabel('Templat pesan untuk Andi Uji').locator('option').allTextContents(),['Bawaan sistem','Undangan ramah','Pengingat WA']);
+  failPreviewTpl='pengingat-wa';
+  await dialog.getByLabel('Templat pesan untuk Andi Uji').selectOption('pengingat-wa');
+  await dialog.getByText('Templat pesan tidak tersedia atau tidak sesuai kanal undangan.',{exact:true}).waitFor();
+  assert.equal(await button(dialog,'Buat undangan').isDisabled(),true,'submit blocked while preview errored');
+  failPreviewTpl='';
+  await dialog.getByLabel('Templat pesan untuk Andi Uji').selectOption('undangan-ramah');
+  await dialog.getByText('Teks templat undangan-ramah untuk test-andi',{exact:true}).waitFor();
+  assert.equal(await button(dialog,'Buat undangan').isDisabled(),false);
+  await layout();
+  await confirm('Buat undangan');
+  const created6c=posts.slice(postsBefore6c);
+  assert.equal(created6c.length,2);
+  assert.equal(created6c[0].body.templateId,'undangan-ramah');
+  assert.equal(created6c[0].body.templateRevision,2);
+  assert.equal(created6c[1].body.templateId,undefined,'default template omits templateId');
+
+  // set-template on draft row: catalog failure shows retry (does NOT falsely say template archived), then succeeds and resets to default
+  const beforeSetTpl=posts.length;
+  await page.route('**/invitations/templates?*',route=>route.fulfill({status:503,json:{error:'Server sibuk.'}}),{times:1});
+  await button(draft,'Ubah templat untuk Budi Santoso').click();
+  await dialog.getByText('Server sibuk.',{exact:true}).waitFor();
+  assert.equal(await button(dialog,'Ubah templat').isDisabled(),true);
+  assert.equal(await dialog.getByText(/tidak lagi aktif/).count(),0);
+  await button(dialog,'Coba lagi').click();
+  await dialog.getByText('Teks templat undangan-ramah untuk test-draft',{exact:true}).waitFor();
+  await dialog.getByLabel('Templat pesan',{exact:true}).selectOption('');
+  await dialog.getByText('Pesan uji test-draft',{exact:true}).waitFor();
+  await confirm('Ubah templat');
+  assert.equal(posts[beforeSetTpl].body.action,'set-template');
+  assert.equal(posts[beforeSetTpl].body.templateId,undefined);
+
+  // Preview missing templateRevision blocks submit instead of silently falling back to default
+  await button(page,'Siapkan pengingat untuk Yani Uji').click();
+  await dialog.getByText('Pesan uji test-failed (pengingat)',{exact:true}).waitFor();
+  await page.route('**/test-failed/preview?*',route=>route.fulfill({status:200,json:{text:'Teks tanpa revisi'}}),{times:1});
+  await dialog.getByLabel('Templat pesan pengingat').selectOption('pengingat-wa');
+  await dialog.getByText('Pratinjau templat tidak lengkap. Muat ulang pratinjau.',{exact:true}).waitFor();
+  assert.equal(await button(dialog,'Siapkan pengingat').isDisabled(),true,'missing templateRevision blocks submit');
+  await button(dialog,'Coba lagi').click();
+  await dialog.getByText('Teks templat pengingat-wa untuk test-failed',{exact:true}).waitFor();
+  assert.equal(await button(dialog,'Siapkan pengingat').isDisabled(),false);
+  const beforeRemind6c=posts.length;
+  await confirm('Siapkan pengingat');
+  assert.equal(posts[beforeRemind6c].body.action,'remind');
+  assert.equal(posts[beforeRemind6c].body.templateId,'pengingat-wa');
+  assert.equal(posts[beforeRemind6c].body.templateRevision,4);
+
+  // Redacted set-template history entry (without templateId or templateReset) displays neutral label
+  invitations[0]={...invitations[0],history:[
+    {action:'set-template',messageStatus:'draft',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',at:Date.UTC(2026,11,28,11,0)},
+    {action:'set-template',messageStatus:'draft',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',templateReset:true,at:Date.UTC(2026,11,28,12,0)}
+  ]};
+  await page.goto(pageUrl+'&event=test-ev');
+  await draft.locator('details.inv-history summary').click();
+  assert.deepEqual(await draft.locator('.inv-history__action').allTextContents(),[
+    'Templat pesan dikembalikan ke bawaan',
+    'Templat pesan diperbarui'
+  ]);
+
   assert.deepEqual(errors,[]);
   console.log('UI 2E smoke: OK');
 }finally{

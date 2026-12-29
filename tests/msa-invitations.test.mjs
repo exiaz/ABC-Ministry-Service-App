@@ -11,11 +11,11 @@ function fixture(t,{role='org-manager',category='staff',namespace='test-invitati
   const keys=['ABC_MSA_AUTHZ','ABC_MSA_AUTHZ_M3','ABC_MSA_STAGE8'],prior=keys.map(k=>process.env[k]);keys.forEach(k=>process.env[k]='1');
   t.after(()=>keys.forEach((k,i)=>prior[i]===undefined?delete process.env[k]:process.env[k]=prior[i]));
   const data=new Map(),put=(name,key,row)=>data.set(name+'/'+key,structuredClone(row)),clock={t:NOW};
-  const query=(name,filters=[],max=Infinity,after=null)=>({name,filters,max,after,doc:id=>({path:name+'/'+id,id}),where:(k,op,v)=>{assert.ok(['==','array-contains','>='].includes(op));return query(name,[...filters,[k,v,op]],max,after);},limit:n=>query(name,filters,n,after),startAfter:doc=>query(name,filters,max,doc?.id??doc)});
+  const query=(name,filters=[],max=Infinity,after=null)=>({name,filters,max,after,doc:id=>({path:name+'/'+id,id,collection:sub=>query(name+'/'+id+'/'+sub)}),where:(k,op,v)=>{assert.ok(['==','array-contains','>='].includes(op));return query(name,[...filters,[k,v,op]],max,after);},limit:n=>query(name,filters,n,after),startAfter:doc=>query(name,filters,max,doc?.id??doc)});
   const root={id:namespace,collection:name=>query(name)},auth={getUser:async uid=>({uid,disabled:false})};
   const db={runTransaction:async fn=>{
     const writes=[],snap=(path,id)=>({id,data:()=>structuredClone(data.get(path))});
-    const tx={get:async ref=>{assert.equal(writes.length,0,'all reads precede writes');if(ref.path)return snap(ref.path,ref.id);let found=[...data].filter(([k,v])=>k.startsWith(ref.name+'/')&&ref.filters.every(([field,want,op])=>{const have=field.split('.').reduce((value,key)=>value?.[key],v);return op==='array-contains'?have?.includes(want):op==='in'?want.includes(have):op==='>='?have>=want:have===want;})).sort(([a,va],[b,vb])=>String(va?.startDate??'').localeCompare(String(vb?.startDate??''))||a.localeCompare(b));if(ref.after){const idx=found.findIndex(([k])=>k.slice(ref.name.length+1)===ref.after);found=idx>=0?found.slice(idx+1):[];}found=found.slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>{assert.ok(!data.has(ref.path));writes.push([ref.path,row]);}};
+    const tx={get:async ref=>{assert.equal(writes.length,0,'all reads precede writes');if(ref.path)return snap(ref.path,ref.id);let found=[...data].filter(([k,v])=>k.startsWith(ref.prefix??ref.name+'/')&&!k.slice(ref.name.length+1).includes('/')&&ref.filters.every(([field,want,op])=>{const have=field.split('.').reduce((value,key)=>value?.[key],v);return op==='array-contains'?have?.includes(want):op==='in'?want.includes(have):op==='>='?have>=want:have===want;})).sort(([a,va],[b,vb])=>String(va?.startDate??'').localeCompare(String(vb?.startDate??''))||a.localeCompare(b));if(ref.after){const idx=found.findIndex(([k])=>k.slice(ref.name.length+1)===ref.after);found=idx>=0?found.slice(idx+1):[];}found=found.slice(0,ref.max);return {size:found.length,docs:found.map(([k])=>snap(k,k.slice(ref.name.length+1)))};},getAll:async(...refs)=>Promise.all(refs.map(r=>tx.get(r))),set:(ref,row)=>writes.push([ref.path,row]),create:(ref,row)=>{assert.ok(!data.has(ref.path));writes.push([ref.path,row]);}};
     const result=await fn(tx);for(const [key,row] of writes)data.set(key,structuredClone(row));return result;
   }};
   const account=(uid,patch={})=>put('msaAccounts',uid,{uid,state:'active',provisioning:'ready',revision:1,identity:{state:'verified',revision:1},category:'volunteer',username:uid,fullName:'Relawan '+uid,...patch});
@@ -245,4 +245,121 @@ test('invitations 6B: followUps aggregates open authorized events, honors progra
   for(const role of ['volunteer','leader','org-viewer']){const d=fixture(t,{role});if(role==='leader')d.grant('user','leader');await rejects(()=>d.api.followUps(d.actor,'org-a'),403);}
   const cat=fixture(t,{category:'volunteer'});await rejects(()=>cat.api.followUps(cat.actor,'org-a'),403);
   await rejects(()=>a.followUps(u,'org-b'),403);
+});
+
+test('invitations 6C: 5D communication templates integration, drift guard, replay consistency, and privacy',async t=>{
+  const priorFlag=process.env.ABC_MSA_TEMPLATES;
+  t.after(()=>{if(priorFlag===undefined)delete process.env.ABC_MSA_TEMPLATES;else process.env.ABC_MSA_TEMPLATES=priorFlag;});
+  // Safe placeholder rendering: allowlist only, no prototype property lookup, multiline preserved, empty rendered body rejected.
+  const ev={name:'Pelayanan $& Natal',startAt:NOW+DAY,startTime:'09:30',timezone:'Asia/Jakarta',venue:'Aula Utara'};
+  const rendered=renderMessage('invitation',ev,'Andi $$ Uji',{
+    channel:'any',subject:'',body:'Shalom {nama},\nDi {pelayanan} ({tanggal} {jam}) @ {lokasi}.\nAbaikan: {toString} {constructor} {email} {kontak}'
+  });
+  assert.equal(rendered.text,'Shalom Andi $$ Uji,\nDi Pelayanan $& Natal (Sabtu, 16 Januari 2027 09:30 WIB) @ Aula Utara.\nAbaikan:');
+  assert.equal(rendered.subject,'Undangan pelayanan: Pelayanan $& Natal');
+  assert.throws(()=>renderMessage('invitation',ev,'Andi',{channel:'whatsapp',subject:'',body:'{toString} {unknown}'}),e=>e.status===409);
+
+  const f=fixture(t),a=f.api,u=f.actor;
+  f.volunteer('v2',{email:'v2@example.test'});
+  const putTpl=(org,tid,patch={})=>f.put('msaCoreOrganizations/'+org+'/msaTemplates',tid,{
+    id:tid,organizationId:org,kind:'communication-template',label:'Templat '+tid,description:'Deskripsi '+tid,
+    order:1,status:'active',revision:1,createdBy:'secret-mgr-uid',updatedBy:'secret-mgr-uid',
+    config:{channel:'any',subject:'Subjek khusus: {pelayanan}',body:'Shalom {nama},\nPelayanan {pelayanan} di {lokasi}.'},...patch
+  });
+  putTpl('org-a','undangan-ramah',{order:1});
+  putTpl('org-a','khusus-email',{order:2,config:{channel:'email',subject:'Email {pelayanan}',body:'Halo email {nama}'}});
+  putTpl('org-a','khusus-wa',{order:3,config:{channel:'whatsapp',subject:'',body:'Pengingat WA {nama} untuk {pelayanan}'}});
+  putTpl('org-a','templat-arsip',{order:4,status:'archived'});
+  putTpl('org-a','kategori-brg',{order:5,kind:'inventory-category',config:{attributes:['Daya']}});
+  putTpl('org-b','templat-org-b',{order:1});
+
+  // Flag OFF: templates() returns enabled:false after authz; preview/create with templateId returns 503 after authz.
+  process.env.ABC_MSA_TEMPLATES='0';
+  assert.deepEqual(await a.templates(u,'org-a','e1'),{enabled:false,templates:[]});
+  await rejects(()=>a.preview(u,'org-a','e1','v1',{channel:'whatsapp',templateId:'undangan-ramah'}),503);
+  await rejects(()=>act(f,'create',{channel:'whatsapp',templateId:'undangan-ramah',templateRevision:1}),503);
+  const outsider=fixture(t,{role:'volunteer'});
+  await rejects(()=>outsider.api.templates(outsider.actor,'org-a','e1'),403,'authz before flag');
+  await rejects(()=>outsider.api.preview(outsider.actor,'org-a','e1','v1',{channel:'whatsapp',templateId:'undangan-ramah'}),403);
+
+  // Flag ON: templates() returns strictly allowlisted active communication templates without staff UIDs or bodies.
+  process.env.ABC_MSA_TEMPLATES='1';
+  const tList=await a.templates(u,'org-a','e1');
+  assert.equal(tList.enabled,true);
+  assert.deepEqual(tList.templates.map(x=>[x.id,x.channel,x.revision]),[['undangan-ramah','any',1],['khusus-email','email',1],['khusus-wa','whatsapp',1]]);
+  assert.ok(!JSON.stringify(tList).includes('secret-mgr-uid')&&!JSON.stringify(tList).includes('Shalom'),'no staff UID or body');
+
+  // Preview with templateId & kind=reminder; reject archived, cross-org, channel mismatch, bad kind, bad templateId.
+  const prev=await a.preview(u,'org-a','e1','v1',{channel:'whatsapp',templateId:'undangan-ramah'});
+  assert.equal(prev.templateVersion,'org-template-v1');assert.equal(prev.templateId,'undangan-ramah');assert.equal(prev.templateRevision,1);
+  assert.match(prev.text,/^Shalom Relawan Uji v1,\nPelayanan Pelayanan Raya Fiktif di Ruang Fiktif\.$/);
+  const prevRem=await a.preview(u,'org-a','e1','v1',{channel:'whatsapp',kind:'reminder'});
+  assert.equal(prevRem.kind,'reminder');assert.match(prevRem.text,/pengingat untuk/);
+  await rejects(()=>a.preview(u,'org-a','e1','v1',{channel:'whatsapp',templateId:'khusus-email'}),409,'channel mismatch');
+  await rejects(()=>a.preview(u,'org-a','e1','v1',{channel:'whatsapp',templateId:'templat-arsip'}),409,'archived');
+  await rejects(()=>a.preview(u,'org-a','e1','v1',{channel:'whatsapp',templateId:'templat-org-b'}),409,'cross-org');
+  await rejects(()=>a.preview(u,'org-a','e1','v1',{channel:'whatsapp',templateId:'BAD!'}),400);
+  await rejects(()=>a.preview(u,'org-a','e1','v1',{channel:'whatsapp',kind:'other'}),400);
+
+  // Create requires matching templateRevision when templateId is provided; rejects stale revision.
+  await rejects(()=>act(f,'create',{channel:'whatsapp',templateId:'undangan-ramah'}),400,'missing templateRevision');
+  await rejects(()=>act(f,'create',{channel:'whatsapp',templateRevision:1}),400,'revision without templateId');
+  await rejects(()=>act(f,'create',{channel:'whatsapp',templateId:'undangan-ramah',templateRevision:2}),409,'stale templateRevision');
+  assert.equal((await act(f,'create',{channel:'whatsapp',templateId:'undangan-ramah',templateRevision:1})).revision,1);
+  const storedAfterCreate=JSON.stringify([...f.data].filter(([k])=>/^(msaInvitations|msaInvitationAudit|msaInvitationReceipts)\//.test(k)));
+  assert.ok(!storedAfterCreate.includes('Shalom'),'template body never stored in invitation/audit/receipt');
+
+  // Drift protection: editing wording bumps revision & changes digest -> open returns 409!
+  putTpl('org-a','undangan-ramah',{revision:2,config:{channel:'any',subject:'Subjek baru',body:'Pesan berubah untuk {nama}'}});
+  await rejects(()=>a.open(u,'org-a','e1','v1',control({expectedRevision:1})),409,'drifted template blocked on open');
+
+  // Unblock via set-template with fresh revision (2), then archive-only (revision 3, same digest) STILL allows open!
+  assert.equal((await act(f,'set-template',{expectedRevision:1,templateId:'undangan-ramah',templateRevision:2})).revision,2);
+  putTpl('org-a','undangan-ramah',{revision:3,status:'archived',config:{channel:'any',subject:'Subjek baru',body:'Pesan berubah untuk {nama}'}});
+  const openReq=control({expectedRevision:2});
+  const opened=await a.open(u,'org-a','e1','v1',openReq);
+  assert.ok(decodeURIComponent(opened.url).includes('Pesan berubah untuk Relawan Uji v1'));
+  // Replay on same revision works; after advancing revision, stale open replay is rejected (409)!
+  assert.deepEqual(await a.open(u,'org-a','e1','v1',openReq),opened,'exact revision replay allowed');
+  await act(f,'mark-sent',{expectedRevision:3});
+  await rejects(()=>a.open(u,'org-a','e1','v1',openReq),409,'stale open replay rejected after revision moved');
+
+  // Remind without templateId resets templateId to null (does NOT inherit initial invitation templateId!).
+  await act(f,'remind',{expectedRevision:4});
+  assert.equal(doc(f).templateId,null);assert.equal(doc(f).templateRevision,null);
+  assert.equal(doc(f).history.at(-1).templateId,undefined,'reset clears history entry templateId');
+  const openDefaultRem=await a.open(u,'org-a','e1','v1',control({expectedRevision:5}));
+  assert.ok(decodeURIComponent(openDefaultRem.url).includes('pengingat untuk Pelayanan Raya Fiktif'));
+
+  // Remind with custom WA template; set-template resets to default even when flag is OFF!
+  await act(f,'mark-failed',{expectedRevision:6});
+  await act(f,'remind',{expectedRevision:7,templateId:'khusus-wa',templateRevision:1});
+  assert.equal(doc(f).templateId,'khusus-wa');
+  // List exposes templateId & templateLabel to authorized reader.
+  const listed=await a.list(u,'org-a','e1');
+  assert.equal(listed.invitations[0].templateId,'khusus-wa');
+  assert.equal(listed.invitations[0].templateLabel,'Templat khusus-wa');
+  // Program-scoped actor without any TEMPLATE_READ_PERMISSIONS does NOT receive template metadata in list/history!
+  const ps=fixture(t,{role:'staff',scope:{type:'program',organizationId:'org-a',programId:'px'}});
+  ps.put('msaCorePrograms','px',{id:'px',organizationId:'org-a',name:'PX',status:'active'});
+  ps.event('ex',{programId:'px'});
+  ps.put('msaCoreOrganizations/org-a/msaTemplates','khusus-wa',{id:'khusus-wa',organizationId:'org-a',kind:'communication-template',label:'Rahasia Templat',status:'active',revision:1,config:{channel:'whatsapp',subject:'',body:'Halo {nama}'}});
+  ps.put('msaInvitations','inv-px',{id:'inv-px',organizationId:'org-a',eventId:'ex',volunteerUid:'v1',channel:'whatsapp',messageKind:'invitation',messageStatus:'draft',invitationStatus:'pending',reminderCount:0,templateId:'khusus-wa',templateRevision:1,updatedAt:NOW,revision:1,history:[
+    {action:'create',messageStatus:'draft',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',templateId:'khusus-wa',at:NOW},
+    {action:'set-template',messageStatus:'draft',invitationStatus:'pending',channel:'whatsapp',messageKind:'invitation',templateId:'khusus-wa',at:NOW+1}
+  ]});
+  const psList=await ps.api.list(ps.actor,'org-a','ex');
+  assert.equal(psList.invitations[0].templateId,undefined,'program-only actor without template read perm sees no templateId');
+  assert.equal(psList.invitations[0].templateLabel,undefined);
+  assert.equal(psList.invitations[0].history[0].templateId,undefined);
+  assert.equal(psList.invitations[0].history[1].templateId,undefined);
+  assert.equal(psList.invitations[0].history[1].templateReset,undefined,'redacted set-template must not be marked templateReset');
+
+  // Turning flag OFF blocks open on custom-template draft (503), but set-template reset (no templateId) unblocks it!
+  process.env.ABC_MSA_TEMPLATES='0';
+  await rejects(()=>a.open(u,'org-a','e1','v1',control({expectedRevision:8})),503);
+  await act(f,'set-template',{expectedRevision:8});
+  assert.equal(doc(f).templateId,null);
+  assert.equal((await a.list(u,'org-a','e1')).invitations[0].history.at(-1).templateReset,true,'explicit default reset sets templateReset');
+  assert.ok((await a.open(u,'org-a','e1','v1',control({expectedRevision:9}))).url.startsWith('https://wa.me/628123450001?'));
 });

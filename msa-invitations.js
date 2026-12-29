@@ -4,13 +4,14 @@ const root=document.getElementById('partners-root');
 const params=new URLSearchParams(location.search);
 const org=params.get('org')?.trim(),eventId=params.get('event')?.trim(),viewMode=params.get('view')==='queue'?'queue':'event';
 const base='/api/stage9a/organizations/'+encodeURIComponent(org)+'/events/'+encodeURIComponent(eventId)+'/invitations';
+const templatesUrl='/api/stage9a/organizations/'+encodeURIComponent(org)+'/invitations/templates?eventId='+encodeURIComponent(eventId);
 const denied='Akun Anda tidak punya izin mengelola undangan pelayanan ini.';
 const contactDenied='Akun Anda tidak punya izin membuka kontak Volunteer.';
 const genericError='Permintaan gagal. Silakan coba lagi.';
 const messages={draft:'Draf','opened-by-staff':'Dibuka staf','marked-sent':'Ditandai terkirim',failed:'Gagal'};
 const statuses={pending:'Menunggu',accepted:'Bersedia',declined:'Tidak bisa',tentative:'Mungkin',expired:'Kedaluwarsa'};
 const channels={whatsapp:'WhatsApp',email:'Email'};
-const actions={'mark-sent':'Tandai sudah dikirim','mark-failed':'Tandai gagal',remind:'Siapkan pengingat',rsvp:'Catat jawaban'};
+const actions={'set-template':'Ubah templat','mark-sent':'Tandai sudah dikirim','mark-failed':'Tandai gagal',remind:'Siapkan pengingat',rsvp:'Catat jawaban'};
 const labels=['Pesan','Undangan','Penugasan','Kehadiran'];
 const esc=uiEsc;
 const pathFor=uid=>'/'+encodeURIComponent(uid);
@@ -23,7 +24,16 @@ const loading=message=>`<div class="ui-state" role="status"><span class="ui-spin
 const badge=(label,symbol)=>`<span class="inv-status">${icon(symbol)}${label}</span>`;
 const reload=label=>button(label,'data-reload');
 const requested=params.get('filter');
-let invitations=[],counts={},closed='',filter=requested==='follow'||Object.hasOwn(statuses,requested)?requested:'all',sessionProfile=null;
+let invitations=[],counts={},closed='',filter=requested==='follow'||Object.hasOwn(statuses,requested)?requested:'all',sessionProfile=null,availableTemplates=[];
+const compatibleTemplates=(list,channel)=>list.filter(t=>t.channel==='any'||t.channel===channel);
+const templateOptions=(list,selectedId='')=>['<option value="">Bawaan sistem</option>',
+  ...list.map(t=>`<option value="${esc(t.id)}"${t.id===selectedId?' selected':''}>${esc(t.label)}</option>`)].join('');
+const previewPath=(uid,channel,{templateId='',kind=''}={})=>{
+  const q=new URLSearchParams({channel});
+  if(kind==='reminder')q.set('kind','reminder');
+  if(templateId)q.set('templateId',templateId);
+  return pathFor(uid)+'/preview?'+q;
+};
 const timestamp=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'});
 const formatDay=d=>/^\d{4}-\d{2}-\d{2}$/.test(d??'')?new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z')):'';
 function when(at){
@@ -35,13 +45,15 @@ function historyLabel(entry){
   if(!entry||typeof entry!=='object')return '';
   const channel=channels[entry.channel];
   const via=channel?' ('+channel+')':'';
+  const tpl=entry.templateId?' · templat '+entry.templateId:'';
   const reminderNo=Number.isSafeInteger(entry.reminderCount)&&entry.reminderCount>0?' ke-'+entry.reminderCount:'';
   const subject=entry.messageKind==='reminder'?'Pengingat'+reminderNo:'Pesan';
-  if(entry.action==='create')return 'Undangan dibuat'+via;
+  if(entry.action==='create')return 'Undangan dibuat'+via+tpl;
   if(entry.action==='open')return subject+' dibuka staf'+via;
   if(entry.action==='mark-sent')return subject+' ditandai terkirim';
   if(entry.action==='mark-failed')return subject+' ditandai gagal';
-  if(entry.action==='remind')return 'Pengingat'+reminderNo+' disiapkan'+via;
+  if(entry.action==='remind')return 'Pengingat'+reminderNo+' disiapkan'+via+tpl;
+  if(entry.action==='set-template')return entry.templateId?'Templat pesan diperbarui ('+entry.templateId+')':entry.templateReset?'Templat pesan dikembalikan ke bawaan':'Templat pesan diperbarui';
   if(entry.action==='rsvp')return 'Jawaban dicatat: '+(statuses[entry.invitationStatus]??'—');
   return '';
 }
@@ -72,8 +84,18 @@ async function request(path='',body){
   return data;
 }
 
+async function loadTemplates(){
+  try{
+    const response=await msaFetch(templatesUrl,{organization:org,signal:AbortSignal.timeout(15000)});
+    if([403,404].includes(response.status))return {ok:true,enabled:false,templates:[]};
+    const data=await response.json().catch(()=>null);
+    if(!response.ok)return {ok:false,error:Object.assign(new Error(data?.error||genericError),{status:response.status})};
+    return {ok:true,enabled:Boolean(data?.enabled),templates:data?.enabled&&Array.isArray(data.templates)?data.templates:[]};
+  }catch(error){return {ok:false,error};}
+}
+
 const errorText=error=>error instanceof TypeError||error.name==='TimeoutError'?'Server tidak menjawab. Silakan coba lagi.':
-  error.status===409&&/sudah berubah/.test(error.message)?msaStaleText:error.message;
+  error.status===409&&/sudah berubah/.test(error.message)?(/Templat pesan/.test(error.message)?error.message:msaStaleText):error.message;
 const permissionError=error=>[401,403].includes(error.status);
 
 function rowActions(row,index,task){
@@ -82,6 +104,7 @@ function rowActions(row,index,task){
   const allowed=[];
   const obsoleteReminder=row.messageKind==='reminder'&&!task;
   if(!obsoleteReminder&&['draft','opened-by-staff','failed'].includes(message))allowed.push(['open',channel==='email'?'Buka email':'Buka WhatsApp']);
+  if(!obsoleteReminder&&['draft','failed'].includes(message)&&(row.templateId||compatibleTemplates(availableTemplates,channel).length>0))allowed.push(['set-template',actions['set-template']]);
   if(message==='opened-by-staff')allowed.push(['mark-sent',actions['mark-sent']]);
   if(['opened-by-staff','marked-sent'].includes(message))allowed.push(['mark-failed',actions['mark-failed']]);
   if(task&&['marked-sent','failed'].includes(message))allowed.push(['remind',actions.remind]);
@@ -121,10 +144,11 @@ function renderList(){
       (answered?`<p class="inv-task">Jawaban dicatat ${answered}</p>`:'')+rsvpNote;
     const history=historyHtml(row);
     const channel=channels[row.channel]??'—';
+    const tplMeta=row.templateId?`<br>Templat: ${esc(row.templateLabel||row.templateId)}`:'';
     const reminder=row.reminderCount>0?`<br>Pengingat ke-${esc(row.reminderCount)}`:'';
-    cards.push(`<li class="ui-card inv-card"><h2>${name}</h2>${hint}<div><strong>Kanal</strong> ${channel}${reminder}</div>
+    cards.push(`<li class="ui-card inv-card"><h2>${name}</h2>${hint}<div><strong>Kanal</strong> ${channel}${tplMeta}${reminder}</div>
       <dl class="inv-facts">${labels.map((label,i)=>`<div><dt>${label}</dt><dd>${values[i]}</dd></div>`).join('')}</dl>${history}${controls}</li>`);
-    rows.push(`<tr><th scope="row">${name}${hint}${history}</th><td>${channel}${reminder}</td>${values.map(value=>`<td>${value}</td>`).join('')}${closed?'':`<td>${controls}</td>`}</tr>`);
+    rows.push(`<tr><th scope="row">${name}${hint}${history}</th><td>${channel}${tplMeta}${reminder}</td>${values.map(value=>`<td>${value}</td>`).join('')}${closed?'':`<td>${controls}</td>`}</tr>`);
   }
   const filters=[['all','Semua',items.length]];
   if(!closed)filters.push(['follow','Tindak lanjut',queue.length]);
@@ -239,8 +263,8 @@ async function loadList(){
   content.setAttribute('aria-busy','true');
   content.innerHTML=loading('Memuat undangan…');
   try{
-    const data=await request();
-    invitations=data.invitations;counts=data.counts;
+    const [data,tplRes]=await Promise.all([request(),loadTemplates()]);
+    invitations=data.invitations;counts=data.counts;availableTemplates=tplRes.ok?tplRes.templates:[];
     // The server refuses every change once the service has started; the answer names only the day.
     const why=data.event?.closed;closed=!why?'':why==='cancelled'?'dibatalkan':data.event.startDate<new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'})?'sudah lewat':'sudah dimulai';
     showEvent(data.event);
@@ -258,7 +282,7 @@ async function loadList(){
 }
 
 // Routine steps start with a ready reason (editable); a failed message still needs a written one.
-const reasons={create:'Undangan pelayanan',open:'Kirim undangan',remind:'Kirim pengingat','mark-sent':'Pesan sudah dikirim',rsvp:'Jawaban dari Volunteer'};
+const reasons={create:'Undangan pelayanan',open:'Kirim undangan',remind:'Kirim pengingat','set-template':'Perbarui templat pesan','mark-sent':'Pesan sudah dikirim',rsvp:'Jawaban dari Volunteer'};
 const confirmation=action=>`<label class="ui-field"><span class="ui-field__label">Alasan (5–300 karakter)</span>
   <textarea class="ui-input" name="reason" required minlength="5" maxlength="300" rows="2">${reasons[action]??''}</textarea></label>
   <label class="inv-choice"><input type="checkbox" name="confirm" required> Saya mengonfirmasi tindakan ini.</label>`;
@@ -274,15 +298,21 @@ function dialogFor(title){
   const form=dialog.querySelector('form'),fields=form.querySelector('.inv-fields');
   const localFeedback=form.querySelector('.inv-dialog-feedback'),submit=form.querySelector('[type="submit"]');
   const cancel=form.querySelector('[data-cancel]');
-  let busy=false;
+  let busy=false,blocked=false;
+  const syncSubmit=()=>{submit.disabled=busy||blocked;};
   const setBusy=value=>{
     busy=value;
-    fields.disabled=cancel.disabled=submit.disabled=value;
+    fields.disabled=cancel.disabled=value;
+    syncSubmit();
     form.setAttribute('aria-busy',String(value));
+  };
+  const setBlocked=value=>{
+    blocked=value;
+    syncSubmit();
   };
   const onSubmit=handler=>{form.onsubmit=async event=>{
     event.preventDefault();
-    if(busy)return;
+    if(busy||blocked)return;
     const values=new FormData(form);
     const reason=values.get('reason')?.trim();
     if(values.has('reason')&&reason.length<5){
@@ -302,7 +332,61 @@ function dialogFor(title){
   dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected)opener.focus();},{once:true});
   root.append(dialog);
   dialog.showModal();
-  return {dialog,fields,submit,onSubmit,setBusy,localFeedback};
+  return {dialog,fields,submit,onSubmit,setBusy,setBlocked,localFeedback};
+}
+
+const previewMarkup=preview=>`${preview.subject?`<p><strong>Subjek</strong> ${esc(preview.subject)}</p>`:''}<p class="inv-message">${esc(preview.text)}</p>`;
+
+function bindPreviewStates(container,entries,setBlocked){
+  const states=entries.map(entry=>({
+    uid:entry.uid,channel:entry.channel,kind:entry.kind||'',
+    templateId:entry.templateId||'',
+    templateRevision:Number.isSafeInteger(entry.templateRevision)?entry.templateRevision:null,
+    status:entry.initialPreview?'ready':'loading',
+    seq:0
+  }));
+  const sync=()=>setBlocked(states.some(s=>s.status!=='ready'));
+  const refresh=async index=>{
+    const item=states[index],box=container.querySelector(`[data-preview-body="${index}"]`);
+    if(!item||!box)return;
+    const mine=++item.seq;
+    item.status='loading';item.templateRevision=null;
+    sync();
+    box.setAttribute('aria-busy','true');
+    box.innerHTML='<p class="inv-task">Memuat pratinjau pesan…</p>';
+    try{
+      const data=await request(previewPath(item.uid,item.channel,{templateId:item.templateId,kind:item.kind}));
+      if(mine!==item.seq||!box.isConnected)return;
+      if(item.templateId&&(!Number.isSafeInteger(data.templateRevision)||data.templateRevision<1||data.templateId&&data.templateId!==item.templateId)){
+        throw new Error('Pratinjau templat tidak lengkap. Muat ulang pratinjau.');
+      }
+      item.templateRevision=item.templateId?data.templateRevision:null;
+      item.status='ready';
+      box.removeAttribute('aria-busy');
+      box.innerHTML=previewMarkup(data);
+    }catch(error){
+      if(mine!==item.seq||!box.isConnected)return;
+      item.status='error';item.templateRevision=null;
+      box.removeAttribute('aria-busy');
+      box.innerHTML=`<p class="inv-preview-error" role="alert">${esc(errorText(error))}</p>${button('Coba lagi',`data-preview-retry="${index}"`)}`;
+    }
+    sync();
+  };
+  container.addEventListener('change',event=>{
+    const select=event.target.closest('select[data-preview-tpl]');
+    if(!select)return;
+    const index=Number(select.dataset.previewTpl);
+    if(!states[index])return;
+    states[index].templateId=select.value;
+    void refresh(index);
+  });
+  container.addEventListener('click',event=>{
+    const retry=event.target.closest('button[data-preview-retry]');
+    if(!retry)return;
+    void refresh(Number(retry.dataset.previewRetry));
+  });
+  sync();
+  return {states,refresh};
 }
 
 async function finish(dialog,html,{refresh=false,conflict=false}={}){
@@ -321,16 +405,60 @@ function openExternal(url){
 }
 
 function act(row,action,label){
-  const {dialog,fields,submit,onSubmit}=dialogFor(label+' untuk '+row.displayName);
-  fields.innerHTML=(action==='rsvp'?`<fieldset><legend>Jawaban Volunteer</legend>${['accepted','declined','tentative']
-    .map(answer=>`<label class="inv-choice"><input type="radio" name="answer" value="${answer}" required> ${statuses[answer]}</label>`).join('')}</fieldset>
-    <label class="ui-field"><span class="ui-field__label">Catatan (opsional)</span>
-    <textarea class="ui-input" name="note" maxlength="300" rows="2"></textarea></label>`:
-    action==='open'?'<p>Pesan dibuka di perangkat Anda. Anda yang mengirimnya.</p>':'')+confirmation(action);
+  const {dialog,fields,submit,onSubmit,setBlocked}=dialogFor(label+' untuk '+row.displayName);
   submit.textContent=label;
+  let previewCtrl=null;
+  const setupPreview=async(kind,initialTemplateId)=>{
+    setBlocked(true);
+    fields.innerHTML=loading('Memuat pilihan templat…');
+    const tplRes=await loadTemplates();
+    if(!dialog.isConnected)return;
+    if(!tplRes.ok){
+      fields.innerHTML=state(errorText(tplRes.error),true)+button('Coba lagi','data-templates-retry');
+      fields.querySelector('[data-templates-retry]')?.addEventListener('click',()=>void setupPreview(kind,initialTemplateId));
+      return;
+    }
+    const tpls=tplRes.templates;
+    availableTemplates=tpls;
+    const compatible=compatibleTemplates(tpls,row.channel);
+    if(action==='remind'&&!compatible.length){
+      fields.innerHTML=confirmation(action);
+      setBlocked(false);
+      return;
+    }
+    const selectedId=initialTemplateId&&compatible.some(t=>t.id===initialTemplateId)?initialTemplateId:'';
+    const staleNotice=action==='set-template'&&initialTemplateId&&!selectedId
+      ?'<p class="inv-task">Templat sebelumnya tidak lagi aktif atau tidak sesuai kanal. Pilih templat lain atau gunakan bawaan sistem.</p>':'';
+    const selectId=action==='set-template'?'inv-set-tpl':'inv-remind-tpl';
+    const selectLabel=action==='set-template'?'Templat pesan':'Templat pesan pengingat';
+    fields.innerHTML=`${staleNotice}<section class="ui-card inv-preview-card">
+      <div class="ui-field"><label class="ui-field__label" for="${selectId}">${selectLabel}</label>
+      <select id="${selectId}" class="ui-select" name="templateId" data-preview-tpl="0">${templateOptions(compatible,selectedId)}</select></div>
+      <div class="inv-preview-body" data-preview-body="0" aria-live="polite"></div></section>${confirmation(action)}`;
+    previewCtrl=bindPreviewStates(fields,[{uid:row.volunteerUid,channel:row.channel,kind,templateId:selectedId}],setBlocked);
+    void previewCtrl.refresh(0);
+  };
+  if(action==='remind')void setupPreview('reminder','');
+  else if(action==='set-template')void setupPreview(row.messageKind==='reminder'?'reminder':'invitation',row.templateId||'');
+  else{
+    fields.innerHTML=(action==='rsvp'?`<fieldset><legend>Jawaban Volunteer</legend>${['accepted','declined','tentative']
+      .map(answer=>`<label class="inv-choice"><input type="radio" name="answer" value="${answer}" required> ${statuses[answer]}</label>`).join('')}</fieldset>
+      <label class="ui-field"><span class="ui-field__label">Catatan (opsional)</span>
+      <textarea class="ui-input" name="note" maxlength="300" rows="2"></textarea></label>`:
+      action==='open'?`<p>Pesan dibuka di perangkat Anda. Anda yang mengirimnya.</p>${row.templateId?`<p class="inv-task">Templat pesan: ${esc(row.templateLabel||row.templateId)}</p>`:''}`:'')+confirmation(action);
+  }
   onSubmit(async(values,reason)=>{
+    const picked=previewCtrl?.states[0];
+    if(picked&&picked.status!=='ready')throw new Error('Pratinjau pesan belum siap. Muat ulang pratinjau terlebih dahulu.');
+    if((action==='remind'||action==='set-template')&&picked?.templateId&&(!Number.isSafeInteger(picked.templateRevision)||picked.templateRevision<1)){
+      throw new Error('Pratinjau templat tidak lengkap. Muat ulang pratinjau terlebih dahulu.');
+    }
     const body={requestId:crypto.randomUUID(),expectedRevision:row.revision,reason,confirmed:true};
     if(action!=='open')body.action=action;
+    if((action==='remind'||action==='set-template')&&picked?.templateId){
+      body.templateId=picked.templateId;
+      body.templateRevision=picked.templateRevision;
+    }
     if(action==='rsvp'){
       body.answer=values.get('answer');
       const note=values.get('note').trim();
@@ -340,7 +468,11 @@ function act(row,action,label){
     try{
       result=await request(pathFor(row.volunteerUid)+(action==='open'?'/open':''),body);
     }catch(error){
-      if(error.status===409)void loadList().catch(()=>{});
+      if(error.status===409){
+        void loadList().catch(()=>{});
+        if(/Templat pesan/.test(error.message)&&previewCtrl)void previewCtrl.refresh(0);
+        else if(/Undangan sudah berubah/.test(error.message))setBlocked(true);
+      }
       throw error;
     }
     if(action==='open'){
@@ -351,7 +483,8 @@ function act(row,action,label){
       }
     }
     const message=action==='open'?'Pembukaan pesan dicatat. Kirim pesan dari aplikasi di perangkat Anda.':
-      action==='remind'?'Draf pengingat siap. Buka pesan untuk mengirimnya dari perangkat Anda.':'Perubahan undangan disimpan.';
+      action==='remind'?'Draf pengingat siap. Buka pesan untuk mengirimnya dari perangkat Anda.':
+      action==='set-template'?(picked?.templateId?'Templat pesan diperbarui.':'Templat pesan dikembalikan ke bawaan sistem.'):'Perubahan undangan disimpan.';
     await finish(dialog,state(message),{refresh:true});
   });
 }
@@ -360,13 +493,17 @@ const candidateLabel=candidate=>[candidate.invited?'Sudah diundang':'',
   candidate.reason==='inactive'?'Tidak aktif':candidate.reason==='consent'?'Belum setuju dihubungi':''].filter(Boolean).join(' · ');
 
 async function invite(){
-  const {dialog,fields,submit,onSubmit,setBusy,localFeedback}=dialogFor('Undang Volunteer');
+  const {dialog,fields,submit,onSubmit,setBusy,setBlocked,localFeedback}=dialogFor('Undang Volunteer');
   const loadCandidates=async()=>{
     fields.innerHTML=loading('Memuat calon Volunteer…');
     localFeedback.textContent='';
     setBusy(true);
-    let candidates;
-    try{({candidates}=await request('/candidates'));}
+    let candidates,tplRes;
+    try{
+      [{candidates},tplRes]=await Promise.all([request('/candidates'),loadTemplates()]);
+      if(!tplRes.ok)throw tplRes.error;
+      availableTemplates=tplRes.templates;
+    }
     catch(error){
       setBusy(false);
       submit.hidden=true;
@@ -390,24 +527,39 @@ async function invite(){
       if(!selected.length)throw new Error('Pilih minimal satu Volunteer.');
       const previews=[];
       for(const person of selected){
-        try{previews.push(await request(pathFor(person.uid)+'/preview?channel='+person.channel));}
+        try{previews.push(await request(previewPath(person.uid,person.channel)));}
         catch(error){
           localFeedback.textContent=person.displayName+' — '+errorText(error);
           return;
         }
       }
-      fields.innerHTML=`<div class="inv-previews">${previews.map((preview,i)=>`<section class="ui-card">
-        <h3>${esc(selected[i].displayName)} · ${channels[selected[i].channel]}</h3>
-        ${preview.subject?`<p><strong>Subjek</strong> ${esc(preview.subject)}</p>`:''}
-        <p class="inv-message">${esc(preview.text)}</p></section>`).join('')}</div>`+confirmation('create');
+      fields.innerHTML=`<div class="inv-previews">${previews.map((preview,i)=>{
+        const person=selected[i],compatible=compatibleTemplates(availableTemplates,person.channel);
+        const selectId='inv-tpl-'+i;
+        return `<section class="ui-card inv-preview-card">
+          <h3>${esc(person.displayName)} · ${channels[person.channel]}</h3>
+          ${compatible.length?`<div class="ui-field"><label class="ui-field__label" for="${selectId}">Templat pesan untuk ${esc(person.displayName)}</label>
+            <select id="${selectId}" class="ui-select" name="template-${i}" data-preview-tpl="${i}">${templateOptions(compatible)}</select></div>`:''}
+          <div class="inv-preview-body" data-preview-body="${i}" aria-live="polite">${previewMarkup(preview)}</div></section>`;
+      }).join('')}</div>`+confirmation('create');
+      const ctrl=bindPreviewStates(fields,selected.map((person,i)=>({
+        uid:person.uid,channel:person.channel,kind:'',templateId:'',initialPreview:previews[i]
+      })),setBlocked);
       submit.textContent='Buat undangan';
       onSubmit(async(_values,reason)=>{
+        if(ctrl.states.some(s=>s.status!=='ready'))throw new Error('Pratinjau pesan belum siap. Muat ulang pratinjau terlebih dahulu.');
+        if(ctrl.states.some(s=>s.templateId&&(!Number.isSafeInteger(s.templateRevision)||s.templateRevision<1))){
+          throw new Error('Pratinjau templat tidak lengkap. Muat ulang pratinjau terlebih dahulu.');
+        }
         const results=[];
         let conflict=false;
-        for(const person of selected){
+        for(let i=0;i<selected.length;i++){
+          const person=selected[i],picked=ctrl.states[i];
           let message='Undangan dibuat.';
           try{
-            await request(pathFor(person.uid),{requestId:crypto.randomUUID(),expectedRevision:0,reason,confirmed:true,action:'create',channel:person.channel});
+            const payload={requestId:crypto.randomUUID(),expectedRevision:0,reason,confirmed:true,action:'create',channel:person.channel};
+            if(picked.templateId){payload.templateId=picked.templateId;payload.templateRevision=picked.templateRevision;}
+            await request(pathFor(person.uid),payload);
           }catch(error){message=errorText(error);conflict ||= error.status===409;}
           results.push(`<li><strong>${esc(person.displayName)}</strong> — ${esc(message)}</li>`);
         }

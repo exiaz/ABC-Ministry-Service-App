@@ -129,7 +129,11 @@
 .msa-invitations .inv-form > .inv-fields { border: 0; padding: 0; display: grid; gap: var(--space-2); }
 .msa-invitations .inv-choice { display: flex; align-items: center; gap: var(--space-2); }
 .msa-invitations .inv-choice input { flex: none; }
-.msa-invitations .inv-message { white-space: pre-wrap; }
+.msa-invitations .inv-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msa-invitations .inv-preview-card { display: grid; gap: var(--space-2); min-width: 0; }
+.msa-invitations .inv-preview-body { display: grid; gap: var(--space-2); min-width: 0; }
+.msa-invitations .inv-preview-body p { margin: 0; }
+.msa-invitations .inv-preview-error { color: var(--danger-ink, var(--ink)); font: var(--type-caption); font-weight: 600; }
 .msa-invitations .inv-feedback:not(:empty) { margin-bottom: var(--space-3); }
 .msa-invitations .inv-feedback .ui-state { flex-direction: row; padding: var(--space-2) 0; text-align: left; }
 .msa-invitations .inv-feedback .ui-state__icon { width: 32px; height: 32px; }
