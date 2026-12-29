@@ -371,6 +371,29 @@ body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.ac
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account.is-selected,.acc-org[aria-checked="true"]){background:var(--blue-pale)}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account.is-selected,.acc-org[aria-checked="true"]):focus-visible{box-shadow:inset 0 0 0 1px var(--ink),0 0 0 2px var(--surface-100)}
 body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn{background:none;border:0;color:var(--accent-3-text);padding:0 var(--space-2)}
+/* 5B-2: Simulasi visual akses pengguna (baca-saja) */
+body.msa-access .acc-view-tabs{margin:0 0 var(--space-4)}
+body.msa-access .acc-sim{display:grid;gap:var(--space-3)}
+body.msa-access .acc-sim h3{margin:var(--space-2) 0 0;font:var(--type-title)}
+body.msa-access .acc-sim-banner{display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) var(--space-4);border:2px solid var(--ink);border-radius:var(--radius-lg);background:var(--accent-yellow);color:var(--ink)}
+body.msa-access .acc-sim-banner .ui-icon{flex:none;margin-top:2px}
+body.msa-access .acc-sim-banner strong{display:block;font:var(--type-button)}
+body.msa-access .acc-sim-banner span{display:block;font:var(--type-caption)}
+body.msa-access .acc-sim-nav{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0;list-style:none}
+body.msa-access .acc-sim-pill{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:var(--radius-pill);font:var(--type-caption)}
+body.msa-access .acc-sim-pill.is-on{background:var(--blue-pale);color:var(--ink)}
+body.msa-access .acc-sim-pill.is-off{background:var(--surface-soft);color:var(--ink-muted);border:1px dashed var(--control-border)}
+body.msa-access .acc-sim-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
+body.msa-access .acc-sim-tile{display:flex;align-items:center;gap:var(--space-2);min-height:48px;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface-100);font:var(--type-row)}
+body.msa-access .acc-sim-list{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
+body.msa-access .acc-sim-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface-100)}
+body.msa-access .acc-sim-row__body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+body.msa-access .acc-sim-row__body strong{font:var(--type-row);overflow-wrap:anywhere}
+body.msa-access .acc-sim-row__body span{font:var(--type-caption);color:var(--ink-muted);overflow-wrap:anywhere}
+body.msa-access .acc-whatif-body{display:grid;gap:var(--space-3);padding:0 var(--space-4) var(--space-4)}
+body.msa-access .acc-sim-diff{padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);background:var(--surface-soft);display:grid;gap:var(--space-1)}
+body.msa-access .acc-sim-diff h4,body.msa-access .acc-sim-diff p{margin:0}
+body.msa-access .acc-sim-diff p{font:var(--type-caption);overflow-wrap:anywhere}
 @media (hover:hover) and (pointer:fine){
   body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button:is(.acc-account,.acc-org):not(.is-selected,[aria-checked="true"]):hover{background:var(--surface-soft);border-color:var(--ink)}
   body.msa-access.msa-access.ui-admin.ui-admin.ui-admin button.acc-reason-btn:hover{background:var(--surface-soft);border:0;color:var(--accent-3-text)}

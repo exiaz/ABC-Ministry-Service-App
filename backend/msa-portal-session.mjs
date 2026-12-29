@@ -82,6 +82,12 @@ export function createPortalSessions(authentication,{now=Date.now}={}){
             if(!s)fail(401,'Sesi berakhir. Masuk kembali.');
             const a=await actor(s),access=authentication.a1.access;
             if(!access?.enabled())fail(503,'Inspektor akses uji tidak aktif.');
+            const simMatch=/^\/api\/portal\/access\/accounts\/([A-Za-z0-9_-]{1,128})\/organizations\/([A-Za-z0-9_-]{1,128})\/simulate$/.exec(url.pathname);
+            if(simMatch){
+              if(req.method!=='POST')fail(405,'Metode sesi tidak diizinkan.');
+              if(url.search)fail(400,'Parameter simulasi tidak diizinkan.');
+              send(200,await access.simulate(a,simMatch[1],simMatch[2],await json(req,8192)));return true;
+            }
             if(req.method!=='GET')fail(405,'Metode sesi tidak diizinkan.');
             const match=/^\/api\/portal\/access\/accounts\/([A-Za-z0-9_-]{1,128})\/organizations\/([A-Za-z0-9_-]{1,128})$/.exec(url.pathname);
             if(url.pathname==='/api/portal/access/accounts'){

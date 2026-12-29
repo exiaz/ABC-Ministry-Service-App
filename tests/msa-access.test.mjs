@@ -184,3 +184,30 @@ test('more than 200 services in one organization close neither the portal profil
   await assert.rejects(()=>r.events.list(r.actor,'fictional-org'),e=>e.status===409);assert.equal((await r.access.profile(r.actor)).organizations.length,1);
   r.data.delete('msaServiceEvents/more-252');assert.equal((await r.events.list(r.actor,'fictional-org')).events.length,serviceLimit);
 });
+
+test('5B-2: inspect includes read-only visual preview and simulate evaluates hypothetical deltas without writes',async t=>{
+  environment(t);const priorM3=process.env.ABC_MSA_AUTHZ_M3;process.env.ABC_MSA_AUTHZ_M3='1';
+  t.after(()=>{if(priorM3===undefined)delete process.env.ABC_MSA_AUTHZ_M3;else process.env.ABC_MSA_AUTHZ_M3=priorM3;});
+  const r=runtime();
+  const inspected=await r.access.inspect(r.owner,r.actor.uid,'fictional-org');
+  assert.equal(inspected.preview?.simulation,true);
+  assert.equal(inspected.preview?.accessible,true);
+  assert.ok(inspected.preview.modules.some(m=>m.href==='/msa-events.html'));
+  assert.equal(JSON.stringify(inspected.preview).includes('private@example.invalid'),false,'preview never exposes private email');
+  // Non-Superadmin denied on simulate.
+  await assert.rejects(()=>r.access.simulate(r.actor,r.actor.uid,'fictional-org',{addPermissions:['partners:read']}),e=>e.status===403);
+  // Reject system:* in simulation delta.
+  await assert.rejects(()=>r.access.simulate(r.owner,r.actor.uid,'fictional-org',{addPermissions:['system:roles:manage']}),e=>e.status===400);
+  // Simulate adding partners:read opens Mitra module; removing events:read closes events; zero writes to r.data.
+  const sizeBefore=r.data.size;
+  const sim=await r.access.simulate(r.owner,r.actor.uid,'fictional-org',{addPermissions:['partners:read'],removePermissions:['events:read']});
+  assert.equal(sim.simulation,true);
+  assert.equal(r.data.size,sizeBefore,'simulate never mutates storage');
+  assert.ok(sim.diff.gainedPermissions.some(p=>p.code==='partners:read'));
+  assert.ok(sim.diff.lostPermissions.some(p=>p.code==='events:read'));
+  assert.ok(sim.diff.gainedModules.some(m=>m.href==='/msa-partners.html'));
+  // Category gate still enforced in simulation: volunteer cannot gain students:private:read even if added.
+  r.data.get('msaAccounts/'+r.actor.uid).category='volunteer';
+  const volSim=await r.access.simulate(r.owner,r.actor.uid,'fictional-org',{addPermissions:['students:private:read']});
+  assert.equal(volSim.diff.gainedPermissions.some(p=>p.code==='students:private:read'),false,'category gate enforced in simulation');
+});

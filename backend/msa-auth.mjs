@@ -229,6 +229,7 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
       profile:async actor=>(await service()).profile(actor),
       search:async(actor,filter)=>(await service()).search(actor,filter),
       inspect:async(actor,uid,organizationId)=>(await service()).inspect(actor,uid,organizationId),
+      simulate:async(actor,uid,organizationId,value)=>(await service()).simulate(actor,uid,organizationId,value),
       context:async(actor,organizationId)=>(await service()).context(actor,organizationId)
     };
   }

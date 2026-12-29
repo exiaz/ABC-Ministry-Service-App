@@ -139,57 +139,89 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
     }
     return duties;
   }
+  // Shared module derivation used by both live profile() and read-only inspect()/simulate() preview (5B-2).
+  function buildModules({allowed,isSuper,managesRoles,managesAssignments,programPic,custodian,hasEventDuty}){
+    const modules=[];
+    if(events&&(allowed.includes('events:read')||programPic||hasEventDuty))modules.push(eventModule);
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('stories:read'))modules.push({href:'/msa-stories.html',label:'Cerita'});
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('volunteers:read'))modules.push({href:'/msa-volunteers.html',label:'Volunteer'});
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_INVENTORY_LOCATIONS==='1'&&(custodian||['inventory:locations:read','inventory:items:read','inventory:stock:read'].some(p=>allowed.includes(p))))modules.push({href:'/msa-inventory.html',label:'Inventaris'});
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&(process.env.ABC_MSA_FINANCE_RECEIPTS==='1'&&allowed.includes('finance:receipts:read')||process.env.ABC_MSA_FINANCE_CASH==='1'&&allowed.includes('finance:cash:read')))modules.push({href:'/msa-finance.html',label:'Keuangan'});
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_OFFICE_ATTENDANCE==='1'&&['office:attendance:record','office:attendance:review','office:sites:manage'].some(p=>allowed.includes(p)))modules.push({href:'/msa-office.html',label:'Absensi kantor'});
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_ORG_REPORTS==='1'&&['events:read','finance:receipts:read','finance:cash:read','inventory:stock:read','volunteers:read','office:attendance:review','reports:organization:read'].some(p=>allowed.includes(p)))modules.push({href:'/msa-reports.html',label:'Laporan'});
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('history:import'))modules.push({href:'/msa-import.html',label:'Impor riwayat'});
+    if(events&&process.env.ABC_MSA_AUTHZ_M3==='1'&&(allowed.includes('events:read')||allowed.includes('history:import')||programPic))modules.push({href:'/msa-recap.html',label:'Rekap riwayat'});
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&managesAssignments)modules.push({href:'/msa-assignments.html',label:'Penugasan'});
+    if(allowed.includes('organization:read'))modules.push(coreModule);
+    if(isSuper)modules.push(inspectorModule);
+    if(managesRoles)modules.push(rolesModule);
+    if(isSuper&&process.env.ABC_MSA_AUTHZ_M3==='1')modules.push({href:'/msa-partner-kinds.html',label:'Jenis mitra'});
+    return modules;
+  }
+  // 5B-2: read-only visual simulation summary (navigation, center quick actions, Beranda sections). Never exposes private data.
+  function buildPreview({allowed,isSuper,managesRoles,managesAssignments,programPic,custodian,duties}){
+    const dutyList=[...duties.values()].map(d=>({label:d.label,until:new Date(d.until).toISOString()}));
+    const hasEventDuty=[...duties.values()].some(d=>Boolean(d.href));
+    const modules=buildModules({allowed,isSuper,managesRoles,managesAssignments,programPic,custodian,hasEventDuty});
+    const has=p=>allowed.includes(p);
+    const hasEvents=modules.some(m=>m.href==='/msa-events.html');
+    const centerActions=[];
+    if(events&&(has('events:create')||programPic))centerActions.push({kind:'event-create',label:'Buat pelayanan',href:'/msa-events.html#baru'});
+    if(process.env.ABC_MSA_FINANCE_RECEIPTS==='1'&&has('finance:receipts:submit'))centerActions.push({kind:'receipt-submit',label:'Ajukan nota',href:'/msa-finance.html#nota'});
+    if(process.env.ABC_MSA_OFFICE_ATTENDANCE==='1'&&has('office:attendance:record'))centerActions.push({kind:'office-checkin',label:'Absensi kantor',href:'/msa-office.html#saya'});
+    if(process.env.ABC_MSA_INVENTORY_STOCK==='1'&&(has('inventory:stock:record')||custodian))centerActions.push({kind:'stock-record',label:'Catat barang',href:'/msa-inventory.html#stok'});
+    if(process.env.ABC_MSA_INVENTORY_LOANS==='1'&&has('inventory:loans:request'))centerActions.push({kind:'loan-request',label:'Pinjam barang',href:'/msa-inventory.html#pinjam'});
+    const bottomNav=[{id:'home',label:'Beranda',available:true},{id:'events',label:'Pelayanan',available:hasEvents,missing:hasEvents?[]:['events:read']},{id:'center',label:'Tombol cepat (+)',available:centerActions.length>0},{id:'manage',label:'Kelola ('+modules.length+' modul)',available:modules.length>0},{id:'account',label:'Akun',available:true}];
+    const taskPerms=['office:attendance:review','finance:receipts:review','finance:receipts:approve','finance:receipts:submit','inventory:counts:approve','inventory:transfers:manage','inventory:stock:record','inventory:loans:approve','inventory:loans:release','assignments:manage'];
+    const canTasks=custodian||taskPerms.some(has);
+    const dashboardSections=[
+      {id:'today-office',label:'Kartu Hari ini (Absensi kantor)',available:process.env.ABC_MSA_OFFICE_ATTENDANCE==='1'&&has('office:attendance:record'),missing:has('office:attendance:record')?[]:['office:attendance:record']},
+      {id:'custody-card',label:'Kartu Gudang yang dijaga',available:custodian,missing:custodian?[]:['inventory-custodian']},
+      {id:'tasks-queue',label:'Daftar Perlu tindakan',available:canTasks,missing:canTasks?[]:['office:attendance:review / finance:receipts:review / inventory:* / assignments:manage']},
+      {id:'leader-summary',label:'Ringkasan bulanan Pemimpin',available:process.env.ABC_MSA_ORG_REPORTS==='1'&&has('reports:organization:read'),missing:has('reports:organization:read')?[]:['reports:organization:read']},
+      {id:'services-schedule',label:'Jadwal & kartu Pelayanan Anda',available:hasEvents,missing:hasEvents?[]:['events:read']}
+    ];
+    return {simulation:true,accessible:isSuper||allowed.length>0||managesAssignments||programPic||custodian||dutyList.length>0,modules,bottomNav,centerActions,dashboardSections,assignments:dutyList};
+  }
+  async function evaluateOrgContext(tx,snap,organizationId,organization,isSuper,managesRoles){
+    const allowed=permissions(snap,organization.name).filter(p=>p.decision==='allowed').map(p=>p.code);
+    let managesAssignments=allowed.includes('assignments:manage');
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&!managesAssignments){
+      for(const g of snap.base.input.grants.filter(g=>g.scope?.type==='program'&&g.scope.organizationId===organizationId)){
+        const program=(await tx.get(col('msaCorePrograms').doc(g.scope.programId))).data();
+        if(evaluate({...snap.base.input,resource:{...snap.base.input.resource,type:'program',id:g.scope.programId,program},permission:'assignments:manage'}).allowed){managesAssignments=true;break;}
+      }
+    }
+    let programPic=false;
+    if(events&&process.env.ABC_MSA_AUTHZ_M3==='1'&&!allowed.includes('events:read')){
+      const input=snap.base.input,programIds=new Set(input.assignments.filter(a=>a.type==='program-pic'&&a.resource?.type==='program'&&a.resource.organizationId===organizationId&&id(a.resource.id)).map(a=>a.resource.id));
+      for(const programId of programIds){
+        const program=(await tx.get(col('msaCorePrograms').doc(programId))).data(),event={id:'_pending',organizationId,programId};
+        const decision=evaluate({...input,resource:{type:'event',id:event.id,organizationId,organization:input.resource.organization,event,programId,program},permission:'events:read'});
+        if(decision.allowed&&decision.reasons.some(r=>r.startsWith('Penugasan: ')&&input.assignments.some(a=>a.id===r.slice(11)&&a.type==='program-pic'))){programPic=true;break;}
+      }
+    }
+    let custodian=false;
+    if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_INVENTORY_CUSTODIAN==='1'&&!allowed.includes('inventory:stock:read')){
+      const input=snap.base.input;
+      custodian=input.assignments.some(a=>a.type==='inventory-custodian'&&a.resource?.organizationId===organizationId&&id(a.resource.id)&&evaluate({...input,
+        resource:{type:'location',id:a.resource.id,organizationId,organization:input.resource.organization,location:{id:a.resource.id,organizationId,status:'active',ancestorIds:[]}},permission:'inventory:stock:read'}).allowed);
+    }
+    const duties=process.env.ABC_MSA_AUTHZ_M3==='1'?await activeDuties(tx,snap.base.input,organizationId):new Map();
+    return {allowed,managesAssignments,programPic,custodian,duties,isSuper,managesRoles};
+  }
   async function organizations(tx,actor,at,isSuper,managesRoles=false){
     // Organizations are evaluated independently and in parallel; the result keeps the stored order.
     return (await Promise.all((await rows(tx,'msaCoreOrganizations')).map(async organization=>{
       const {id:organizationId,name,status}=organization;
       if(!id(organizationId)||!['active','inactive'].includes(status))return null;
-      const snap=await snapshot(tx,actor,organizationId,at),allowed=permissions(snap,name).filter(p=>p.decision==='allowed').map(p=>p.code);
-      let managesAssignments=allowed.includes('assignments:manage');
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&!managesAssignments){
-        for(const g of snap.base.input.grants.filter(g=>g.scope?.type==='program'&&g.scope.organizationId===organizationId)){
-          const program=(await tx.get(col('msaCorePrograms').doc(g.scope.programId))).data();
-          if(evaluate({...snap.base.input,resource:{...snap.base.input.resource,type:'program',id:g.scope.programId,program},permission:'assignments:manage'}).allowed){managesAssignments=true;break;}
-        }
-      }
-      // 2E: an active program-pic assignment that evaluates events:read in its own program opens the events module (nothing else).
-      let programPic=false;
-      if(events&&process.env.ABC_MSA_AUTHZ_M3==='1'&&!allowed.includes('events:read')){
-        const input=snap.base.input,programIds=new Set(input.assignments.filter(a=>a.type==='program-pic'&&a.resource?.type==='program'&&a.resource.organizationId===organizationId&&id(a.resource.id)).map(a=>a.resource.id));
-        for(const programId of programIds){
-          const program=(await tx.get(col('msaCorePrograms').doc(programId))).data(),event={id:'_pending',organizationId,programId};
-          const decision=evaluate({...input,resource:{type:'event',id:event.id,organizationId,organization:input.resource.organization,event,programId,program},permission:'events:read'});
-          if(decision.allowed&&decision.reasons.some(r=>r.startsWith('Penugasan: ')&&input.assignments.some(a=>a.id===r.slice(11)&&a.type==='program-pic'))){programPic=true;break;}
-        }
-      }
-      // K49: a live custodian assignment in this organization opens the inventory module (custody view only).
-      let custodian=false;
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_INVENTORY_CUSTODIAN==='1'&&!allowed.includes('inventory:stock:read')){
-        const input=snap.base.input;
-        custodian=input.assignments.some(a=>a.type==='inventory-custodian'&&a.resource?.organizationId===organizationId&&id(a.resource.id)&&evaluate({...input,
-          resource:{type:'location',id:a.resource.id,organizationId,organization:input.resource.organization,location:{id:a.resource.id,organizationId,status:'active',ancestorIds:[]}},permission:'inventory:stock:read'}).allowed);
-      }
-      const duties=process.env.ABC_MSA_AUTHZ_M3==='1'?await activeDuties(tx,snap.base.input,organizationId):new Map();
+      const snap=await snapshot(tx,actor,organizationId,at);
+      const ctx=await evaluateOrgContext(tx,snap,organizationId,organization,isSuper,managesRoles);
+      const {allowed,managesAssignments,programPic,custodian,duties}=ctx;
       // A Volunteer role holds no permission: an active duty alone also shows the organization, with at most the events module.
       if(!isSuper&&!allowed.length&&!managesAssignments&&!programPic&&!custodian&&!duties.size)return null;
-      const modules=[];
-      if(events&&(allowed.includes('events:read')||programPic||[...duties.values()].some(d=>d.href)))modules.push(eventModule);
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('partners:read'))modules.push({href:'/msa-partners.html',label:'Mitra'});
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('stories:read'))modules.push({href:'/msa-stories.html',label:'Cerita'});
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('volunteers:read'))modules.push({href:'/msa-volunteers.html',label:'Volunteer'});
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_INVENTORY_LOCATIONS==='1'&&(custodian||['inventory:locations:read','inventory:items:read','inventory:stock:read'].some(p=>allowed.includes(p))))modules.push({href:'/msa-inventory.html',label:'Inventaris'});
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&(process.env.ABC_MSA_FINANCE_RECEIPTS==='1'&&allowed.includes('finance:receipts:read')||process.env.ABC_MSA_FINANCE_CASH==='1'&&allowed.includes('finance:cash:read')))modules.push({href:'/msa-finance.html',label:'Keuangan'});
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_OFFICE_ATTENDANCE==='1'&&['office:attendance:record','office:attendance:review','office:sites:manage'].some(p=>allowed.includes(p)))modules.push({href:'/msa-office.html',label:'Absensi kantor'});
-      // 5A-3: the report page appears when any section permission is held; the API still leaves out sections it may not read.
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&process.env.ABC_MSA_ORG_REPORTS==='1'&&['events:read','finance:receipts:read','finance:cash:read','inventory:stock:read','volunteers:read','office:attendance:review','reports:organization:read'].some(p=>allowed.includes(p)))modules.push({href:'/msa-reports.html',label:'Laporan'});
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&allowed.includes('history:import'))modules.push({href:'/msa-import.html',label:'Impor riwayat'});
-      if(events&&process.env.ABC_MSA_AUTHZ_M3==='1'&&(allowed.includes('events:read')||allowed.includes('history:import')||programPic))modules.push({href:'/msa-recap.html',label:'Rekap riwayat'});
-      if(process.env.ABC_MSA_AUTHZ_M3==='1'&&managesAssignments)modules.push({href:'/msa-assignments.html',label:'Penugasan'});
-      if(allowed.includes('organization:read'))modules.push(coreModule);
-      if(isSuper)modules.push(inspectorModule);
-      // R10: same absolute Superadmin check as the roles endpoints; A1 authority alone does not show it.
-      if(managesRoles)modules.push(rolesModule);
-      if(isSuper&&process.env.ABC_MSA_AUTHZ_M3==='1')modules.push({href:'/msa-partner-kinds.html',label:'Jenis mitra'});
+      const modules=buildModules({...ctx,hasEventDuty:[...duties.values()].some(d=>Boolean(d.href))});
       // The recorded PIC needs both a membership and an event grant, and only the services that name this membership can be a duty.
       if(snap.event?.g&&snap.base.m){
         const picEvents=await core.authority.bounded(tx,col('msaServiceEvents').where('organizationId','==',organizationId).where('picMembershipId','==',coreMembershipId(organizationId,actor.uid)),serviceLimit);
@@ -239,8 +271,65 @@ export function createMsaAccess({db,root,auth,core,accounts,roles,assertLocal=()
       if(snap.event)snap.event.input.actor.providerActive=providerActive;
       // Absolute Superadmin means a valid platform-superadmin grant in the new model; A1 authority alone is not enough (D2).
       const absolute=!!subject&&evaluate({...snap.base.input,permission:'system:access:inspect'}).reasons.includes('Superadmin platform aktif.');
-      const result={account:accountView(account??link),organization:{id:organizationId,name:snap.base.o.name},superadmin:absolute,complete:true,permissions:permissions(snap,snap.base.o.name)};
+      const permRows=permissions(snap,snap.base.o.name);
+      const targetManagesRoles=absolute&&process.env.ABC_MSA_ROLES==='1'&&process.env.ABC_MSA_AUTHZ_M3==='1';
+      const ctx=await evaluateOrgContext(tx,snap,organizationId,snap.base.o,absolute,targetManagesRoles);
+      const preview=buildPreview(ctx);
+      const result={account:accountView(account??link),organization:{id:organizationId,name:snap.base.o.name},superadmin:absolute,complete:true,permissions:permRows,preview};
       await inspectGate(tx,actor,at);return result;
+    });},
+    // 5B-2: read-only what-if role delta preview (Brief §11A). Never writes to storage and never impersonates the user.
+    async simulate(actor,uid,organizationId,value={}){gate();return db.runTransaction(async tx=>{
+      const at=now();await inspectGate(tx,actor,at);
+      if(!id(uid)||!id(organizationId))fail(400,'Akun atau organisasi tidak valid.');
+      if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['addPermissions','removePermissions'].includes(k)))fail(400,'Parameter simulasi tidak valid.');
+      const validList=arr=>Array.isArray(arr)&&arr.length<=60&&new Set(arr).size===arr.length&&arr.every(p=>typeof p==='string'&&permissionCatalog[p]?.status==='active'&&!p.startsWith('system:'));
+      const add=value.addPermissions??[],remove=value.removePermissions??[];
+      if(!validList(add)||!validList(remove))fail(400,'Daftar izin simulasi tidak valid.');
+      const [account,link]=(await tx.getAll(col('msaAccounts').doc(uid),col('msaLegacyUsernameLinks').doc(uid))).map(d=>d.data());
+      if(!account&&!link)fail(404,'Akun tidak ditemukan.');
+      let subject;
+      try{subject=await core.authority.subject(tx,uid);}catch(e){if(e.status!==403)throw e;}
+      const target={uid,revision:subject?.accountRevision,kind:account?'msa':'legacy',check:()=>provider(uid)};
+      const organization=(await tx.get(col('msaCoreOrganizations').doc(organizationId))).data();
+      const invalid={actor:{uid,status:'inactive'},now:at,resource:{type:'organization',id:organizationId,organizationId,organization},grants:[],assignments:[]};
+      const snap=subject?await snapshot(tx,target,organizationId,at):{base:{o:organization,input:invalid,s:{}},event:null};
+      if(!snap.base.o)fail(404,'Organisasi tidak ditemukan.');
+      const providerActive=await provider(uid);
+      snap.base.input.actor.providerActive=providerActive;
+      if(snap.event)snap.event.input.actor.providerActive=providerActive;
+      const absolute=!!subject&&evaluate({...snap.base.input,permission:'system:access:inspect'}).reasons.includes('Superadmin platform aktif.');
+      const targetManagesRoles=absolute&&process.env.ABC_MSA_ROLES==='1'&&process.env.ABC_MSA_AUTHZ_M3==='1';
+      const beforeRows=permissions(snap,snap.base.o.name);
+      const beforeCtx=await evaluateOrgContext(tx,snap,organizationId,snap.base.o,absolute,targetManagesRoles);
+      const beforePreview=buildPreview(beforeCtx);
+      // Apply hypothetical in-memory delta using the exact same evaluate() rules (category gates & restrictions stay enforced).
+      const patchInput=input=>{
+        const scope={type:'organization',organizationId};
+        const simRole=add.length?{id:'sim-preview-role',label:'Simulasi',kind:'custom',status:'active',permissions:add,allowedScopes:['organization']}:null;
+        const simGrant=add.length&&subject?{id:'sim-preview-grant',uid,roleId:'sim-preview-role',scope,status:'active',revision:1,accountRevision:subject.accountRevision,identityRevision:subject.identityRevision,validFrom:0}:null;
+        const simRest=remove.map((p,i)=>({id:'sim-preview-rest-'+i,uid,permission:p,scope,status:'active',revision:1,validFrom:0,reason:'Simulasi pencabutan'}));
+        return {...input,roles:[...(input.roles??[]),...(simRole?[simRole]:[])],grants:[...(input.grants??[]),...(simGrant?[simGrant]:[])],restrictions:[...(input.restrictions??[]),...simRest]};
+      };
+      const simSnap={base:{...snap.base,input:patchInput(snap.base.input)},event:snap.event?{...snap.event,input:patchInput(snap.event.input)}:null};
+      const afterRows=permissions(simSnap,snap.base.o.name);
+      const afterCtx=await evaluateOrgContext(tx,simSnap,organizationId,snap.base.o,absolute,targetManagesRoles);
+      const afterPreview=buildPreview(afterCtx);
+      const beforeSet=new Set(beforeRows.filter(p=>p.decision==='allowed').map(p=>p.code));
+      const afterSet=new Set(afterRows.filter(p=>p.decision==='allowed').map(p=>p.code));
+      const beforeMods=new Set(beforePreview.modules.map(m=>m.href)),afterMods=new Set(afterPreview.modules.map(m=>m.href));
+      await inspectGate(tx,actor,at);
+      return {
+        simulation:true,account:accountView(account??link),organization:{id:organizationId,name:snap.base.o.name},
+        before:{allowedCount:beforeSet.size,...beforePreview},
+        after:{allowedCount:afterSet.size,...afterPreview},
+        diff:{
+          gainedPermissions:[...afterSet].filter(c=>!beforeSet.has(c)).map(c=>({code:c,name:names[c]??c})),
+          lostPermissions:[...beforeSet].filter(c=>!afterSet.has(c)).map(c=>({code:c,name:names[c]??c})),
+          gainedModules:afterPreview.modules.filter(m=>!beforeMods.has(m.href)),
+          lostModules:beforePreview.modules.filter(m=>!afterMods.has(m.href))
+        }
+      };
     });},
     async context(actor,organizationId){
       if(!id(organizationId))fail(400,'Organisasi tidak valid.');
