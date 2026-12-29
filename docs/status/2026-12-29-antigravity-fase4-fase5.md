@@ -4,7 +4,7 @@ Agent: Antigravity · Branch: development · Base: development @ e6a0480 (origin
 Status: IMPLEMENTED · Production: NO-GO
 
 ## Summary
-Menyelesaikan paket non-blocked Fase 4 dan Fase 5 secara inkremental sesuai urutan yang disetujui pengguna (4E → 5B-1 → 5B-2 → 5C → 5D), seluruhnya di lingkup `test-*` dan di balik opt-in `ABC_MSA_*` flag (default off → 503). Item berisiko/tertunda (unggah foto nota Firebase Storage P2, proyeksi tulis satu arah Google Sheets, integrasi resmi WhatsApp/email H1) tetap ditangguhkan sesuai persetujuan. Seluruh commit masih lokal di branch `development` dan belum di-push.
+Menyelesaikan paket non-blocked Fase 4 dan Fase 5 secara inkremental sesuai urutan yang disetujui pengguna (4E → 5B-1 → 5B-2 → 5C → 5D), seluruhnya di lingkup `test-*` dan di balik opt-in `ABC_MSA_*` flag (default off → 503). Item berisiko/tertunda (unggah foto nota Firebase Storage P2, proyeksi tulis satu arah Google Sheets, integrasi resmi WhatsApp/email H1) tetap ditangguhkan sesuai persetujuan. Uji browser Playwright untuk 5B-2/5C/5D ditambahkan dan seluruh rangkaian commit di-push ke `origin/development` atas persetujuan pengguna.
 
 ## Changes
 ### 4E — Dasbor per tanggung jawab (`788f369`)
@@ -61,9 +61,10 @@ Menyelesaikan paket non-blocked Fase 4 dan Fase 5 secara inkremental sesuai urut
 - Proposed `PROJECT_STATUS.md` index line: `29 Desember 2026 (3) — Fase 4E dan Fase 5 (5B-1, 5B-2, 5C, 5D): IMPLEMENTED di balik flag dalam lingkup test-* (lokal, belum di-push sesudah 3f381a5); Produksi: NO-GO.`
 
 ## Actual verification
-- `npm.cmd run check`: PASS (378/378 JS/MJS files).
+- `npm.cmd run check`: PASS (379/379 JS/MJS files).
 - `npm.cmd test`: PASS (532/532 unit tests across `tests/*.test.mjs`, setelah perbaikan VM harness `tests/msa-portal-focus.test.mjs`).
 - `node --test tests/msa-roles-browser.mjs tests/ui-state-markup.test.mjs`: PASS (2/2).
+- `node --test tests/msa-phase5-browser.mjs`: PASS (3/3 — Chromium Playwright di 360 px & 1365 px, 0 horizontal overflow, touch target ≥44 px, 0 `pageerror` untuk tab simulasi `msa-access.html`, editor `msa-appearance.html`, dan katalog `msa-templates.html` mode pengelola + hanya-baca).
 - Targeted Firestore & Auth emulator regression via `run-targeted-emulator.mjs`: PASS (13/13):
   - `tests/emulator/msa-home-summary.test.mjs`: 3/3 PASS
   - `tests/emulator/msa-roles.test.mjs`: 2/2 PASS (termasuk verifikasi ulang setelah perbaikan diff review Codex Astra)
@@ -73,21 +74,19 @@ Menyelesaikan paket non-blocked Fase 4 dan Fase 5 secara inkremental sesuai urut
 - `git diff --check`: bersih (hanya peringatan CRLF bawaan Windows).
 - **Not tested:**
   - Perangkat HP fisik, Safari/iOS, dan pembaca layar (TalkBack/VoiceOver).
-  - Uji browser penuh `tests/msa-access-browser.mjs` dan `tests/msa-portal-browser.mjs` (belum dijalankan ulang untuk paket 5B-2/5C/5D).
-  - Pemeriksaan visual browser interaktif (Playwright/Chrome) untuk halaman baru `msa-appearance.html`, `msa-templates.html`, dan tab simulasi `msa-access.html`.
+  - Uji browser penuh berbasis emulator `tests/msa-access-browser.mjs` dan `tests/msa-portal-browser.mjs` (belum dijalankan ulang untuk paket 5B-2/5C/5D).
   - Fitur tertunda sesuai keputusan A2: unggah foto nota (Firebase Storage P2), proyeksi tulis Google Sheets, integrasi WhatsApp Cloud API / email (H1).
 
 ## Risks and open questions
 - Pembatas percobaan K5 (`consumeAttempt`) tetap per proses memori lokal (belum terdistribusi untuk produksi).
 - Indeks komposit dan aturan TTL produksi Firestore belum pernah diterapkan ke proyek produksi; status tetap `Production: NO-GO`.
-- 7 commit lokal di `development` (`e6a0480`..`381dfde`) belum di-push ke `origin/development` (`3f381a5`) menunggu perintah eksplisit pengguna.
 - Perubahan lokal pra-sesi di `.claude/launch.json` dan berkas tak terlacak `screenshots/*` tidak disentuh dan tidak di-commit.
 
 ## Serah terima
-- Task author and turn status: selesai dan siap ditinjau pengguna (menunggu keputusan push atau uji browser tambahan).
-- Baseline commit: `e6a0480` (origin `3f381a5`); commits paket ini: `788f369`, `e5281e9`, `d25e4ba`, `2e29d52`, `6e0a70f`, `381dfde`.
+- Task author and turn status: selesai dan di-push ke `origin/development` atas persetujuan pengguna.
+- Baseline commit: `e6a0480` (origin sebelumnya `3f381a5`); commits paket ini: `788f369`, `e5281e9`, `d25e4ba`, `2e29d52`, `6e0a70f`, `381dfde`, `1a9eca6`, plus commit uji browser `tests/msa-phase5-browser.mjs`.
 - Local changes of other tasks that are kept: `.claude/launch.json` (modified), `screenshots/*` (untracked).
-- Remaining work, cross-area needs, or unresolved conflicts: uji browser otomatis untuk `msa-appearance.html`, `msa-templates.html`, dan tab simulasi `msa-access.html`; verifikasi perangkat fisik; keputusan lanjut untuk item tertunda (Storage/Sheets/WhatsApp) dan push ke remote.
+- Remaining work, cross-area needs, or unresolved conflicts: verifikasi perangkat fisik/Safari/TalkBack, ulangan suite emulator browser penuh, dan keputusan lanjut untuk item tertunda (Storage/Sheets/WhatsApp).
 - The receiving agent reads the status, the diff and the latest file content again, as `AGENTS.md` requires, before it starts to write.
 
 ## For the reviewer
