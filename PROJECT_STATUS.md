@@ -1,5 +1,20 @@
 # ABC Ministry Service App (MSA) — status revisi
 
+## 29 Desember 2026 (3) — Fase 4E dan Fase 5 (5B-1, 5B-2, 5C, 5D)
+
+**4E (dasbor per tanggung jawab), 5B-1 (kelola peran per akun, pembatasan R3, dan guard last-Superadmin lintas model), 5B-2 (simulasi visual akses read-only), 5C (editor tampilan berbasis token + WCAG AA), dan 5D (katalog templat terkonfigurasi per organisasi) (lokal `788f369`..`381dfde`, belum di-push sesudah `3f381a5`): IMPLEMENTED; verifikasi HP fisik / Safari / TalkBack / browser UI halaman baru: belum.** Semua fitur baru tetap di lingkup `test-*` dan di balik opt-in flag (`ABC_MSA_APPEARANCE`, `ABC_MSA_TEMPLATES`, serta flag M3/R10 yang ada; default off → 503).
+
+- **4E (`788f369`):** `backend/msa-home-summary.mjs` dan `msa-portal.html`/`msa-portal.js` menambah status absensi kantor hari ini, tindak lanjut nota pribadi (`receipt-fix`), pinjaman pribadi terlambat (`my-loan-overdue`), mode kustodian murni berlingkup lokasi (`custody`, `stock-record`, `unit-incoming`, `loan-overdue`), dan kartu ringkasan bulanan Pemimpin (`#portal-leader`, hitungan saja, multi-badan hukum tidak dijumlahkan).
+- **5B-1 (`e5281e9`, direview read-only Codex Astra rencana + diff):** `GET/POST /api/portal/roles/accounts[/:uid/(grants|restrictions)]` dengan K5 re-auth, idempotency, batas 200 aktif per akun & global Superadmin, fail-closed R3, serta guard last-Superadmin lintas model (`backend/msa-authz-store.mjs`, `backend/msa-accounts.mjs`, `backend/msa-roles.mjs`); tab `Peran per akun`, preset, duplikasi peran, dan restore revisi ke draf di `msa-roles.js`.
+- **5B-2 (`d25e4ba`):** `inspect()` menambah `preview` read-only (tetap 1 transaksi) dan endpoint baru `POST /api/portal/access/accounts/:uid/organizations/:org/simulate` mengevaluasi delta izin what-if di memori tanpa menulis data; tab `Simulasi tampilan` di `msa-access.js`.
+- **5C (`2e29d52`, `381dfde`):** `backend/msa-appearance.mjs` dan `msa-appearance.html`/`msa-appearance.js`/`msa-appearance-runtime.js` (di balik `ABC_MSA_APPEARANCE=1` + izin `system:appearance:manage`) memvalidasi kontras WCAG AA ≥4.5:1 di server, allowlist tema/font, teks merek/sambutan, penyesuaian per organisasi, visibilitas widget Beranda, serta draf/publikasi/rollback teraudit dan endpoint publik read-only `GET /api/portal/appearance/published`.
+- **5D (`6e0a70f`):** `backend/msa-templates.mjs`, rute `/api/stage9a/organizations/:org/templates[/:templateId]`, dan `msa-templates.html`/`msa-templates.js` (di balik `ABC_MSA_TEMPLATES=1`) mengelola 4 jenis katalog templat dengan ID & jenis immutable, arsip-only, isolasi organisasi, dan tombol salin teks komunikasi. Laporan lengkap: [2026-12-29-antigravity-fase4-fase5.md](docs/status/2026-12-29-antigravity-fase4-fase5.md).
+- **Tes (dijalankan 29 Des):** `npm.cmd run check` 378/378; `npm.cmd test` 532/532; `tests/msa-roles-browser.mjs` + `tests/ui-state-markup.test.mjs` 2/2; emulator terisolasi 13/13 (`msa-home-summary` 3/3, `msa-roles` 2/2, `msa-appearance` 1/1, `msa-templates` 1/1, `msa-authz-acceptance` 6/6).
+- **Push:** `origin/development` di `3f381a5`; 7 commit lokal (`e6a0480`..`381dfde`) + laporan status ini masih lokal.
+- **Belum diuji / ditangguhkan:** HP fisik, Safari/iOS, TalkBack, uji Playwright untuk halaman baru (`msa-appearance.html`, `msa-templates.html`, tab simulasi `msa-access.html`) dan ulangan `msa-portal-browser`/`msa-access-browser`; item tertunda sesuai persetujuan pengguna: unggah foto nota Firebase Storage (P2), proyeksi tulis Google Sheets, integrasi resmi WhatsApp/email (H1).
+
+Produksi: NO-GO.
+
 ## 29 Desember 2026 (2) — Flag pilot O2, filter nota badan hukum O3, konsolidasi `actor.check()`, dan paginasi `orgMonth()`
 
 **O2 (3 flag satu organisasi di unified pilot & Mode Uji), O3 (filter nota per badan hukum API + UI), konsolidasi `resolveMsaActor` di seluruh rute, dan paginasi `orgMonth()` (lokal, belum di-push sesudah `3f381a5`): IMPLEMENTED; verifikasi HP fisik / Safari / TalkBack: belum.** Semua tetap di lingkup `test-*`.
