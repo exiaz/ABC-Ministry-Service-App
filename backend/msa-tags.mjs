@@ -30,7 +30,10 @@ export function createMsaTags({col,db,enabled,rows,access,target,mutate,now}){
         tx.create(col('msaTags').doc('fulltimer'),fulltimer);
         tx.create(col('msaAssignmentAudit').doc(randomUUID()),{collection:'msaTags',targetId:'fulltimer',organizationId:null,actorUid:actor.uid,operation:'tag-seeded',previous:null,next:fulltimer,at});
       }
-      return {tags:[...tags,...(missing?[fulltimer]:[])].map(t=>({...view(t),canAssign:t.status==='active'&&levels.indexOf(t.assignableBy)>=rank&&levels.includes(t.assignableBy)})).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)),canDefine};
+      return {tags:[...tags,...(missing?[fulltimer]:[])].map(t=>{
+        const allowed=levels.includes(t.assignableBy)&&levels.indexOf(t.assignableBy)>=rank;
+        return {...view(t),canAssign:t.status==='active'&&allowed,canRevoke:allowed};
+      }).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)),canDefine};
     });},
     async save(actor,org,key,value){enabled();coreMutationInput(value,['label','color','description','assignableBy','order','status']);
       if(!text(value.label,1,80)||!text(value.description??'',0,300)||!colors.includes(value.color)||!levels.includes(value.assignableBy)||!Number.isSafeInteger(value.order)||value.order<0||!['active','archived'].includes(value.status))fail(400,'Data tag tidak valid.');

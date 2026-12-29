@@ -59,10 +59,15 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
     const fingerprint=hash(JSON.stringify([org,key??null,action,value.itemId,value.locationId,value.tag,value.serial,value.condition,value.expectedRevision,value.reason,...fundingKey(value)]));
     return db.runTransaction(async tx=>{
       const at=now();
-      // Read the unit's current location first so a custodian of that location can act (K63).
-      const stored=key===undefined?undefined:(await tx.get(units(org).doc(key))).data();
+      // Read the unit's current location and this caller's receipt first so a destination custodian can act and retry (K63, K71).
+      const requestKey=hash(actor.uid+':'+value.requestId);
+      const receipt=root.collection('msaInventoryUnitReceipts').doc(requestKey);
+      const [storedSnap,priorSnap]=await Promise.all([key===undefined?undefined:tx.get(units(org).doc(key)),tx.get(receipt)]);
+      const stored=storedSnap?.data(),prior=priorSnap.data();
       // 3J-3 (K71): dispatch needs the source and destination; receive needs the destination only.
-      const places=[...new Set(action==='receive'?[stored?.transit?.locationId].filter(validId)
+      // After receive clears transit, authorize a matching replay against its received location even if the unit later travels again.
+      const receivePlace=(prior?.fingerprint===fingerprint&&validId(prior.result?.locationId)?prior.result.locationId:undefined)??stored?.transit?.locationId??stored?.locationId;
+      const places=[...new Set(action==='receive'?[receivePlace].filter(validId)
         :[key===undefined?value.locationId:stored?.locationId,['move','dispatch'].includes(action)?value.locationId:undefined].filter(validId))];
       const authorize=async()=>{
         enabled();
@@ -70,9 +75,6 @@ export function createInventoryUnits({db,root,now,orgRef,enabled:stockEnabled,ac
         for(const place of places)await access(tx,actor,org,at,place,'inventory:stock:read','inventory:stock:record');
       };
       await authorize();
-      const requestKey=hash(actor.uid+':'+value.requestId);
-      const receipt=root.collection('msaInventoryUnitReceipts').doc(requestKey);
-      const prior=(await tx.get(receipt)).data();
       if(prior){
         if(prior.fingerprint!==fingerprint)fail(409,'ID pengajuan telah digunakan.');
         await authorize();

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {authzFixture,coreOrgA} from './msa-authz-fixture.mjs';
+import {coreMembershipId} from '../../backend/msa-core.mjs';
 import {scheduleDate} from '../fixtures/scheduling-dates.mjs';
 const require=createRequire(import.meta.url);let chromium;
 try{({chromium}=require('playwright'));}catch{({chromium}=require(process.env.ABC_PLAYWRIGHT_MODULE||'C:/Users/HYPE AMD/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));}
@@ -26,8 +27,15 @@ test('2E Chrome: a program PIC creates a service in its own program only',{timeo
     await page.locator('#draft-name').fill('Pelayanan PIC Program Fiktif');await page.locator('#draft-date').fill(scheduleDate());await page.locator('#draft-time').fill('09:30');await page.locator('#draft-venue').fill('Ruang Fiktif');await page.locator('#draft-pic').selectOption({index:1});
     await page.locator('#event-save').click();await page.waitForSelector('#recurrence-confirm[open]');await page.locator('#recurrence-apply').click();await page.waitForFunction(()=>/1 draf pelayanan tersimpan/.test(document.querySelector('#feedback').textContent));
     const made=(await f.root.collection('msaServiceEvents').get()).docs.map(d=>d.data());assert.deepEqual(made.map(e=>[e.name,e.programId,e.status]),[['Pelayanan PIC Program Fiktif','program-a','draft']]);
-    // Without an address the page opens on the dashboard, and its create button leads to the same form.
-    await page.goto('about:blank');await page.goto(f.portalBase+'/msa-events.html');await page.locator('#dashboard-new').click();await page.locator('#event-form').waitFor();await page.waitForFunction(()=>document.querySelector('#event-workspace').getAttribute('aria-busy')==='false');assert.equal(await page.locator('#draft-program').inputValue(),'program-a');
+    // Without an address the page opens on the dashboard, shows its program's upcoming & draft services, and its create button leads to the same form.
+    await f.root.collection('msaEventGrants').doc(coreMembershipId(coreOrgA,f.uid)).update({permissions:['events:read','events:create','events:edit','events:pic','events:calendar:read','events:publish','events:cancel']});
+    const pubDay=scheduleDate(7);
+    assert.equal((await f.request(f.eventBase(coreOrgA)+'/pub-a',f.draft({programId:'program-a',name:'Pelayanan Terbit Program A',startDate:pubDay}))).status,200);
+    assert.equal((await f.request('/api/stage9b1/organizations/'+coreOrgA+'/events/pub-a/publish',{requestId:crypto.randomUUID(),expectedRevision:1,confirmed:true,reason:'Terbitkan uji beranda PIC'})).status,200);
+    await page.goto('about:blank');await page.goto(f.portalBase+'/msa-events.html');
+    await page.locator('#dashboard-content',{hasText:'Pelayanan Terbit Program A'}).waitFor();
+    await page.locator('#dashboard-content',{hasText:'Pelayanan PIC Program Fiktif'}).waitFor();
+    await page.locator('#dashboard-new').click();await page.locator('#event-form').waitFor();await page.waitForFunction(()=>document.querySelector('#event-workspace').getAttribute('aria-busy')==='false');assert.equal(await page.locator('#draft-program').inputValue(),'program-a');
     // Two programs: nothing is chosen for the person, and the form asks for one before anything is sent.
     await duty('program-b');await open();assert.deepEqual([await choices(),await page.locator('#draft-program').inputValue()],[['Pilih program','Program A','Program B'],'']);
     await page.locator('#draft-name').fill('Pelayanan Kedua Fiktif');await page.locator('#draft-date').fill(scheduleDate());await page.locator('#draft-time').fill('09:30');await page.locator('#draft-venue').fill('Ruang Fiktif');await page.locator('#draft-pic').selectOption({index:1});

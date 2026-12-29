@@ -200,7 +200,7 @@ export function createMsaEvents({db,root,auth,core,now=Date.now}){
     enabled,
     calendarEnabled,
     // Internal transaction helpers, never public permission-management routes.
-    authority:{access,eligible,view,createPrograms,heldEvents,readScope,dutyRows,dutyOrganizations,dutyOrganization},
+    authority:{access,eligible,view,createPrograms,heldPrograms,heldEvents,readScope,dutyRows,dutyOrganizations,dutyOrganization},
     async catalog(actor){
       enabled();const catalog=await core.catalog(actor);const organizations=[];
       for(const o of catalog.organizations){try{const v=await db.runTransaction(tx=>access(tx,actor,o.id,'events:read'));organizations.push({id:o.id,name:o.name,permissions:v.g.permissions.filter(p=>p!=='events:pic')});}catch(e){if(e.status!==403)throw e;}}

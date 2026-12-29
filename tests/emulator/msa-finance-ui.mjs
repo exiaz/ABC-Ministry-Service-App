@@ -48,6 +48,15 @@ test('4C Chrome: receipt workflow, petty cash payout and count variance across t
     assert.equal(await a.page.locator('#rc-filter').evaluate(n=>n.open),false);await a.page.locator('#rc-filter summary').click();
     await a.page.locator('#rc-filter [data-filter=approved]').click();assert.match(await a.page.locator('#rc-filter summary').innerText(),/1 aktif/);
     assert.equal(await a.page.locator('#rc-filter').evaluate(n=>n.open),true);await a.page.locator('#rc-filter [data-filter=""]').click();
+    // Switching tabs keeps keyboard focus on the clicked tab while data loads and after redraw.
+    let releaseCash;const heldCash=new Promise(r=>{releaseCash=r;});
+    const isCashList=url=>url.pathname.endsWith('/finance-cash')&&!url.searchParams.has('fundId');
+    await a.page.route(isCashList,async route=>{await heldCash;await route.fallback();},{times:1});
+    await a.page.locator('#fin-tab-kas').click();
+    assert.equal(await a.page.evaluate(()=>document.activeElement?.id),'fin-tab-kas','tab keeps focus while loading');
+    releaseCash();await a.page.waitForSelector('#fin-panel [data-act=fund-add]',{timeout:30000});
+    assert.equal(await a.page.evaluate(()=>document.activeElement?.id),'fin-tab-kas','tab keeps focus after load');
+    await a.page.locator('#fin-tab-nota').click();await a.page.waitForSelector('[data-act=rc-add]',{timeout:30000});
     // Sideways phone: every field reached with Tab stays above the pinned buttons (scroll-padding-bottom).
     await a.page.setViewportSize({width:740,height:360});await a.page.locator('[data-act=rc-add]').click();await a.page.locator('dialog #fin-reason').waitFor();
     // The browser scrolls a textarea only as far as its caret line, so that line is the one to check there.

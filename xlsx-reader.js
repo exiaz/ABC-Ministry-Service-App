@@ -82,5 +82,6 @@ export async function readWorkbook(input,{parseXml=text=>new DOMParser().parseFr
     for(const node of sheetNodes){const state=node.getAttribute('state');sheets.push({name:node.getAttribute('name'),hidden:state==='hidden'||state==='veryHidden',...await readSheet(node)});}
     return {sheets,date1904:is1904};
   }
-  return {rows:(await readSheet(sheetNodes[0])).rows,date1904:is1904,sheetName:sheetNodes[0].getAttribute('name')};
+  const first=await readSheet(sheetNodes[0]);
+  return {...first,date1904:is1904,sheetName:sheetNodes[0].getAttribute('name')};
 }

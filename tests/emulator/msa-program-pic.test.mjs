@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {authzFixture,coreOrgA,coreOrgB} from './msa-authz-fixture.mjs';
 import {coreControl} from './msa-stage9a-fixture.mjs';
+import {coreMembershipId} from '../../backend/msa-core.mjs';
 import {scheduleDate} from '../fixtures/scheduling-dates.mjs';
 
 // 2E: PIC program (penugasan program-pic) lewat HTTP nyata. Data fiktif, namespace test-*.
@@ -74,8 +75,19 @@ test('2E HTTP: program PIC schedules new services in its own program only',async
   assert.deepEqual((await (await f.get(orgBase(coreOrgA)+'/options')).json()).createPrograms,['program-a']);
   assert.equal('createPrograms' in await (await f.request(orgBase(coreOrgA)+'/options')).json(),false);
   // The create buttons of Beranda and Pelayanan follow canCreate of the dashboard.
-  const board=async token=>(await (await f.request('/api/stage9b2/dashboard',undefined,token)).json()).organizations.map(o=>[o.id,o.canCreate]);
+  const dash=async token=>(await f.request('/api/stage9b2/dashboard',undefined,token)).json();
+  const board=async token=>(await dash(token)).organizations.map(o=>[o.id,o.canCreate]);
   assert.deepEqual(await board(f.token),[[coreOrgA,true]]);
+  // Dashboard shows upcoming published services and drafts of the PIC's own program only, never other programs.
+  await f.root.collection('msaEventGrants').doc(coreMembershipId(coreOrgA,f.uid)).update({permissions:['events:read','events:create','events:edit','events:pic','events:calendar:read','events:publish','events:cancel']});
+  const futureDay=scheduleDate(7);
+  for(const [id,programId] of [['pub-a','program-a'],['pub-b','program-b']]){
+    assert.equal((await f.request(f.eventBase(coreOrgA)+'/'+id,f.draft({programId,name:'Terbit '+id,startDate:futureDay}))).status,200);
+    assert.equal((await f.request(f.calendarPath(id,'/publish'),coreControl({expectedRevision:1,reason:'Terbitkan untuk uji beranda PIC'}))).status,200);
+  }
+  const picBoard=await dash(f.token);
+  assert.deepEqual(picBoard.upcoming.map(e=>e.id),['pub-a']);
+  assert.deepEqual(picBoard.drafts.map(e=>e.id),['event-a']);
   // A reader of the whole organization who is also PIC of one program creates in that program only; other readers do not create.
   const readers=[await f.account(),await f.account()];for(const u of readers){assert.equal((await f.grant(u,coreOrgA,'viewer')).status,200);await f.eventGrant(u.uid,coreOrgA,['events:read','events:pic']);}
   const bound=await f.bind(readers[0].uid);await f.root.collection('msaAssignments').doc('pic-reader').set({...(await f.root.collection('msaAssignments').doc('pic-a').get()).data(),id:'pic-reader',uid:readers[0].uid,...bound});
@@ -92,8 +104,9 @@ test('2E HTTP: program PIC schedules new services in its own program only',async
   assert.equal(await size(),before);
   const made=await series('pic-series',value);assert.equal(made.status,200);assert.deepEqual((await made.json()).events.map(e=>[e.programId,e.status]),[['program-a','draft'],['program-a','draft']]);assert.equal(await size(),before+2);
   assert.equal((await series('pic-series',value)).status,200,'the same request again');assert.equal(await size(),before+2);
-  // An ended duty: no preview, no creation and no answer to an earlier request.
+  // An ended duty: no preview, no creation, no dashboard rows, and no answer to an earlier request.
   await f.assignment({status:'revoked'});assert.equal((await preview('program-a')).status,403);assert.equal((await series('pic-series',value)).status,403);assert.equal((await series('pic-series-late',{...value,requestId:crypto.randomUUID()})).status,403);assert.equal(await size(),before+2);
+  const afterRevoke=await dash(f.token);assert.deepEqual([afterRevoke.upcoming,afterRevoke.drafts,afterRevoke.organizations],[[],[],[]]);
 });
 
 test('2E HTTP: an account without a program assignment is denied',async t=>{

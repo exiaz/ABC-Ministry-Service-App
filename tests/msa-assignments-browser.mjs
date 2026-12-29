@@ -300,6 +300,18 @@ test('UI 2C: Penugasan, Divisi dan Tag',{timeout:900000},async()=>{
     await page.locator('#asg-reason').fill('Staf penuh waktu.');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
     assert.equal(lastPost('/account-tags/u-budi/fulltimer').status,'active');assert.equal(lastPost('/account-tags/u-budi/fulltimer').accountRevision,3);
     await page.waitForFunction(()=>document.querySelector('#asg-tag-account').innerText.includes('Terpasang'));await capture('penugasan-tag');
+    // Archived tag already on the account can still be removed; an unattached archived tag stays hidden.
+    S.tags.push({id:'lama-on',label:'Tag Lama',color:'outline',description:'Diarsipkan',assignableBy:'supervisor',order:5,status:'archived',revision:2,canAssign:false,canRevoke:true},
+      {id:'lama-off',label:'Tag Arsip Kosong',color:'outline',description:'Diarsipkan',assignableBy:'supervisor',order:6,status:'archived',revision:1,canAssign:false,canRevoke:true});
+    S.accountTags=[{id:'x',tagId:'fulltimer',status:'active',accountRevision:3,revision:1},{id:'y',tagId:'lama-on',status:'active',accountRevision:3,revision:1}];
+    await open('#tag');await page.locator('#asg-tag-q').fill('Bu');await page.locator('#asg-tag-search button[type=submit]').click();await page.locator('[data-tag-person="u-budi"]').click();
+    await page.waitForSelector('[data-tag-toggle="lama-on"]');
+    assert.equal(await page.locator('[data-tag-toggle="lama-off"]').count(),0);
+    assert.match(await page.locator('#asg-tag-account').innerText(),/Terpasang · Diarsipkan/);
+    await page.locator('[data-tag-toggle="lama-on"]').click();await dialog.waitFor({state:'visible'});
+    await page.locator('#asg-reason').fill('Lepas tag arsip.');await page.locator('#asg-submit').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(lastPost('/account-tags/u-budi/lama-on').status,'revoked');
+    await page.waitForFunction(()=>!document.querySelector('[data-tag-toggle="lama-on"]'));
     const rejected=await page.evaluate(async uid=>{const {msaFetch}=await import('/msa-session.js');const org=(await (await msaFetch('/api/portal/session')).json()).organizations[0].id;const r=await msaFetch('/api/stage9a/organizations/'+org+'/account-tags/'+uid+'/fulltimer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'active',accountRevision:1})});return {status:r.status,body:await r.json()};},meUid);
     assert.equal(rejected.status,403);assert.match(rejected.body.error,/diri sendiri/);
 

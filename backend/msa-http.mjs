@@ -61,7 +61,7 @@ export async function msaRoute({req,url,authorization,local,adminAuthentication,
   if(legacy.kind==='ok')actor={kind:'legacy',uid:legacy.uid,revision:legacy.revision,check:async()=>{const p=await adminAuthentication.authorize(authorization);return p.kind==='ok'&&p.uid===legacy.uid&&p.revision===legacy.revision;}};
   else{
     const p=await a1.authorize(authorization);
-    actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch{return false;}}};
+    actor={...p,check:async()=>{try{const fresh=await a1.authorize(authorization);return fresh.uid===p.uid&&fresh.revision===p.revision;}catch(error){if(!(error?.adminAccountError&&[401,403].includes(error.status))||error?.cause){const cause=error?.cause??error;const tag=typeof cause?.code==='string'&&/^[A-Za-z0-9/_.-]{1,64}$/.test(cause.code)?cause.code:Number.isInteger(cause?.status)?String(cause.status):typeof cause?.name==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(cause.name)?cause.name:'Error';console.error('[msa-http] actor.check failed:',tag);}return false;}}};
   }
   if(xlsx){
     if(req.method!=='POST')fail(405,'Metode tidak diizinkan.');

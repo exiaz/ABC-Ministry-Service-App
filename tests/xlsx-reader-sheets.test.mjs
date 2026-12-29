@@ -21,9 +21,11 @@ test('each row keeps the number the spreadsheet shows, also when the file leaves
   // A number beyond the last row of a sheet is not a row number; used as is, the rows after it would share one number.
   assert.deepEqual((await load(text=>text.replace('<row r="2"','<row r="9007199254740991"'))).sheets[0].numbers,[1,2,3,4,5]);
 });
-test('single-sheet mode is unchanged',async()=>{
+test('single-sheet mode keeps rows, sheetName and spreadsheet row numbers',async()=>{
   const out=await readWorkbook(await buildWorkbook([['a'],['b']]),{parseXml:parseWorkbookXml});
-  assert.equal(out.rows.length,2);assert.ok(out.sheetName);
+  assert.equal(out.rows.length,2);assert.ok(out.sheetName);assert.deepEqual(out.numbers,[1,2]);
+  const sparse=await readWorkbook(await buildWorkbook([['a'],[],[],['b']]),{parseXml:text=>parseWorkbookXml(text.replace(/<row r="\d+"><\/row>/g,'')),cellTypes:true});
+  assert.deepEqual([sparse.rows.map(r=>r[0].value),sparse.numbers],[['a','b'],[1,4]]);
 });
 test('a wide tab does not stop the reading of all tabs; one tab keeps its limit',async()=>{
   const wide=[Array.from({length:60},(_,i)=>'k'+i)];

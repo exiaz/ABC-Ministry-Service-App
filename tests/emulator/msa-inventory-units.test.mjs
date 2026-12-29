@@ -189,4 +189,31 @@ test('3J-3: unit transfer in transit, separate receiver, locks and incoming list
   assert.deepEqual(detail.history.slice(0,2).map(row=>[row.action,row.fromLocationId,row.locationId]),[['receive',hall,store],['dispatch',hall,store]]);
   assert.deepEqual((await request({path:'?toLocationId='+store})).units,[]);
   await request({resource:'locations',path:'/'+hall,value:{...place('Aula Fiktif'),status:'archived',...meta(1)}});
+
+  // Destination-only custodian retrying receive gets idempotent replay (200) or 409, never 403; unrelated custodian stays 403.
+  const storeKeeperAccount=await f.account(),otherKeeperAccount=await f.account();
+  const storeKeeper=(await f.signIn(storeKeeperAccount)).token,otherKeeper=(await f.signIn(otherKeeperAccount)).token;
+  const annex=(await request({resource:'locations',value:{...place('Ruang Tambahan Fiktif'),...meta(0)}})).id;
+  for(const [docId,acc,loc] of [['custody-store',storeKeeperAccount,store],['custody-annex',otherKeeperAccount,annex]]){
+    const {accountRevision,identityRevision}=await f.bind(acc.uid);
+    await f.root.collection('msaAssignments').doc(docId).set({id:docId,uid:acc.uid,type:'inventory-custodian',
+      resource:{type:'location',id:loc,organizationId:coreOrgA},scope:{type:'resource',resourceType:'location',id:loc,organizationId:coreOrgA},
+      status:'active',revision:1,accountRevision,identityRevision,validFrom:Date.now()-60000,validUntil:Date.now()+86400000,authority:'superadmin',grantorUid:f.uid});
+  }
+  const id2=(await request({value:{...meta(0),itemId,locationId:annex,condition:'good',tag:'PRJ-T2'}})).id,path2='/'+id2;
+  await request({path:path2,value:{...meta(1),action:'dispatch',locationId:store}});
+  const retryReceive={...meta(2),action:'receive'};
+  const firstReceive=await request({path:path2,value:retryReceive,token:storeKeeper});
+  assert.deepEqual([firstReceive.revision,firstReceive.locationId],[3,store]);
+  assert.deepEqual(await request({path:path2,value:retryReceive,token:storeKeeper}),firstReceive,'destination custodian replay returns 200');
+  await request({path:path2,value:{...meta(2),action:'receive'},token:storeKeeper,status:409});
+  await request({path:path2,value:{...meta(3),action:'receive'},token:storeKeeper,status:409});
+  await request({path:path2,value:{...meta(3),action:'receive'},token:otherKeeper,status:403});
+  // Replay keeps working even if the unit was later dispatched again or moved elsewhere, until custody of the received location is revoked.
+  await request({path:path2,value:{...meta(3),action:'dispatch',locationId:annex}});
+  assert.deepEqual(await request({path:path2,value:retryReceive,token:storeKeeper}),firstReceive,'replay still succeeds while unit is in transit to another location');
+  await request({path:path2,value:{...meta(4),action:'receive'},token:otherKeeper});
+  assert.deepEqual(await request({path:path2,value:retryReceive,token:storeKeeper}),firstReceive,'replay still succeeds after unit arrives elsewhere');
+  await f.root.collection('msaAssignments').doc('custody-store').update({status:'revoked'});
+  await request({path:path2,value:retryReceive,token:storeKeeper,status:403});
 });

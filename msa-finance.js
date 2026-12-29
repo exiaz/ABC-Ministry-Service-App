@@ -239,7 +239,13 @@ async function load(){
 }
 root.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);render();await refresh();document.getElementById('fin-tab-'+tab)?.focus();return;}
+  if(t.dataset.tab){
+    const next=t.dataset.tab,mine=++seq;
+    tab=next;history.replaceState(null,'','#'+tab);render();document.getElementById('fin-tab-'+tab)?.focus();
+    await loadTab(mine);if(mine!==seq)return;
+    const keep=document.activeElement?.id==='fin-tab-'+tab;
+    render();if(keep)document.getElementById('fin-tab-'+tab)?.focus();return;
+  }
   if(t.hasAttribute('data-filter')){status=t.dataset.filter;render();root.querySelector('[data-filter="'+status+'"]')?.focus();return;}
   const a=t.dataset.act,r=receipts?.rows?.find(x=>x.id===t.dataset.id),
     // The open book is read again when it is opened, so its balance and revision are newer than those of the list.

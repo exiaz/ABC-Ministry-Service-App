@@ -84,6 +84,31 @@ test('Student XLSX preview is read-only and confirmation is scoped, revision-bou
   assert.equal(rows.get('students/001').value.name,'Siswa Berubah');
 });
 
+// Replaces empty <row r="N"></row> tags with spaces inside an uncompressed buildWorkbook ZIP and refreshes its CRC32.
+function stripBlankXmlRows(buffer){
+  const out=Buffer.from(buffer),name='xl/worksheets/sheet1.xml',nameBytes=Buffer.from(name);
+  let local=-1,central=-1;
+  for(let i=0;i<=out.length-30-nameBytes.length;i++){
+    if(out.readUInt32LE(i)===0x04034b50&&out.readUInt16LE(i+26)===nameBytes.length&&out.subarray(i+30,i+30+nameBytes.length).equals(nameBytes))local=i;
+    if(i<=out.length-46-nameBytes.length&&out.readUInt32LE(i)===0x02014b50&&out.readUInt16LE(i+28)===nameBytes.length&&out.subarray(i+46,i+46+nameBytes.length).equals(nameBytes))central=i;
+  }
+  assert.ok(local>=0&&central>local);
+  const start=local+30+nameBytes.length+out.readUInt16LE(local+28),size=out.readUInt32LE(local+18);
+  const body=out.toString('utf8',start,start+size).replace(/<row r="\d+"><\/row>/g,m=>' '.repeat(m.length));
+  const next=Buffer.from(body,'utf8');assert.equal(next.length,size);next.copy(out,start);
+  let crc=-1;for(const b of next){crc^=b;for(let n=0;n<8;n++)crc=crc>>>1^((crc&1)?0xedb88320:0);}
+  const sum=(crc^-1)>>>0;out.writeUInt32LE(sum,local+14);out.writeUInt32LE(sum,central+16);
+  return out;
+}
+
+test('Student XLSX validation errors report spreadsheet row numbers when blank rows are omitted',async()=>{
+  const {api}=fixture();
+  const invalidId=stripBlankXmlRows(Buffer.from(await buildWorkbook([headers,['001','Siswa Satu','3A','female'],[],[],['id tidak valid!','Siswa Lima','3A','female']]).arrayBuffer()));
+  await assert.rejects(api.preview(actor,scope,invalidId),/baris 5\b/);
+  const missingFields=stripBlankXmlRows(Buffer.from(await buildWorkbook([headers,['001','Siswa Satu','3A','female'],[],[],['002','Siswa Tanpa Kelas','','female']]).arrayBuffer()));
+  await assert.rejects(api.preview(actor,scope,missingFields),/baris 5\b/);
+});
+
 test('Mentor HTTP export uses scoped snapshot, rejects stale revisions and excludes private fields',async t=>{
   const previous=process.env.ABC_MSA_XLSX;
   process.env.ABC_MSA_XLSX='1';

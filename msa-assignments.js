@@ -225,7 +225,7 @@ async function tabDivisi(host,mine){
 async function tabTag(host,mine){
   loading(host);const res=await call('/tags');if(stale(mine))return;
   if(!res.ok)return failView(host,res);
-  st.tagData=res.data;const {tags=[],canDefine=false}=res.data,assignable=tags.some(t=>t.canAssign);host.removeAttribute('aria-busy');
+  st.tagData=res.data;const {tags=[],canDefine=false}=res.data,assignable=tags.some(t=>t.canAssign||t.canRevoke);host.removeAttribute('aria-busy');
   host.innerHTML='<div class="asg-card asg-summary"><div><h2>Tag akun</h2><p class="ui-caption">Tag hanya penanda; tag tidak memberi izin.</p></div>'+(canDefine?'<button type="button" class="ui-btn ui-btn--primary" data-act="add-tag">'+uiIcon('plus')+'Tambah tag</button>':'')+'</div>'
     +'<section class="asg-card" aria-labelledby="asg-h-tags"><h3 id="asg-h-tags">Katalog tag</h3>'+(tags.length?'<ul class="asg-list">'+tags.map(t=>'<li class="asg-row"><span class="asg-tag asg-tag--'+uiEsc(t.color)+'">'+uiEsc(t.label)+'</span><div class="asg-row__body"><span>'+uiEsc(t.description||'Tanpa deskripsi')+'</span><span>Dipasang oleh: '+uiEsc(LEVELS[t.assignableBy]??'')+'</span></div>'+badge(t.status==='active'?'Aktif':'Berakhir').replace('Berakhir','Diarsipkan')+(canDefine?'<button type="button" class="ui-btn ui-btn--secondary" data-edit-tag="'+uiEsc(t.id)+'">Ubah</button>':'')+'</li>').join('')+'</ul>':'<p class="asg-empty">Belum ada tag.</p>')+'</section>'
     +(assignable?'<section class="asg-card" aria-labelledby="asg-h-pasang"><h3 id="asg-h-pasang">Pasang atau lepas tag</h3><form id="asg-tag-search" novalidate><div class="ui-field"><label class="ui-field__label" for="asg-tag-q">Cari akun</label><span class="ui-search">'+uiIcon('search')+'<input id="asg-tag-q" class="ui-input" type="search" autocomplete="off" minlength="2" maxlength="120" aria-describedby="asg-tag-q-hint"></span><p class="ui-field__hint" id="asg-tag-q-hint">Minimal 2 huruf dari nama atau username. Anda tidak dapat memasang tag pada diri sendiri.</p></div><button type="submit" class="ui-btn ui-btn--secondary">Cari</button></form><div id="asg-tag-people" aria-live="polite"></div><div id="asg-tag-account" aria-live="polite"></div></section>':'<p class="asg-note" role="note">'+uiIcon('info')+'Akun Anda tidak dapat memasang tag.</p>');
@@ -250,8 +250,8 @@ function renderAccountTags(){
   const box=$('asg-tag-account'),a=st.account;if(!box||!a)return;box.removeAttribute('aria-busy');
   const rows=(st.tagData.tags??[]).filter(t=>t.canAssign||a.tags.some(x=>x.tagId===t.id&&x.status==='active'));
   box.innerHTML='<h4>Tag untuk '+uiEsc(a.name)+'</h4>'+(rows.length?'<ul class="asg-list">'+rows.map(t=>{
-    const on=a.tags.some(x=>x.tagId===t.id&&x.status==='active');
-    return '<li class="asg-row"><span class="asg-tag asg-tag--'+uiEsc(t.color)+'">'+uiEsc(t.label)+'</span><div class="asg-row__body"><span>'+(on?'Terpasang':'Belum dipasang')+'</span></div>'+(t.canAssign?'<button type="button" class="ui-btn ui-btn--secondary" data-tag-toggle="'+uiEsc(t.id)+'" data-on="'+on+'">'+(on?'Lepas':'Pasang')+'</button>':'<span class="asg-pill">'+uiIcon('ban')+'Tidak diizinkan</span>')+'</li>';
+    const on=a.tags.some(x=>x.tagId===t.id&&x.status==='active'),allowed=on?(t.canRevoke??t.canAssign):t.canAssign;
+    return '<li class="asg-row"><span class="asg-tag asg-tag--'+uiEsc(t.color)+'">'+uiEsc(t.label)+'</span><div class="asg-row__body"><span>'+(on?(t.status==='archived'?'Terpasang · Diarsipkan':'Terpasang'):'Belum dipasang')+'</span></div>'+(allowed?'<button type="button" class="ui-btn ui-btn--secondary" data-tag-toggle="'+uiEsc(t.id)+'" data-on="'+on+'">'+(on?'Lepas':'Pasang')+'</button>':'<span class="asg-pill">'+uiIcon('ban')+'Tidak diizinkan</span>')+'</li>';
   }).join('')+'</ul>':'<p class="asg-empty">Belum ada tag yang dapat dipasang.</p>');
 }
 

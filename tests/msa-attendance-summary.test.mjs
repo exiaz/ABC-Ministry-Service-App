@@ -163,6 +163,23 @@ test('HTTP summary supports GET only and leaves dashboard query contract intact'
   for(const method of ['POST','PUT','DELETE','HEAD','OPTIONS'])await assert.rejects(route(method,'/api/stage9b2/attendance-summary'),status(405));
   await assert.rejects(route('GET','/api/stage9b2/dashboard?weeks=1'),status(400));
 });
+test('msaRoute actor.check stays quiet on 401/403 and logs unexpected errors without leaking the token',async t=>{
+  const logged=[];const orig=console.error;console.error=(...args)=>logged.push(args.join(' '));
+  t.after(()=>{console.error=orig;});
+  const secret='Bearer secret-token-value-must-never-appear-in-logs';
+  async function invokeCheck(secondError){
+    let calls=0,checked;
+    const a1={scheduling:{enabled(){}},attendanceSummary:async actor=>{checked=await actor.check();return {checked};},authorize:async()=>{calls++;if(calls===1)return {kind:'msa',uid:'u1',revision:1};throw secondError;}};
+    let res;await msaRoute({req:{method:'GET',headers:{host:'127.0.0.1:1234'},socket:{localPort:1234}},url:new URL('/api/stage9b2/attendance-summary','http://127.0.0.1:1234'),authorization:secret,local:true,adminAuthentication:{a1,authorize:async()=>({kind:'none'})},send:(code,body)=>{res={code,body};}});
+    return res.body.checked;
+  }
+  assert.equal(await invokeCheck(Object.assign(Error('Sesi akun tidak berlaku.'),{status:401,adminAccountError:true})),false);
+  assert.equal(logged.length,0);
+  assert.equal(await invokeCheck(Object.assign(Error('Sesi akun tidak berlaku.',{cause:Object.assign(Error('secret-in-message-never-logged'),{code:'UNAVAILABLE'})}),{status:401,adminAccountError:true})),false);
+  assert.equal(logged.length,1);assert.match(logged[0],/UNAVAILABLE/);assert.doesNotMatch(logged[0],/secret-token-value|secret-in-message/);
+  assert.equal(await invokeCheck(new TypeError('sensitive-detail-never-logged')),false);
+  assert.equal(logged.length,2);assert.match(logged[1],/TypeError/);assert.doesNotMatch(logged[1],/secret-token-value|sensitive-detail/);
+});
 test('portal dispatch rejects absent session with 401 for summary route',async()=>{
   const portal=createPortalSessions({}),req={url:'/api/portal/dispatch/api/stage9b2/attendance-summary',method:'GET',headers:{host:'127.0.0.1:1234','x-msa-portal':'1'},socket:{localPort:1234}},res={writeHead(n){this.status=n;},end(){}};
   assert.equal(await portal.handle(req,res,new URL(req.url,'http://127.0.0.1:1234')),true);assert.equal(res.status,401);portal.close();

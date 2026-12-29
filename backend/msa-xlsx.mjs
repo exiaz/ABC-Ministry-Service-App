@@ -32,16 +32,17 @@ async function importRows(bytes){
   let parsed;
   try{parsed=await readWorkbook(new Blob([bytes]),{parseXml:parseWorkbookXml,cellTypes:true});}
   catch{fail(400,'Berkas XLSX tidak valid atau berisi formula.');}
-  const [header,...rows]=parsed.rows;
+  const [header,...rows]=parsed.rows,[,...numbers]=parsed.numbers??[];
   if(header?.length!==adminColumns.length||adminColumns.some((label,i)=>header[i]?.value!==label)||!rows.length||rows.length>5000)fail(400,'Gunakan header ID siswa, Nama siswa, Kelas sekolah, Jenis kelamin dan isi 1–5000 siswa.');
   const ids=new Set();
-  return rows.map(([id,name,schoolClass,genderCell,...extra],i)=>{
+  const parsedRows=rows.map(([id,name,schoolClass,genderCell,...extra],i)=>{
     const value=id?.value,fullName=name?.value?.trim(),className=schoolClass?.value?.trim()??'';
     const suppliedGender=genderCell?.value.trim().toLowerCase()??'',gender=genderValues.get(suppliedGender)??null;
-    if((suppliedGender&&!gender)||extra.length||!studentId(value)||!['s','inlineStr'].includes(id.type)||ids.has(value)||!text(fullName,120)||!fullName||!text(className,64))fail(400,`Data siswa tidak valid pada baris ${i+2}. Gunakan ID unik dalam format teks.`);
+    if((suppliedGender&&!gender)||extra.length||!studentId(value)||!['s','inlineStr'].includes(id.type)||ids.has(value)||!text(fullName,120)||!fullName||!text(className,64))fail(400,`Data siswa tidak valid pada baris ${numbers[i]??i+2}. Gunakan ID unik dalam format teks.`);
     ids.add(value);
     return {id:value,name:fullName,schoolClass:className||null,gender};
   });
+  return {rows:parsedRows,numbers};
 }
 
 export function createMsaXlsx({db,root,repository,accounts,enabled,now}){
@@ -54,7 +55,7 @@ export function createMsaXlsx({db,root,repository,accounts,enabled,now}){
     return (await tx.get(col('students').where('schoolId','==',scope.schoolId).where('groupId','==',scope.groupId))).docs;
   };
   const snapshot=docs=>hash(JSON.stringify(docs.map(d=>[d.id,d.updateTime.seconds,d.updateTime.nanoseconds]).sort()));
-  const loadPlan=async(tx,scope,rows)=>{
+  const loadPlan=async(tx,scope,rows,numbers)=>{
     const docs=await roster(tx,scope);
     const existing=await tx.getAll(...rows.map(row=>col('students').doc(row.id)));
     if(existing.some(d=>{
@@ -64,7 +65,7 @@ export function createMsaXlsx({db,root,repository,accounts,enabled,now}){
     const changes=rows.map((row,i)=>{
       const current=existing[i].data();
       if(current&&current.name===row.name&&(current.schoolClass??null)===row.schoolClass&&(current.gender??null)===row.gender)return null;
-      if(!row.schoolClass||!row.gender)fail(400,'Kelas sekolah dan jenis kelamin wajib diisi pada baris '+(i+2)+'.');
+      if(!row.schoolClass||!row.gender)fail(400,'Kelas sekolah dan jenis kelamin wajib diisi pada baris '+(numbers?.[i]??i+2)+'.');
       return {ref:existing[i].ref,row,create:!current};
     }).filter(Boolean);
     const created=changes.filter(change=>change.create).length;
@@ -94,10 +95,10 @@ export function createMsaXlsx({db,root,repository,accounts,enabled,now}){
     },
     async preview(actor,requestedScope,bytes){
       const scope=scopeInput(requestedScope);
-      const rows=await importRows(bytes);
+      const {rows,numbers}=await importRows(bytes);
       return db.runTransaction(async tx=>{
         await authorize(tx,actor);
-        const {docs,changes,created}=await loadPlan(tx,scope,rows);
+        const {docs,changes,created}=await loadPlan(tx,scope,rows,numbers);
         const revision=snapshot(docs),previewId=sign(hash(JSON.stringify([actor.kind,actor.uid,actor.revision,scope,revision,rows])));
         return {previewId,revision,created,updated:changes.length-created,unchanged:rows.length-changes.length,rows};
       });
@@ -105,7 +106,7 @@ export function createMsaXlsx({db,root,repository,accounts,enabled,now}){
     async confirm(actor,requestedScope,bytes,{expectedRevision,previewId,idempotencyKey}){
       const scope=scopeInput(requestedScope);
       if(![expectedRevision,previewId].every(v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v))||typeof idempotencyKey!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(idempotencyKey))fail(400,'Revisi, ID pratinjau dan kunci idempotensi wajib diisi.');
-      const rows=await importRows(bytes);
+      const {rows,numbers}=await importRows(bytes);
       const fingerprint=hash(JSON.stringify([actor.kind,actor.uid,actor.revision,scope,expectedRevision,rows]));
       return db.runTransaction(async tx=>{
         await authorize(tx,actor);
@@ -116,7 +117,7 @@ export function createMsaXlsx({db,root,repository,accounts,enabled,now}){
           return prior.result;
         }
         if(previewId!==sign(fingerprint))fail(409,'Berkas atau cakupan berbeda dari pratinjau.');
-        const {docs,changes,created}=await loadPlan(tx,scope,rows);
+        const {docs,changes,created}=await loadPlan(tx,scope,rows,numbers);
         if(snapshot(docs)!==expectedRevision)fail(409,'Roster telah berubah. Buat pratinjau baru.');
         await authorize(tx,actor);
         for(const {ref,row,create} of changes){

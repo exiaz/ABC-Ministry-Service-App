@@ -101,17 +101,21 @@ export function createMsaAuthentication({db,root,auth,config,assertLocal,emailAc
       try{
         assertLocal();prune();
         const match=typeof header==='string'&&/^Bearer ([A-Za-z0-9_-]{43})$/.exec(header),s=match&&sessions.get(hash(match[1]));
-        if(!s)throw Error();
-        const principal=await checkToken(s.idToken);if(principal.uid!==s.uid)throw Error();
-        if(s.providerStamp&&(process.env.ABC_MSA_SESSION_1A!=='1'||s.providerStamp!==await mentorProviderStamp(s.uid)))throw Error();
+        if(!s)fail(401,'Sesi akun tidak berlaku. Masuk kembali.');
+        const principal=await checkToken(s.idToken);if(principal.uid!==s.uid)fail(401,'Sesi akun tidak berlaku. Masuk kembali.');
+        if(s.providerStamp&&(process.env.ABC_MSA_SESSION_1A!=='1'||s.providerStamp!==await mentorProviderStamp(s.uid)))fail(401,'Sesi akun tidak berlaku. Masuk kembali.');
         if(s.source==='legacy-admin'){
           const bound=await legacyPilot.resolve(s.canonical);
-          if(bound.uid!==s.uid||bound.policy.revision!==s.revision||bound.linkRevision!==s.linkRevision)throw Error();
+          if(bound.uid!==s.uid||bound.policy.revision!==s.revision||bound.linkRevision!==s.linkRevision)fail(401,'Sesi akun tidak berlaku. Masuk kembali.');
           return {kind:'legacy-username',uid:s.uid,revision:s.revision,policy:bound.policy,username:bound.username};
         }
         const profile=await accounts.profile(s.uid,s.revision);
         return {kind:'msa',uid:s.uid,revision:s.revision,profile,expiresAt:s.expiresAt};
-      }catch{fail(401,'Sesi akun tidak berlaku. Masuk kembali.');}
+      }catch(e){
+        if(e?.adminAccountError&&[401,403].includes(e.status)||['auth/id-token-revoked','auth/id-token-expired','auth/argument-error','auth/user-disabled','auth/user-not-found'].includes(e?.code))fail(401,'Sesi akun tidak berlaku. Masuk kembali.');
+        // Keep the 401 client contract while keeping unexpected errors visible to actor.check().
+        throw Object.assign(Error('Sesi akun tidak berlaku. Masuk kembali.',{cause:e}),{status:401,adminAccountError:true});
+      }
     },
     logout(header){const token=typeof header==='string'&&/^Bearer ([A-Za-z0-9_-]{43})$/.exec(header)?.[1];return !!token&&sessions.delete(hash(token));},
     close(){sessions.clear();}

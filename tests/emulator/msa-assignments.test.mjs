@@ -78,6 +78,19 @@ test('2C HTTP: tag tiers, self/cross-org denial, account revisions, Superadmin c
   assert.equal((await request('/divisions/stage',d)).status,200);
   await f.root.collection('msaAccounts').doc(giver.uid).update({category:'volunteer'});assert.equal((await request('/divisions/other',control({...d,requestId:randomUUID()}))).status,403);
   assert.equal((await request('/account-tags/'+recipient.uid+'/fulltimer',control({status:'active',accountRevision:revision+1,expectedRevision:1}))).status,409);
+  // Archived tag: cannot be attached again (canAssign=false), but an authorized role can still detach it (canRevoke=true).
+  await f.putGrant('boss-archive',giver.uid,'platform-superadmin',{type:'platform'});
+  assert.equal((await request('/tags/archived-sup',control({label:'Tag Lama',color:'yellow',description:'Akan diarsipkan',assignableBy:'supervisor',order:2,status:'active'}))).status,200);
+  assert.equal((await request('/account-tags/'+recipient.uid+'/archived-sup',control({status:'active',accountRevision:revision}))).status,200);
+  assert.equal((await request('/tags/archived-sup',control({label:'Tag Lama',color:'yellow',description:'Diarsipkan',assignableBy:'supervisor',order:2,status:'archived',expectedRevision:1}))).status,200);
+  assert.equal((await request('/tags/manager-only',control({label:'Pengelola',color:'outline',description:'Diarsipkan',assignableBy:'manager',order:1,status:'archived',expectedRevision:1}))).status,200);
+  await f.setStatus('msaRoleGrants','boss-archive','revoked');
+  const cat=await (await request('/tags')).json();
+  const archivedSup=cat.tags.find(t=>t.id==='archived-sup'),archivedMgr=cat.tags.find(t=>t.id==='manager-only');
+  assert.deepEqual([archivedSup.canAssign,archivedSup.canRevoke],[false,true]);
+  assert.deepEqual([archivedMgr.canAssign,archivedMgr.canRevoke],[false,false]);
+  assert.equal((await request('/account-tags/'+recipient.uid+'/archived-sup',control({status:'revoked',accountRevision:revision,expectedRevision:1}))).status,200);
+  assert.equal((await request('/account-tags/'+recipient.uid+'/archived-sup',control({status:'active',accountRevision:revision,expectedRevision:2}))).status,403);
 });
 
 test('2D HTTP program PIC package is server-owned, annual, grantor-bound and works without a program end',async t=>{

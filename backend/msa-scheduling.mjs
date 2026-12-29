@@ -21,7 +21,7 @@ export function recurrencePlan(value){
 }
 
 export function createMsaScheduling({db,root,core,events,calendar,now=Date.now}){
-  const col=n=>root.collection(n),{access,eligible,view,createPrograms,heldEvents,dutyOrganizations}=events.authority,{bounded,selectedProgram}=core.authority;
+  const col=n=>root.collection(n),{access,eligible,view,createPrograms,heldPrograms,heldEvents,dutyOrganizations}=events.authority,{bounded,selectedProgram}=core.authority;
   const enabled=()=>{calendar.enabled();if(process.env.ABC_MSA_STAGE9B2!=='1'||!root.id.startsWith('test-'))fail(503,'Jadwal berulang dan beranda uji tidak aktif.');};
   async function validate(tx,actor,org,plan){
     const a=await access(tx,actor,org,'events:create',{programId:plan.fields.programId});await selectedProgram(tx,org,plan.fields.programId);const pic=await eligible(tx,org,plan.fields.picMembershipId),program=plan.fields.programId===null?null:(await tx.get(col('msaCorePrograms').doc(plan.fields.programId))).data();
@@ -67,14 +67,51 @@ export function createMsaScheduling({db,root,core,events,calendar,now=Date.now})
           }
         }
         // Events assigned in "Penugasan" count as assigned, also without read access to the whole organization.
-        // A program PIC may create in its own programs: the create buttons of the pages follow canCreate.
+        // A program PIC sees upcoming services and drafts of its own programs, and may create there (canCreate).
         const creators=new Map();
-        for(const orgId of await dutyOrganizations(tx,actor)){if((await createPrograms(tx,actor,orgId))?.length)creators.set(orgId,(await tx.get(col('msaCoreOrganizations').doc(orgId))).data()?.name);for(const {row,program,organization} of await heldEvents(tx,actor,orgId)){
-          if(!['draft','published'].includes(row.status)||row.startAt<at||row.startAt>at+90*86400000)continue;
-          unique.add(row.id);if(unique.size>serviceLimit)tooMany();
-          const e={...view(row),organizationName:organization.name,programName:row.programId===null?null:program?.name??'Program perlu ditinjau'};
-          for(const list of row.status==='published'?[upcoming,assigned]:[assigned])if(!list.some(x=>x.id===row.id))list.push(e);
-        }}
+        for(const orgId of await dutyOrganizations(tx,actor)){
+          const existingOrg=organizations.find(o=>o.id===orgId);
+          const canOrgDraft=existingOrg&&existingOrg.permissions.includes('events:read')&&existingOrg.permissions.some(p=>['events:edit','events:publish'].includes(p));
+          const readProgIds=existingOrg?[]:await heldPrograms(tx,actor,orgId,'events:read');
+          const editProgIds=canOrgDraft?[]:await heldPrograms(tx,actor,orgId,'events:edit');
+          const createProgIds=await createPrograms(tx,actor,orgId);
+          const orgDoc=readProgIds.length||editProgIds.length||createProgIds?.length?(await tx.get(col('msaCoreOrganizations').doc(orgId))).data():null;
+          if(createProgIds?.length&&orgDoc?.status==='active')creators.set(orgId,orgDoc.name);
+          const progNames=new Map();
+          const progName=async pid=>{if(!progNames.has(pid))progNames.set(pid,(await tx.get(col('msaCorePrograms').doc(pid))).data()?.name??'Program perlu ditinjau');return progNames.get(pid);};
+          if(orgDoc?.status==='active'){
+            for(const programId of readProgIds){
+              let published;
+              try{published=await bounded(tx,col('msaServiceEvents').where('organizationId','==',orgId).where('programId','==',programId).where('status','==','published').where('startDate','>=',from).where('startDate','<=',to),serviceLimit);}
+              catch(e){if(e.status===409)tooMany();throw e;}
+              const programName=await progName(programId);
+              for(const row of published){
+                if(row.startAt<at||row.startAt>at+90*86400000)continue;
+                unique.add(row.id);if(unique.size>serviceLimit)tooMany();
+                const e={...view(row),organizationName:orgDoc.name,programName};
+                if(!upcoming.some(x=>x.id===row.id))upcoming.push(e);
+              }
+            }
+            for(const programId of editProgIds){
+              let internal;
+              try{internal=await bounded(tx,col('msaServiceEvents').where('organizationId','==',orgId).where('programId','==',programId).where('status','==','draft'),serviceLimit);}
+              catch(e){if(e.status===409)tooMany();throw e;}
+              const programName=await progName(programId);
+              for(const row of internal){
+                if(row.seriesId&&row.startAt<=at)continue;
+                unique.add(row.id);if(unique.size>serviceLimit)tooMany();
+                const e={...view(row),organizationName:orgDoc.name,programName};
+                if(!drafts.some(x=>x.id===row.id))drafts.push(e);
+              }
+            }
+          }
+          for(const {row,program,organization} of await heldEvents(tx,actor,orgId)){
+            if(!['draft','published'].includes(row.status)||row.startAt<at||row.startAt>at+90*86400000)continue;
+            unique.add(row.id);if(unique.size>serviceLimit)tooMany();
+            const e={...view(row),organizationName:organization.name,programName:row.programId===null?null:program?.name??'Program perlu ditinjau'};
+            for(const list of row.status==='published'?[upcoming,assigned]:[assigned])if(!list.some(x=>x.id===row.id))list.push(e);
+          }
+        }
         for(const org of organizations)await access(tx,actor,org.id,['events:read','events:calendar:read']);enabled();if(!await actor.check())denied();
         const sort=rows=>rows.sort((a,b)=>a.startAt-b.startAt||a.id.localeCompare(b.id));return {upcoming:sort(upcoming),assigned:sort(assigned),drafts:nextFirst(drafts,at),organizations:[...organizations.map(o=>({id:o.id,name:o.name,canCreate:o.permissions.includes('events:read')&&o.permissions.includes('events:create')||creators.has(o.id)})),...[...creators].filter(([id])=>!organizations.some(o=>o.id===id)).map(([id,name])=>({id,name,canCreate:true}))],limit:serviceLimit,truncated:false,horizonDays:90,asOf:at};
       });
